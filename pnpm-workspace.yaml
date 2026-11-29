@@ -6,14 +6,3 @@ allowBuilds:
   msgpackr-extract: true
   protobufjs: true
 minimumReleaseAge: 10080 # 7 days
-minimumReleaseAgeExclude:
-  # Renovate security update: @angular/common@22.0.1
-  - "@angular/common@22.0.1"
-  # Renovate security update: @angular/compiler@22.0.1
-  - "@angular/compiler@22.0.1"
-  # Renovate security update: @angular/core@22.0.1
-  - "@angular/core@22.0.1"
-  # Renovate security update: @angular/service-worker@22.0.1
-  - "@angular/service-worker@22.0.1"
-  # Renovate security update: @vitest/browser@5.0.5
-  - "@vitest/browser@5.0.5"

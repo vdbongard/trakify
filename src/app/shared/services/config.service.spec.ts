@@ -3,29 +3,15 @@ import { ConfigService } from './config.service';
 import { SyncDataService } from '@services/sync-data.service';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { signal, WritableSignal } from '@angular/core';
 import { Theme } from '@type/Enum';
-import type { Config } from '@type/Config';
 import { LanguageShort } from '@type/Config';
+import { createMockSyncDataService } from '@shared/mocks/mockSyncDataService';
 
 describe('ConfigService', () => {
   let service: ConfigService;
-  let mockConfig: WritableSignal<Config>;
 
   beforeEach(() => {
-    const defaultConfig: Config = {
-      theme: Theme.SYSTEM,
-      language: LanguageShort.EN_US,
-    } as Config;
-
-    mockConfig = signal({ ...defaultConfig }) as WritableSignal<Config>;
-
-    const mockSyncDataService = {
-      syncObjectWithDefault: vi.fn().mockReturnValue({
-        s: mockConfig,
-        sync: vi.fn().mockReturnValue({ subscribe: vi.fn() }),
-      }),
-    };
+    const mockSyncDataService = createMockSyncDataService();
 
     TestBed.configureTestingModule({
       providers: [

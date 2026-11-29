@@ -11,6 +11,7 @@ import { SyncDataService } from '@services/sync-data.service';
 import { SeasonService } from './season.service';
 import { LocalStorage } from '@type/Enum';
 import { mockShow } from '@shared/mocks/mockShow';
+import { createMockSyncDataService } from '@shared/mocks/mockSyncDataService';
 import type { Episode, EpisodeFull, SeasonProgress, ShowProgress } from '@type/Trakt';
 
 describe('EpisodeService', () => {
@@ -107,20 +108,13 @@ describe('EpisodeService', () => {
         { provide: SeasonService, useValue: seasonServiceMock },
         {
           provide: SyncDataService,
-          useValue: {
-            syncObjects: vi.fn(() => ({
-              s: signal<Record<string, EpisodeFull | undefined>>({}),
-              syncIds: vi.fn(() => of(undefined)),
-              fetchIds: vi.fn(() => Promise.resolve(episodeFull)),
-              evictWhere: vi.fn(() => undefined),
-              flush: vi.fn(() => undefined),
-            })),
-          },
+          useValue: createMockSyncDataService(),
         },
       ],
     });
 
     service = TestBed.inject(EpisodeService);
+    vi.spyOn(service.showsEpisodes, 'fetchIds').mockResolvedValue(episodeFull);
   });
 
   it('should be created', () => {

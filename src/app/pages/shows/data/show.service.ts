@@ -106,14 +106,14 @@ export class ShowService {
         ...(seasons ? { seasons } : {}),
       };
     }
-    if (this.syncDataService.shouldDefer?.(options)) {
+    if (this.syncDataService.shouldDefer(options)) {
       const current = this.showsProgress.s();
       for (const key of Object.keys(current)) {
         if (!(key in merged)) delete current[key];
       }
       Object.assign(current, merged);
       this.localStorageService.setObject(LocalStorage.SHOWS_PROGRESS, current);
-      this.syncDataService.markStaged?.(this.showsProgress.s);
+      this.syncDataService.markStaged(this.showsProgress.s);
       this.showsProgress.flush();
       return;
     }

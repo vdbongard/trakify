@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { ShowService } from './show.service';
 import { ListService } from '../../lists/data/list.service';
@@ -11,6 +11,10 @@ import { SyncDataService } from '@services/sync-data.service';
 import { LocalStorage } from '@type/Enum';
 import type { Show, ShowWatched } from '@type/Trakt';
 import { mockShow } from '@shared/mocks/mockShow';
+import {
+  createMockSyncDataService,
+  type SyncDataServiceContract,
+} from '@shared/mocks/mockSyncDataService';
 
 describe('ShowService', () => {
   let service: ShowService;
@@ -30,11 +34,7 @@ describe('ShowService', () => {
       s: ReturnType<typeof signal<{ show: Show }[]>>;
     };
   };
-  let syncDataServiceMock: {
-    syncArray: ReturnType<typeof vi.fn>;
-    syncArrayPaged: ReturnType<typeof vi.fn>;
-    syncObjects: ReturnType<typeof vi.fn>;
-  };
+  let syncDataServiceMock: SyncDataServiceContract;
 
   let favoritesSignal: ReturnType<typeof signal<number[]>>;
   let showsWatchedSignal: ReturnType<typeof signal<ShowWatched[]>>;
@@ -42,11 +42,6 @@ describe('ShowService', () => {
   let showsProgressSignal: ReturnType<typeof signal<Record<number, unknown>>>;
 
   beforeEach(() => {
-    favoritesSignal = signal<number[]>([]);
-    showsWatchedSignal = signal<ShowWatched[]>([]);
-    showsHiddenSignal = signal<{ show: Show }[]>([]);
-    showsProgressSignal = signal<Record<number, unknown>>({});
-
     localStorageServiceMock = {
       setObject: vi.fn(),
       getObject: vi.fn(() => undefined),
@@ -66,30 +61,7 @@ describe('ShowService', () => {
       },
     };
 
-    syncDataServiceMock = {
-      syncArray: vi.fn((params: { localStorageKey?: LocalStorage }) => {
-        if (params.localStorageKey === LocalStorage.FAVORITES) {
-          return { s: favoritesSignal, sync: vi.fn(() => of(undefined)) };
-        }
-        return { s: signal([]), sync: vi.fn(() => of(undefined)) };
-      }),
-      syncArrayPaged: vi.fn((params: { localStorageKey?: LocalStorage }) => {
-        if (params.localStorageKey === LocalStorage.SHOWS_WATCHED) {
-          return { s: showsWatchedSignal, sync: vi.fn(() => of(undefined)) };
-        }
-        if (params.localStorageKey === LocalStorage.SHOWS_HIDDEN) {
-          return { s: showsHiddenSignal, sync: vi.fn(() => of(undefined)) };
-        }
-        return { s: signal([]), sync: vi.fn(() => of(undefined)) };
-      }),
-      syncObjects: vi.fn(() => ({
-        s: showsProgressSignal,
-        syncIds: vi.fn(() => of(undefined)),
-        fetchIds: vi.fn(() => Promise.resolve({})),
-        evictWhere: vi.fn(() => undefined),
-        flush: vi.fn(() => undefined),
-      })),
-    };
+    syncDataServiceMock = createMockSyncDataService();
 
     TestBed.configureTestingModule({
       providers: [
@@ -103,6 +75,14 @@ describe('ShowService', () => {
     });
 
     service = TestBed.inject(ShowService);
+    favoritesSignal = service.favorites.s;
+    showsWatchedSignal = service.showsWatched.s;
+    showsHiddenSignal = service.showsHidden.s as unknown as ReturnType<
+      typeof signal<{ show: Show }[]>
+    >;
+    showsProgressSignal = service.showsProgress.s as unknown as ReturnType<
+      typeof signal<Record<number, unknown>>
+    >;
   });
 
   it('should be created', () => {
@@ -314,7 +294,7 @@ describe('ShowService', () => {
     it('should fetch with persist, republish and return the stored progress', async () => {
       const progress = { aired: 1, completed: 0 };
       showsProgressSignal.set({ [mockShow.ids.trakt]: progress });
-      const fetchIds = service.showsProgress.fetchIds as unknown as ReturnType<typeof vi.fn>;
+      const fetchIds = vi.spyOn(service.showsProgress, 'fetchIds').mockResolvedValue({} as never);
 
       const result = await service.syncShowProgress(mockShow.ids.trakt);
 
@@ -535,7 +515,7 @@ describe('ShowService', () => {
       );
     });
 
-    it('should merge bulk overview sync without dropping seasonal detail', async () => {
+    const setupBulkOverviewSync = (): void => {
       showsProgressSignal.set({
         [mockShow.ids.trakt]: {
           aired: 10,
@@ -557,18 +537,88 @@ describe('ShowService', () => {
                   completed: 6,
                   last_episode: null,
                   last_watched_at: null,
-                  next_episode: { season: 1, number: 3 },
+                  next_episode: {
+                    ids: { trakt: 300 },
+                    season: 1,
+                    number: 3,
+                    title: 'Ep 3',
+                  },
                   reset_at: null,
                 },
               },
             ])
           : of([]),
       );
+    };
+
+    it('should merge bulk overview sync without dropping seasonal detail', async () => {
+      setupBulkOverviewSync();
+      const shouldDeferSpy = vi.spyOn(syncDataServiceMock, 'shouldDefer');
+      const markStagedSpy = vi.spyOn(syncDataServiceMock, 'markStaged');
+      const flushSpy = vi.spyOn(service.showsProgress, 'flush');
+      const setSpy = vi.spyOn(service.showsProgress.s, 'set');
 
       await service.syncShowsProgress();
 
       const progress = service.getShowProgress(mockShow) as unknown as Record<string, never>;
       expect(progress['completed']).toBe(6);
+      expect(progress['seasons']).toHaveLength(1);
+      expect(shouldDeferSpy).toHaveBeenCalledWith(undefined);
+      expect(markStagedSpy).not.toHaveBeenCalled();
+      expect(flushSpy).not.toHaveBeenCalled();
+      expect(setSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should stage and flush bulk overview sync when deferPublish is true', async () => {
+      setupBulkOverviewSync();
+      const shouldDeferSpy = vi.spyOn(syncDataServiceMock, 'shouldDefer');
+      const markStagedSpy = vi.spyOn(syncDataServiceMock, 'markStaged');
+      const flushSpy = vi.spyOn(service.showsProgress, 'flush');
+
+      await service.syncShowsProgress({ deferPublish: true });
+
+      const progress = service.getShowProgress(mockShow) as unknown as Record<string, never>;
+      expect(progress['completed']).toBe(6);
+      expect(progress['seasons']).toHaveLength(1);
+      expect(shouldDeferSpy).toHaveBeenCalledWith({ deferPublish: true });
+      expect(markStagedSpy).toHaveBeenCalledWith(service.showsProgress.s);
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
+        LocalStorage.SHOWS_PROGRESS,
+        expect.objectContaining({
+          [mockShow.ids.trakt]: expect.objectContaining({ completed: 6 }),
+        }),
+      );
+    });
+
+    it('should defer reactive publication during an active batch and publish on endBatch', async () => {
+      setupBulkOverviewSync();
+      const completed = computed(() => service.showsProgress.s()[mockShow.ids.trakt]?.completed);
+      expect(completed()).toBe(5);
+
+      const markStagedSpy = vi.spyOn(syncDataServiceMock, 'markStaged');
+      const flushSpy = vi.spyOn(service.showsProgress, 'flush');
+      const setSpy = vi.spyOn(service.showsProgress.s, 'set');
+
+      syncDataServiceMock.beginBatch();
+      await service.syncShowsProgress();
+
+      expect(markStagedSpy).toHaveBeenCalledWith(service.showsProgress.s);
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+      expect(setSpy).not.toHaveBeenCalled();
+      expect(completed()).toBe(5);
+      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
+        LocalStorage.SHOWS_PROGRESS,
+        expect.objectContaining({
+          [mockShow.ids.trakt]: expect.objectContaining({ completed: 6 }),
+        }),
+      );
+
+      syncDataServiceMock.endBatch();
+
+      expect(setSpy).toHaveBeenCalledTimes(1);
+      expect(completed()).toBe(6);
+      const progress = service.getShowProgress(mockShow) as unknown as Record<string, never>;
       expect(progress['seasons']).toHaveLength(1);
     });
   });

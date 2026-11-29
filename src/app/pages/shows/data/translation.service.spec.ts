@@ -7,16 +7,17 @@ import { SyncDataService } from '@services/sync-data.service';
 import { LocalStorage } from '@type/Enum';
 import type { Show, Translation } from '@type/Trakt';
 import { mockShow } from '@shared/mocks/mockShow';
+import { createMockSyncDataService } from '@shared/mocks/mockSyncDataService';
 
 describe('TranslationService', () => {
   let service: TranslationService;
   let configSignal: ReturnType<typeof signal<{ language: string }>>;
-  let showsTranslationsSignal: ReturnType<typeof signal<Record<number, Translation | undefined>>>;
+  let showsTranslationsSignal: ReturnType<typeof signal<Record<string, Translation | undefined>>>;
   let showsEpisodesTranslationsSignal: ReturnType<
     typeof signal<Record<string, Translation | undefined>>
   >;
-  let fetchShowTranslationMock: ReturnType<typeof vi.fn>;
-  let fetchEpisodeTranslationMock: ReturnType<typeof vi.fn>;
+  let fetchShowTranslationMock: ReturnType<typeof vi.spyOn>;
+  let fetchEpisodeTranslationMock: ReturnType<typeof vi.spyOn>;
   let localStorageServiceMock: {
     setObject: ReturnType<typeof vi.fn>;
   };
@@ -25,10 +26,6 @@ describe('TranslationService', () => {
 
   beforeEach(() => {
     configSignal = signal({ language: 'en-US' });
-    showsTranslationsSignal = signal<Record<number, Translation | undefined>>({});
-    showsEpisodesTranslationsSignal = signal<Record<string, Translation | undefined>>({});
-    fetchShowTranslationMock = vi.fn(() => Promise.resolve({ title: 'Fetched show title' }));
-    fetchEpisodeTranslationMock = vi.fn(() => Promise.resolve({ title: 'Fetched episode title' }));
 
     localStorageServiceMock = {
       setObject: vi.fn(),
@@ -50,28 +47,19 @@ describe('TranslationService', () => {
         },
         {
           provide: SyncDataService,
-          useValue: {
-            syncObjects: vi
-              .fn()
-              .mockReturnValueOnce({
-                s: showsTranslationsSignal,
-                fetchIds: fetchShowTranslationMock,
-                syncIds: vi.fn(() => Promise.resolve()),
-                evictWhere: vi.fn(() => undefined),
-                flush: vi.fn(() => undefined),
-              })
-              .mockReturnValueOnce({
-                s: showsEpisodesTranslationsSignal,
-                fetchIds: fetchEpisodeTranslationMock,
-                syncIds: vi.fn(() => Promise.resolve()),
-                evictWhere: vi.fn(() => undefined),
-                flush: vi.fn(() => undefined),
-              }),
-          },
+          useValue: createMockSyncDataService(),
         },
       ],
     });
     service = TestBed.inject(TranslationService);
+    showsTranslationsSignal = service.showsTranslations.s;
+    showsEpisodesTranslationsSignal = service.showsEpisodesTranslations.s;
+    fetchShowTranslationMock = vi
+      .spyOn(service.showsTranslations, 'fetchIds')
+      .mockResolvedValue({ title: 'Fetched show title' });
+    fetchEpisodeTranslationMock = vi
+      .spyOn(service.showsEpisodesTranslations, 'fetchIds')
+      .mockResolvedValue({ title: 'Fetched episode title' });
   });
 
   it('should be created', () => {

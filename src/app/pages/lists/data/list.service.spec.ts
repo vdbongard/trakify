@@ -10,6 +10,10 @@ import { LocalStorage } from '@type/Enum';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
 import { mockShow } from '@shared/mocks/mockShow';
+import {
+  createMockSyncDataService,
+  type SyncDataServiceContract,
+} from '@shared/mocks/mockSyncDataService';
 
 describe('ListService', () => {
   let service: ListService;
@@ -26,10 +30,7 @@ describe('ListService', () => {
       s: ReturnType<typeof signal<Record<number, { title?: string }>>>;
     };
   };
-  let syncDataServiceMock: {
-    syncArray: ReturnType<typeof vi.fn>;
-    syncArrays: ReturnType<typeof vi.fn>;
-  };
+  let syncDataServiceMock: SyncDataServiceContract;
 
   let watchlistSignal: ReturnType<typeof signal<WatchlistItem[]>>;
   let listsSignal: ReturnType<typeof signal<List[]>>;
@@ -78,10 +79,6 @@ describe('ListService', () => {
   };
 
   beforeEach(() => {
-    watchlistSignal = signal<WatchlistItem[]>([]);
-    listsSignal = signal<List[]>([]);
-    listItemsSignal = signal<Record<string, ListItem[] | undefined>>({});
-
     httpMock = {
       get: vi.fn(),
       post: vi.fn(),
@@ -98,28 +95,7 @@ describe('ListService', () => {
       },
     };
 
-    syncDataServiceMock = {
-      syncArray: vi.fn((params: { localStorageKey: LocalStorage }) => {
-        if (params.localStorageKey === LocalStorage.WATCHLIST) {
-          return {
-            s: watchlistSignal,
-            sync: vi.fn(() => of(undefined)),
-          };
-        }
-
-        return {
-          s: listsSignal,
-          sync: vi.fn(() => of(undefined)),
-        };
-      }),
-      syncArrays: vi.fn(() => ({
-        s: listItemsSignal,
-        syncIds: vi.fn(() => of(undefined)),
-        fetchIds: vi.fn(() => of([])),
-        evictWhere: vi.fn(() => undefined),
-        flush: vi.fn(() => undefined),
-      })),
-    };
+    syncDataServiceMock = createMockSyncDataService();
 
     TestBed.configureTestingModule({
       providers: [
@@ -131,6 +107,9 @@ describe('ListService', () => {
     });
 
     service = TestBed.inject(ListService);
+    watchlistSignal = service.watchlist.s;
+    listsSignal = service.lists.s;
+    listItemsSignal = service.listItems.s;
   });
 
   it('should be created', () => {

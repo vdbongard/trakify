@@ -8,6 +8,7 @@ import { LocalStorageService } from '@services/local-storage.service';
 import { SyncDataService } from '@services/sync-data.service';
 import { LocalStorage } from '@type/Enum';
 import { mockShow } from '@shared/mocks/mockShow';
+import { createMockSyncDataService } from '@shared/mocks/mockSyncDataService';
 import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 
@@ -23,9 +24,9 @@ describe('TmdbService', () => {
     getEpisodeTranslation: ReturnType<typeof vi.fn>;
   };
 
-  const tmdbShowSignal = signal<Record<string, TmdbShow | undefined>>({});
-  const tmdbSeasonSignal = signal<Record<string, TmdbSeason | undefined>>({});
-  const tmdbEpisodeSignal = signal<Record<string, TmdbEpisode | undefined>>({});
+  let tmdbShowSignal: ReturnType<typeof signal<Record<string, TmdbShow | undefined>>>;
+  let tmdbSeasonSignal: ReturnType<typeof signal<Record<string, TmdbSeason | undefined>>>;
+  let tmdbEpisodeSignal: ReturnType<typeof signal<Record<string, TmdbEpisode | undefined>>>;
 
   const showId = 123456;
   const seasonId = `${showId}-1`;
@@ -84,10 +85,6 @@ describe('TmdbService', () => {
   };
 
   beforeEach(() => {
-    tmdbShowSignal.set({});
-    tmdbSeasonSignal.set({});
-    tmdbEpisodeSignal.set({});
-
     localStorageServiceMock = {
       setObject: vi.fn(),
     };
@@ -107,36 +104,18 @@ describe('TmdbService', () => {
         { provide: LocalStorageService, useValue: localStorageServiceMock },
         {
           provide: SyncDataService,
-          useValue: {
-            syncObjects: vi
-              .fn()
-              .mockReturnValueOnce({
-                s: tmdbShowSignal,
-                syncIds: vi.fn(() => of(undefined)),
-                fetchIds: vi.fn(() => Promise.resolve(tmdbShow)),
-                evictWhere: vi.fn(() => undefined),
-                flush: vi.fn(() => undefined),
-              })
-              .mockReturnValueOnce({
-                s: tmdbSeasonSignal,
-                syncIds: vi.fn(() => of(undefined)),
-                fetchIds: vi.fn(() => Promise.resolve(tmdbSeason)),
-                evictWhere: vi.fn(() => undefined),
-                flush: vi.fn(() => undefined),
-              })
-              .mockReturnValueOnce({
-                s: tmdbEpisodeSignal,
-                syncIds: vi.fn(() => of(undefined)),
-                fetchIds: vi.fn(() => Promise.resolve(tmdbEpisode)),
-                evictWhere: vi.fn(() => undefined),
-                flush: vi.fn(() => undefined),
-              }),
-          },
+          useValue: createMockSyncDataService(),
         },
       ],
     });
 
     service = TestBed.inject(TmdbService);
+    tmdbShowSignal = service.tmdbShows.s;
+    tmdbSeasonSignal = service.tmdbSeasons.s;
+    tmdbEpisodeSignal = service.tmdbEpisodes.s;
+    vi.spyOn(service.tmdbShows, 'fetchIds').mockResolvedValue(tmdbShow);
+    vi.spyOn(service.tmdbSeasons, 'fetchIds').mockResolvedValue(tmdbSeason);
+    vi.spyOn(service.tmdbEpisodes, 'fetchIds').mockResolvedValue(tmdbEpisode);
   });
 
   it('should be created', () => {

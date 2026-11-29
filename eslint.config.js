@@ -35,14 +35,20 @@ module.exports = defineConfig([
       ],
       '@angular-eslint/component-selector': [
         'error',
-        {
-          type: 'element',
-          prefix: 't',
-          style: 'kebab-case',
-        },
+        [
+          {
+            type: 'element',
+            prefix: 't',
+            style: 'kebab-case',
+          },
+          {
+            type: 'attribute',
+            prefix: 't',
+            style: 'camelCase',
+          },
+        ],
       ],
       '@typescript-eslint/explicit-function-return-type': 'error',
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-empty-function': 'off',
       '@typescript-eslint/no-useless-constructor': 'error',
       '@typescript-eslint/naming-convention': [

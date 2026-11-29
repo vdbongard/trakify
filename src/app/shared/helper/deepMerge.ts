@@ -1,35 +1,46 @@
 import { isObject } from '@helper/isObject';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mergeDeepCustom<T>(target: any, ...sources: any[]): T {
+export function mergeDeepCustom<T extends object>(target: T, ...sources: unknown[]): T {
   if (!sources.length) return target;
   const source = sources.shift();
 
   if (isObject(target) && isObject(source)) {
+    const targetRecord: Record<string, unknown> = target;
     for (const key in source) {
-      if (isObject(source[key])) {
-        if (!target[key]) Object.assign(target, { [key]: {} });
-        mergeDeepCustom(target[key], source[key]);
-      } else {
-        if (Array.isArray(target[key]) && Array.isArray(source[key])) {
-          if (
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            !target[key].find((t: any): boolean => isObject(t)) &&
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            !source[key].find((t: any): boolean => isObject(t))
-          ) {
-            target[key] = [...new Set([...target[key], ...source[key]])];
-          } else {
-            for (let i = 0; i < target[key].length; i++) {
-              if (!target[key][i]) {
-                source[key][i] = undefined;
-                continue;
+      const sourceValue = source[key];
+      const targetValue = targetRecord[key];
+
+      if (isObject(sourceValue)) {
+        if (!targetValue) Object.assign(targetRecord, { [key]: {} });
+        const nextTarget = targetRecord[key];
+        if (isObject(nextTarget)) {
+          mergeDeepCustom(nextTarget, sourceValue);
+        }
+      } else if (Array.isArray(targetValue) && Array.isArray(sourceValue)) {
+        if (
+          !targetValue.find((t: unknown): boolean => isObject(t)) &&
+          !sourceValue.find((t: unknown): boolean => isObject(t))
+        ) {
+          targetRecord[key] = [...new Set([...targetValue, ...sourceValue])];
+        } else {
+          for (let i = 0; i < targetValue.length; i++) {
+            const targetItem = targetValue[i];
+            if (!targetItem) {
+              sourceValue[i] = undefined;
+              continue;
+            }
+            const sourceItem = sourceValue[i];
+            if (sourceItem) {
+              if (isObject(targetItem)) {
+                mergeDeepCustom(targetItem, sourceItem);
               }
-              if (source[key][i]) mergeDeepCustom(target[key][i], source[key][i]);
-              else source[key][i] = target[key][i];
+            } else {
+              sourceValue[i] = targetItem;
             }
           }
-        } else Object.assign(target, { [key]: source[key] });
+        }
+      } else {
+        Object.assign(targetRecord, { [key]: sourceValue });
       }
     }
   }

@@ -1,9 +1,7 @@
 import { Component, ElementRef, inject, input, signal } from '@angular/core';
 
 @Component({
-  // eslint-disable-next-line @angular-eslint/component-selector
-  selector: '[ticker]',
-  standalone: true,
+  selector: '[tTicker]',
   templateUrl: './ticker.component.html',
   styleUrl: './ticker.component.scss',
   host: {

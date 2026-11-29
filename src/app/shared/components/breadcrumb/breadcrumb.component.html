@@ -1,6 +1,6 @@
 <nav class="breadcrumb-wrapper">
   @for (part of parts(); track part.link) {
-    <a class="mat-title-medium part" [routerLink]="part.link" [state]="{ back }" ticker>
+    <a class="mat-title-medium part" [routerLink]="part.link" [state]="{ back }" tTicker>
       {{ part.name }}
     </a>
     @if (!$last) {

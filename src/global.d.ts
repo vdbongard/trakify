@@ -13,8 +13,7 @@ declare global {
 
 declare module 'photoswipe/lightbox' {
   export default class PhotoSwipeLightbox {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    constructor(options: any);
+    constructor(options: Record<string, unknown>);
 
     on(name: string, callback: () => void): void;
 

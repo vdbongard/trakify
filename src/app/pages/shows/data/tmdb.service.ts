@@ -75,7 +75,7 @@ export class TmdbService {
     schema: tmdbSeasonSchema,
     idFormatter: toSeasonId as (...args: unknown[]) => string,
     parseItem: (tmdbSeason: TmdbSeason) => {
-      const tmdbSeasonData = pick<TmdbSeason>(tmdbSeason, 'episodes', 'id', 'name', 'poster_path');
+      const tmdbSeasonData = pick(tmdbSeason, 'episodes', 'id', 'name', 'poster_path');
       tmdbSeasonData.episodes = tmdbSeasonData.episodes.map((episode) =>
         pick(episode, 'air_date', 'episode_number', 'id', 'name', 'season_number'),
       );
@@ -89,15 +89,7 @@ export class TmdbService {
     schema: tmdbEpisodeSchema,
     idFormatter: toEpisodeId as (...args: unknown[]) => string,
     parseItem: (tmdbEpisode: TmdbEpisode) =>
-      pick<TmdbEpisode>(
-        tmdbEpisode,
-        'air_date',
-        'episode_number',
-        'id',
-        'name',
-        'season_number',
-        'still_path',
-      ),
+      pick(tmdbEpisode, 'air_date', 'episode_number', 'id', 'name', 'season_number', 'still_path'),
   });
 
   async fetchTmdbShowExtended(show: Show): Promise<TmdbShow> {

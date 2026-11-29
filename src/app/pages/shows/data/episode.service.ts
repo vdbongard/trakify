@@ -87,16 +87,7 @@ export class EpisodeService {
     schema: episodeFullSchema,
     idFormatter: toEpisodeId as (...args: unknown[]) => string,
     parseItem: (episode: EpisodeFull) =>
-      pick<EpisodeFull>(
-        episode,
-        'first_aired',
-        'ids',
-        'number',
-        'overview',
-        'season',
-        'title',
-        'translations',
-      ),
+      pick(episode, 'first_aired', 'ids', 'number', 'overview', 'season', 'title', 'translations'),
   });
 
   constructor() {

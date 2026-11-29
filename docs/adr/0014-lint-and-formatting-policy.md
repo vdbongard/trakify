@@ -6,16 +6,17 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
 
 - `@typescript-eslint/explicit-function-return-type` is an error. Explicit return types keep the
   public surface readable and stop inference from leaking implementation types.
-- `@typescript-eslint/ban-ts-comment` is off, because some external libraries are not typed and
-  suppression is currently the escape hatch. This is a concession, not a preference; suppressions
-  are tracked for removal (see the typing issue).
+- `@typescript-eslint/ban-ts-comment` is an error (via `tseslint.configs.recommended`). Type
+  suppressions are disallowed; narrow or fix types instead.
 - `@typescript-eslint/no-empty-function` is off. Tests override functionality with empty functions.
 - `@typescript-eslint/no-useless-constructor` is an error. A useless constructor can be removed
   without changing behaviour.
 
 ## Naming
 
-- Selectors use the `t` prefix: `t-*` for components, `t*` for directives.
+- Selectors use the `t` prefix: `t-*` (kebab-case) for element components, and `t*` (camelCase)
+  for directives and attribute-selector components (such as `[tTicker]` on native semantic host
+  elements).
 - `naming-convention` allows `PascalCase` for custom objects and `UPPER_CASE` for constants;
   `camelCase` is the default for variables.
 - The long allowlist of snake_case names exists because Trakt and TMDB payload fields keep their API

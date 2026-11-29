@@ -1,6 +1,11 @@
 import { MonoTypeOperatorFunction, tap } from 'rxjs';
-import { ZodArray, ZodError, ZodSchema } from 'zod';
+import { ZodArray, ZodError, ZodObject, ZodSchema } from 'zod';
 import { isDevMode } from '@angular/core';
+
+function getSchemaShape(schema: ZodSchema): unknown {
+  const target = schema instanceof ZodArray ? schema.element : schema;
+  return target instanceof ZodObject ? target.shape : undefined;
+}
 
 export function parseResponse<T>(schema?: ZodSchema): MonoTypeOperatorFunction<T> {
   return tap({
@@ -16,8 +21,7 @@ export function parseResponse<T>(schema?: ZodSchema): MonoTypeOperatorFunction<T
               'ZodErrors',
               error.issues,
               '\nSchema shape',
-              // @ts-expect-error
-              schema instanceof ZodArray ? schema.element.shape : schema.shape,
+              getSchemaShape(schema),
               '\nValue',
               value,
             );

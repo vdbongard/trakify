@@ -12,7 +12,6 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
 @Directive({
   selector: '[tTransitionGroup]',
-  standalone: true,
 })
 export class TransitionGroupDirective implements AfterViewInit {
   destroyRef = inject(DestroyRef);
@@ -20,6 +19,10 @@ export class TransitionGroupDirective implements AfterViewInit {
   transitionDisabled = input<boolean>();
   private isScrolling = false;
   private positionsRefreshedAfterScroll = false;
+  private initFrameId: number | null = null;
+  private measureFrameId: number | null = null;
+  private transitionFrameId: number | null = null;
+  private pendingItems: TransitionGroupItemDirective[] = [];
 
   items = contentChildren(TransitionGroupItemDirective);
 
@@ -27,9 +30,17 @@ export class TransitionGroupDirective implements AfterViewInit {
   moveClass = 'move';
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cancelInitFrame();
+      this.cancelPendingAnimation();
+    });
+
     fromEvent(window, 'scroll')
       .pipe(
-        tap(() => (this.isScrolling = true)),
+        tap(() => {
+          this.isScrolling = true;
+          this.cancelPendingAnimation();
+        }),
         debounceTime(100),
         takeUntilDestroyed(),
       )
@@ -41,11 +52,17 @@ export class TransitionGroupDirective implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    requestAnimationFrame(() => this.refreshPosition('previousPosition'));
+    this.initFrameId = requestAnimationFrame(() => {
+      this.initFrameId = null;
+      this.refreshPosition('previousPosition');
+    });
 
     this.itemsChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((items: readonly TransitionGroupItemDirective[]) => {
+        const hadPendingTranslation = this.pendingItems.length > 0;
+        this.cancelPendingAnimation();
+
         if (this.transitionDisabled()) return;
         if (this.isScrolling) {
           this.refreshAllPositions();
@@ -53,7 +70,7 @@ export class TransitionGroupDirective implements AfterViewInit {
           return;
         }
 
-        if (!this.positionsRefreshedAfterScroll) {
+        if (!this.positionsRefreshedAfterScroll && !hadPendingTranslation) {
           items.forEach(
             (item) => (item.previousPosition = item.newPosition || item.previousPosition),
           );
@@ -66,10 +83,17 @@ export class TransitionGroupDirective implements AfterViewInit {
         );
 
         const animate = (): void => {
-          items.forEach(this.applyTranslation);
-          // @ts-expect-error
-          this._forceReflow = document.body.offsetHeight;
-          this.items()?.forEach(this.runTransition.bind(this));
+          const movedItems: TransitionGroupItemDirective[] = [];
+          items.forEach((item) => {
+            this.applyTranslation(item);
+            if (item.moved) {
+              movedItems.push(item);
+            }
+          });
+          if (movedItems.length === 0) return;
+
+          this.pendingItems = movedItems;
+          this.scheduleTransition();
         };
 
         const willMoveSome = items.some((item) => {
@@ -80,9 +104,12 @@ export class TransitionGroupDirective implements AfterViewInit {
         });
 
         if (willMoveSome) {
+          this.cancelInitFrame();
           animate();
         } else {
-          requestAnimationFrame(() => {
+          this.measureFrameId = requestAnimationFrame(() => {
+            this.measureFrameId = null;
+            if (this.transitionDisabled() || this.isScrolling) return;
             this.refreshPosition('newPosition');
             animate();
           });
@@ -123,6 +150,46 @@ export class TransitionGroupDirective implements AfterViewInit {
       item.element.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
       item.element.style.transitionDuration = '0s';
     }
+  }
+
+  private scheduleTransition(): void {
+    this.transitionFrameId = requestAnimationFrame(() => {
+      this.transitionFrameId = requestAnimationFrame(() => {
+        this.transitionFrameId = null;
+        if (this.transitionDisabled() || this.isScrolling) {
+          this.resetPendingItems();
+          return;
+        }
+        this.pendingItems = [];
+        this.items()?.forEach((item) => this.runTransition(item));
+      });
+    });
+  }
+
+  private cancelFrame(frameId: number | null): null {
+    if (frameId !== null) {
+      cancelAnimationFrame(frameId);
+    }
+    return null;
+  }
+
+  private cancelInitFrame(): void {
+    this.initFrameId = this.cancelFrame(this.initFrameId);
+  }
+
+  private cancelPendingAnimation(): void {
+    this.measureFrameId = this.cancelFrame(this.measureFrameId);
+    this.transitionFrameId = this.cancelFrame(this.transitionFrameId);
+    this.resetPendingItems();
+  }
+
+  private resetPendingItems(): void {
+    this.pendingItems.forEach((item) => {
+      item.element.style.transform = '';
+      item.element.style.transitionDuration = '';
+      item.moved = false;
+    });
+    this.pendingItems = [];
   }
 
   private refreshAllPositions(): void {

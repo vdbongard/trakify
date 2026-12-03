@@ -29,8 +29,8 @@
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
     "@angular/service-worker": "^22.3.0",
-    "@tanstack/angular-query": "^5.108.2",
-    "@tanstack/angular-query-devtools": "^5.108.2",
+    "@tanstack/angular-query": "^5.108.4",
+    "@tanstack/angular-query-devtools": "^5.108.4",
     "angular-oauth2-oidc": "^22.0.2",
     "date-fns": "^4.4.0",
     "photoswipe": "^5.4.4",
@@ -44,17 +44,17 @@
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "^26.6.6",
-    "@vitest/browser": "5.1.1",
-    "@vitest/browser-playwright": "^5.1.1",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@types/node": "^26.6.11",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "angular-eslint": "^22.8.0",
     "eslint": "^10.15.0",
-    "oxfmt": "^0.79.0",
+    "oxfmt": "^0.80.0",
     "playwright": "^1.65.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.73.0",
-    "vitest": "^5.1.1"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.22.0"
+  "packageManager": "pnpm@12.23.0"
 }

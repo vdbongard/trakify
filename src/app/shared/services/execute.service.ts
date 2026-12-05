@@ -106,7 +106,7 @@ export class ExecuteService {
       );
 
       if (!nextEpisodeTmdb) {
-        const tmdbShow = await this.tmdbService.fetchTmdbShowEntry(show).catch(() => null);
+        const tmdbShow = await this.tmdbService.ensureTmdbShow(show).catch(() => null);
         if (tmdbShow) {
           const nextSeasonTmdb = tmdbShow.seasons.find(
             (season) => season.season_number === episode.season + 1,
@@ -159,7 +159,11 @@ export class ExecuteService {
           this.configService.config.s().language.substring(0, 2),
         ),
         ...(show.ids.tmdb
-          ? [this.tmdbService.tmdbSeasons.syncIds([show.ids.tmdb, nextEpisodeNumbers.season])]
+          ? [
+              this.tmdbService
+                .ensureTmdbSeason(show.ids.tmdb, nextEpisodeNumbers.season)
+                .then(() => undefined),
+            ]
           : []),
       ];
 
@@ -215,7 +219,7 @@ export class ExecuteService {
 
       await Promise.all([
         this.listService.watchlist.sync(),
-        ...(show.ids.tmdb ? [this.tmdbService.tmdbShows.syncIds([show.ids.tmdb])] : []),
+        ...(show.ids.tmdb ? [this.tmdbService.ensureTmdbShow(show)] : []),
         this.syncService.syncShowTranslation(show.ids.trakt, language),
         this.syncService.syncEpisode(show.ids.trakt, 1, 1, language),
       ]);
@@ -444,14 +448,7 @@ export class ExecuteService {
     try {
       await Promise.all([
         this.showService.showsProgress.syncIds([show.ids.trakt], options),
-        ...(show.ids.tmdb
-          ? [
-              this.tmdbService.tmdbShows.syncIds(
-                [show.ids.tmdb, TmdbService.tmdbShowExtendedString],
-                options,
-              ),
-            ]
-          : []),
+        ...(show.ids.tmdb ? [this.tmdbService.refreshTmdbShow(show)] : []),
         this.syncService.syncShowTranslation(show.ids.trakt, language, options),
       ]);
       this.snackBar.open('Show refreshed', undefined, { duration: 2000 });

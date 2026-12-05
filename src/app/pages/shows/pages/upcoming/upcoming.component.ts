@@ -28,11 +28,6 @@ interface EpisodeTranslationQueryOptions {
   queryFn: () => Promise<Translation | null>;
 }
 
-interface TmdbShowQueryOptions {
-  queryKey: ReturnType<typeof queryKeys.upcomingTmdbShow>;
-  queryFn: () => Promise<TmdbShow>;
-}
-
 @Component({
   selector: 't-upcoming',
   imports: [SpinnerComponent, ShowsComponent, MatButton, ErrorText],
@@ -102,7 +97,9 @@ export default class UpcomingComponent {
   tmdbShowQueries = injectQueries(() => {
     const language = this.configService.config.s().language;
     return {
-      queries: this.uniqueTmdbAirings().map((airing) => this.tmdbShowOptions(airing, language)),
+      queries: this.uniqueTmdbAirings().map((airing) =>
+        this.tmdbService.tmdbShowQueryOptions(airing.show, language),
+      ),
     };
   });
 
@@ -123,14 +120,6 @@ export default class UpcomingComponent {
             persist: true,
           })
           .then((translation) => translation ?? null),
-    };
-  }
-
-  private tmdbShowOptions(airing: EpisodeAiring, language: string): TmdbShowQueryOptions {
-    return {
-      queryKey: queryKeys.upcomingTmdbShow(airing.show.ids.tmdb, language),
-      queryFn: (): Promise<TmdbShow> =>
-        this.tmdbService.fetchTmdbShowEntry(airing.show, { force: true }),
     };
   }
 
@@ -236,7 +225,9 @@ export default class UpcomingComponent {
         this.queryClient.ensureQueryData(this.episodeTranslationOptions(airing, language)),
       ),
       ...tmdbShows.map((airing) =>
-        this.queryClient.ensureQueryData(this.tmdbShowOptions(airing, language)),
+        this.queryClient.ensureQueryData(
+          this.tmdbService.tmdbShowQueryOptions(airing.show, language),
+        ),
       ),
     ]);
   }
@@ -310,7 +301,7 @@ function translationKey(airing: EpisodeAiring, language: string): string {
 }
 
 function tmdbKey(airing: EpisodeAiring, language: string): string {
-  return JSON.stringify(queryKeys.upcomingTmdbShow(airing.show.ids.tmdb, language));
+  return JSON.stringify(queryKeys.tmdbShow(airing.show.ids.tmdb, language));
 }
 
 export function format(date: Date): string {

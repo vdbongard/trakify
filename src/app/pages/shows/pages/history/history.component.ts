@@ -15,6 +15,7 @@ import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-s
 import { Router, RouterLink } from '@angular/router';
 import { HistoryService } from '../../data/history.service';
 import { TmdbService } from '../../data/tmdb.service';
+import { TranslationService } from '../../data/translation.service';
 import { ConfigService } from '@services/config.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
@@ -25,7 +26,6 @@ import { HistoryItemComponent } from './ui/history-item/history-item.component';
 import { getShowSlug } from '@helper/getShowSlug';
 import { groupHistoryByDay, playForEpisodeUrl, playKey, uniqueEpisodePlays } from '@helper/history';
 import { dedupeByKey } from '@helper/dedupeByKey';
-import { queryKeys } from '@shared/query-keys';
 import type { HistoryPlay } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 
@@ -47,6 +47,7 @@ import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 export default class HistoryComponent {
   historyService = inject(HistoryService);
   tmdbService = inject(TmdbService);
+  translationService = inject(TranslationService);
   configService = inject(ConfigService);
   router = inject(Router);
   viewTransition = inject(ViewTransitionService);
@@ -97,10 +98,9 @@ export default class HistoryComponent {
   private uniqueEpisodes = computed(() => uniqueEpisodePlays(this.plays()));
 
   private showQueries = injectQueries(() => ({
-    queries: this.uniqueShows().map((show) => ({
-      queryKey: queryKeys.tmdbShow(show.ids.tmdb ?? null, this.language()),
-      queryFn: (): Promise<TmdbShow> => this.tmdbService.fetchTmdbShowEntry(show),
-    })),
+    queries: this.uniqueShows().map((show) =>
+      this.tmdbService.tmdbShowQueryOptions(show, this.language()),
+    ),
   }));
 
   private episodeQueries = injectQueries(() => ({
@@ -119,7 +119,32 @@ export default class HistoryComponent {
   private tmdbEpisodesByKey = computed(() => {
     const results = this.episodeQueries();
     return new Map(
-      this.uniqueEpisodes().map((play, index) => [playKey(play), results[index]?.data()] as const),
+      this.uniqueEpisodes().map(
+        (play, index) =>
+          [
+            playKey(play),
+            this.tmdbService.translateTmdbEpisode(
+              play.show,
+              play.episode.season,
+              play.episode.number,
+              results[index]?.data(),
+            ),
+          ] as const,
+      ),
+    );
+  });
+
+  readonly ensureEpisodeTranslations = effect(() => {
+    const language = this.language();
+    const episodes = this.uniqueEpisodes();
+    if (language === 'en-US' || episodes.length === 0) return;
+    void this.translationService.ensureEpisodesTranslations(
+      episodes.map((play) => ({
+        show: play.show,
+        season: play.episode.season,
+        episode: play.episode.number,
+      })),
+      { language, persist: true },
     );
   });
 

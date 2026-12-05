@@ -44,14 +44,10 @@ describe('SyncService', () => {
   let showsHiddenSyncable: Syncable<unknown[]>;
   let showsProgressSyncable: Syncable<Record<string, unknown>, [showId: number, options?: unknown]>;
   let favoritesSyncable: Syncable<unknown[]>;
-  let tmdbSeasonsSyncable: Syncable<
-    Record<string, unknown>,
-    [tmdbId: number, season?: number, options?: unknown]
-  >;
-  let tmdbEpisodesSyncable: Syncable<
-    Record<string, unknown>,
-    [tmdbId: number, season?: number, episode?: number, options?: unknown]
-  >;
+  let tmdbServiceMock: {
+    clearCache: ReturnType<typeof vi.fn>;
+    syncTmdbEpisode: ReturnType<typeof vi.fn>;
+  };
   let watchlistSyncable: Syncable<unknown[]>;
   let listsSyncable: Syncable<unknown[]>;
   let listItemsSyncable: Syncable<Record<string, unknown>, [listId: number, options?: unknown]>;
@@ -203,11 +199,6 @@ describe('SyncService', () => {
     showsHiddenSyncable = createSyncable<unknown[]>([]);
     showsProgressSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
     favoritesSyncable = createSyncable<unknown[]>([]);
-    tmdbSeasonsSyncable = createSyncable<Record<string, unknown>, [number, number?, unknown?]>({});
-    tmdbEpisodesSyncable = createSyncable<
-      Record<string, unknown>,
-      [number, number?, number?, unknown?]
-    >({});
     watchlistSyncable = createSyncable<unknown[]>([]);
     listsSyncable = createSyncable<unknown[]>([]);
     listItemsSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
@@ -233,9 +224,9 @@ describe('SyncService', () => {
     configSyncMock = vi.fn(() => Promise.resolve());
     configFlushMock = vi.fn(() => undefined);
 
-    const tmdbServiceMock = {
-      tmdbSeasons: tmdbSeasonsSyncable,
-      tmdbEpisodes: tmdbEpisodesSyncable,
+    tmdbServiceMock = {
+      clearCache: vi.fn(),
+      syncTmdbEpisode: vi.fn(() => Promise.resolve()),
     };
 
     const showServiceMock = {
@@ -353,8 +344,6 @@ describe('SyncService', () => {
       showsHiddenSyncable.s.set([{ id: 2 }]);
       showsEpisodesSyncable.s.set({ e: { id: 3 } });
       showsEpisodesTranslationsSyncable.s.set({ e: { t: 'x' } });
-      tmdbSeasonsSyncable.s.set({ s: { id: 4 } });
-      tmdbEpisodesSyncable.s.set({ e: { id: 5 } });
       watchlistSyncable.s.set([{ id: 6 }]);
       listsSyncable.s.set([{ id: 7 }]);
       listItemsSyncable.s.set({ l: [{ id: 8 }] });
@@ -367,8 +356,7 @@ describe('SyncService', () => {
       expect(showsHiddenSyncable.s()).toEqual([]);
       expect(showsEpisodesSyncable.s()).toEqual({});
       expect(showsEpisodesTranslationsSyncable.s()).toEqual({});
-      expect(tmdbSeasonsSyncable.s()).toEqual({});
-      expect(tmdbEpisodesSyncable.s()).toEqual({});
+      expect(tmdbServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(watchlistSyncable.s()).toEqual([]);
       expect(listsSyncable.s()).toEqual([]);
       expect(listItemsSyncable.s()).toEqual({});
@@ -477,7 +465,7 @@ describe('SyncService', () => {
       await service.syncEpisode(1, 2, 3, 'de', { force: true });
 
       expect(showsEpisodesSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3], { force: true });
-      expect(tmdbEpisodesSyncable.syncIds).toHaveBeenCalledWith([99, 2, 3], { force: true });
+      expect(tmdbServiceMock.syncTmdbEpisode).toHaveBeenCalledWith(99, 2, 3, { force: true });
       expect(showsEpisodesTranslationsSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3, 'de'], {
         force: true,
       });
@@ -489,7 +477,7 @@ describe('SyncService', () => {
       await service.syncEpisode(1, 2, 3, 'en');
 
       expect(showsEpisodesSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3], undefined);
-      expect(tmdbEpisodesSyncable.syncIds).not.toHaveBeenCalled();
+      expect(tmdbServiceMock.syncTmdbEpisode).not.toHaveBeenCalled();
       expect(showsEpisodesTranslationsSyncable.syncIds).not.toHaveBeenCalled();
     });
   });
@@ -517,7 +505,6 @@ describe('SyncService', () => {
       expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { deferPublish: true });
       expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'de', { deferPublish: true });
       expect(showsEpisodesSyncable.syncIds).not.toHaveBeenCalled();
-      expect(tmdbSeasonsSyncable.syncIds).not.toHaveBeenCalled();
       expect(result).toBe(0);
     });
 
@@ -727,7 +714,6 @@ describe('SyncService', () => {
       expect(showsTranslationsSyncable.flush).toHaveBeenCalledTimes(1);
       expect(listItemsSyncable.flush).toHaveBeenCalledTimes(1);
       expect(showsEpisodesSyncable.flush).toHaveBeenCalledTimes(1);
-      expect(tmdbEpisodesSyncable.flush).toHaveBeenCalledTimes(1);
       expect(showsEpisodesTranslationsSyncable.flush).toHaveBeenCalledTimes(1);
     });
 

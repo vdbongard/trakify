@@ -8,7 +8,7 @@ import { page } from 'vitest/browser';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 import { ListService } from '../../../lists/data/list.service';
 import { EpisodeService } from '../../data/episode.service';
-import { TmdbService } from '../../data/tmdb.service';
+import { queryKeys } from '@shared/query-keys';
 import { toEpisodeId } from '@helper/toShowId';
 import type { EpisodeFull } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
@@ -117,19 +117,17 @@ describe('WatchlistComponent', () => {
   it('should display TMDB first air date for unaired shows and sort by air date', async () => {
     const listService = TestBed.inject(ListService);
     const episodeService = TestBed.inject(EpisodeService);
-    const tmdbService = TestBed.inject(TmdbService);
+    const queryClient = TestBed.inject(QueryClient);
 
-    tmdbService.tmdbShows.s.set(
-      Object.fromEntries(
-        [
-          makeTmdbShow(1, 'Later Unaired', '2027-06-15', 'Planned'),
-          makeTmdbShow(2, 'Undated Show', '', 'Planned'),
-          makeTmdbShow(3, 'Earlier Unaired', '2027-03-01', 'In Production'),
-          makeTmdbShow(4, 'Aired Show', '2020-01-15', 'Returning Series'),
-          makeTmdbShow(5, 'Episode Missing Date', '2024-05-01', 'Ended'),
-        ].map((show) => [show.id, show]),
-      ),
-    );
+    for (const show of [
+      makeTmdbShow(1, 'Later Unaired', '2027-06-15', 'Planned'),
+      makeTmdbShow(2, 'Undated Show', '', 'Planned'),
+      makeTmdbShow(3, 'Earlier Unaired', '2027-03-01', 'In Production'),
+      makeTmdbShow(4, 'Aired Show', '2020-01-15', 'Returning Series'),
+      makeTmdbShow(5, 'Episode Missing Date', '2024-05-01', 'Ended'),
+    ]) {
+      queryClient.setQueryData(queryKeys.tmdbShow(show.id, 'en-US'), show);
+    }
     episodeService.showsEpisodes.s.set({
       [toEpisodeId(4, 1, 1)]: makeEpisode(4, 'Pilot', '2020-01-15T20:00:00.000Z'),
       [toEpisodeId(5, 1, 1)]: makeEpisode(5, 'Premiere', null),
@@ -177,39 +175,37 @@ describe('WatchlistComponent', () => {
   it('should show TMDB next_episode_to_air when Trakt S01E01 is missing and ignore non-S01E01 episodes', async () => {
     const listService = TestBed.inject(ListService);
     const episodeService = TestBed.inject(EpisodeService);
-    const tmdbService = TestBed.inject(TmdbService);
+    const queryClient = TestBed.inject(QueryClient);
 
-    tmdbService.tmdbShows.s.set(
-      Object.fromEntries(
-        [
-          makeTmdbShow(1, 'Harry Potter', '', 'In Production', {
-            id: 6382650,
-            name: 'Episode 1',
-            season_number: 1,
-            episode_number: 1,
-            air_date: '2026-12-25',
-            still_path: null,
-          }),
-          makeTmdbShow(2, 'Returning Without S1E1', '2024-01-10', 'Returning Series', {
-            id: 7000001,
-            name: 'Season 2 Premiere',
-            season_number: 2,
-            episode_number: 1,
-            air_date: '2027-02-01',
-            still_path: null,
-          }),
-          makeTmdbShow(3, 'Synced Trakt Show', '2026-11-25', 'Returning Series', {
-            id: 7000002,
-            name: 'English TMDB Title',
-            season_number: 1,
-            episode_number: 1,
-            air_date: '2026-11-25',
-            still_path: null,
-          }),
-          makeTmdbShow(4, 'Later Planned Show', '2027-06-15', 'Planned'),
-        ].map((show) => [show.id, show]),
-      ),
-    );
+    for (const show of [
+      makeTmdbShow(1, 'Harry Potter', '', 'In Production', {
+        id: 6382650,
+        name: 'Episode 1',
+        season_number: 1,
+        episode_number: 1,
+        air_date: '2026-12-25',
+        still_path: null,
+      }),
+      makeTmdbShow(2, 'Returning Without S1E1', '2024-01-10', 'Returning Series', {
+        id: 7000001,
+        name: 'Season 2 Premiere',
+        season_number: 2,
+        episode_number: 1,
+        air_date: '2027-02-01',
+        still_path: null,
+      }),
+      makeTmdbShow(3, 'Synced Trakt Show', '2026-11-25', 'Returning Series', {
+        id: 7000002,
+        name: 'English TMDB Title',
+        season_number: 1,
+        episode_number: 1,
+        air_date: '2026-11-25',
+        still_path: null,
+      }),
+      makeTmdbShow(4, 'Later Planned Show', '2027-06-15', 'Planned'),
+    ]) {
+      queryClient.setQueryData(queryKeys.tmdbShow(show.id, 'en-US'), show);
+    }
     episodeService.showsEpisodes.s.set({
       [toEpisodeId(3, 1, 1)]: makeEpisode(3, 'Hades', '2026-11-25T20:00:00.000Z'),
     });

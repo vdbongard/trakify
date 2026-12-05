@@ -1,14 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { of } from 'rxjs';
 import HistoryComponent from './history.component';
 import { HistoryService } from '../../data/history.service';
-import { TmdbService } from '../../data/tmdb.service';
 import { TranslationService } from '../../data/translation.service';
 import { ConfigService } from '@services/config.service';
+import { resetRateLimit } from '@operator/rateLimit';
 import type { HistoryPlay } from '@type/Trakt';
+import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 
 const now = new Date();
@@ -55,13 +58,39 @@ describe('HistoryComponent', () => {
     fetchTmdbEpisode: ReturnType<typeof vi.fn>;
   }> {
     TestBed.resetTestingModule();
+    resetRateLimit();
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const fetchTmdbShowEntry = vi.fn(() =>
-      Promise.resolve({ id: 1399, name: 'Breaking Bad', poster_path: '/poster.jpg' }),
-    );
-    const fetchTmdbEpisode = vi.fn(() =>
-      Promise.resolve({ id: 42, name: 'Breakage', still_path: '/still.jpg' }),
+    const tmdbShowResponse: TmdbShow = {
+      id: 1399,
+      name: 'Breaking Bad',
+      overview: 'Overview',
+      created_by: [],
+      episode_run_time: [45],
+      first_air_date: '2008-01-20',
+      genres: [],
+      homepage: 'https://example.com',
+      networks: [],
+      number_of_episodes: 62,
+      poster_path: '/poster.jpg',
+      seasons: [],
+      status: 'Ended',
+      type: 'Scripted',
+      vote_average: 9,
+      vote_count: 1000,
+    };
+    const tmdbEpisodeResponse: TmdbEpisode = {
+      id: 42,
+      name: 'Breakage',
+      season_number: 2,
+      episode_number: 5,
+      air_date: '2009-04-05',
+      still_path: '/still.jpg',
+    };
+    const fetchTmdbShowEntry = vi.fn(() => of(tmdbShowResponse));
+    const fetchTmdbEpisode = vi.fn(() => of(tmdbEpisodeResponse));
+    const httpGet = vi.fn((url: string) =>
+      url.includes('/episode/') ? fetchTmdbEpisode() : fetchTmdbShowEntry(),
     );
     const ensureEpisodeTranslation = vi.fn(() => Promise.resolve(undefined));
 
@@ -69,7 +98,7 @@ describe('HistoryComponent', () => {
       providers: [
         provideRouter([]),
         provideTanStackQuery(() => queryClient),
-        { provide: TmdbService, useValue: { fetchTmdbShowEntry, fetchTmdbEpisode } },
+        { provide: HttpClient, useValue: { get: httpGet } },
         {
           provide: TranslationService,
           useValue: {

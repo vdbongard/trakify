@@ -82,9 +82,9 @@ describe('ExecuteService', () => {
   let tmdbServiceMock: {
     removeShow: ReturnType<typeof vi.fn>;
     getTmdbEpisode: ReturnType<typeof vi.fn>;
-    fetchTmdbShowEntry: ReturnType<typeof vi.fn>;
-    tmdbShows: { syncIds: ReturnType<typeof vi.fn> };
-    tmdbSeasons: { syncIds: ReturnType<typeof vi.fn> };
+    ensureTmdbShow: ReturnType<typeof vi.fn>;
+    refreshTmdbShow: ReturnType<typeof vi.fn>;
+    ensureTmdbSeason: ReturnType<typeof vi.fn>;
   };
 
   let dialogServiceMock: {
@@ -182,13 +182,9 @@ describe('ExecuteService', () => {
     tmdbServiceMock = {
       removeShow: vi.fn(),
       getTmdbEpisode: vi.fn(),
-      fetchTmdbShowEntry: vi.fn(() => Promise.resolve(undefined)),
-      tmdbShows: {
-        syncIds: vi.fn(() => Promise.resolve()),
-      },
-      tmdbSeasons: {
-        syncIds: vi.fn(() => Promise.resolve()),
-      },
+      ensureTmdbShow: vi.fn(() => Promise.resolve(undefined)),
+      refreshTmdbShow: vi.fn(() => Promise.resolve(undefined)),
+      ensureTmdbSeason: vi.fn(() => Promise.resolve(undefined)),
     };
 
     dialogServiceMock = {
@@ -484,7 +480,7 @@ describe('ExecuteService', () => {
 
     it('should clear the next episode when the show ends', async () => {
       tmdbServiceMock.getTmdbEpisode = vi.fn(() => undefined);
-      tmdbServiceMock.fetchTmdbShowEntry = vi.fn(() =>
+      tmdbServiceMock.ensureTmdbShow = vi.fn(() =>
         Promise.resolve({ seasons: [{ season_number: 1, episode_count: 10 }] } as never),
       );
 
@@ -498,7 +494,7 @@ describe('ExecuteService', () => {
       tmdbServiceMock.getTmdbEpisode = vi.fn(() => {
         throw Error('Tmdb id is empty (getTmdbEpisode)');
       });
-      tmdbServiceMock.fetchTmdbShowEntry = vi.fn(() => {
+      tmdbServiceMock.ensureTmdbShow = vi.fn(() => {
         throw Error('Tmdb id is empty');
       });
       const state = signal<LoadingState>('loading');
@@ -511,7 +507,7 @@ describe('ExecuteService', () => {
 
     it('should resolve when the tmdb lookahead fetch fails', async () => {
       tmdbServiceMock.getTmdbEpisode = vi.fn(() => undefined);
-      tmdbServiceMock.fetchTmdbShowEntry = vi.fn(() => Promise.reject(new Error('tmdb down')));
+      tmdbServiceMock.ensureTmdbShow = vi.fn(() => Promise.reject(new Error('tmdb down')));
 
       await service.addEpisode(episode, show);
 
@@ -631,7 +627,7 @@ describe('ExecuteService', () => {
       expect(listServiceMock.addToWatchlistOptimistically).toHaveBeenCalledWith(show);
       expect(listServiceMock.addToWatchlist).toHaveBeenCalledWith(show);
       expect(listServiceMock.watchlist.sync).toHaveBeenCalled();
-      expect(tmdbServiceMock.tmdbShows.syncIds).toHaveBeenCalledWith([77]);
+      expect(tmdbServiceMock.ensureTmdbShow).toHaveBeenCalledWith(show);
       expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en');
       expect(syncServiceMock.syncEpisode).toHaveBeenCalledWith(7, 1, 1, 'en');
     });
@@ -785,7 +781,7 @@ describe('ExecuteService', () => {
       });
 
       expect(showServiceMock.showsProgress.syncIds).toHaveBeenCalledWith([7], { force: true });
-      expect(tmdbServiceMock.tmdbShows.syncIds).toHaveBeenCalled();
+      expect(tmdbServiceMock.refreshTmdbShow).toHaveBeenCalledWith(show);
       expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en', { force: true });
     });
 

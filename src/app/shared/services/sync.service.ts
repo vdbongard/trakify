@@ -403,8 +403,7 @@ export class SyncService {
     this.showService.showsHidden.s.set([]);
     this.episodeService.showsEpisodes.s.set({});
     this.translationService.showsEpisodesTranslations.s.set({});
-    this.tmdbService.tmdbSeasons.s.set({});
-    this.tmdbService.tmdbEpisodes.s.set({});
+    this.tmdbService.clearCache();
     this.listService.watchlist.s.set([]);
     this.listService.lists.s.set([]);
     this.listService.listItems.s.set({});
@@ -506,11 +505,9 @@ export class SyncService {
         console.debug(
           'publish showsNextEpisodes',
           this.episodeService.showsEpisodes.s(),
-          this.tmdbService.tmdbEpisodes.s(),
           this.translationService.showsEpisodesTranslations.s(),
         );
         this.episodeService.showsEpisodes.flush();
-        this.tmdbService.tmdbEpisodes.flush();
         this.translationService.showsEpisodesTranslations.flush();
       }
     }
@@ -547,7 +544,9 @@ export class SyncService {
     const tmdbId = show?.ids.tmdb;
     if (tmdbId) {
       tasks.push(
-        this.tmdbService.tmdbEpisodes.syncIds([tmdbId, seasonNumber, episodeNumber], options),
+        this.tmdbService.syncTmdbEpisode(tmdbId, seasonNumber, episodeNumber, {
+          force: options?.force,
+        }),
       );
     }
 

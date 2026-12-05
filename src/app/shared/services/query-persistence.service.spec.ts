@@ -12,7 +12,9 @@ import {
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
   shouldDehydrateQuery,
+  TIER_2_GC_TIME,
 } from '../query-persistence';
+import { queryKeys } from '../query-keys';
 import { QUERY_PERSISTER, QueryPersistenceService } from './query-persistence.service';
 
 function setupPersistence(persister: Persister): {
@@ -287,5 +289,136 @@ describe('QueryPersistenceService', () => {
 
     expect(queryClient.getQueryData(['showsWatched'])).toBeUndefined();
     expect(stored).toBeUndefined();
+  });
+
+  it('invalidates restored tmdbShow queries once on cold start while keeping tmdbSeason and tmdbEpisode fresh', async () => {
+    const firstPersister = createIndexedDbPersister({ dbName });
+    const { queryClient: firstClient, persistence: firstPersistence } =
+      setupPersistence(firstPersister);
+    await firstPersistence.whenRestored();
+
+    await firstClient.fetchQuery({
+      queryKey: queryKeys.tmdbShow(1399, 'en-US'),
+      queryFn: () => Promise.resolve({ id: 1399, poster_path: '/old-poster.jpg' }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await firstClient.fetchQuery({
+      queryKey: queryKeys.tmdbSeason(1399, 1),
+      queryFn: () => Promise.resolve({ id: 10, name: 'Season 1', episodes: [] }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await firstClient.fetchQuery({
+      queryKey: queryKeys.tmdbEpisode(1399, 1, 1),
+      queryFn: () => Promise.resolve({ id: 20, name: 'Pilot', still_path: '/still.jpg' }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+
+    expect((await firstPersister.restoreClient())?.clientState.queries).toHaveLength(3);
+
+    TestBed.resetTestingModule();
+
+    const secondPersister = createIndexedDbPersister({ dbName });
+    const { queryClient: secondClient, persistence: secondPersistence } =
+      setupPersistence(secondPersister);
+    await secondPersistence.whenRestored();
+
+    const restoredShowQuery = secondClient
+      .getQueryCache()
+      .find({ queryKey: queryKeys.tmdbShow(1399, 'en-US') });
+    const restoredSeasonQuery = secondClient
+      .getQueryCache()
+      .find({ queryKey: queryKeys.tmdbSeason(1399, 1) });
+    const restoredEpisodeQuery = secondClient
+      .getQueryCache()
+      .find({ queryKey: queryKeys.tmdbEpisode(1399, 1, 1) });
+
+    expect(restoredShowQuery?.state.data).toEqual({ id: 1399, poster_path: '/old-poster.jpg' });
+    expect(restoredShowQuery?.state.isInvalidated).toBe(true);
+    expect(restoredSeasonQuery?.state.isInvalidated).toBe(false);
+    expect(restoredEpisodeQuery?.state.isInvalidated).toBe(false);
+
+    const fetchShow = vi.fn().mockResolvedValue({ id: 1399, poster_path: '/new-poster.jpg' });
+    const revalidated = await secondClient.fetchQuery({
+      queryKey: queryKeys.tmdbShow(1399, 'en-US'),
+      queryFn: fetchShow,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+
+    expect(fetchShow).toHaveBeenCalledTimes(1);
+    expect(revalidated).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
+    expect(restoredShowQuery?.state.isInvalidated).toBe(false);
+
+    const cachedInSession = await secondClient.fetchQuery({
+      queryKey: queryKeys.tmdbShow(1399, 'en-US'),
+      queryFn: fetchShow,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+
+    expect(fetchShow).toHaveBeenCalledTimes(1);
+    expect(cachedInSession).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
+  });
+
+  it('retains 14-day gcTime for restored Tier 2 TMDB queries and evicts entries older than 14 days while keeping old Tier 1 entries', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const sourceClient = new QueryClient();
+
+    await sourceClient.fetchQuery({
+      queryKey: ['showsWatched'],
+      queryFn: () => Promise.resolve(['tier-1-show']),
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.tmdbSeason(1399, 1),
+      queryFn: () => Promise.resolve({ id: 1, name: 'Fresh Season', episodes: [] }),
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.tmdbEpisode(1399, 1, 1),
+      queryFn: () => Promise.resolve({ id: 2, name: 'Expired Episode', still_path: '/old.jpg' }),
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+
+    const dehydrated = dehydrate(sourceClient, { shouldDehydrateQuery });
+    const expiredTimestamp = Date.now() - TIER_2_GC_TIME - 60_000;
+    for (const query of dehydrated.queries) {
+      if (query.queryKey[0] === 'showsWatched' || query.queryKey[0] === 'tmdbEpisode') {
+        query.state.dataUpdatedAt = expiredTimestamp;
+      }
+    }
+
+    await persister.persistClient({
+      timestamp: Date.now(),
+      buster: QUERY_CACHE_BUSTER,
+      clientState: dehydrated,
+    });
+
+    const { queryClient: restoredClient, persistence } = setupPersistence(persister);
+    await persistence.whenRestored();
+
+    expect(restoredClient.getQueryData(['showsWatched'])).toEqual(['tier-1-show']);
+    expect(restoredClient.getQueryCache().find({ queryKey: ['showsWatched'] })?.gcTime).toBe(
+      Infinity,
+    );
+    expect(restoredClient.getQueryData(queryKeys.tmdbSeason(1399, 1))).toEqual({
+      id: 1,
+      name: 'Fresh Season',
+      episodes: [],
+    });
+    expect(
+      restoredClient.getQueryCache().find({ queryKey: queryKeys.tmdbSeason(1399, 1) })?.gcTime,
+    ).toBe(TIER_2_GC_TIME);
+    expect(restoredClient.getQueryData(queryKeys.tmdbEpisode(1399, 1, 1))).toBeUndefined();
   });
 });

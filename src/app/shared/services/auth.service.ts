@@ -119,10 +119,9 @@ export class AuthService {
       }
     }
 
-    await this.queryPersistence.clearCache();
-
     this.oauthService.logOut();
     this.isLoggedIn.set(false);
     await this.router.navigateByUrl('/login');
+    await this.queryPersistence.clearCache();
   }
 }

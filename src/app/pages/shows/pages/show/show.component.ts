@@ -41,7 +41,7 @@ import { ShowDetailsComponent } from './ui/show-details/show-details.component';
 import { ShowNextEpisodeComponent } from './ui/show-next-episode/show-next-episode.component';
 import { ShowSeasonsComponent } from './ui/show-seasons/show-seasons.component';
 import { ShowLinksComponent } from './ui/show-links/show-links.component';
-import { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
+import { TmdbSeason, TmdbShow } from '@type/Tmdb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { isShowEnded } from '@helper/isShowEnded';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
@@ -197,10 +197,8 @@ export default class ShowComponent implements OnDestroy {
   language = computed(() => this.configService.config.s().language);
 
   tmdbShowQuery = injectQuery(() => ({
-    queryKey: queryKeys.tmdbShow(this.showData()?.ids.tmdb ?? null, this.language()),
-    queryFn: (): Promise<TmdbShow> => this.tmdbService.fetchTmdbShowExtended(this.showData()!),
-    enabled: !!this.showData(),
-    initialData: (): TmdbShow | null => this.info?.tmdbShow ?? null,
+    ...this.tmdbService.tmdbShowQueryOptions(this.showData(), this.language()),
+    placeholderData: this.info?.tmdbShow ?? undefined,
   }));
 
   private readonly refreshErrorNotice = effect(() => {
@@ -314,39 +312,31 @@ export default class ShowComponent implements OnDestroy {
     enabled: !!this.showData() && !!this.showProgress() && !!this.nextEpisodeNumbers(),
   }));
 
-  tmdbEpisodeQuery = injectQuery(() => ({
-    queryKey: queryKeys.tmdbEpisode(
-      this.showData()?.ids.tmdb,
-      this.nextEpisodeNumbers()?.season,
-      this.nextEpisodeNumbers()?.episode,
-    ),
-    queryFn: (): Promise<TmdbEpisode | null> => {
-      const show = this.showData()!;
-      const { season, episode } = this.nextEpisodeNumbers()!;
-      return this.tmdbService.fetchTmdbEpisode(show, season, episode, { persist: true });
-    },
-    placeholderData: keepPreviousData,
-    enabled:
-      !!this.showData()?.ids.tmdb &&
-      !!this.showData() &&
-      !!this.showProgress() &&
-      !!this.nextEpisodeNumbers(),
-  }));
+  tmdbEpisodeQuery = injectQuery(() => {
+    const show = this.showData();
+    const numbers = this.nextEpisodeNumbers();
+    const options = this.tmdbService.tmdbEpisodeQueryOptions(
+      show?.ids.tmdb,
+      numbers?.season,
+      numbers?.episode,
+    );
+    return {
+      ...options,
+      placeholderData: keepPreviousData,
+      enabled: options.enabled && !!show && !!this.showProgress() && !!numbers,
+    };
+  });
 
-  tmdbSeasonQuery = injectQuery(() => ({
-    queryKey: queryKeys.tmdbSeason(this.showData()?.ids.tmdb, this.nextEpisodeNumbers()?.season),
-    queryFn: (): Promise<TmdbSeason | null> => {
-      const show = this.showData()!;
-      const { season } = this.nextEpisodeNumbers()!;
-      return this.tmdbService.fetchTmdbSeason(show, season).catch(() => null);
-    },
-    placeholderData: keepPreviousData,
-    enabled:
-      !!this.showData()?.ids.tmdb &&
-      !!this.showData() &&
-      !!this.showProgress() &&
-      !!this.nextEpisodeNumbers(),
-  }));
+  tmdbSeasonQuery = injectQuery(() => {
+    const show = this.showData();
+    const numbers = this.nextEpisodeNumbers();
+    const options = this.tmdbService.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
+    return {
+      ...options,
+      placeholderData: keepPreviousData,
+      enabled: options.enabled && !!show && !!this.showProgress() && !!numbers,
+    };
+  });
 
   nextEpisode = computed<NextEpisode | undefined>(() => {
     const show = this.showData();
@@ -360,7 +350,13 @@ export default class ShowComponent implements OnDestroy {
     }
 
     const episode = this.nextEpisodeQuery.data() ?? null;
-    const tmdbEpisodeData = this.tmdbEpisodeQuery.data() ?? null;
+    const tmdbEpisodeData =
+      this.tmdbService.translateTmdbEpisode(
+        show,
+        seasonNumber,
+        episodeNumber,
+        this.tmdbEpisodeQuery.data(),
+      ) ?? null;
     const showProgress = this.showProgress();
     const episodeProgress =
       showProgress?.seasons

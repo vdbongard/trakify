@@ -6,9 +6,13 @@ import type {
 } from '@tanstack/angular-query-persist-client';
 import {
   createIndexedDbPersister,
+  isExpiredTier2Query,
+  isTier2Query,
   QUERY_CACHE_BUSTER,
   shouldDehydrateQuery,
+  TIER_2_GC_TIME,
 } from '../query-persistence';
+import { queryKeys } from '../query-keys';
 
 export type QueryRestorationStatus = 'restoring' | 'restored' | 'error';
 
@@ -91,7 +95,26 @@ export class QueryPersistenceService {
 
   private markRestored(): void {
     this.outcome.set('restored');
+    this.applyTier2RetentionAndRevalidation();
     this.resolveWhenIdle();
+  }
+
+  private applyTier2RetentionAndRevalidation(): void {
+    if (!this.queryClient) return;
+
+    const queryCache = this.queryClient.getQueryCache();
+    const now = Date.now();
+    for (const query of queryCache.getAll()) {
+      if (!isTier2Query(query)) continue;
+      if (isExpiredTier2Query(query, now)) {
+        queryCache.remove(query);
+      } else {
+        query.gcTime = TIER_2_GC_TIME;
+        query.setOptions({ ...query.options, gcTime: TIER_2_GC_TIME });
+      }
+    }
+
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShows() });
   }
 
   private markRestoreError(): void {

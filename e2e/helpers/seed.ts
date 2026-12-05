@@ -7,6 +7,7 @@ import {
   QUERY_CACHE_KEY,
   QUERY_CACHE_STORE_NAME,
 } from '../../src/app/shared/query-persistence';
+import { queryKeys } from '../../src/app/shared/query-keys';
 import { LocalStorage } from '../../src/types/Enum';
 import { defaultConfig } from './fixtures';
 
@@ -212,6 +213,7 @@ export async function seedApp(
   }
 
   const config = (data.config as Record<string, unknown> | undefined) ?? defaultConfig();
+  const language = typeof config['language'] === 'string' ? config['language'] : 'en-US';
   payload[LocalStorage.CONFIG] = JSON.stringify(config);
   payload[SYNC_STORE_KEY] = String(SYNC_STORE_VERSION);
 
@@ -221,9 +223,6 @@ export async function seedApp(
     [LocalStorage.SHOWS_PROGRESS, data.showsProgress],
     [LocalStorage.SHOWS_PROGRESS_OVERVIEW, data.showsProgressOverview],
     [LocalStorage.SHOWS_EPISODES, data.showsEpisodes],
-    [LocalStorage.TMDB_SHOWS, data.tmdbShows],
-    [LocalStorage.TMDB_SEASONS, data.tmdbSeasons],
-    [LocalStorage.TMDB_EPISODES, data.tmdbEpisodes],
     [LocalStorage.FAVORITES, data.favorites],
     [LocalStorage.WATCHLIST, data.watchlist],
     [LocalStorage.LISTS, data.lists],
@@ -241,8 +240,50 @@ export async function seedApp(
     }
   }, payload);
 
-  if (data.queryCache !== undefined) {
-    await seedQueryCache(page, data.queryCache, {
+  const queryCacheEntries: SeedQueryEntry[] = [...(data.queryCache ?? [])];
+
+  for (const [tmdbId, tmdbShow] of Object.entries(data.tmdbShows ?? {})) {
+    const numericTmdbId = Number(tmdbId);
+    if (!Number.isNaN(numericTmdbId) && tmdbShow !== undefined) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.tmdbShow(numericTmdbId, language),
+        data: tmdbShow,
+      });
+    }
+  }
+
+  for (const [seasonId, tmdbSeason] of Object.entries(data.tmdbSeasons ?? {})) {
+    const [tmdbIdRaw, seasonNumberRaw] = seasonId.split('-');
+    const tmdbId = Number(tmdbIdRaw);
+    const seasonNumber = Number(seasonNumberRaw);
+    if (!Number.isNaN(tmdbId) && !Number.isNaN(seasonNumber) && tmdbSeason !== undefined) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.tmdbSeason(tmdbId, seasonNumber),
+        data: tmdbSeason,
+      });
+    }
+  }
+
+  for (const [episodeId, tmdbEpisode] of Object.entries(data.tmdbEpisodes ?? {})) {
+    const [tmdbIdRaw, seasonNumberRaw, episodeNumberRaw] = episodeId.split('-');
+    const tmdbId = Number(tmdbIdRaw);
+    const seasonNumber = Number(seasonNumberRaw);
+    const episodeNumber = Number(episodeNumberRaw);
+    if (
+      !Number.isNaN(tmdbId) &&
+      !Number.isNaN(seasonNumber) &&
+      !Number.isNaN(episodeNumber) &&
+      tmdbEpisode !== undefined
+    ) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.tmdbEpisode(tmdbId, seasonNumber, episodeNumber),
+        data: tmdbEpisode,
+      });
+    }
+  }
+
+  if (queryCacheEntries.length > 0 || data.queryCache !== undefined) {
+    await seedQueryCache(page, queryCacheEntries, {
       ...(data.queryCacheBuster !== undefined ? { buster: data.queryCacheBuster } : {}),
     });
   }

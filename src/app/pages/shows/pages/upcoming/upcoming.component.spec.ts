@@ -16,6 +16,8 @@ import type { Config } from '@type/Config';
 import { EpisodeService } from '../../data/episode.service';
 import { TranslationService } from '../../data/translation.service';
 import { TmdbService } from '../../data/tmdb.service';
+import { queryKeys } from '@shared/query-keys';
+import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { ConfigService } from '@services/config.service';
 import { ListService } from '../../../lists/data/list.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -196,7 +198,24 @@ describe('UpcomingComponent', () => {
             provide: TranslationService,
             useValue: { getShowTranslation, ensureEpisodeTranslation },
           },
-          { provide: TmdbService, useValue: { fetchTmdbShowEntry } },
+          {
+            provide: TmdbService,
+            useValue: {
+              tmdbShowQueryOptions: (
+                show: { ids: { tmdb: number } },
+                language: string,
+              ): Record<string, unknown> => ({
+                queryKey: queryKeys.tmdbShow(show?.ids.tmdb ?? null, language),
+                queryFn: (): Promise<unknown> => fetchTmdbShowEntry(show),
+                enabled: show?.ids.tmdb != null,
+                staleTime: Infinity,
+                gcTime: TIER_2_GC_TIME,
+                refetchOnWindowFocus: false,
+                retry: (): boolean => false,
+                meta: { persist: true },
+              }),
+            },
+          },
           {
             provide: ConfigService,
             useValue: {
@@ -260,7 +279,7 @@ describe('UpcomingComponent', () => {
       expect(ensureEpisodeTranslation).toHaveBeenCalledWith(expect.anything(), 1, 1, {
         persist: true,
       });
-      expect(fetchTmdbShowEntry).toHaveBeenCalledWith(expect.anything(), { force: true });
+      expect(fetchTmdbShowEntry).toHaveBeenCalledWith(expect.anything());
     });
 
     it('loads each page’s translations and artwork before requesting the next page', async () => {

@@ -30,6 +30,7 @@ export class ShowsComponent {
   isLoggedIn = input(false, { transform: booleanAttribute });
   withYear = input(false, { transform: booleanAttribute });
   withEpisode = input(false, { transform: booleanAttribute });
+  withFirstAirDate = input(false, { transform: booleanAttribute });
   withAddButtons = input(false, { transform: booleanAttribute });
   withLinkToEpisode = input(false, { transform: booleanAttribute });
   withEpisodesCount = input(false, { transform: booleanAttribute });

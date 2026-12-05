@@ -30,6 +30,7 @@ describe('ShowListItemContentComponent', () => {
     isFavorite?: boolean;
     withYear?: boolean;
     withEpisode?: boolean;
+    withFirstAirDate?: boolean;
     withEpisodesCount?: boolean;
     withProgressbar?: boolean;
     showProgress?: ShowProgress;
@@ -48,6 +49,8 @@ describe('ShowListItemContentComponent', () => {
       fixture.componentRef.setInput('withYear', overrides.withYear);
     if (overrides?.withEpisode !== undefined)
       fixture.componentRef.setInput('withEpisode', overrides.withEpisode);
+    if (overrides?.withFirstAirDate !== undefined)
+      fixture.componentRef.setInput('withFirstAirDate', overrides.withFirstAirDate);
     if (overrides?.withEpisodesCount !== undefined)
       fixture.componentRef.setInput('withEpisodesCount', overrides.withEpisodesCount);
     if (overrides?.withProgressbar !== undefined)
@@ -153,6 +156,87 @@ describe('ShowListItemContentComponent', () => {
     createComponent({ show: mockShow, tmdbShow: baseTmdbShow, withEpisode: true });
     const status = fixture.nativeElement.querySelector('.show-status');
     expect(status.textContent.trim()).toBe('Returning Series');
+  });
+
+  it('should render TMDB first air date below show status when no episode and withFirstAirDate is true', () => {
+    createComponent({
+      show: mockShow,
+      tmdbShow: { ...baseTmdbShow, status: 'Planned', first_air_date: '2027-06-15' },
+      withEpisode: true,
+      withFirstAirDate: true,
+    });
+
+    const status = fixture.nativeElement.querySelector('.show-status');
+    const date = fixture.nativeElement.querySelector('.first-air-date');
+    expect(status.textContent.trim()).toBe('Planned');
+    expect(date.textContent.trim()).toBe('15. Jun. 2027 (Tue.)');
+  });
+
+  it('should render TMDB first air date alone for an ended show without episode when withFirstAirDate is true', () => {
+    createComponent({
+      show: mockShow,
+      tmdbShow: { ...baseTmdbShow, status: 'Ended', first_air_date: '2008-01-20' },
+      withEpisode: true,
+      withFirstAirDate: true,
+    });
+
+    expect(fixture.nativeElement.querySelector('.show-status')).toBeFalsy();
+    const date = fixture.nativeElement.querySelector('.first-air-date');
+    expect(date.textContent.trim()).toBe('20. Jan. 2008 (Sun.)');
+  });
+
+  it('should fall back to TMDB first air date when episode has no first_aired and withFirstAirDate is true', () => {
+    createComponent({
+      show: mockShow,
+      tmdbShow: { ...baseTmdbShow, first_air_date: '2027-06-15' },
+      episode: { ...baseEpisode, first_aired: null },
+      withEpisode: true,
+      withFirstAirDate: true,
+    });
+
+    const date = fixture.nativeElement.querySelector('.next-episode-date');
+    expect(date.textContent.trim()).toBe('15. Jun. 2027 (Tue.)');
+    expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
+  });
+
+  it('should prefer episode first_aired over TMDB first_air_date when both exist', () => {
+    createComponent({
+      show: mockShow,
+      tmdbShow: { ...baseTmdbShow, first_air_date: '2027-06-15' },
+      episode: baseEpisode,
+      withEpisode: true,
+      withFirstAirDate: true,
+    });
+
+    const date = fixture.nativeElement.querySelector('.next-episode-date');
+    expect(date.textContent.trim()).toBe('15. Jan. 2023 (Sun.)');
+    expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
+  });
+
+  it('should not render first air date when TMDB first_air_date is empty', () => {
+    createComponent({
+      show: mockShow,
+      tmdbShow: { ...baseTmdbShow, status: 'Planned', first_air_date: '' },
+      withEpisode: true,
+      withFirstAirDate: true,
+    });
+
+    expect(fixture.nativeElement.querySelector('.show-status').textContent.trim()).toBe('Planned');
+    expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
+  });
+
+  it('should not render TMDB first air date when withFirstAirDate is false', () => {
+    createComponent({
+      show: mockShow,
+      tmdbShow: { ...baseTmdbShow, status: 'Returning Series', first_air_date: '2015-03-10' },
+      withEpisode: true,
+      withFirstAirDate: false,
+    });
+
+    expect(fixture.nativeElement.querySelector('.show-status').textContent.trim()).toBe(
+      'Returning Series',
+    );
+    expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
   });
 
   it('should show remaining episodes from compact sync progress before TMDB metadata loads', () => {

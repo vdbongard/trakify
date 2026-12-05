@@ -4,10 +4,7 @@ import { ListService } from '../../../lists/data/list.service';
 import { EpisodeService } from '../../data/episode.service';
 import { ExecuteService } from '@services/execute.service';
 import { toEpisodeId } from '@helper/toShowId';
-import { sortShows } from '@helper/shows';
-import { Sort } from '@type/Enum';
 import type { ShowInfo } from '@type/Show';
-import type { Config } from '@type/Config';
 import { Router, RouterLink } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
@@ -15,6 +12,21 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+
+function getFirstAirTimestamp(showInfo: ShowInfo): number | undefined {
+  const date = showInfo.nextEpisode?.first_aired || showInfo.tmdbShow?.first_air_date;
+  if (!date) return undefined;
+  const timestamp = new Date(date).getTime();
+  return Number.isNaN(timestamp) ? undefined : timestamp;
+}
+
+function compareWatchlistShows(a: ShowInfo, b: ShowInfo): number {
+  const timeA = getFirstAirTimestamp(a);
+  const timeB = getFirstAirTimestamp(b);
+  if (timeA === undefined) return timeB === undefined ? 0 : 1;
+  if (timeB === undefined) return -1;
+  return timeA - timeB;
+}
 
 @Component({
   selector: 't-watchlist',
@@ -54,15 +66,7 @@ export default class WatchlistComponent {
     });
   });
 
-  private showsInfosSorted = computed<ShowInfo[]>(() => {
-    const showsInfos = this.showsInfosWithoutTmdb();
-    const episodes = this.episodes();
-    const sorted = [...showsInfos];
-    sortShows({ sort: { by: Sort.OLDEST_EPISODE }, sortOptions: [{}] } as Config, sorted, episodes);
-    return sorted;
-  });
-
-  private shows = computed(() => this.showsInfosSorted().map((s) => s.show));
+  private shows = computed(() => this.showsInfosWithoutTmdb().map((s) => s.show));
 
   private tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
@@ -81,5 +85,12 @@ export default class WatchlistComponent {
     });
   });
 
-  showsInfos = this.tmdbService.getShowsInfosWithTmdb(this.tmdbShowQueries, this.showsInfosSorted);
+  private showsInfosWithTmdb = this.tmdbService.getShowsInfosWithTmdb(
+    this.tmdbShowQueries,
+    this.showsInfosWithoutTmdb,
+  );
+
+  showsInfos = computed<ShowInfo[]>(() =>
+    [...this.showsInfosWithTmdb()].sort(compareWatchlistShows),
+  );
 }

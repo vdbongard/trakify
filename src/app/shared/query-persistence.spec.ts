@@ -1,0 +1,210 @@
+import { dehydrate, QueryClient } from '@tanstack/angular-query';
+import type { PersistedClient } from '@tanstack/angular-query-persist-client';
+import { deleteIndexedDb } from '@shared/mocks/indexed-db';
+import {
+  createIndexedDbPersister,
+  QUERY_CACHE_BUSTER,
+  QUERY_CACHE_DB_NAME,
+  shouldDehydrateQuery,
+} from './query-persistence';
+
+function makePersistedClient(overrides: Partial<PersistedClient> = {}): PersistedClient {
+  return {
+    timestamp: Date.now(),
+    buster: QUERY_CACHE_BUSTER,
+    clientState: {
+      mutations: [],
+      queries: [],
+    },
+    ...overrides,
+  };
+}
+
+describe('createIndexedDbPersister', () => {
+  let dbName: string;
+
+  beforeEach(() => {
+    dbName = `${QUERY_CACHE_DB_NAME}-test-${crypto.randomUUID()}`;
+  });
+
+  afterEach(async () => {
+    await deleteIndexedDb(dbName);
+  });
+
+  it('persists, restores, and removes a client snapshot in IndexedDB', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const snapshot = makePersistedClient({ timestamp: 1_700_000_000_000 });
+
+    expect(await persister.restoreClient()).toBeUndefined();
+
+    await persister.persistClient(snapshot);
+    expect(await persister.restoreClient()).toEqual(snapshot);
+
+    await persister.removeClient();
+    expect(await persister.restoreClient()).toBeUndefined();
+  });
+
+  it('serializes persistClient followed by removeClient so removal wins', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const snapshot = makePersistedClient();
+
+    const persistPromise = persister.persistClient(snapshot);
+    const removePromise = persister.removeClient();
+
+    await Promise.all([persistPromise, removePromise]);
+
+    expect(await persister.restoreClient()).toBeUndefined();
+  });
+
+  it('degrades gracefully when IndexedDB is unavailable', async () => {
+    const persister = createIndexedDbPersister({ dbName, indexedDB: null });
+
+    await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
+    await expect(persister.restoreClient()).resolves.toBeUndefined();
+    await expect(persister.removeClient()).resolves.toBeUndefined();
+  });
+
+  it('degrades gracefully when reading globalThis.indexedDB throws SecurityError', async () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true,
+      get: (): IDBFactory => {
+        throw new DOMException('Storage blocked', 'SecurityError');
+      },
+    });
+
+    try {
+      const persister = createIndexedDbPersister({ dbName });
+      await expect(persister.restoreClient()).resolves.toBeUndefined();
+      await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
+      await expect(persister.removeClient()).resolves.toBeUndefined();
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(globalThis, 'indexedDB', originalDescriptor);
+      }
+    }
+  });
+
+  it('degrades gracefully when indexedDB.open throws synchronously', async () => {
+    const throwingFactory = {
+      open: (): IDBOpenDBRequest => {
+        throw new DOMException('Access denied', 'SecurityError');
+      },
+    } as unknown as IDBFactory;
+
+    const persister = createIndexedDbPersister({ dbName, indexedDB: throwingFactory });
+
+    await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
+    await expect(persister.restoreClient()).resolves.toBeUndefined();
+    await expect(persister.removeClient()).resolves.toBeUndefined();
+  });
+
+  it('degrades gracefully when indexedDB.open fires an error event', async () => {
+    const failingFactory = {
+      open: (): IDBOpenDBRequest => {
+        const request = {} as IDBOpenDBRequest;
+        queueMicrotask(() => {
+          request.onerror?.(new Event('error'));
+        });
+        return request;
+      },
+    } as unknown as IDBFactory;
+
+    const persister = createIndexedDbPersister({ dbName, indexedDB: failingFactory });
+
+    await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
+    await expect(persister.restoreClient()).resolves.toBeUndefined();
+    await expect(persister.removeClient()).resolves.toBeUndefined();
+  });
+
+  it('closes a late-opened database handle if onblocked already fired', async () => {
+    const closeSpy = vi.fn();
+    let capturedRequest!: IDBOpenDBRequest;
+    const blockedFactory = {
+      open: (): IDBOpenDBRequest => {
+        capturedRequest = {
+          result: { close: closeSpy },
+        } as unknown as IDBOpenDBRequest;
+        queueMicrotask(() => {
+          capturedRequest.onblocked?.(new Event('blocked') as IDBVersionChangeEvent);
+        });
+        return capturedRequest;
+      },
+    } as unknown as IDBFactory;
+
+    const persister = createIndexedDbPersister({ dbName, indexedDB: blockedFactory });
+
+    expect(await persister.restoreClient()).toBeUndefined();
+
+    capturedRequest.onsuccess?.(new Event('success'));
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('degrades gracefully when a transaction throws an error', async () => {
+    const failingTxFactory = {
+      open: (): IDBOpenDBRequest => {
+        const fakeDb = {
+          transaction: (): IDBTransaction => {
+            throw new DOMException('Quota exceeded', 'QuotaExceededError');
+          },
+        } as unknown as IDBDatabase;
+        const request = { result: fakeDb } as unknown as IDBOpenDBRequest;
+        queueMicrotask(() => {
+          request.onsuccess?.(new Event('success'));
+        });
+        return request;
+      },
+    } as unknown as IDBFactory;
+
+    const persister = createIndexedDbPersister({ dbName, indexedDB: failingTxFactory });
+
+    await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
+    await expect(persister.restoreClient()).resolves.toBeUndefined();
+    await expect(persister.removeClient()).resolves.toBeUndefined();
+  });
+});
+
+describe('shouldDehydrateQuery', () => {
+  it('dehydrates only successful queries tagged with meta.persist === true', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    await queryClient.fetchQuery({
+      queryKey: ['persisted'],
+      queryFn: () => Promise.resolve('keep-me'),
+      meta: { persist: true },
+    });
+
+    await queryClient.fetchQuery({
+      queryKey: ['ephemeral-no-meta'],
+      queryFn: () => Promise.resolve('drop-me'),
+    });
+
+    await queryClient.fetchQuery({
+      queryKey: ['ephemeral-false'],
+      queryFn: () => Promise.resolve('drop-me-too'),
+      meta: { persist: false },
+    });
+
+    await queryClient
+      .fetchQuery({
+        queryKey: ['persisted-error'],
+        queryFn: () => Promise.reject(new Error('boom')),
+        meta: { persist: true },
+      })
+      .catch(() => undefined);
+
+    const pendingPromise = new Promise<string>(() => undefined);
+    void queryClient.fetchQuery({
+      queryKey: ['persisted-pending'],
+      queryFn: () => pendingPromise,
+      meta: { persist: true },
+    });
+
+    const dehydrated = dehydrate(queryClient, { shouldDehydrateQuery });
+
+    expect(dehydrated.queries.map((query) => query.queryKey)).toEqual([['persisted']]);
+    expect(dehydrated.queries[0]?.state.data).toBe('keep-me');
+  });
+});

@@ -1,6 +1,7 @@
 import {
   ApplicationConfig,
   importProvidersFrom,
+  inject,
   isDevMode,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
@@ -21,6 +22,8 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule } from '@angular/material/dialog';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withDevtools } from '@tanstack/angular-query-devtools';
+import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -50,6 +53,7 @@ export const appConfig: ApplicationConfig = {
     importProvidersFrom(MatSnackBarModule, MatDialogModule),
     provideTanStackQuery(
       () => new QueryClient(),
+      withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
       withDevtools(() => ({
         initialIsOpen: false,
         buttonPosition: 'bottom-left',

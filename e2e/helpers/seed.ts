@@ -1,9 +1,25 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
+import type { PersistedClient } from '@tanstack/angular-query-persist-client';
+import {
+  QUERY_CACHE_BUSTER,
+  QUERY_CACHE_DB_NAME,
+  QUERY_CACHE_DB_VERSION,
+  QUERY_CACHE_KEY,
+  QUERY_CACHE_STORE_NAME,
+} from '../../src/app/shared/query-persistence';
 import { LocalStorage } from '../../src/types/Enum';
 import { defaultConfig } from './fixtures';
 
 const SYNC_STORE_KEY = 'syncStoreVersion';
 const SYNC_STORE_VERSION = 2;
+const SEED_ROUTE = '/__e2e_seed__';
+
+const QUERY_CACHE_STORE_CONFIG = {
+  dbName: QUERY_CACHE_DB_NAME,
+  dbVersion: QUERY_CACHE_DB_VERSION,
+  storeName: QUERY_CACHE_STORE_NAME,
+  key: QUERY_CACHE_KEY,
+};
 
 export const AUTH_STORAGE_KEYS: Record<string, string> = {
   access_token: 'e2e-access-token',
@@ -13,6 +29,18 @@ export const AUTH_STORAGE_KEYS: Record<string, string> = {
   expires_at: String(Number.MAX_SAFE_INTEGER),
   access_token_stored_at: String(Date.now()),
 };
+
+export interface SeedQueryEntry {
+  queryKey: readonly unknown[];
+  data: unknown;
+  dataUpdatedAt?: number;
+  meta?: Record<string, unknown>;
+}
+
+export interface SeedQueryCacheOptions {
+  buster?: string;
+  timestamp?: number;
+}
 
 export interface SeedData {
   lastActivity?: unknown;
@@ -29,6 +57,145 @@ export interface SeedData {
   lists?: unknown[];
   listItems?: Record<string, unknown[]>;
   config?: unknown;
+  queryCache?: SeedQueryEntry[];
+  queryCacheBuster?: string;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function hashQueryKey(queryKey: readonly unknown[]): string {
+  return JSON.stringify(queryKey, (_key, value: unknown) => {
+    if (!isPlainObject(value)) return value;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(value).sort()) {
+      sorted[key] = value[key];
+    }
+    return sorted;
+  });
+}
+
+export function buildPersistedQueryClient(
+  entries: SeedQueryEntry[],
+  options: SeedQueryCacheOptions = {},
+): PersistedClient {
+  const timestamp = options.timestamp ?? Date.now();
+  return {
+    timestamp,
+    buster: options.buster ?? QUERY_CACHE_BUSTER,
+    clientState: {
+      mutations: [],
+      queries: entries.map((entry) => ({
+        queryKey: entry.queryKey,
+        queryHash: hashQueryKey(entry.queryKey),
+        dehydratedAt: timestamp,
+        meta: { persist: true, ...entry.meta },
+        state: {
+          data: entry.data,
+          dataUpdateCount: 1,
+          dataUpdatedAt: entry.dataUpdatedAt ?? timestamp,
+          error: null,
+          errorUpdateCount: 0,
+          errorUpdatedAt: 0,
+          fetchFailureCount: 0,
+          fetchFailureReason: null,
+          fetchMeta: null,
+          isInvalidated: false,
+          status: 'success',
+          fetchStatus: 'idle',
+        },
+      })),
+    },
+  };
+}
+
+async function ensureAppOrigin(page: Page): Promise<void> {
+  if (page.url().startsWith('http://') || page.url().startsWith('https://')) {
+    return;
+  }
+
+  const handler = (route: Route): Promise<void> =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><body></body></html>',
+    });
+
+  await page.route(`**${SEED_ROUTE}`, handler);
+  try {
+    await page.goto(SEED_ROUTE);
+  } finally {
+    await page.unroute(`**${SEED_ROUTE}`, handler);
+  }
+}
+
+async function runQueryCacheIdbOperation(
+  page: Page,
+  operation: { mode: 'readonly' } | { mode: 'readwrite'; client: PersistedClient },
+): Promise<PersistedClient | undefined> {
+  return page.evaluate(
+    async ({ config, op }) => {
+      return new Promise<PersistedClient | undefined>((resolve, reject) => {
+        const openRequest = indexedDB.open(config.dbName, config.dbVersion);
+
+        openRequest.onupgradeneeded = (): void => {
+          const db = openRequest.result;
+          if (!db.objectStoreNames.contains(config.storeName)) {
+            db.createObjectStore(config.storeName);
+          }
+        };
+
+        openRequest.onerror = (): void => reject(openRequest.error);
+
+        openRequest.onsuccess = (): void => {
+          const db = openRequest.result;
+          const transaction = db.transaction(config.storeName, op.mode);
+          const store = transaction.objectStore(config.storeName);
+          let value: PersistedClient | undefined;
+
+          if (op.mode === 'readwrite') {
+            store.put(op.client, config.key);
+          } else {
+            const getRequest = store.get(config.key);
+            getRequest.onsuccess = (): void => {
+              value = getRequest.result as PersistedClient | undefined;
+            };
+          }
+
+          transaction.oncomplete = (): void => {
+            db.close();
+            resolve(value);
+          };
+          transaction.onerror = (): void => {
+            db.close();
+            reject(transaction.error);
+          };
+          transaction.onabort = (): void => {
+            db.close();
+            reject(transaction.error);
+          };
+        };
+      });
+    },
+    { config: QUERY_CACHE_STORE_CONFIG, op: operation },
+  );
+}
+
+export async function seedQueryCache(
+  page: Page,
+  entries: SeedQueryEntry[],
+  options: SeedQueryCacheOptions = {},
+): Promise<void> {
+  await ensureAppOrigin(page);
+  const client = buildPersistedQueryClient(entries, options);
+  await runQueryCacheIdbOperation(page, { mode: 'readwrite', client });
+}
+
+export function readPersistedQueryCache(page: Page): Promise<PersistedClient | undefined> {
+  return runQueryCacheIdbOperation(page, { mode: 'readonly' });
 }
 
 export async function seedApp(
@@ -73,4 +240,10 @@ export async function seedApp(
       localStorage.setItem(key, value);
     }
   }, payload);
+
+  if (data.queryCache !== undefined) {
+    await seedQueryCache(page, data.queryCache, {
+      ...(data.queryCacheBuster !== undefined ? { buster: data.queryCacheBuster } : {}),
+    });
+  }
 }

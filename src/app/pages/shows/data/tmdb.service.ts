@@ -20,6 +20,18 @@ import {
 import { Show, ShowProgress } from '@type/Trakt';
 import { type CreateQueryResult, injectQueries } from '@tanstack/angular-query';
 
+function pickTmdbEpisode(tmdbEpisode: TmdbEpisode): TmdbEpisode {
+  return pick(
+    tmdbEpisode,
+    'air_date',
+    'episode_number',
+    'id',
+    'name',
+    'season_number',
+    'still_path',
+  );
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -46,6 +58,7 @@ export class TmdbService {
         'id',
         'name',
         'networks',
+        'next_episode_to_air',
         'number_of_episodes',
         'overview',
         'poster_path',
@@ -56,6 +69,9 @@ export class TmdbService {
         'vote_average',
         'vote_count',
       );
+      if (tmdbShowData.next_episode_to_air) {
+        tmdbShowData.next_episode_to_air = pickTmdbEpisode(tmdbShowData.next_episode_to_air);
+      }
       if (tmdbShowData.aggregate_credits) {
         tmdbShowData.aggregate_credits.cast = tmdbShowData.aggregate_credits.cast.slice(0, 20);
         delete tmdbShowData.aggregate_credits?.crew;
@@ -88,8 +104,7 @@ export class TmdbService {
     localStorageKey: LocalStorage.TMDB_EPISODES,
     schema: tmdbEpisodeSchema,
     idFormatter: toEpisodeId as (...args: unknown[]) => string,
-    parseItem: (tmdbEpisode: TmdbEpisode) =>
-      pick(tmdbEpisode, 'air_date', 'episode_number', 'id', 'name', 'season_number', 'still_path'),
+    parseItem: pickTmdbEpisode,
   });
 
   async fetchTmdbShowExtended(show: Show): Promise<TmdbShow> {

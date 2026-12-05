@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { TmdbService } from './tmdb.service';
 import { ShowService } from './show.service';
@@ -396,6 +398,55 @@ describe('TmdbService', () => {
       const merged = service.getShowsInfosWithTmdb(tmdbQueryData, showInfos);
 
       expect(merged()[0].show.title).toBe('Lokalisierter Titel');
+    });
+  });
+
+  describe('tmdbShows payload parsing', () => {
+    it('preserves next_episode_to_air from the TMDB show payload', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideTanStackQuery(() => new QueryClient()),
+          { provide: TranslationService, useValue: translationServiceMock },
+        ],
+      });
+
+      const realService = TestBed.inject(TmdbService);
+      const httpMock = TestBed.inject(HttpTestingController);
+
+      const resultPromise = realService.fetchTmdbShowEntry(mockShow);
+      await Promise.resolve();
+
+      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
+      req.flush({
+        ...tmdbShow,
+        next_episode_to_air: {
+          id: 6382650,
+          name: 'Episode 1',
+          overview: 'Pilot overview',
+          season_number: 1,
+          episode_number: 1,
+          air_date: '2026-12-25',
+          still_path: null,
+          runtime: 60,
+          vote_average: 0,
+          vote_count: 0,
+        },
+      });
+
+      const result = await resultPromise;
+
+      expect(result.next_episode_to_air).toEqual({
+        id: 6382650,
+        name: 'Episode 1',
+        season_number: 1,
+        episode_number: 1,
+        air_date: '2026-12-25',
+        still_path: null,
+      });
+      httpMock.verify();
     });
   });
 });

@@ -51,9 +51,13 @@
         withRelativeDate() && episode()?.first_aired ? firstAiredRelativeDate() : firstAiredDate()
       }}
     </p>
-  }
-  @if (!episode() && !isShowEnded()) {
-    <p class="mat-label-small show-status">{{ tmdbShow()?.status }}</p>
+  } @else {
+    @if (!isShowEnded()) {
+      <p class="mat-label-small show-status">{{ tmdbShow()?.status }}</p>
+    }
+    @if (withFirstAirDate() && firstAiredDate()) {
+      <p class="mat-label-small first-air-date" tTicker>{{ firstAiredDate() }}</p>
+    }
   }
 }
 @if (showMeta() && showMeta()!.length > 0) {

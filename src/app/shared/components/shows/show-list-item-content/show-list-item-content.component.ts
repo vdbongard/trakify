@@ -38,6 +38,7 @@ export class ShowListItemContentComponent {
   isFavorite = input<boolean>();
   withYear = input<boolean>();
   withEpisode = input<boolean>();
+  withFirstAirDate = input<boolean>();
   withEpisodesCount = input<boolean>();
   withProgressbar = input<boolean>();
   withRelativeDate = input<boolean>();
@@ -53,9 +54,16 @@ export class ShowListItemContentComponent {
     return ((progressView.completed ?? 0) / progressView.aired) * 100;
   });
   isShowEnded = computed(() => this.tmdbShow() && isShowEnded(this.tmdbShow()!));
+  private airDate = computed(() => {
+    const episodeFirstAired = this.episode()?.first_aired;
+    if (episodeFirstAired) return episodeFirstAired;
+    if (this.withFirstAirDate()) return this.tmdbShow()?.first_air_date || undefined;
+    return undefined;
+  });
   firstAiredDate = computed(() => {
-    if (!this.episode()?.first_aired) return '';
-    return formatDate(this.episode()!.first_aired!, 'd. MMM. yyyy (E.)', 'en');
+    const date = this.airDate();
+    if (!date || Number.isNaN(new Date(date).getTime())) return '';
+    return formatDate(date, 'd. MMM. yyyy (E.)', 'en');
   });
   firstAiredRelativeDate = computed(() =>
     getRelativeDate(this.episode()?.first_aired ?? null, 'd. MMM. yyyy (E.)'),

@@ -31,6 +31,7 @@ export class ShowListItemWrapperComponent {
   isLoggedIn = input<boolean>();
   withYear = input<boolean>();
   withEpisode = input<boolean>();
+  withFirstAirDate = input<boolean>();
   withAddButtons = input<boolean>();
   withEpisodesCount = input<boolean>();
   withProgressbar = input<boolean>();

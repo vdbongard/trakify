@@ -89,4 +89,40 @@ test.describe('Watchlist', () => {
     await expect(theWireRow).toContainText('Planned');
     await expect(theWireRow).not.toContainText('2027');
   });
+
+  test('shows TMDB S01E01 next_episode_to_air for unaired watchlist shows', async ({ page }) => {
+    await seedApp(page, {
+      watchlist: [makeWatchlistItem(gameOfThrones, 100), makeWatchlistItem(breakingBad, 101)],
+    });
+    void mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...makeTmdbShow(breakingBad, { status: 'In Production', firstAirDate: '' }),
+      next_episode_to_air: {
+        id: 6382650,
+        name: 'Episode 1',
+        season_number: 1,
+        episode_number: 1,
+        air_date: '2026-12-25',
+        still_path: null,
+      },
+    });
+    void mockTmdb(
+      page,
+      pathEquals(`/3/tv/${gameOfThrones.ids.tmdb}`),
+      makeTmdbShow(gameOfThrones, { status: 'Planned', firstAirDate: '2027-06-15' }),
+    );
+
+    await page.goto('/shows/watchlist');
+
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'Breaking Bad',
+      'Game of Thrones',
+    ]);
+    const breakingBadRow = page.getByRole('link', { name: /Breaking Bad/ });
+    const gameOfThronesRow = page.getByRole('link', { name: /Game of Thrones/ });
+
+    await expect(breakingBadRow).toContainText('S01E01 Episode 1');
+    await expect(breakingBadRow).toContainText('25. Dec. 2026 (Fri.)');
+    await expect(gameOfThronesRow).toContainText('Planned');
+    await expect(gameOfThronesRow).toContainText('15. Jun. 2027 (Tue.)');
+  });
 });

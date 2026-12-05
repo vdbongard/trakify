@@ -5,6 +5,8 @@ import { EpisodeService } from '../../data/episode.service';
 import { ExecuteService } from '@services/execute.service';
 import { toEpisodeId } from '@helper/toShowId';
 import type { ShowInfo } from '@type/Show';
+import type { TmdbShow } from '@type/Tmdb';
+import type { EpisodeFull } from '@type/Trakt';
 import { Router, RouterLink } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
@@ -12,6 +14,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+
+function toFirstEpisodeFromTmdb(tmdbShow: TmdbShow | null | undefined): EpisodeFull | undefined {
+  const nextEpisode = tmdbShow?.next_episode_to_air;
+  if (!nextEpisode || nextEpisode.season_number !== 1 || nextEpisode.episode_number !== 1) {
+    return undefined;
+  }
+  return {
+    ids: { trakt: 0, tmdb: nextEpisode.id },
+    season: nextEpisode.season_number,
+    number: nextEpisode.episode_number,
+    title: nextEpisode.name,
+    first_aired: nextEpisode.air_date,
+  };
+}
 
 function getFirstAirTimestamp(showInfo: ShowInfo): number | undefined {
   const date = showInfo.nextEpisode?.first_aired || showInfo.tmdbShow?.first_air_date;
@@ -91,6 +107,11 @@ export default class WatchlistComponent {
   );
 
   showsInfos = computed<ShowInfo[]>(() =>
-    [...this.showsInfosWithTmdb()].sort(compareWatchlistShows),
+    this.showsInfosWithTmdb()
+      .map((showInfo) => ({
+        ...showInfo,
+        nextEpisode: showInfo.nextEpisode ?? toFirstEpisodeFromTmdb(showInfo.tmdbShow),
+      }))
+      .sort(compareWatchlistShows),
   );
 }

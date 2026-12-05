@@ -11,7 +11,7 @@ import { EpisodeService } from '../../data/episode.service';
 import { TmdbService } from '../../data/tmdb.service';
 import { toEpisodeId } from '@helper/toShowId';
 import type { EpisodeFull } from '@type/Trakt';
-import type { TmdbShow } from '@type/Tmdb';
+import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import type { WatchlistItem } from '@type/TraktList';
 import WatchlistComponent from './watchlist.component';
 
@@ -42,6 +42,7 @@ function makeTmdbShow(
   name: string,
   firstAirDate: string,
   status: TmdbShow['status'] = 'Planned',
+  nextEpisodeToAir: TmdbEpisode | null = null,
 ): TmdbShow {
   return {
     id: id * 10,
@@ -52,6 +53,7 @@ function makeTmdbShow(
     seasons: [],
     status,
     first_air_date: firstAirDate,
+    next_episode_to_air: nextEpisodeToAir,
     vote_average: 0,
     vote_count: 0,
     number_of_episodes: 0,
@@ -170,5 +172,78 @@ describe('WatchlistComponent', () => {
     await expect.element(laterUnairedRow.getByText('15. Jun. 2027 (Tue.)')).toBeVisible();
     await expect.element(undatedRow.getByText('Planned')).toBeVisible();
     await expect.element(undatedRow).toHaveTextContent('Undated Show Planned');
+  });
+
+  it('should show TMDB next_episode_to_air when Trakt S01E01 is missing and ignore non-S01E01 episodes', async () => {
+    const listService = TestBed.inject(ListService);
+    const episodeService = TestBed.inject(EpisodeService);
+    const tmdbService = TestBed.inject(TmdbService);
+
+    tmdbService.tmdbShows.s.set(
+      Object.fromEntries(
+        [
+          makeTmdbShow(1, 'Harry Potter', '', 'In Production', {
+            id: 6382650,
+            name: 'Episode 1',
+            season_number: 1,
+            episode_number: 1,
+            air_date: '2026-12-25',
+            still_path: null,
+          }),
+          makeTmdbShow(2, 'Returning Without S1E1', '2024-01-10', 'Returning Series', {
+            id: 7000001,
+            name: 'Season 2 Premiere',
+            season_number: 2,
+            episode_number: 1,
+            air_date: '2027-02-01',
+            still_path: null,
+          }),
+          makeTmdbShow(3, 'Synced Trakt Show', '2026-11-25', 'Returning Series', {
+            id: 7000002,
+            name: 'English TMDB Title',
+            season_number: 1,
+            episode_number: 1,
+            air_date: '2026-11-25',
+            still_path: null,
+          }),
+          makeTmdbShow(4, 'Later Planned Show', '2027-06-15', 'Planned'),
+        ].map((show) => [show.id, show]),
+      ),
+    );
+    episodeService.showsEpisodes.s.set({
+      [toEpisodeId(3, 1, 1)]: makeEpisode(3, 'Hades', '2026-11-25T20:00:00.000Z'),
+    });
+    listService.watchlist.s.set([
+      makeWatchlistItem(4, 'Later Planned Show', 0),
+      makeWatchlistItem(1, 'Harry Potter', 0),
+      makeWatchlistItem(2, 'Returning Without S1E1', 10),
+      makeWatchlistItem(3, 'Synced Trakt Show', 8),
+    ]);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const headings = page
+      .getByRole('heading', { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent?.trim());
+    expect(headings).toEqual([
+      'Returning Without S1E1',
+      'Synced Trakt Show',
+      'Harry Potter',
+      'Later Planned Show',
+    ]);
+
+    const harryPotterRow = page.getByRole('link', { name: /Harry Potter/ });
+    const returningRow = page.getByRole('link', { name: /Returning Without S1E1/ });
+    const syncedRow = page.getByRole('link', { name: /Synced Trakt Show/ });
+
+    await expect.element(harryPotterRow.getByText('S01E01 Episode 1')).toBeVisible();
+    await expect.element(harryPotterRow.getByText('25. Dec. 2026 (Fri.)')).toBeVisible();
+    await expect.element(returningRow.getByText('Returning Series')).toBeVisible();
+    await expect.element(returningRow.getByText('10. Jan. 2024 (Wed.)')).toBeVisible();
+    await expect.element(syncedRow.getByText('S01E01 Hades')).toBeVisible();
+    await expect.element(syncedRow.getByText('25. Nov. 2026 (Wed.)')).toBeVisible();
   });
 });

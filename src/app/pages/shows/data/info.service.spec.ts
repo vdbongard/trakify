@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { InfoService } from './info.service';
 import { ShowService } from './show.service';
 import { EpisodeService } from './episode.service';
@@ -19,7 +20,11 @@ describe('InfoService', () => {
     configService: ConfigService;
   }> {
     await TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTanStackQuery(() => new QueryClient()),
+      ],
     }).compileComponents();
     return {
       service: TestBed.inject(InfoService),

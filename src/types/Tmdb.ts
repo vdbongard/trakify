@@ -245,5 +245,3 @@ export const tmdbSeasonSchema = z.object({
 });
 
 export type TmdbSeason = z.infer<typeof tmdbSeasonSchema>;
-
-export type TmdbShowWithId = [TmdbShow | null, { traktId: number }];

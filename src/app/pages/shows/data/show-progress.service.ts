@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { isPast } from 'date-fns';
-import { toEpisodeId, toSeasonId } from '@helper/toShowId';
+import { toEpisodeId } from '@helper/toShowId';
 import { translated } from '@helper/translation';
 import type {
   ShowProgressSummary,
@@ -8,7 +8,6 @@ import type {
   SeasonProgressSummary,
 } from '@type/ShowProgress';
 import type { EpisodeFull, SeasonProgress, Show, ShowProgress, Translation } from '@type/Trakt';
-import type { TmdbSeason } from '@type/Tmdb';
 import { EpisodeService } from './episode.service';
 import { ShowService } from './show.service';
 import { TmdbService } from './tmdb.service';
@@ -47,14 +46,11 @@ export class ShowProgressService {
     const progress = this.showService.showsProgress.s()[show.ids.trakt];
     const episodes = this.episodeService.showsEpisodes.s();
     const translations = this.translationService.showsEpisodesTranslations.s();
-    const tmdbSeasons = this.tmdbService.tmdbSeasons.s();
     const cachedSeasonEpisodes = this.cachedSeasonEpisodes();
     const nextEpisode = this.getNextEpisodeState(show, progress, episodes, translations);
     const tmdbSeason =
       nextEpisode.state === 'episode' || nextEpisode.state === 'pending'
-        ? show.ids.tmdb == null
-          ? undefined
-          : tmdbSeasons[toSeasonId(show.ids.tmdb, nextEpisode.episode.season)]
+        ? this.tmdbService.getCachedTmdbSeason(show.ids.tmdb, nextEpisode.episode.season)
         : undefined;
 
     const seasonProgress = progress?.seasons ?? [];
@@ -62,7 +58,7 @@ export class ShowProgressService {
     for (const season of this.episodeServiceSeasonNumbers(show, episodes, cachedSeasonEpisodes)) {
       seasonNumbers.add(season);
     }
-    for (const season of this.tmdbService.tmdbShows.s()[show.ids.tmdb ?? -1]?.seasons ?? []) {
+    for (const season of this.tmdbService.getCachedTmdbShow(show.ids.tmdb)?.seasons ?? []) {
       if (season.season_number !== undefined) seasonNumbers.add(season.season_number);
     }
 
@@ -74,7 +70,6 @@ export class ShowProgressService {
         show,
         seasonNumber,
         seasonProgressItem,
-        tmdbSeasons,
         cachedSeasonEpisodes,
       );
       const completed = seasonProgressItem?.completed ?? 0;
@@ -126,7 +121,6 @@ export class ShowProgressService {
     show: Show,
     seasonNumber: number,
     seasonProgress: SeasonProgress | undefined,
-    tmdbSeasons: Record<string, TmdbSeason | undefined>,
     cachedSeasonEpisodes: Record<string, EpisodeFull[]>,
   ): number {
     const episodeDetails = this.episodeService.showsEpisodes.s();
@@ -145,10 +139,10 @@ export class ShowProgressService {
     }
     const episodeDatesAired = this.countAiredEpisodes([...episodesByNumber.values()]);
 
-    const tmdbEpisodes =
-      show.ids.tmdb == null
-        ? undefined
-        : tmdbSeasons[toSeasonId(show.ids.tmdb, seasonNumber)]?.episodes;
+    const tmdbEpisodes = this.tmdbService.getCachedTmdbSeason(
+      show.ids.tmdb,
+      seasonNumber,
+    )?.episodes;
     const tmdbDatesAired =
       tmdbEpisodes?.filter((episode) => episode.air_date && isPast(episode.air_date)).length ?? 0;
 

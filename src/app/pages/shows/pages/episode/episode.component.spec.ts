@@ -9,6 +9,7 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { of, EMPTY } from 'rxjs';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
+import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { mockShow } from '@shared/mocks/mockShow';
 import { ShowService } from '../../data/show.service';
 import { EpisodeService } from '../../data/episode.service';
@@ -139,7 +140,26 @@ describe('EpisodeComponent', () => {
         {
           provide: TmdbService,
           useValue: {
-            fetchTmdbEpisode: vi.fn(() => Promise.resolve(null)),
+            tmdbEpisodeQueryOptions: (
+              tmdbId?: number | null,
+              season?: number,
+              episode?: number,
+            ): Record<string, unknown> => ({
+              queryKey: queryKeys.tmdbEpisode(tmdbId, season, episode),
+              queryFn: (): Promise<TmdbEpisode | null> => Promise.resolve(null),
+              enabled: tmdbId != null && season != null && episode != null,
+              staleTime: Infinity,
+              gcTime: TIER_2_GC_TIME,
+              refetchOnWindowFocus: false,
+              retry: (): boolean => false,
+              meta: { persist: true },
+            }),
+            translateTmdbEpisode: (
+              _show: unknown,
+              _season: unknown,
+              _episode: unknown,
+              tmdbEpisode: TmdbEpisode | null | undefined,
+            ): TmdbEpisode | undefined => tmdbEpisode ?? undefined,
           },
         },
         { provide: Title, useValue: { setTitle: vi.fn() } },

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { signal } from '@angular/core';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { of } from 'rxjs';
 import { SyncService } from './sync.service';
 import { SyncDataService } from './sync-data.service';
@@ -53,6 +54,7 @@ describe('SyncService force sync', () => {
     resetRateLimit();
     TestBed.configureTestingModule({
       providers: [
+        provideTanStackQuery(() => new QueryClient()),
         {
           provide: HttpClient,
           useValue: {

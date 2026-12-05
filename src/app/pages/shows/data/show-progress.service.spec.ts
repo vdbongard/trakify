@@ -1,15 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowProgressService, SYNTHETIC_EPISODE_TRAKT_ID } from './show-progress.service';
 import { ShowService } from './show.service';
 import { EpisodeService } from './episode.service';
 import { TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
+import { queryKeys } from '@shared/query-keys';
 import { makeShow } from '@shared/mocks/mockProgress';
 import type { EpisodeFull, ShowProgress } from '@type/Trakt';
 import type { TmdbSeason } from '@type/Tmdb';
-import { toEpisodeId, toSeasonId } from '@helper/toShowId';
+import { toEpisodeId } from '@helper/toShowId';
 
 describe('ShowProgressService', () => {
   let service: ShowProgressService;
@@ -17,10 +19,16 @@ describe('ShowProgressService', () => {
   let episodeService: EpisodeService;
   let tmdbService: TmdbService;
   let translationService: TranslationService;
+  let queryClient: QueryClient;
 
   beforeEach(async () => {
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTanStackQuery(() => queryClient),
+      ],
     }).compileComponents();
     service = TestBed.inject(ShowProgressService);
     showService = TestBed.inject(ShowService);
@@ -132,14 +140,11 @@ describe('ShowProgressService', () => {
         { id: 4, season_number: 1, episode_number: 4, name: 'Four', air_date: '2099-01-01' },
       ],
     };
-    tmdbService.tmdbSeasons.s.set({
-      ...tmdbService.tmdbSeasons.s(),
-      [toSeasonId(show.ids.tmdb!, 1)]: tmdbSeason,
-    });
+    queryClient.setQueryData(queryKeys.tmdbSeason(show.ids.tmdb!, 1), tmdbSeason);
 
     expect(progress().aired).toBe(3);
     expect(progress().seasons.get(1)?.aired).toBe(3);
-    expect(tmdbService.tmdbSeasons.s()[toSeasonId(show.ids.tmdb!, 1)]).toEqual(tmdbSeason);
+    expect(tmdbService.getCachedTmdbSeason(show.ids.tmdb!, 1)).toEqual(tmdbSeason);
   });
 
   it('counts an Episode once when it is both cached and stored', () => {
@@ -168,10 +173,9 @@ describe('ShowProgressService', () => {
   it('keeps an ended Show without an invented Next Episode when the raw state is unknown', () => {
     const show = makeShow(6, 'Ended');
     setProgress(show.ids.trakt, { aired: 10, completed: 10 });
-    tmdbService.tmdbShows.s.set({
-      ...tmdbService.tmdbShows.s(),
-      [show.ids.tmdb!]: { status: 'Ended' } as never,
-    });
+    queryClient.setQueryData(queryKeys.tmdbShow(show.ids.tmdb!, 'en-US'), {
+      status: 'Ended',
+    } as never);
 
     expect(service.progress(show)().nextEpisode).toEqual({ state: 'unknown' });
   });

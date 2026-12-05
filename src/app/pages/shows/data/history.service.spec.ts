@@ -3,11 +3,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { HistoryService } from './history.service';
-import { TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
 import { HISTORY_PAGE_SIZE } from '@constants';
+import { resetRateLimit } from '@operator/rateLimit';
+import type { TmdbEpisode } from '@type/Tmdb';
 import type { HistoryPlay } from '@type/Trakt';
 
 const play: HistoryPlay = {
@@ -28,14 +29,16 @@ describe('HistoryService', () => {
   let httpMock: HttpTestingController;
   let ensureShowTranslation: ReturnType<typeof vi.fn>;
   let ensureEpisodeTranslation: ReturnType<typeof vi.fn>;
-  let fetchTmdbEpisode: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    resetRateLimit();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideTanStackQuery(() => new QueryClient()),
+        provideTanStackQuery(
+          () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+        ),
       ],
     });
 
@@ -48,9 +51,6 @@ describe('HistoryService', () => {
     ensureEpisodeTranslation = vi
       .spyOn(TestBed.inject(TranslationService), 'ensureEpisodeTranslation')
       .mockResolvedValue(undefined);
-    fetchTmdbEpisode = vi
-      .spyOn(TestBed.inject(TmdbService), 'fetchTmdbEpisode')
-      .mockResolvedValue(null);
   });
 
   afterEach(() => httpMock.verify());
@@ -113,13 +113,33 @@ describe('HistoryService', () => {
       };
       vi.spyOn(service, 'fetchPlays').mockResolvedValue([play, rewatch, nextEpisode]);
 
-      await service.warmFirstPage('en-US');
+      const warmPromise = service.warmFirstPage('en-US');
+
+      await vi.waitFor(() => {
+        const ep5 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5');
+        const ep6 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/6');
+        ep5.flush({
+          id: 10,
+          name: 'Breakage',
+          season_number: 2,
+          episode_number: 5,
+          air_date: '2026-10-15',
+          still_path: '/ep5.jpg',
+        } satisfies TmdbEpisode);
+        ep6.flush({
+          id: 11,
+          name: 'Buyout',
+          season_number: 2,
+          episode_number: 6,
+          air_date: '2026-10-22',
+          still_path: '/ep6.jpg',
+        } satisfies TmdbEpisode);
+      });
+
+      await warmPromise;
 
       expect(service.fetchPlays).toHaveBeenCalledTimes(1);
       expect(service.fetchPlays).toHaveBeenCalledWith(1);
-      expect(fetchTmdbEpisode.mock.calls.map(([, , episodeNumber]) => episodeNumber)).toEqual([
-        5, 6,
-      ]);
     });
 
     it('gives up on a slow network rather than hold the navigation', async () => {

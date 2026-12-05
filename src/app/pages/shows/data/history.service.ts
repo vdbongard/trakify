@@ -9,13 +9,12 @@ import { uniqueEpisodePlays } from '@helper/history';
 import { toUrl } from '@helper/toUrl';
 import { wait } from '@helper/wait';
 import { queryKeys } from '@shared/query-keys';
-import { TmdbService } from './tmdb.service';
+import { TmdbEpisodeQueryOptions, TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
 import type { TmdbEpisode } from '@type/Tmdb';
 import { historyPlaySchema, HistoryPlay } from '@type/Trakt';
 
 type PlaysQueryKey = ReturnType<typeof queryKeys.history>;
-type PlayArtworkQueryKey = ReturnType<typeof queryKeys.historyTmdbEpisode>;
 
 interface PlaysQueryOptions {
   queryKey: PlaysQueryKey;
@@ -26,11 +25,6 @@ interface PlaysQueryOptions {
     pages: HistoryPlay[][],
     lastPageParam: number,
   ) => number | undefined;
-}
-
-interface PlayArtworkQueryOptions {
-  queryKey: PlayArtworkQueryKey;
-  queryFn: () => Promise<TmdbEpisode | null>;
 }
 
 const WARM_TIMEOUT_MS = 500;
@@ -85,15 +79,15 @@ export class HistoryService {
     ]);
   }
 
-  episodeQueryOptions(play: HistoryPlay, language: string): PlayArtworkQueryOptions {
+  episodeQueryOptions(play: HistoryPlay, language?: string): TmdbEpisodeQueryOptions {
+    const baseOptions = this.tmdbService.tmdbEpisodeQueryOptions(
+      play.show.ids.tmdb,
+      play.episode.season,
+      play.episode.number,
+    );
     return {
-      queryKey: queryKeys.historyTmdbEpisode(
-        play.show.ids.tmdb ?? null,
-        play.episode.season,
-        play.episode.number,
-        language,
-      ),
-      queryFn: (): Promise<TmdbEpisode | null> => this.fetchEpisode(play),
+      ...baseOptions,
+      queryFn: (): Promise<TmdbEpisode> => this.fetchEpisode(play, baseOptions.queryFn, language),
     };
   }
 
@@ -108,18 +102,25 @@ export class HistoryService {
 
     await Promise.all(
       uniqueEpisodePlays(plays.pages[0] ?? []).map((play) =>
-        this.queryClient.ensureQueryData(this.episodeQueryOptions(play, language)),
+        this.queryClient
+          .ensureQueryData(this.episodeQueryOptions(play, language))
+          .catch(() => undefined),
       ),
     );
   }
 
-  private async fetchEpisode(play: HistoryPlay): Promise<TmdbEpisode | null> {
+  private async fetchEpisode(
+    play: HistoryPlay,
+    fetchTmdbEpisode: () => Promise<TmdbEpisode>,
+    language?: string,
+  ): Promise<TmdbEpisode> {
     const { show, episode } = play;
     await this.translationService
-      .ensureEpisodeTranslation(show, episode.season, episode.number, { persist: true })
+      .ensureEpisodeTranslation(show, episode.season, episode.number, {
+        ...(language ? { language } : {}),
+        persist: true,
+      })
       .catch(() => undefined);
-    return this.tmdbService
-      .fetchTmdbEpisode(show, episode.season, episode.number, { persist: true })
-      .catch(() => null);
+    return fetchTmdbEpisode();
   }
 }

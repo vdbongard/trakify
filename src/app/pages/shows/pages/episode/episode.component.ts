@@ -32,7 +32,6 @@ import { seasonTitle } from '@helper/seasonTitle';
 import { episodeTitle } from '@helper/episodeTitle';
 import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
 import { EpisodeFull, EpisodeProgress, SeasonProgress, Show, ShowProgress } from '@type/Trakt';
-import { TmdbEpisode } from '@type/Tmdb';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
@@ -176,21 +175,25 @@ export default class EpisodeComponent implements OnDestroy {
     enabled: !!this.showQuery.data(),
   }));
 
-  tmdbEpisodeQuery = injectQuery(() => ({
-    queryKey: queryKeys.tmdbEpisode(
-      this.showQuery.data()?.ids.tmdb,
+  tmdbEpisodeQuery = injectQuery(() => {
+    const show = this.showQuery.data();
+    const season = parseInt(this.season());
+    const episode = parseInt(this.episode());
+    const options = this.tmdbService.tmdbEpisodeQueryOptions(show?.ids.tmdb, season, episode);
+    return {
+      ...options,
+      enabled: options.enabled && !!show,
+    };
+  });
+
+  tmdbEpisode = computed(() =>
+    this.tmdbService.translateTmdbEpisode(
+      this.showQuery.data(),
       parseInt(this.season()),
       parseInt(this.episode()),
+      this.tmdbEpisodeQuery.data(),
     ),
-    queryFn: (): Promise<TmdbEpisode | null> =>
-      this.tmdbService.fetchTmdbEpisode(
-        this.showQuery.data()!,
-        parseInt(this.season()),
-        parseInt(this.episode()),
-        { force: true },
-      ),
-    enabled: !!this.showQuery.data(),
-  }));
+  );
 
   private readonly refreshErrorNotice = effect(() => {
     const hasEpisode = this.episodeQuery.data() !== undefined;
@@ -219,7 +222,7 @@ export default class EpisodeComponent implements OnDestroy {
   readonly setTitle = effect(() => {
     const episode = this.episodeForHeader();
     const episodeProgress = this.episodeProgress();
-    const tmdbEpisode = this.tmdbEpisodeQuery.data();
+    const tmdbEpisode = this.tmdbEpisode();
     const showData = this.showData();
     if (!showData) return;
 

@@ -6,7 +6,7 @@
   <t-episode-header
     [breadcrumbParts]="breadcrumbParts()"
     [episode]="episodeForHeader()"
-    [tmdbEpisode]="tmdbEpisodeQuery.data() ?? undefined"
+    [tmdbEpisode]="tmdbEpisode()"
     [episodeProgress]="episodeProgress() ?? undefined"
     [episodeNumber]="episode()"
     [seasonNumber]="season()"
@@ -30,7 +30,7 @@
       [episode]="episodeQuery.data() ?? undefined"
       [episodeProgress]="episodeProgress() ?? undefined"
       [isNewShow]="seasonProgress() === undefined"
-      [tmdbEpisode]="tmdbEpisodeQuery.data() ?? undefined"
+      [tmdbEpisode]="tmdbEpisode()"
       [isSeenLoading]="seenState() === 'loading' || showProgressQuery.isPending()"
       [transitionName]="episodeStillTransitionName()"
       [transitionTarget]="isStillTransitionTarget()"

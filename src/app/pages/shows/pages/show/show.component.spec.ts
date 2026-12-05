@@ -23,6 +23,75 @@ import { DialogService } from '@services/dialog.service';
 import { ExecuteService } from '@services/execute.service';
 import { TranslationService } from '../../data/translation.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { queryKeys } from '@shared/query-keys';
+import { TIER_2_GC_TIME } from '@shared/query-persistence';
+
+function createTmdbServiceMock(tmdbShowData: unknown): {
+  tmdbShowQueryOptions: (
+    show: { ids: { tmdb?: number | null } } | undefined,
+    language: string,
+  ) => Record<string, unknown>;
+  tmdbSeasonQueryOptions: (tmdbId?: number | null, season?: number) => Record<string, unknown>;
+  tmdbEpisodeQueryOptions: (
+    tmdbId?: number | null,
+    season?: number,
+    episode?: number,
+  ) => Record<string, unknown>;
+  translateTmdbEpisode: (
+    _show: unknown,
+    _season: unknown,
+    _episode: unknown,
+    tmdbEpisode: unknown,
+  ) => unknown;
+  toTmdbSeason: ReturnType<typeof vi.fn>;
+} {
+  return {
+    tmdbShowQueryOptions: (
+      show: { ids: { tmdb?: number | null } } | undefined,
+      language: string,
+    ): Record<string, unknown> => ({
+      queryKey: queryKeys.tmdbShow(show?.ids.tmdb ?? null, language),
+      queryFn: (): Promise<unknown> => Promise.resolve(tmdbShowData),
+      enabled: show?.ids.tmdb != null,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      retry: (): boolean => false,
+      meta: { persist: true },
+    }),
+    tmdbSeasonQueryOptions: (tmdbId?: number | null, season?: number): Record<string, unknown> => ({
+      queryKey: queryKeys.tmdbSeason(tmdbId, season),
+      queryFn: (): Promise<unknown> => Promise.resolve(null),
+      enabled: tmdbId != null && season != null,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      retry: (): boolean => false,
+      meta: { persist: true },
+    }),
+    tmdbEpisodeQueryOptions: (
+      tmdbId?: number | null,
+      season?: number,
+      episode?: number,
+    ): Record<string, unknown> => ({
+      queryKey: queryKeys.tmdbEpisode(tmdbId, season, episode),
+      queryFn: (): Promise<unknown> => Promise.resolve(null),
+      enabled: tmdbId != null && season != null && episode != null,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      retry: (): boolean => false,
+      meta: { persist: true },
+    }),
+    translateTmdbEpisode: (
+      _show: unknown,
+      _season: unknown,
+      _episode: unknown,
+      tmdbEpisode: unknown,
+    ): unknown => tmdbEpisode ?? undefined,
+    toTmdbSeason: vi.fn(() => undefined),
+  };
+}
 
 describe('ShowComponent', () => {
   let component: ShowComponent;
@@ -114,24 +183,15 @@ describe('ShowComponent', () => {
         },
         {
           provide: TmdbService,
-          useValue: {
-            fetchTmdbEpisode: vi.fn(() => Promise.resolve(undefined)),
-            fetchTmdbSeason: vi.fn(() => Promise.resolve(null)),
-            fetchTmdbShowExtended: vi.fn(() =>
-              Promise.resolve({
-                id: 10,
-                status: 'Returning Series',
-                seasons: [],
-                genres: [],
-                created_by: [],
-                episode_run_time: [],
-                aggregate_credits: { cast: [] },
-              }),
-            ),
-            tmdbEpisodes: { s: signal({}) },
-            tmdbSeasons: { s: signal({}) },
-            toTmdbSeason: vi.fn(() => undefined),
-          },
+          useValue: createTmdbServiceMock({
+            id: 10,
+            status: 'Returning Series',
+            seasons: [],
+            genres: [],
+            created_by: [],
+            episode_run_time: [],
+            aggregate_credits: { cast: [] },
+          }),
         },
         {
           provide: EpisodeService,
@@ -372,8 +432,6 @@ describe('ShowComponent', () => {
         fetchEpisodesFromShow: ReturnType<typeof vi.fn>;
       };
       tmdbServiceMock: {
-        tmdbEpisodes: { s: ReturnType<typeof signal> };
-        tmdbSeasons: { s: ReturnType<typeof signal> };
         toTmdbSeason: ReturnType<typeof vi.fn>;
       };
       titleMock: {
@@ -399,21 +457,12 @@ describe('ShowComponent', () => {
         fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
       };
 
-      const tmdbServiceMock = {
-        fetchTmdbEpisode: vi.fn(() => Promise.resolve(undefined)),
-        fetchTmdbSeason: vi.fn(() => Promise.resolve(null)),
-        fetchTmdbShowExtended: vi.fn(() =>
-          Promise.resolve({
-            id: 10,
-            status: options.tmdbStatus,
-            seasons: options.tmdbSeasons,
-            aggregate_credits: { cast: [] },
-          }),
-        ),
-        tmdbEpisodes: { s: signal<Record<string, unknown>>({}) },
-        tmdbSeasons: { s: signal<Record<string, unknown>>({}) },
-        toTmdbSeason: vi.fn(() => undefined),
-      };
+      const tmdbServiceMock = createTmdbServiceMock({
+        id: 10,
+        status: options.tmdbStatus,
+        seasons: options.tmdbSeasons,
+        aggregate_credits: { cast: [] },
+      });
 
       const titleMock = {
         setTitle: vi.fn(),
@@ -715,14 +764,7 @@ describe('ShowComponent', () => {
           },
           {
             provide: TmdbService,
-            useValue: {
-              fetchTmdbEpisode: vi.fn(() => Promise.resolve(undefined)),
-              fetchTmdbSeason: vi.fn(() => Promise.resolve(null)),
-              fetchTmdbShowExtended: vi.fn(() => Promise.resolve(tmdbShowData)),
-              tmdbEpisodes: { s: signal({}) },
-              tmdbSeasons: { s: signal({}) },
-              toTmdbSeason: vi.fn(() => undefined),
-            },
+            useValue: createTmdbServiceMock(tmdbShowData),
           },
           {
             provide: EpisodeService,

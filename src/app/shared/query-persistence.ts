@@ -1,14 +1,35 @@
 import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
+import { queryKeys } from './query-keys';
 
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
 export const QUERY_CACHE_DB_VERSION = 1;
 export const QUERY_CACHE_STORE_NAME = 'cache';
 export const QUERY_CACHE_KEY = 'queryClient';
 export const QUERY_CACHE_BUSTER = 'v1';
+export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
+
+const TIER_2_KEY_PREFIXES = new Set<unknown>([
+  queryKeys.tmdbShows()[0],
+  queryKeys.tmdbSeasons()[0],
+  queryKeys.tmdbEpisodes()[0],
+]);
+
+export function isTier2Query(query: Query): boolean {
+  return TIER_2_KEY_PREFIXES.has(query.queryKey[0]);
+}
+
+export function isExpiredTier2Query(query: Query, now = Date.now()): boolean {
+  if (!isTier2Query(query)) return false;
+  return query.state.dataUpdatedAt > 0 && now - query.state.dataUpdatedAt > TIER_2_GC_TIME;
+}
 
 export function shouldDehydrateQuery(query: Query): boolean {
-  return query.state.status === 'success' && query.meta?.['persist'] === true;
+  return (
+    query.state.status === 'success' &&
+    query.meta?.['persist'] === true &&
+    !isExpiredTier2Query(query)
+  );
 }
 
 export interface IndexedDbPersisterOptions {

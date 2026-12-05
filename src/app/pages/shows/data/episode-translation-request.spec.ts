@@ -81,9 +81,7 @@ describe('EpisodeService mark-as-seen translation request', () => {
         },
         {
           provide: TmdbService,
-          useValue: {
-            tmdbSeasons: { s: signal({}), sync: vi.fn(() => of(undefined)) },
-          },
+          useValue: {},
         },
         { provide: SeasonService, useValue: {} },
         SyncDataService,

@@ -1,0 +1,291 @@
+import { inject } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { dehydrate, provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import {
+  type PersistedClient,
+  type Persister,
+  withPersistQueryClient,
+} from '@tanstack/angular-query-persist-client';
+import { deleteIndexedDb } from '@shared/mocks/indexed-db';
+import {
+  createIndexedDbPersister,
+  QUERY_CACHE_BUSTER,
+  QUERY_CACHE_DB_NAME,
+  shouldDehydrateQuery,
+} from '../query-persistence';
+import { QUERY_PERSISTER, QueryPersistenceService } from './query-persistence.service';
+
+function setupPersistence(persister: Persister): {
+  queryClient: QueryClient;
+  persistence: QueryPersistenceService;
+} {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: QUERY_PERSISTER, useValue: persister },
+      provideTanStackQuery(
+        () => queryClient,
+        withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
+      ),
+    ],
+  });
+
+  return {
+    queryClient,
+    persistence: TestBed.inject(QueryPersistenceService),
+  };
+}
+
+describe('QueryPersistenceService', () => {
+  let dbName: string;
+
+  beforeEach(() => {
+    dbName = `${QUERY_CACHE_DB_NAME}-service-test-${crypto.randomUUID()}`;
+  });
+
+  afterEach(async () => {
+    await deleteIndexedDb(dbName);
+  });
+
+  it('resolves immediately when withPersistQueryClient is not registered', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTanStackQuery(() => new QueryClient())],
+    });
+
+    const persistence = TestBed.inject(QueryPersistenceService);
+
+    expect(persistence.isRestoring()).toBe(false);
+    expect(persistence.isRestored()).toBe(true);
+    expect(persistence.status()).toBe('restored');
+    await expect(persistence.whenRestored()).resolves.toBeUndefined();
+  });
+
+  it('hydrates non-blockingly and exposes restoring status until settled', async () => {
+    const sourceClient = new QueryClient();
+    await sourceClient.fetchQuery({
+      queryKey: ['showsWatched'],
+      queryFn: () => Promise.resolve([{ id: 1 }]),
+      meta: { persist: true },
+    });
+    const snapshot: PersistedClient = {
+      timestamp: Date.now(),
+      buster: QUERY_CACHE_BUSTER,
+      clientState: dehydrate(sourceClient, { shouldDehydrateQuery }),
+    };
+
+    let resolveRestore!: (value: PersistedClient | undefined) => void;
+    const deferredPersister: Persister = {
+      persistClient: vi.fn().mockResolvedValue(undefined),
+      restoreClient: (): Promise<PersistedClient | undefined> =>
+        new Promise((resolve) => {
+          resolveRestore = resolve;
+        }),
+      removeClient: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const { queryClient, persistence } = setupPersistence(deferredPersister);
+
+    expect(persistence.isRestoring()).toBe(true);
+    expect(persistence.isRestored()).toBe(false);
+    expect(persistence.status()).toBe('restoring');
+    expect(queryClient.getQueryData(['showsWatched'])).toBeUndefined();
+
+    let settled = false;
+    const restoredPromise = persistence.whenRestored().then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    resolveRestore(snapshot);
+    await restoredPromise;
+
+    expect(persistence.isRestoring()).toBe(false);
+    expect(persistence.isRestored()).toBe(true);
+    expect(persistence.status()).toBe('restored');
+    expect(queryClient.getQueryData(['showsWatched'])).toEqual([{ id: 1 }]);
+  });
+
+  it('persists only successful queries with meta.persist === true and restores them on reboot', async () => {
+    const firstPersister = createIndexedDbPersister({ dbName });
+    const { queryClient: firstClient, persistence: firstPersistence } =
+      setupPersistence(firstPersister);
+    await firstPersistence.whenRestored();
+
+    await firstClient.fetchQuery({
+      queryKey: ['persistedShow'],
+      queryFn: () => Promise.resolve({ title: 'Breaking Bad' }),
+      meta: { persist: true },
+    });
+    await firstClient.fetchQuery({
+      queryKey: ['ephemeralSearch'],
+      queryFn: () => Promise.resolve(['search-result']),
+    });
+    await firstClient
+      .fetchQuery({
+        queryKey: ['failedPersisted'],
+        queryFn: () => Promise.reject(new Error('network error')),
+        meta: { persist: true },
+      })
+      .catch(() => undefined);
+
+    const saved = await firstPersister.restoreClient();
+    expect(saved?.buster).toBe(QUERY_CACHE_BUSTER);
+    expect(saved?.clientState.queries.map((query) => query.queryKey)).toEqual([['persistedShow']]);
+
+    TestBed.resetTestingModule();
+
+    const secondPersister = createIndexedDbPersister({ dbName });
+    const { queryClient: secondClient, persistence: secondPersistence } =
+      setupPersistence(secondPersister);
+    await secondPersistence.whenRestored();
+
+    expect(secondClient.getQueryData(['persistedShow'])).toEqual({ title: 'Breaking Bad' });
+    expect(secondClient.getQueryData(['ephemeralSearch'])).toBeUndefined();
+    expect(secondClient.getQueryData(['failedPersisted'])).toBeUndefined();
+  });
+
+  it('restores snapshots regardless of age and keeps hydrated queries from premature 5-minute GC', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const sourceClient = new QueryClient();
+    await sourceClient.fetchQuery({
+      queryKey: ['showsWatched'],
+      queryFn: () => Promise.resolve(['ancient-show']),
+      meta: { persist: true },
+    });
+
+    const twoYearsAgo = Date.now() - 2 * 365 * 24 * 60 * 60 * 1000;
+    await persister.persistClient({
+      timestamp: twoYearsAgo,
+      buster: QUERY_CACHE_BUSTER,
+      clientState: dehydrate(sourceClient, { shouldDehydrateQuery }),
+    });
+
+    const { queryClient: restoredClient, persistence } = setupPersistence(persister);
+    await persistence.whenRestored();
+
+    expect(restoredClient.getQueryData(['showsWatched'])).toEqual(['ancient-show']);
+    expect(restoredClient.getQueryCache().find({ queryKey: ['showsWatched'] })?.gcTime).toBe(
+      Infinity,
+    );
+  });
+
+  it('invalidates and discards persisted cache when buster does not match', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const sourceClient = new QueryClient();
+    await sourceClient.fetchQuery({
+      queryKey: ['showsWatched'],
+      queryFn: () => Promise.resolve(['stale-format-show']),
+      meta: { persist: true },
+    });
+
+    await persister.persistClient({
+      timestamp: Date.now(),
+      buster: 'outdated-buster',
+      clientState: dehydrate(sourceClient, { shouldDehydrateQuery }),
+    });
+
+    const { queryClient: restoredClient, persistence } = setupPersistence(persister);
+    await persistence.whenRestored();
+
+    expect(restoredClient.getQueryData(['showsWatched'])).toBeUndefined();
+    expect(await persister.restoreClient()).toBeUndefined();
+  });
+
+  it('falls back to in-memory caching when IndexedDB is unavailable or fails', async () => {
+    const brokenPersister = createIndexedDbPersister({ dbName, indexedDB: null });
+    const { queryClient, persistence } = setupPersistence(brokenPersister);
+    await persistence.whenRestored();
+
+    expect(persistence.isRestoring()).toBe(false);
+    expect(persistence.status()).toBe('restored');
+
+    const data = await queryClient.fetchQuery({
+      queryKey: ['inMemoryShow'],
+      queryFn: () => Promise.resolve({ id: 42 }),
+      meta: { persist: true },
+    });
+
+    expect(data).toEqual({ id: 42 });
+    expect(queryClient.getQueryData(['inMemoryShow'])).toEqual({ id: 42 });
+  });
+
+  it('reports error status and still resolves whenRestored when restoreClient rejects', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const rejectingPersister: Persister = {
+      persistClient: vi.fn().mockResolvedValue(undefined),
+      restoreClient: vi.fn().mockRejectedValue(new Error('corrupt storage')),
+      removeClient: vi.fn().mockResolvedValue(undefined),
+    };
+
+    try {
+      const { persistence } = setupPersistence(rejectingPersister);
+      await persistence.whenRestored();
+
+      expect(persistence.isRestoring()).toBe(false);
+      expect(persistence.isRestored()).toBe(true);
+      expect(persistence.status()).toBe('error');
+      expect(rejectingPersister.removeClient).toHaveBeenCalled();
+    } finally {
+      consoleErrorSpy.mockRestore();
+      consoleWarnSpy.mockRestore();
+    }
+  });
+
+  it('clears QueryClient and removes persisted IndexedDB state via clearCache', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const { queryClient, persistence } = setupPersistence(persister);
+    await persistence.whenRestored();
+
+    await queryClient.fetchQuery({
+      queryKey: ['showsWatched'],
+      queryFn: () => Promise.resolve(['show-a']),
+      meta: { persist: true },
+    });
+    expect(await persister.restoreClient()).toBeDefined();
+
+    await persistence.clearCache();
+
+    expect(queryClient.getQueryData(['showsWatched'])).toBeUndefined();
+    expect(await persister.restoreClient()).toBeUndefined();
+  });
+
+  it('waits for in-flight restoration before clearCache wipes QueryClient and IndexedDB', async () => {
+    const sourceClient = new QueryClient();
+    await sourceClient.fetchQuery({
+      queryKey: ['showsWatched'],
+      queryFn: () => Promise.resolve(['leaked-show']),
+      meta: { persist: true },
+    });
+    const snapshot: PersistedClient = {
+      timestamp: Date.now(),
+      buster: QUERY_CACHE_BUSTER,
+      clientState: dehydrate(sourceClient, { shouldDehydrateQuery }),
+    };
+
+    let stored: PersistedClient | undefined = snapshot;
+    let resolveRestore!: (value: PersistedClient | undefined) => void;
+    const racingPersister: Persister = {
+      persistClient: (client: PersistedClient): void => {
+        stored = client;
+      },
+      restoreClient: (): Promise<PersistedClient | undefined> =>
+        new Promise((resolve) => {
+          resolveRestore = resolve;
+        }),
+      removeClient: (): void => {
+        stored = undefined;
+      },
+    };
+
+    const { queryClient, persistence } = setupPersistence(racingPersister);
+    const clearPromise = persistence.clearCache();
+
+    resolveRestore(snapshot);
+    await clearPromise;
+
+    expect(queryClient.getQueryData(['showsWatched'])).toBeUndefined();
+    expect(stored).toBeUndefined();
+  });
+});

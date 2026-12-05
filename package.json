@@ -31,6 +31,7 @@
     "@angular/service-worker": "^22.3.0",
     "@tanstack/angular-query": "^5.108.4",
     "@tanstack/angular-query-devtools": "^5.108.4",
+    "@tanstack/angular-query-persist-client": "^5.108.4",
     "angular-oauth2-oidc": "^22.0.2",
     "date-fns": "^4.4.0",
     "photoswipe": "^5.4.4",

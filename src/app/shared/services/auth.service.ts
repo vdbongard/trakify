@@ -6,6 +6,7 @@ import { lastValueFrom, Subscription } from 'rxjs';
 import { LocalStorage } from '@type/Enum';
 import { authCodeFlowConfig } from '@shared/auth-config';
 import type { Config } from '@type/Config';
+import { QueryPersistenceService } from './query-persistence.service';
 
 interface TraktTokenResponse {
   access_token: string;
@@ -21,6 +22,7 @@ export class AuthService {
   oauthService = inject(OAuthService);
   router = inject(Router);
   http = inject(HttpClient);
+  queryPersistence = inject(QueryPersistenceService);
 
   isLoggedIn = signal(this.oauthService.hasValidAccessToken());
 
@@ -116,6 +118,8 @@ export class AuthService {
         localStorage.setItem(LocalStorage.CONFIG, JSON.stringify(config));
       }
     }
+
+    await this.queryPersistence.clearCache();
 
     this.oauthService.logOut();
     this.isLoggedIn.set(false);

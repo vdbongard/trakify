@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -6,7 +7,7 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { page } from 'vitest/browser';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
-import { ListService } from '../../../lists/data/list.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { queryKeys } from '@shared/query-keys';
 import type { EpisodeFull } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
@@ -75,8 +76,11 @@ function makeEpisode(showId: number, title: string, firstAired: string | null): 
 
 describe('WatchlistComponent', () => {
   let fixture: ComponentFixture<WatchlistComponent>;
+  let isRestoringSignal: ReturnType<typeof signal<boolean>>;
 
   beforeEach(async () => {
+    isRestoringSignal = signal(false);
+
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -85,6 +89,12 @@ describe('WatchlistComponent', () => {
         provideTanStackQuery(() => new QueryClient()),
         provideOAuthClient(),
         mockSnackBarProvider,
+        {
+          provide: QueryPersistenceService,
+          useValue: {
+            isRestoring: isRestoringSignal,
+          },
+        },
       ],
     }).compileComponents();
 
@@ -112,8 +122,15 @@ describe('WatchlistComponent', () => {
     expect(shows).toBeTruthy();
   });
 
+  it('should render spinner while IndexedDB query cache is restoring', () => {
+    isRestoringSignal.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+  });
+
   it('should display TMDB first air date for unaired shows and sort by air date', async () => {
-    const listService = TestBed.inject(ListService);
     const queryClient = TestBed.inject(QueryClient);
 
     for (const show of [
@@ -130,7 +147,7 @@ describe('WatchlistComponent', () => {
       makeEpisode(4, 'Pilot', '2020-01-15T20:00:00.000Z'),
     );
     queryClient.setQueryData(queryKeys.episode(5, 1, 1), makeEpisode(5, 'Premiere', null));
-    listService.watchlist.s.set([
+    queryClient.setQueryData(queryKeys.watchlist(), [
       makeWatchlistItem(1, 'Later Unaired', 0),
       makeWatchlistItem(2, 'Undated Show', 0),
       makeWatchlistItem(3, 'Earlier Unaired', 0),
@@ -171,7 +188,6 @@ describe('WatchlistComponent', () => {
   });
 
   it('should show TMDB next_episode_to_air when Trakt S01E01 is missing and ignore non-S01E01 episodes', async () => {
-    const listService = TestBed.inject(ListService);
     const queryClient = TestBed.inject(QueryClient);
 
     for (const show of [
@@ -207,7 +223,7 @@ describe('WatchlistComponent', () => {
       queryKeys.episode(3, 1, 1),
       makeEpisode(3, 'Hades', '2026-11-25T20:00:00.000Z'),
     );
-    listService.watchlist.s.set([
+    queryClient.setQueryData(queryKeys.watchlist(), [
       makeWatchlistItem(4, 'Later Planned Show', 0),
       makeWatchlistItem(1, 'Harry Potter', 0),
       makeWatchlistItem(2, 'Returning Without S1E1', 10),

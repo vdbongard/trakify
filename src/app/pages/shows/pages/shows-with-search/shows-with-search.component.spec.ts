@@ -37,6 +37,7 @@ describe('ShowsWithSearchComponent', () => {
   let fixture: ComponentFixture<ShowsWithSearchComponent>;
   let component: ShowsWithSearchComponent;
   let queryClient: QueryClient;
+  let watchlistSignal: ReturnType<typeof signal<WatchlistItem[]>>;
   let intersectionObserverCallback: IntersectionObserverCallback | undefined;
   let intersectionObserverTargets: Element[];
 
@@ -112,6 +113,7 @@ describe('ShowsWithSearchComponent', () => {
       showsWatchedTranslated: vi.fn(() => []),
     };
 
+    watchlistSignal = signal<WatchlistItem[]>([]);
     queryClient = new QueryClient();
 
     await TestBed.configureTestingModule({
@@ -134,7 +136,9 @@ describe('ShowsWithSearchComponent', () => {
         {
           provide: ListService,
           useValue: {
-            watchlist: { s: signal<WatchlistItem[]>([]) },
+            watchlist: watchlistSignal,
+            isWatchlistItem: (show: Show): boolean =>
+              watchlistSignal().some((item) => item.show.ids.trakt === show.ids.trakt),
           },
         },
         {
@@ -407,8 +411,7 @@ describe('ShowsWithSearchComponent', () => {
     });
     showServiceMock.showsWatchedTranslated.mockReturnValue([{ show }]);
 
-    const listService = TestBed.inject(ListService);
-    listService.watchlist.s.set([
+    watchlistSignal.set([
       {
         id: show.ids.trakt,
         listed_at: '2020-01-01T00:00:00.000Z',

@@ -48,9 +48,16 @@ describe('SyncService', () => {
     clearCache: ReturnType<typeof vi.fn>;
     syncTmdbEpisode: ReturnType<typeof vi.fn>;
   };
-  let watchlistSyncable: Syncable<unknown[]>;
-  let listsSyncable: Syncable<unknown[]>;
-  let listItemsSyncable: Syncable<Record<string, unknown>, [listId: number, options?: unknown]>;
+  let listServiceMock: {
+    watchlist: WritableSignal<unknown[]>;
+    lists: WritableSignal<unknown[]>;
+    syncWatchlist: ReturnType<typeof vi.fn>;
+    syncLists: ReturnType<typeof vi.fn>;
+    syncListItems: ReturnType<typeof vi.fn>;
+    hasCachedWatchlist: ReturnType<typeof vi.fn>;
+    hasCachedLists: ReturnType<typeof vi.fn>;
+    clearCache: ReturnType<typeof vi.fn>;
+  };
   let translationServiceMock: {
     ensureShowTranslation: ReturnType<typeof vi.fn>;
     ensureEpisodeTranslation: ReturnType<typeof vi.fn>;
@@ -202,9 +209,16 @@ describe('SyncService', () => {
     showsHiddenSyncable = createSyncable<unknown[]>([]);
     showsProgressSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
     favoritesSyncable = createSyncable<unknown[]>([]);
-    watchlistSyncable = createSyncable<unknown[]>([]);
-    listsSyncable = createSyncable<unknown[]>([]);
-    listItemsSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
+    listServiceMock = {
+      watchlist: signal<unknown[]>([]),
+      lists: signal<unknown[]>([]),
+      syncWatchlist: vi.fn(() => Promise.resolve([])),
+      syncLists: vi.fn(() => Promise.resolve([])),
+      syncListItems: vi.fn(() => Promise.resolve([])),
+      hasCachedWatchlist: vi.fn(() => true),
+      hasCachedLists: vi.fn(() => true),
+      clearCache: vi.fn(),
+    };
 
     configSignal = signal({
       language: 'en-US',
@@ -239,12 +253,6 @@ describe('SyncService', () => {
         sync: configSyncMock,
         flush: configFlushMock,
       },
-    };
-
-    const listServiceMock = {
-      watchlist: watchlistSyncable,
-      lists: listsSyncable,
-      listItems: listItemsSyncable,
     };
 
     episodeServiceMock = {
@@ -321,20 +329,21 @@ describe('SyncService', () => {
   });
 
   describe('syncEmpty', () => {
-    it('should sync keys that are missing from local storage', async () => {
+    it('should sync keys that are missing from local storage and QueryClient', async () => {
       localStorageServiceMock.getObject.mockImplementation((key: string) => {
         if (key === LocalStorage.SHOWS_WATCHED) return undefined;
-        if (key === LocalStorage.WATCHLIST) return undefined;
         return [];
       });
+      listServiceMock.hasCachedWatchlist.mockReturnValue(false);
+      listServiceMock.hasCachedLists.mockReturnValue(true);
 
-      const observables = service.syncEmpty();
-      await Promise.all(observables);
+      const tasks = service.syncEmpty();
+      await Promise.all(tasks);
 
       expect(showsWatchedSyncable.sync).toHaveBeenCalled();
-      expect(watchlistSyncable.sync).toHaveBeenCalled();
+      expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
       expect(showsHiddenSyncable.sync).not.toHaveBeenCalled();
-      expect(listsSyncable.sync).not.toHaveBeenCalled();
+      expect(listServiceMock.syncLists).not.toHaveBeenCalled();
     });
   });
 
@@ -343,9 +352,6 @@ describe('SyncService', () => {
       showsWatchedSyncable.s.set([{ id: 1 }]);
       showsProgressSyncable.s.set({ a: { p: 1 } });
       showsHiddenSyncable.s.set([{ id: 2 }]);
-      watchlistSyncable.s.set([{ id: 6 }]);
-      listsSyncable.s.set([{ id: 7 }]);
-      listItemsSyncable.s.set({ l: [{ id: 8 }] });
 
       service.resetSubjects();
 
@@ -356,9 +362,7 @@ describe('SyncService', () => {
       expect(showsHiddenSyncable.s()).toEqual([]);
       expect(episodeServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(tmdbServiceMock.clearCache).toHaveBeenCalledTimes(1);
-      expect(watchlistSyncable.s()).toEqual([]);
-      expect(listsSyncable.s()).toEqual([]);
-      expect(listItemsSyncable.s()).toEqual({});
+      expect(listServiceMock.clearCache).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -393,23 +397,30 @@ describe('SyncService', () => {
 
   describe('syncListItems', () => {
     it('should sync list items keyed by the numeric trakt list id', async () => {
-      listsSyncable.s.set([
+      listServiceMock.lists.set([
         { ids: { slug: 'list-a', trakt: 11 } },
         { ids: { slug: 'list-b', trakt: 22 } },
       ]);
 
-      await service.syncListItems();
+      await service.syncListItems({ force: true });
 
-      expect(listItemsSyncable.syncIds).toHaveBeenCalledWith([11], undefined);
-      expect(listItemsSyncable.syncIds).toHaveBeenCalledWith([22], undefined);
+      expect(listServiceMock.syncListItems).toHaveBeenCalledWith(11, { force: true });
+      expect(listServiceMock.syncListItems).toHaveBeenCalledWith(22, { force: true });
     });
 
-    it('should flush merged list items when deferPublish is true', async () => {
-      listItemsSyncable.s.set({ a: [1] });
+    it('isolates per-list item failures and reports the failure count', async () => {
+      listServiceMock.lists.set([
+        { ids: { slug: 'list-a', trakt: 11 } },
+        { ids: { slug: 'list-b', trakt: 22 } },
+      ]);
+      listServiceMock.syncListItems
+        .mockRejectedValueOnce(new Error('list fetch failed'))
+        .mockResolvedValueOnce([]);
 
-      await service.syncListItems({ deferPublish: true });
+      const failures = await service.syncListItems();
 
-      expect(listItemsSyncable.flush).toHaveBeenCalled();
+      expect(failures).toBe(1);
+      expect(listServiceMock.syncListItems).toHaveBeenCalledWith(22, { force: undefined });
     });
   });
 
@@ -497,7 +508,7 @@ describe('SyncService', () => {
           next_episode: { season: 2, number: 4 },
         },
       });
-      watchlistSyncable.s.set([{ show: { ids: { trakt: 20 } } }]);
+      listServiceMock.watchlist.set([{ show: { ids: { trakt: 20 } } }]);
 
       const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
 
@@ -527,7 +538,7 @@ describe('SyncService', () => {
       showsProgressSyncable.s.set({
         '10': { next_episode: { season: 2, number: 4 } },
       });
-      watchlistSyncable.s.set([{ show: { ids: { trakt: 20 } } }]);
+      listServiceMock.watchlist.set([{ show: { ids: { trakt: 20 } } }]);
 
       const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
 
@@ -561,7 +572,7 @@ describe('SyncService', () => {
 
     it('does not fail the step for a watchlist show that has not aired yet', async () => {
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      watchlistSyncable.s.set([
+      listServiceMock.watchlist.set([
         { show: { ...mockShow(20, 20), aired_episodes: 0 } },
         { show: { ...mockShow(21, 21), aired_episodes: 8 } },
       ]);
@@ -630,7 +641,7 @@ describe('SyncService', () => {
       const id1 = '1';
       const id3 = '3';
       const getShowsSpy = vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
-      watchlistSyncable.s.set([{ show: mockShow(2) }]);
+      listServiceMock.watchlist.set([{ show: mockShow(2) }]);
       showsProgressSyncable.s.set({ [id1]: { progress: 1 }, [id3]: { progress: 2 } });
 
       await service.removeUnused();
@@ -678,8 +689,8 @@ describe('SyncService', () => {
 
       expect(showsWatchedSyncable.sync).toHaveBeenCalled();
       expect(showsHiddenSyncable.sync).toHaveBeenCalled();
-      expect(watchlistSyncable.sync).toHaveBeenCalled();
-      expect(listsSyncable.sync).toHaveBeenCalled();
+      expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
+      expect(listServiceMock.syncLists).toHaveBeenCalled();
       expect(configSyncMock).toHaveBeenCalledWith({ force: true });
       expect(syncShowsProgressSpy).toHaveBeenCalled();
       expect(syncShowsTranslationsSpy).toHaveBeenCalled();
@@ -708,12 +719,8 @@ describe('SyncService', () => {
       expect(showsHiddenSyncable.sync).toHaveBeenCalledWith(
         expect.objectContaining({ deferPublish: true }),
       );
-      expect(watchlistSyncable.sync).toHaveBeenCalledWith(
-        expect.objectContaining({ deferPublish: true }),
-      );
-      expect(listsSyncable.sync).toHaveBeenCalledWith(
-        expect.objectContaining({ deferPublish: true }),
-      );
+      expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
+      expect(listServiceMock.syncLists).toHaveBeenCalled();
       expect(favoritesSyncable.sync).toHaveBeenCalledWith(
         expect.objectContaining({ deferPublish: true }),
       );
@@ -721,12 +728,9 @@ describe('SyncService', () => {
 
       expect(showsWatchedSyncable.flush).toHaveBeenCalledTimes(2);
       expect(showsHiddenSyncable.flush).toHaveBeenCalledTimes(2);
-      expect(watchlistSyncable.flush).toHaveBeenCalledTimes(2);
-      expect(listsSyncable.flush).toHaveBeenCalledTimes(2);
       expect(favoritesSyncable.flush).toHaveBeenCalledTimes(2);
       expect(configFlushMock).toHaveBeenCalledTimes(2);
       expect(showsProgressSyncable.flush).toHaveBeenCalledTimes(2);
-      expect(listItemsSyncable.flush).toHaveBeenCalledTimes(1);
     });
 
     it('summarizes a partial failure and keeps syncing the remaining data', async () => {
@@ -826,6 +830,22 @@ describe('SyncService', () => {
         { duration: 2000 },
       );
       expect(service.isSyncing()).toBe(false);
+    });
+
+    it('does not queue duplicate watchlist or lists syncs when remote activity is newer and cache is empty', async () => {
+      const previousActivity = lastActivity('2024-04-01T00:00:00.000Z');
+      const newerActivity = lastActivity('2024-05-01T00:00:00.000Z');
+      localStorageServiceMock.getObject.mockImplementation((key: string) => {
+        if (key === LocalStorage.LAST_ACTIVITY) return previousActivity;
+        return [];
+      });
+      listServiceMock.hasCachedWatchlist.mockReturnValue(false);
+      listServiceMock.hasCachedLists.mockReturnValue(false);
+
+      await service.sync(newerActivity);
+
+      expect(listServiceMock.syncWatchlist).toHaveBeenCalledTimes(1);
+      expect(listServiceMock.syncLists).toHaveBeenCalledTimes(1);
     });
   });
 

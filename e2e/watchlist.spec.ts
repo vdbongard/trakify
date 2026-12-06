@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { blockExternalTraffic, mockTmdb, pathEquals } from './helpers/api';
-import { seedApp } from './helpers/seed';
+import { LocalStorage } from '../src/types/Enum';
+import { queryKeys } from '../src/app/shared/query-keys';
+import { blockExternalTraffic, mockTmdb, pathEquals, traktBaseUrl } from './helpers/api';
+import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
   breakingBad,
   gameOfThrones,
@@ -124,5 +126,43 @@ test.describe('Watchlist', () => {
     await expect(breakingBadRow).toContainText('25. Dec. 2026 (Fri.)');
     await expect(gameOfThronesRow).toContainText('Planned');
     await expect(gameOfThronesRow).toContainText('15. Jun. 2027 (Tue.)');
+  });
+
+  test('reads seeded watchlist from IndexedDB across reloads without localStorage writes', async ({
+    page,
+  }) => {
+    let watchlistRequests = 0;
+    await page.route(`${traktBaseUrl}/users/me/watchlist/shows**`, (route) => {
+      watchlistRequests += 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await seedApp(page, watchlistSeed);
+    for (const show of [breakingBad, gameOfThrones]) {
+      void mockTmdb(page, pathEquals(`/3/tv/${show.ids.tmdb}`), makeTmdbShow(show));
+    }
+
+    await page.goto('/shows/watchlist');
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Game of Thrones' })).toBeVisible();
+    expect(watchlistRequests).toBe(0);
+
+    const legacyWatchlist = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      LocalStorage.WATCHLIST,
+    );
+    expect(legacyWatchlist).toBeNull();
+
+    const persisted = await readPersistedQueryCache(page);
+    const persistedKeys =
+      persisted?.clientState.queries.map((query) => JSON.stringify(query.queryKey)) ?? [];
+    expect(persistedKeys).toContain(JSON.stringify(queryKeys.watchlist()));
+
+    await page.reload();
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Game of Thrones' })).toBeVisible();
+    expect(watchlistRequests).toBe(0);
   });
 });

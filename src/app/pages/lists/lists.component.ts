@@ -2,12 +2,12 @@ import { Component, computed, effect, inject, input, viewChild } from '@angular/
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { TmdbService } from '../shows/data/tmdb.service';
+import { TranslationService } from '../shows/data/translation.service';
 import { ListService } from './data/list.service';
 import { DialogService } from '@services/dialog.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
-import { queryKeys } from '@shared/query-keys';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import type { ShowInfo } from '@type/Show';
-import type { ListItem } from '@type/TraktList';
 import { injectQuery } from '@tanstack/angular-query';
 import { MatTabNav, MatTabsModule } from '@angular/material/tabs';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
@@ -41,14 +41,18 @@ export default class ListsComponent {
   listService = inject(ListService);
   dialogService = inject(DialogService);
   tmdbService = inject(TmdbService);
+  translationService = inject(TranslationService);
   title = inject(Title);
   queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
   slug = input<string>();
 
   tabs = viewChild(MatTabNav);
 
-  lists = this.listService.lists.s;
+  isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
+
+  lists = this.listService.lists;
 
   validSlug = computed(() => {
     const slug = this.slug();
@@ -69,17 +73,14 @@ export default class ListsComponent {
     return this.lists()[index];
   });
 
-  listItemsQuery = injectQuery(() => ({
-    queryKey: queryKeys.listItems(this.validSlug()),
-    queryFn: (): Promise<ListItem[] | undefined> =>
-      Promise.resolve(this.listService.getListItems(this.validSlug())),
-    enabled: !!this.validSlug(),
-  }));
+  listItemsQuery = injectQuery(() =>
+    this.listService.listItemsQueryOptions(this.activeList()?.ids.trakt),
+  );
 
   showsInfosWithoutTmdb = computed<ShowInfo[]>(() => {
     const items = this.listItemsQuery.data() ?? [];
     return items
-      .map((item): ShowInfo => ({ show: item.show }))
+      .map((item): ShowInfo => ({ show: this.translationService.translateShow(item.show) }))
       .sort((a, b) => (a.show?.title ?? '').localeCompare(b.show?.title ?? ''));
   });
 
@@ -107,6 +108,7 @@ export default class ListsComponent {
   });
 
   readonly redirect = effect(() => {
+    if (this.isRestoring()) return;
     const lists = this.lists();
 
     const slug = this.slug();

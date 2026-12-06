@@ -63,8 +63,6 @@ export class SyncService {
   remoteSyncMap: Record<string, (options?: SyncOptions) => Promise<void>> = {
     [LocalStorage.SHOWS_WATCHED]: this.showService.showsWatched.sync,
     [LocalStorage.SHOWS_HIDDEN]: this.showService.showsHidden.sync,
-    [LocalStorage.WATCHLIST]: this.listService.watchlist.sync,
-    [LocalStorage.LISTS]: this.listService.lists.sync,
   };
 
   constructor() {
@@ -147,6 +145,8 @@ export class SyncService {
         tasks.push(
           ...Object.values(this.remoteSyncMap).map((syncValues) => syncValues(optionsInternal)),
         );
+        tasks.push(this.listService.syncWatchlist());
+        tasks.push(this.listService.syncLists());
         tasks.push(this.configService.config.sync(optionsInternal));
         tasks.push(this.showService.favorites.sync(optionsInternal));
       } else if (lastActivity) {
@@ -170,17 +170,17 @@ export class SyncService {
           new Date(localLastActivity.watchlist.updated_at);
 
         if (isWatchlistLater) {
-          tasks.push(this.listService.watchlist.sync());
+          tasks.push(this.listService.syncWatchlist());
         }
 
         isListLater =
           new Date(lastActivity.lists.updated_at) > new Date(localLastActivity.lists.updated_at);
 
         if (isListLater) {
-          tasks.push(this.listService.lists.sync());
+          tasks.push(this.listService.syncLists());
         }
 
-        tasks.push(...this.syncEmpty());
+        tasks.push(...this.syncEmpty({ watchlist: isWatchlistLater, lists: isListLater }));
       }
 
       this.collectFailures(failures, await this.runSyncStep(tasks, '1/5'));
@@ -239,8 +239,6 @@ export class SyncService {
   private flushSyncedStores(): void {
     this.showService.showsWatched.flush();
     this.showService.showsHidden.flush();
-    this.listService.watchlist.flush();
-    this.listService.lists.flush();
     this.showService.favorites.flush();
     this.configService.config.flush();
     this.showService.showsProgress.flush();
@@ -320,7 +318,7 @@ export class SyncService {
   removeUnused(): Promise<void> {
     const shows = this.showService.shows();
     const showsTraktIds = shows.map((show) => show.ids.trakt);
-    const watchlistTraktIds = this.listService.watchlist.s().map((item) => item.show.ids.trakt);
+    const watchlistTraktIds = this.listService.watchlist().map((item) => item.show.ids.trakt);
 
     this.translationService.removeOrphanedTranslations(showsTraktIds);
     this.episodeService.removeOrphanedEpisodes(showsTraktIds, watchlistTraktIds);
@@ -383,13 +381,11 @@ export class SyncService {
     this.showService.showsHidden.s.set([]);
     this.episodeService.clearCache();
     this.tmdbService.clearCache();
-    this.listService.watchlist.s.set([]);
-    this.listService.lists.s.set([]);
-    this.listService.listItems.s.set({});
+    this.listService.clearCache();
   }
 
-  syncEmpty(): Promise<void>[] {
-    return Object.entries(this.remoteSyncMap).map(([localStorageKey, syncValues]) => {
+  syncEmpty(exclude: { watchlist?: boolean; lists?: boolean } = {}): Promise<void>[] {
+    const tasks = Object.entries(this.remoteSyncMap).map(([localStorageKey, syncValues]) => {
       const stored = this.localStorageService.getObject(localStorageKey);
 
       if (!stored) {
@@ -398,6 +394,16 @@ export class SyncService {
 
       return Promise.resolve();
     });
+
+    if (!exclude.watchlist && !this.listService.hasCachedWatchlist()) {
+      tasks.push(this.listService.syncWatchlist());
+    }
+
+    if (!exclude.lists && !this.listService.hasCachedLists()) {
+      tasks.push(this.listService.syncLists());
+    }
+
+    return tasks;
   }
 
   async syncShowsProgress(options?: SyncOptions): Promise<void> {
@@ -427,17 +433,12 @@ export class SyncService {
   }
 
   async syncListItems(options?: SyncOptions): Promise<number> {
-    try {
-      const lists = this.listService.lists.s();
-      return await this.runIsolated(
-        lists?.map((list) => this.listService.listItems.syncIds([list.ids.trakt], options)) ?? [],
-      );
-    } finally {
-      if (this.shouldFlush(options)) {
-        console.debug('publish listItems', this.listService.listItems.s());
-        this.listService.listItems.flush();
-      }
-    }
+    const lists = this.listService.lists();
+    return this.runIsolated(
+      lists.map((list) =>
+        this.listService.syncListItems(list.ids.trakt, { force: options?.force }),
+      ),
+    );
   }
 
   async syncShowsNextEpisodes(options?: SyncOptions): Promise<number> {
@@ -466,11 +467,10 @@ export class SyncService {
           ];
         });
 
-    const watchlistItems = this.listService.watchlist.s();
-    const watchlistEpisodes =
-      watchlistItems?.map((watchlistItem) =>
-        this.syncWatchlistEpisode(watchlistItem.show, language, options),
-      ) ?? [];
+    const watchlistItems = this.listService.watchlist();
+    const watchlistEpisodes = watchlistItems.map((watchlistItem) =>
+      this.syncWatchlistEpisode(watchlistItem.show, language, options),
+    );
 
     const [nextEpisodesFailed, watchlistEpisodesFailed] = await Promise.all([
       this.runIsolated(nextEpisodes),

@@ -1,8 +1,8 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { lastValueFrom, Observable } from 'rxjs';
+import { QueryClient } from '@tanstack/angular-query';
 import { TranslationService } from '../../shows/data/translation.service';
-import { LocalStorage } from '@type/Enum';
 import type {
   AddToListResponse,
   AddToWatchlistResponse,
@@ -13,34 +13,161 @@ import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import { listItemSchema, listSchema, watchlistItemSchema } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
 import { API } from '@shared/api';
+import { queryKeys } from '@shared/query-keys';
 import { toUrl } from '@helper/toUrl';
-import { LocalStorageService } from '@services/local-storage.service';
-import { SyncDataService } from '@services/sync-data.service';
+import { parseResponse } from '@operator/parseResponse';
+import { rateLimit } from '@operator/rateLimit';
+
+export interface ListQueryOptions<TKey extends readonly unknown[], TData> {
+  queryKey: TKey;
+  queryFn: () => Promise<TData>;
+  staleTime: number;
+  gcTime: number;
+  refetchOnWindowFocus: boolean;
+  meta: { persist: true };
+}
+
+export type WatchlistQueryOptions = ListQueryOptions<
+  ReturnType<typeof queryKeys.watchlist>,
+  WatchlistItem[]
+>;
+
+export type ListsQueryOptions = ListQueryOptions<ReturnType<typeof queryKeys.lists>, List[]>;
+
+export type ListItemsQueryOptions = ListQueryOptions<
+  ReturnType<typeof queryKeys.listItems>,
+  ListItem[]
+> & {
+  enabled: boolean;
+};
+
+const WATCHLIST_KEY_PREFIX = queryKeys.watchlist()[0];
+const LISTS_KEY_PREFIX = queryKeys.lists()[0];
+const LIST_ITEMS_KEY_PREFIX = queryKeys.listItemsAll()[0];
+
+const TIER_1_QUERY_DEFAULTS = {
+  staleTime: Infinity,
+  gcTime: Infinity,
+  refetchOnWindowFocus: false,
+  meta: { persist: true as const },
+};
 
 @Injectable({
   providedIn: 'root',
 })
 export class ListService {
-  http = inject(HttpClient);
-  translationService = inject(TranslationService);
-  localStorageService = inject(LocalStorageService);
-  syncDataService = inject(SyncDataService);
+  private readonly http = inject(HttpClient);
+  private readonly queryClient = inject(QueryClient);
+  private readonly translationService = inject(TranslationService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  watchlist = this.syncDataService.syncArray<WatchlistItem>({
-    url: API.watchlist,
-    localStorageKey: LocalStorage.WATCHLIST,
-    schema: watchlistItemSchema.array(),
+  private readonly watchlistCacheVersion = signal(0);
+  private readonly listsCacheVersion = signal(0);
+  private readonly listItemsCacheVersion = signal(0);
+
+  readonly watchlist = computed<WatchlistItem[]>(() => {
+    this.watchlistCacheVersion();
+    return this.queryClient.getQueryData<WatchlistItem[]>(queryKeys.watchlist()) ?? [];
   });
-  lists = this.syncDataService.syncArray<List>({
-    url: API.lists,
-    localStorageKey: LocalStorage.LISTS,
-    schema: listSchema.array(),
+
+  readonly lists = computed<List[]>(() => {
+    this.listsCacheVersion();
+    return this.queryClient.getQueryData<List[]>(queryKeys.lists()) ?? [];
   });
-  listItems = this.syncDataService.syncArrays<ListItem>({
-    url: API.listItems,
-    localStorageKey: LocalStorage.LIST_ITEMS,
-    schema: listItemSchema.array(),
-  });
+
+  readonly watchlistItems = computed<WatchlistItem[]>(() =>
+    this.watchlist().map((listItem) => ({
+      ...listItem,
+      show: this.translationService.translateShow(listItem.show),
+    })),
+  );
+
+  constructor() {
+    this.queryClient.setQueryDefaults(queryKeys.watchlist(), TIER_1_QUERY_DEFAULTS);
+    this.queryClient.setQueryDefaults(queryKeys.lists(), TIER_1_QUERY_DEFAULTS);
+    this.queryClient.setQueryDefaults(queryKeys.listItemsAll(), TIER_1_QUERY_DEFAULTS);
+
+    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
+      if (
+        event.type !== 'updated' &&
+        event.type !== 'removed' &&
+        !(event.type === 'added' && event.query.state.data !== undefined)
+      ) {
+        return;
+      }
+      const key = event.query.queryKey[0];
+      if (key === WATCHLIST_KEY_PREFIX) {
+        this.watchlistCacheVersion.update((version) => version + 1);
+      } else if (key === LISTS_KEY_PREFIX) {
+        this.listsCacheVersion.update((version) => version + 1);
+      } else if (key === LIST_ITEMS_KEY_PREFIX) {
+        this.listItemsCacheVersion.update((version) => version + 1);
+      }
+    });
+    this.destroyRef.onDestroy(unsubscribe);
+  }
+
+  watchlistQueryOptions(): WatchlistQueryOptions {
+    return {
+      queryKey: queryKeys.watchlist(),
+      queryFn: (): Promise<WatchlistItem[]> => this.requestWatchlist(),
+      ...TIER_1_QUERY_DEFAULTS,
+    };
+  }
+
+  listsQueryOptions(): ListsQueryOptions {
+    return {
+      queryKey: queryKeys.lists(),
+      queryFn: (): Promise<List[]> => this.requestLists(),
+      ...TIER_1_QUERY_DEFAULTS,
+    };
+  }
+
+  listItemsQueryOptions(listId: number | undefined): ListItemsQueryOptions {
+    return {
+      queryKey: queryKeys.listItems(listId),
+      queryFn: (): Promise<ListItem[]> => this.requestListItems(listId!),
+      enabled: listId != null,
+      ...TIER_1_QUERY_DEFAULTS,
+    };
+  }
+
+  async syncWatchlist(): Promise<void> {
+    await this.forceFetch(this.watchlistQueryOptions());
+  }
+
+  async syncLists(): Promise<void> {
+    const lists = await this.forceFetch(this.listsQueryOptions());
+    this.removeOrphanedListItems(lists.map((list) => list.ids.trakt));
+  }
+
+  async syncListItems(listId: number, options?: { force?: boolean }): Promise<void> {
+    const queryOpts = this.listItemsQueryOptions(listId);
+    if (options?.force) {
+      await this.forceFetch(queryOpts);
+      return;
+    }
+    await this.queryClient.ensureQueryData(queryOpts);
+  }
+
+  private forceFetch<TKey extends readonly unknown[], TData>(
+    queryOpts: ListQueryOptions<TKey, TData>,
+  ): Promise<TData> {
+    void this.queryClient.invalidateQueries({
+      queryKey: queryOpts.queryKey,
+      exact: true,
+      refetchType: 'none',
+    });
+    return this.queryClient.fetchQuery(queryOpts);
+  }
+
+  hasCachedWatchlist(): boolean {
+    return this.queryClient.getQueryData<WatchlistItem[]>(queryKeys.watchlist()) !== undefined;
+  }
+
+  hasCachedLists(): boolean {
+    return this.queryClient.getQueryData<List[]>(queryKeys.lists()) !== undefined;
+  }
 
   addList(list: Partial<List>, userId = 'me'): Observable<List> {
     return this.http.post<List>(toUrl(API.listAdd, [userId]), list);
@@ -88,64 +215,89 @@ export class ListService {
 
   getListItems(listSlug: string | undefined): ListItem[] | undefined {
     if (!listSlug) return [];
-    const lists = this.lists.s();
-    const listsListItems = this.listItems.s();
-
-    const list = lists.find((list) => list.ids.slug === listSlug);
-    const listId = list ? String(list.ids.trakt) : listSlug;
-    const items = listsListItems[listId];
-
+    const list = this.lists().find((list) => list.ids.slug === listSlug);
+    this.listItemsCacheVersion();
+    if (!list) return undefined;
+    const items = this.queryClient.getQueryData<ListItem[]>(queryKeys.listItems(list.ids.trakt));
     return items?.map((listItem) => ({
       ...listItem,
       show: this.translationService.translateShow(listItem.show),
     }));
   }
 
-  watchlistItems = computed(() => {
-    const watchlistItems = this.watchlist.s();
-
-    return watchlistItems.map((listItem) => ({
-      ...listItem,
-      show: this.translationService.translateShow(listItem.show),
-    }));
-  });
-
-  updateWatchlist(watchlistItems = this.watchlist.s()): void {
-    this.watchlist.s.set([...watchlistItems]);
-    this.localStorageService.setObject(LocalStorage.WATCHLIST, watchlistItems);
+  updateWatchlist(watchlistItems: WatchlistItem[]): void {
+    this.queryClient.setQueryData<WatchlistItem[]>(queryKeys.watchlist(), [...watchlistItems]);
   }
 
   addToWatchlistOptimistically(show: Show): void {
-    const watchlistItems = this.watchlist.s();
+    const watchlistItems = this.watchlist();
+    if (watchlistItems.some((item) => item.show.ids.trakt === show.ids.trakt)) return;
 
-    watchlistItems.push({
-      id: show.ids.trakt,
-      show,
-      listed_at: new Date().toISOString(),
-      notes: null,
-      type: 'show',
-    });
-
-    this.updateWatchlist();
+    this.updateWatchlist([
+      ...watchlistItems,
+      {
+        id: show.ids.trakt,
+        show,
+        listed_at: new Date().toISOString(),
+        notes: null,
+        type: 'show',
+      },
+    ]);
   }
 
   removeFromWatchlistOptimistically(show: Show): void {
-    let watchlistItems = this.watchlist.s();
+    const watchlistItems = this.watchlist();
+    const nextWatchlist = watchlistItems.filter(
+      (watchlistItem) => watchlistItem.show.ids.trakt !== show.ids.trakt,
+    );
 
-    let isChanged = false;
-
-    watchlistItems = watchlistItems.filter((watchlistItem) => {
-      const isSameShow = watchlistItem.show.ids.trakt === show.ids.trakt;
-      if (isSameShow) isChanged = true;
-      return !isSameShow;
-    });
-
-    if (isChanged) this.updateWatchlist(watchlistItems);
+    if (nextWatchlist.length !== watchlistItems.length) {
+      this.updateWatchlist(nextWatchlist);
+    }
   }
 
   isWatchlistItem(show: Show): boolean {
-    return this.watchlist
-      .s()
-      .some((watchlistItem) => watchlistItem.show.ids.trakt === show.ids.trakt);
+    return this.watchlist().some(
+      (watchlistItem) => watchlistItem.show.ids.trakt === show.ids.trakt,
+    );
+  }
+
+  removeOrphanedListItems(activeListIds: Iterable<number>): void {
+    const activeIds = new Set(activeListIds);
+    this.queryClient.removeQueries({
+      queryKey: queryKeys.listItemsAll(),
+      predicate: (query) => {
+        const listId = query.queryKey[1];
+        return typeof listId === 'number' && !activeIds.has(listId);
+      },
+    });
+  }
+
+  clearCache(): void {
+    this.queryClient.removeQueries({ queryKey: queryKeys.watchlist() });
+    this.queryClient.removeQueries({ queryKey: queryKeys.lists() });
+    this.queryClient.removeQueries({ queryKey: queryKeys.listItemsAll() });
+  }
+
+  private requestWatchlist(): Promise<WatchlistItem[]> {
+    return lastValueFrom(
+      this.http
+        .get<WatchlistItem[]>(API.watchlist)
+        .pipe(parseResponse(watchlistItemSchema.array()), rateLimit()),
+    );
+  }
+
+  private requestLists(): Promise<List[]> {
+    return lastValueFrom(
+      this.http.get<List[]>(API.lists).pipe(parseResponse(listSchema.array()), rateLimit()),
+    );
+  }
+
+  private requestListItems(listId: number): Promise<ListItem[]> {
+    return lastValueFrom(
+      this.http
+        .get<ListItem[]>(toUrl(API.listItems, [listId]))
+        .pipe(parseResponse(listItemSchema.array()), rateLimit()),
+    );
   }
 }

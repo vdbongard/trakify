@@ -40,9 +40,7 @@ describe('ShowService', () => {
   };
   let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
   let listServiceMock: {
-    watchlist: {
-      s: ReturnType<typeof signal<{ show: Show }[]>>;
-    };
+    watchlist: ReturnType<typeof signal<{ show: Show }[]>>;
   };
   let syncDataServiceMock: SyncDataServiceContract;
   let queryClient: QueryClient;
@@ -69,9 +67,7 @@ describe('ShowService', () => {
     };
 
     listServiceMock = {
-      watchlist: {
-        s: signal<{ show: Show }[]>([]),
-      },
+      watchlist: signal<{ show: Show }[]>([]),
     };
 
     syncDataServiceMock = createMockSyncDataService();
@@ -307,7 +303,7 @@ describe('ShowService', () => {
   describe('watchlist and watched updates', () => {
     it('should combine watched and watchlist shows', () => {
       showsWatchedSignal.set([{ show: mockShow } as ShowWatched]);
-      listServiceMock.watchlist.s.set([
+      listServiceMock.watchlist.set([
         {
           show: {
             ...mockShow,
@@ -377,7 +373,7 @@ describe('ShowService', () => {
       const watched: Show = { ...mockShow, ids: { ...mockShow.ids, trakt: 1, slug: 'one' } };
       const watchlisted: Show = { ...mockShow, ids: { ...mockShow.ids, trakt: 2, slug: 'two' } };
       showsWatchedSignal.set([{ show: watched } as ShowWatched]);
-      listServiceMock.watchlist.s.set([{ show: watchlisted }]);
+      listServiceMock.watchlist.set([{ show: watchlisted }]);
 
       expect(service.shows().map((show) => show.ids.trakt)).toEqual([1, 2]);
     });
@@ -429,7 +425,7 @@ describe('ShowService', () => {
       };
 
       showsWatchedSignal.set([{ show: alpha } as ShowWatched, { show: beta } as ShowWatched]);
-      listServiceMock.watchlist.s.set([]);
+      listServiceMock.watchlist.set([]);
       showTranslationsMap.set({
         [alpha.ids.trakt]: { title: 'Alpha Localized' },
       });

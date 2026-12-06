@@ -7,6 +7,7 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
 import { SyncService } from '@services/sync.service';
+import { queryKeys } from '@shared/query-keys';
 import { Theme } from '@type/Enum';
 import type { Config } from '@type/Config';
 import type { State } from '@type/State';
@@ -165,13 +166,13 @@ describe('HeaderComponent', () => {
 
     it('renders remove list button only when lists exist on /lists', async () => {
       const fixture = await createComponent(true, '/lists?slug=list-1');
-      const component = fixture.componentInstance;
+      const queryClient = TestBed.inject(QueryClient);
 
-      component.listService.lists.s.set([]);
+      queryClient.setQueryData(queryKeys.lists(), []);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('button[aria-label="Remove list"]')).toBeNull();
 
-      component.listService.lists.s.set([
+      queryClient.setQueryData(queryKeys.lists(), [
         {
           ids: { trakt: 1, slug: 'list-1' },
           allow_comments: true,
@@ -196,7 +197,7 @@ describe('HeaderComponent', () => {
             vip_ep: false,
           },
         },
-      ] as never);
+      ]);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('button[aria-label="Remove list"]')).toBeTruthy();
     });

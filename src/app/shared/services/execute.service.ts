@@ -216,7 +216,7 @@ export class ExecuteService {
       const language = this.configService.config.s().language;
 
       await Promise.all([
-        this.listService.watchlist.sync(),
+        this.listService.syncWatchlist(),
         ...(show.ids.tmdb ? [this.tmdbService.ensureTmdbShow(show)] : []),
         this.syncService.syncShowTranslation(show.ids.trakt, language),
         this.syncService.syncEpisode(show.ids.trakt, 1, 1, language, { tier: 1 }),
@@ -247,7 +247,7 @@ export class ExecuteService {
       this.episodeService.removeShowsEpisodes(show);
       this.translationService.removeShowsEpisodesTranslation(show);
 
-      await this.listService.watchlist.sync();
+      await this.listService.syncWatchlist();
       setTimeoutMin(() => snackBarRef.dismiss(), timeStart, snackBarMinDurationMs);
     } catch (error) {
       onError(error, this.snackBar);
@@ -267,7 +267,7 @@ export class ExecuteService {
 
     try {
       await firstValueFrom(this.listService.removeList({ ids: { slug: listSlug } } as List));
-      await this.listService.lists.sync({ force: true });
+      await this.listService.syncLists();
       setTimeoutMin(() => snackBarRef.dismiss(), timeStart, snackBarMinDurationMs);
     } catch (error) {
       onError(error, this.snackBar);

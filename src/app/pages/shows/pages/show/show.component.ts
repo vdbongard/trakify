@@ -137,9 +137,7 @@ export default class ShowComponent implements OnDestroy {
   isWatchlist = computed(() => {
     const show = this.showData();
     if (!show) return false;
-    return !!this.listService.watchlist
-      .s()
-      ?.find((watchlistItem) => watchlistItem.show.ids.trakt === show.ids.trakt);
+    return this.listService.isWatchlistItem(show);
   });
 
   showWatched = computed(() => {

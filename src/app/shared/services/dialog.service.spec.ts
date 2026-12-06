@@ -30,7 +30,7 @@ describe('DialogService', () => {
   };
 
   let listServiceMock: {
-    lists: { s: ReturnType<typeof signal> };
+    lists: ReturnType<typeof signal>;
     getListItems: ReturnType<typeof vi.fn>;
     addShowsToList: ReturnType<typeof vi.fn>;
     removeShowsFromList: ReturnType<typeof vi.fn>;
@@ -105,9 +105,7 @@ describe('DialogService', () => {
     };
 
     listServiceMock = {
-      lists: {
-        s: signal([listA, listB]),
-      },
+      lists: signal([listA, listB]),
       getListItems: vi.fn((slug: string) => {
         if (slug === 'favorites') {
           return [{ show: { ids: { trakt: 7 } } }];

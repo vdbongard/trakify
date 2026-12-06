@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { QueryClient } from '@tanstack/angular-query';
+import { type InfiniteData, QueryClient } from '@tanstack/angular-query';
 import { z } from 'zod';
 import { API } from '@shared/api';
 import { HISTORY_PAGE_SIZE } from '@constants';
@@ -9,6 +9,7 @@ import { uniqueEpisodePlays } from '@helper/history';
 import { toUrl } from '@helper/toUrl';
 import { wait } from '@helper/wait';
 import { queryKeys } from '@shared/query-keys';
+import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
 import { TmdbEpisodeQueryOptions, TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
 import type { TmdbEpisode } from '@type/Tmdb';
@@ -25,6 +26,22 @@ interface PlaysQueryOptions {
     pages: HistoryPlay[][],
     lastPageParam: number,
   ) => number | undefined;
+  staleTime: number;
+  gcTime: number;
+  refetchOnWindowFocus: boolean;
+  meta: { persist: true };
+}
+
+export function invalidateHistoryQuery(queryClient: QueryClient): void {
+  queryClient.setQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history(), (existing) =>
+    existing && existing.pages.length > 1
+      ? {
+          pages: existing.pages.slice(0, 1),
+          pageParams: existing.pageParams.slice(0, 1),
+        }
+      : existing,
+  );
+  void queryClient.invalidateQueries({ queryKey: queryKeys.history() });
 }
 
 const WARM_TIMEOUT_MS = 500;
@@ -53,6 +70,7 @@ export class HistoryService {
       initialPageParam: 1,
       getNextPageParam: (lastPage, _pages, lastPageParam): number | undefined =>
         lastPage.length === HISTORY_PAGE_SIZE ? lastPageParam + 1 : undefined,
+      ...TIER_1_QUERY_DEFAULTS,
     };
   }
 

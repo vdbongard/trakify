@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { HistoryService } from './history.service';
+import { HistoryService, invalidateHistoryQuery } from './history.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
 import { HISTORY_PAGE_SIZE } from '@constants';
+import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { TmdbEpisode } from '@type/Tmdb';
 import type { HistoryPlay } from '@type/Trakt';
@@ -72,6 +73,37 @@ describe('HistoryService', () => {
     httpMock.expectNone(
       `https://api.trakt.tv/users/me/history/episodes?page=1&limit=${HISTORY_PAGE_SIZE}`,
     );
+  });
+
+  it('configures playsQueryOptions for Tier 1 persistence', () => {
+    const options = service.playsQueryOptions();
+
+    expect(options.queryKey).toEqual(queryKeys.history());
+    expect(options.staleTime).toBe(Infinity);
+    expect(options.gcTime).toBe(Infinity);
+    expect(options.refetchOnWindowFocus).toBe(false);
+    expect(options.meta).toEqual({ persist: true });
+  });
+
+  it('trims multi-page History to page 1 and invalidates without fetching when uncached', () => {
+    const queryClient = TestBed.inject(QueryClient);
+
+    invalidateHistoryQuery(queryClient);
+    expect(queryClient.getQueryData(queryKeys.history())).toBeUndefined();
+
+    const page2Play = { ...play, id: 100 };
+    queryClient.setQueryData(queryKeys.history(), {
+      pages: [[play], [page2Play]],
+      pageParams: [1, 2],
+    });
+
+    invalidateHistoryQuery(queryClient);
+
+    expect(queryClient.getQueryData(queryKeys.history())).toEqual({
+      pages: [[play]],
+      pageParams: [1],
+    });
+    expect(queryClient.getQueryState(queryKeys.history())?.isInvalidated).toBe(true);
   });
 
   describe('translating a page', () => {

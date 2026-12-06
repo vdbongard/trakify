@@ -6,7 +6,8 @@ import { fetchParsed } from '@helper/fetchParsed';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import { TIER_1_QUERY_DEFAULTS, TIER_2_GC_TIME } from '@shared/query-persistence';
+import type { StageSyncOptions } from '@type/Sync';
 import { createNon404Retry } from '@helper/queryRetry';
 import { TRAKT_PAGE_SIZE } from '@constants';
 import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
@@ -95,13 +96,6 @@ const SHOWS_WATCHED_KEY_PREFIX = queryKeys.showsWatched()[0];
 const SHOWS_HIDDEN_KEY_PREFIX = queryKeys.showsHidden()[0];
 const SHOWS_PROGRESS_OVERVIEW_KEY_PREFIX = queryKeys.showsProgressOverview()[0];
 const SHOW_PROGRESS_KEY_PREFIX = queryKeys.showProgresses()[0];
-
-const TIER_1_QUERY_DEFAULTS = {
-  staleTime: Infinity,
-  gcTime: Infinity,
-  refetchOnWindowFocus: false,
-  meta: { persist: true as const },
-};
 
 const TIER_2_SHOW_PROGRESS_DEFAULTS = {
   staleTime: Infinity,
@@ -289,21 +283,46 @@ export class ShowService {
     );
   }
 
-  syncShowsWatched(): Promise<ShowWatched[]> {
+  async syncShowsWatched(options?: StageSyncOptions): Promise<ShowWatched[]> {
+    if (options?.stage) {
+      const showsWatched = await this.requestShowsWatched();
+      options.stage(() => {
+        this.queryClient.setQueryData(queryKeys.showsWatched(), showsWatched);
+      });
+      return showsWatched;
+    }
+
     return this.queryClient.fetchQuery({
       ...this.showsWatchedQueryOptions(),
       staleTime: 0,
     });
   }
 
-  syncShowsHidden(): Promise<ShowHidden[]> {
+  async syncShowsHidden(options?: StageSyncOptions): Promise<ShowHidden[]> {
+    if (options?.stage) {
+      const showsHidden = await this.requestShowsHidden();
+      options.stage(() => {
+        this.queryClient.setQueryData(queryKeys.showsHidden(), showsHidden);
+      });
+      return showsHidden;
+    }
+
     return this.queryClient.fetchQuery({
       ...this.showsHiddenQueryOptions(),
       staleTime: 0,
     });
   }
 
-  async syncShowsProgress(): Promise<ShowsProgressOverviewMap> {
+  async syncShowsProgress(options?: StageSyncOptions): Promise<ShowsProgressOverviewMap> {
+    if (options?.stage) {
+      const overview = await this.requestShowsProgressOverview();
+      options.stage(() => {
+        this.queryClient.setQueryData(queryKeys.showsProgressOverview(), overview);
+        this.invalidateStaleShowProgressDetails(overview);
+      });
+      return overview;
+    }
+
     const overview = await this.queryClient.fetchQuery({
       ...this.showsProgressOverviewQueryOptions(),
       staleTime: 0,

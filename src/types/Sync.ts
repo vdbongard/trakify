@@ -31,6 +31,12 @@ export interface ParamsMap<T, TItem = T> extends Params {
 
 export type SyncIds = readonly (string | number)[];
 
+export type StageCommit = (commit: () => void) => void;
+
+export interface StageSyncOptions {
+  stage?: StageCommit;
+}
+
 export interface FetchPersistOptions {
   persist?: boolean;
 }

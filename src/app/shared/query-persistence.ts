@@ -1,5 +1,6 @@
 import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
+import { LocalStorage } from '../../types/Enum';
 import { queryKeys } from './query-keys';
 
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
@@ -9,7 +10,34 @@ export const QUERY_CACHE_KEY = 'queryClient';
 export const QUERY_CACHE_BUSTER = 'v1';
 export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
 
+export const TIER_1_QUERY_DEFAULTS = {
+  staleTime: Infinity,
+  gcTime: Infinity,
+  refetchOnWindowFocus: false,
+  meta: { persist: true as const },
+};
+
+export const LEGACY_SERVER_CACHE_STORAGE_KEYS: readonly string[] = [
+  LocalStorage.LAST_ACTIVITY,
+  LocalStorage.SHOWS_WATCHED,
+  LocalStorage.SHOWS_TRANSLATIONS,
+  LocalStorage.SHOWS_PROGRESS,
+  LocalStorage.SHOWS_PROGRESS_OVERVIEW,
+  LocalStorage.SHOWS_HIDDEN,
+  LocalStorage.SHOWS_EPISODES,
+  LocalStorage.SHOWS_EPISODES_TRANSLATIONS,
+  LocalStorage.TMDB_SHOWS,
+  LocalStorage.TMDB_SEASONS,
+  LocalStorage.TMDB_EPISODES,
+  LocalStorage.WATCHLIST,
+  LocalStorage.LISTS,
+  LocalStorage.LIST_ITEMS,
+  'syncStoreVersion',
+];
+
 export type PersistenceTier = 1 | 2;
+
+const HISTORY_KEY_PREFIX = queryKeys.history()[0];
 
 const TIER_2_KEY_PREFIXES = new Set<unknown>([
   queryKeys.tmdbShows()[0],
@@ -36,6 +64,78 @@ export function shouldDehydrateQuery(query: Query): boolean {
     query.meta?.['persist'] === true &&
     !isExpiredTier2Query(query)
   );
+}
+
+function isMultiPageInfiniteData(
+  data: unknown,
+): data is { pages: unknown[]; pageParams: unknown[] } {
+  if (typeof data !== 'object' || data === null) return false;
+  const candidate = data as { pages?: unknown; pageParams?: unknown };
+  return (
+    Array.isArray(candidate.pages) &&
+    Array.isArray(candidate.pageParams) &&
+    candidate.pages.length > 1
+  );
+}
+
+export function trimPersistedClient(client: PersistedClient): PersistedClient {
+  let changed = false;
+
+  const queries = client.clientState.queries.map((query) => {
+    if (query.queryKey[0] !== HISTORY_KEY_PREFIX) return query;
+    if (!isMultiPageInfiniteData(query.state.data)) return query;
+
+    changed = true;
+    return {
+      ...query,
+      state: {
+        ...query.state,
+        data: {
+          ...query.state.data,
+          pages: query.state.data.pages.slice(0, 1),
+          pageParams: query.state.data.pageParams.slice(0, 1),
+        },
+      },
+    };
+  });
+
+  if (!changed) return client;
+
+  return {
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries,
+    },
+  };
+}
+
+function resolveLocalStorage(override?: Storage | null): Storage | null {
+  if (override !== undefined) return override;
+
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function cleanupLegacyServerCacheStorage(storageOverride?: Storage | null): boolean {
+  const storage = resolveLocalStorage(storageOverride);
+  if (!storage) return false;
+
+  let removedAny = false;
+  try {
+    for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
+      if (storage.getItem(key) !== null) {
+        storage.removeItem(key);
+        removedAny = true;
+      }
+    }
+  } catch {
+    return removedAny;
+  }
+  return removedAny;
 }
 
 export interface IndexedDbPersisterOptions {

@@ -4,7 +4,9 @@ import { InfoService } from '../../data/info.service';
 import { ShowService } from '../../data/show.service';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@services/auth.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,6 +16,7 @@ import { ShowItemMenuComponent } from './show-item-menu/show-item-menu.component
   selector: 't-shows-page',
   imports: [
     ShowsComponent,
+    SpinnerComponent,
     MatButtonModule,
     RouterLink,
     MatMenuModule,
@@ -29,6 +32,9 @@ export default class ShowsProgressComponent {
   tmdbService = inject(TmdbService);
   router = inject(Router);
   authService = inject(AuthService);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
+
+  isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
   showsInfosWithoutTmdb = this.infoService.getShowsFilteredAndSorted();
 

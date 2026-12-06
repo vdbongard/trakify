@@ -2,11 +2,16 @@ import { dehydrate, QueryClient } from '@tanstack/angular-query';
 import type { PersistedClient } from '@tanstack/angular-query-persist-client';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import {
+  cleanupLegacyServerCacheStorage,
   createIndexedDbPersister,
+  LEGACY_SERVER_CACHE_STORAGE_KEYS,
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
   shouldDehydrateQuery,
+  trimPersistedClient,
 } from './query-persistence';
+import { queryKeys } from './query-keys';
+import { LocalStorage } from '@type/Enum';
 
 function makePersistedClient(overrides: Partial<PersistedClient> = {}): PersistedClient {
   return {
@@ -206,5 +211,87 @@ describe('shouldDehydrateQuery', () => {
 
     expect(dehydrated.queries.map((query) => query.queryKey)).toEqual([['persisted']]);
     expect(dehydrated.queries[0]?.state.data).toBe('keep-me');
+  });
+});
+
+describe('trimPersistedClient', () => {
+  it('trims multi-page history data to page 1 without mutating the original snapshot', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(queryKeys.history(), {
+      pages: [[{ id: 1 }, { id: 2 }], [{ id: 3 }], [{ id: 4 }]],
+      pageParams: [1, 2, 3],
+    });
+    const historyQuery = queryClient.getQueryCache().find({ queryKey: queryKeys.history() });
+    historyQuery?.setOptions({ ...historyQuery.options, meta: { persist: true } });
+
+    const original = makePersistedClient({
+      clientState: dehydrate(queryClient, { shouldDehydrateQuery }),
+    });
+
+    const trimmed = trimPersistedClient(original);
+
+    expect(trimmed.clientState.queries[0]?.state.data).toEqual({
+      pages: [[{ id: 1 }, { id: 2 }]],
+      pageParams: [1],
+    });
+    expect(original.clientState.queries[0]?.state.data).toEqual({
+      pages: [[{ id: 1 }, { id: 2 }], [{ id: 3 }], [{ id: 4 }]],
+      pageParams: [1, 2, 3],
+    });
+    expect(queryClient.getQueryData(queryKeys.history())).toEqual({
+      pages: [[{ id: 1 }, { id: 2 }], [{ id: 3 }], [{ id: 4 }]],
+      pageParams: [1, 2, 3],
+    });
+  });
+
+  it('returns the snapshot unchanged when history has only one page', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(queryKeys.history(), {
+      pages: [[{ id: 1 }]],
+      pageParams: [1],
+    });
+    const historyQuery = queryClient.getQueryCache().find({ queryKey: queryKeys.history() });
+    historyQuery?.setOptions({ ...historyQuery.options, meta: { persist: true } });
+
+    const original = makePersistedClient({
+      clientState: dehydrate(queryClient, { shouldDehydrateQuery }),
+    });
+
+    const trimmed = trimPersistedClient(original);
+
+    expect(trimmed).toBe(original);
+  });
+});
+
+describe('cleanupLegacyServerCacheStorage', () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('deletes all legacy server-cache keys while preserving OAuth tokens, config, and favorites', () => {
+    for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
+      localStorage.setItem(key, JSON.stringify({ legacy: key }));
+    }
+    localStorage.setItem('access_token', 'tok-123');
+    localStorage.setItem('refresh_token', 'ref-456');
+    localStorage.setItem(LocalStorage.CONFIG, JSON.stringify({ language: 'de-DE' }));
+    localStorage.setItem(LocalStorage.FAVORITES, JSON.stringify([1, 2]));
+
+    const removed = cleanupLegacyServerCacheStorage(localStorage);
+
+    expect(removed).toBe(true);
+    for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
+      expect(localStorage.getItem(key)).toBeNull();
+    }
+    expect(localStorage.getItem('access_token')).toBe('tok-123');
+    expect(localStorage.getItem('refresh_token')).toBe('ref-456');
+    expect(localStorage.getItem(LocalStorage.CONFIG)).toBe(JSON.stringify({ language: 'de-DE' }));
+    expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([1, 2]));
+
+    expect(cleanupLegacyServerCacheStorage(localStorage)).toBe(false);
+  });
+
+  it('degrades gracefully when storage is unavailable', () => {
+    expect(cleanupLegacyServerCacheStorage(null)).toBe(false);
   });
 });

@@ -14,6 +14,8 @@ import { listItemSchema, listSchema, watchlistItemSchema } from '@type/TraktList
 import type { Show } from '@type/Trakt';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
+import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
+import type { StageSyncOptions } from '@type/Sync';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
@@ -44,13 +46,6 @@ export type ListItemsQueryOptions = ListQueryOptions<
 const WATCHLIST_KEY_PREFIX = queryKeys.watchlist()[0];
 const LISTS_KEY_PREFIX = queryKeys.lists()[0];
 const LIST_ITEMS_KEY_PREFIX = queryKeys.listItemsAll()[0];
-
-const TIER_1_QUERY_DEFAULTS = {
-  staleTime: Infinity,
-  gcTime: Infinity,
-  refetchOnWindowFocus: false,
-  meta: { persist: true as const },
-};
 
 @Injectable({
   providedIn: 'root',
@@ -132,11 +127,26 @@ export class ListService {
     };
   }
 
-  async syncWatchlist(): Promise<void> {
+  async syncWatchlist(options?: StageSyncOptions): Promise<void> {
+    if (options?.stage) {
+      const items = await this.requestWatchlist();
+      options.stage(() => {
+        this.queryClient.setQueryData(queryKeys.watchlist(), items);
+      });
+      return;
+    }
     await this.forceFetch(this.watchlistQueryOptions());
   }
 
-  async syncLists(): Promise<void> {
+  async syncLists(options?: StageSyncOptions): Promise<void> {
+    if (options?.stage) {
+      const lists = await this.requestLists();
+      options.stage(() => {
+        this.queryClient.setQueryData(queryKeys.lists(), lists);
+        this.removeOrphanedListItems(lists.map((list) => list.ids.trakt));
+      });
+      return;
+    }
     const lists = await this.forceFetch(this.listsQueryOptions());
     this.removeOrphanedListItems(lists.map((list) => list.ids.trakt));
   }

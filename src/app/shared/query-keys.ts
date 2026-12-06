@@ -49,4 +49,6 @@ export const queryKeys = {
   listItemsAll: () => ['listItems'] as const,
   listItems: (listId?: number) => ['listItems', listId ?? null] as const,
   history: () => ['history'] as const,
+  stats: () => ['stats'] as const,
+  lastActivity: () => ['lastActivity'] as const,
 };

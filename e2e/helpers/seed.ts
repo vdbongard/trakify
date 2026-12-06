@@ -225,9 +225,6 @@ export async function seedApp(
     [LocalStorage.SHOWS_PROGRESS, data.showsProgress],
     [LocalStorage.SHOWS_PROGRESS_OVERVIEW, data.showsProgressOverview],
     [LocalStorage.FAVORITES, data.favorites],
-    [LocalStorage.WATCHLIST, data.watchlist],
-    [LocalStorage.LISTS, data.lists],
-    [LocalStorage.LIST_ITEMS, data.listItems],
     [LocalStorage.LAST_ACTIVITY, data.lastActivity],
   ];
 
@@ -336,6 +333,30 @@ export async function seedApp(
         queryKey: queryKeys.episode(traktId, seasonNumber, episodeNumber),
         data: episode,
         ...(isWatchlistFirstEpisode ? { meta: { tier: 1 } } : {}),
+      });
+    }
+  }
+
+  if (data.watchlist !== undefined) {
+    queryCacheEntries.push({
+      queryKey: queryKeys.watchlist(),
+      data: data.watchlist,
+    });
+  }
+
+  if (data.lists !== undefined) {
+    queryCacheEntries.push({
+      queryKey: queryKeys.lists(),
+      data: data.lists,
+    });
+  }
+
+  for (const [listIdRaw, items] of Object.entries(data.listItems ?? {})) {
+    const listId = Number(listIdRaw);
+    if (!Number.isNaN(listId) && items !== undefined) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.listItems(listId),
+        data: items,
       });
     }
   }

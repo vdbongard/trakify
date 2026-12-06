@@ -101,13 +101,13 @@ describe('ShowComponent', () => {
   let component: ShowComponent;
   let fixture: ComponentFixture<ShowComponent>;
   let showsProgressSignal: ReturnType<typeof signal<Record<string, unknown>>>;
-  let watchlistSignal: ReturnType<typeof signal<unknown[]>>;
+  let watchlistSignal: ReturnType<typeof signal<{ show: { ids: { trakt: number } } }[]>>;
   let syncShowProgressMock: ReturnType<typeof vi.fn>;
   let queryClient: QueryClient;
 
   beforeEach(async () => {
     showsProgressSignal = signal<Record<string, unknown>>({});
-    watchlistSignal = signal<unknown[]>([]);
+    watchlistSignal = signal<{ show: { ids: { trakt: number } } }[]>([]);
     syncShowProgressMock = vi.fn(() =>
       Promise.resolve({
         aired: 0,
@@ -217,7 +217,9 @@ describe('ShowComponent', () => {
         {
           provide: ListService,
           useValue: {
-            watchlist: { s: watchlistSignal },
+            watchlist: watchlistSignal,
+            isWatchlistItem: (show: { ids: { trakt: number } }): boolean =>
+              watchlistSignal().some((item) => item.show.ids.trakt === show.ids.trakt),
           },
         },
         {
@@ -530,7 +532,8 @@ describe('ShowComponent', () => {
           {
             provide: ListService,
             useValue: {
-              watchlist: { s: signal([]) },
+              watchlist: signal([]),
+              isWatchlistItem: (): boolean => false,
             },
           },
           {
@@ -798,7 +801,8 @@ describe('ShowComponent', () => {
           {
             provide: ListService,
             useValue: {
-              watchlist: { s: signal([]) },
+              watchlist: signal([]),
+              isWatchlistItem: (): boolean => false,
             },
           },
           {

@@ -314,7 +314,7 @@ export class ShowService {
 
   shows = computed(() => [
     ...this.showsWatched.s().map((showWatched) => showWatched.show),
-    ...this.listService.watchlist.s().map((watchlistItem) => watchlistItem.show),
+    ...this.listService.watchlist().map((watchlistItem) => watchlistItem.show),
   ]);
 
   showsTranslated = computed(() =>

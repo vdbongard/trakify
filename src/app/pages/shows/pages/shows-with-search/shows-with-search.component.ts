@@ -318,7 +318,6 @@ export default class ShowsWithSearchComponent {
   getShowInfo(showWithMeta: ShowWithMeta): ShowInfo {
     const showsProgress = this.showService.showsProgress.s();
     const showsWatched = this.showService.showsWatchedTranslated();
-    const watchlistItems = this.listService.watchlist.s();
     const show = showWithMeta.show;
     return {
       show,
@@ -327,9 +326,7 @@ export default class ShowsWithSearchComponent {
       showWatched: showsWatched.find(
         (showWatched) => showWatched.show.ids.trakt === show?.ids.trakt,
       ),
-      isWatchlist: watchlistItems.some(
-        (watchlistItem) => watchlistItem.show.ids.trakt === show?.ids.trakt,
-      ),
+      isWatchlist: show ? this.listService.isWatchlistItem(show) : false,
       tmdbShow: showWithMeta?.tmdbShow,
     };
   }

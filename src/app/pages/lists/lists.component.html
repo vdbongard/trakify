@@ -1,49 +1,55 @@
-@if (lists().length) {
-  <nav
-    mat-tab-nav-bar
-    class="default-tabs"
-    [tabPanel]="tabPanel"
-    [mat-stretch-tabs]="false"
-    tSwipe
-    (swipeLeft)="next()"
-    (swipeRight)="previous()"
-  >
-    @for (list of lists(); track list.ids.trakt; let i = $index) {
-      <a
-        mat-tab-link
-        [active]="activeListIndex() === i"
-        [routerLink]="[]"
-        [queryParams]="{ slug: list.ids.slug }"
-      >
-        {{ list.name }}
-      </a>
-    }
-  </nav>
-} @else {
+@if (isRestoring()) {
   <div class="list">
-    <h2 class="mat-body-medium">No list added.</h2>
-  </div>
-}
-
-<mat-tab-nav-panel #tabPanel class="list">
-  @if (listItemsQuery.isPending() || isPending()) {
     <t-spinner />
-  } @else if (!listItemsQuery.data() && listItemsQuery.error(); as error) {
-    <t-error-text [error]="error" showRetry (retry)="listItemsQuery.refetch()" />
+  </div>
+} @else {
+  @if (lists().length) {
+    <nav
+      mat-tab-nav-bar
+      class="default-tabs"
+      [tabPanel]="tabPanel"
+      [mat-stretch-tabs]="false"
+      tSwipe
+      (swipeLeft)="next()"
+      (swipeRight)="previous()"
+    >
+      @for (list of lists(); track list.ids.trakt; let i = $index) {
+        <a
+          mat-tab-link
+          [active]="activeListIndex() === i"
+          [routerLink]="[]"
+          [queryParams]="{ slug: list.ids.slug }"
+        >
+          {{ list.name }}
+        </a>
+      }
+    </nav>
   } @else {
-    @if (lists().length) {
-      <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
-    }
+    <div class="list">
+      <h2 class="mat-body-medium">No list added.</h2>
+    </div>
   }
-</mat-tab-nav-panel>
 
-@if (activeListIndex() !== undefined) {
-  <button
-    mat-fab
-    class="main-fab tertiary-fab"
-    aria-label="Add list items"
-    (click)="dialogService.manageListItems(lists()[activeListIndex()!])"
-  >
-    <mat-icon>add</mat-icon>
-  </button>
+  <mat-tab-nav-panel #tabPanel class="list">
+    @if (listItemsQuery.isLoading() || isPending()) {
+      <t-spinner />
+    } @else if (!listItemsQuery.data() && listItemsQuery.error(); as error) {
+      <t-error-text [error]="error" showRetry (retry)="listItemsQuery.refetch()" />
+    } @else {
+      @if (lists().length) {
+        <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+      }
+    }
+  </mat-tab-nav-panel>
+
+  @if (activeListIndex() !== undefined) {
+    <button
+      mat-fab
+      class="main-fab tertiary-fab"
+      aria-label="Add list items"
+      (click)="dialogService.manageListItems(lists()[activeListIndex()!])"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+  }
 }

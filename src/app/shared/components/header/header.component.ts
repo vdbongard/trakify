@@ -61,7 +61,7 @@ export class HeaderComponent {
   state = input<State>();
 
   url = getUrl(this.router);
-  lists = this.listService.lists.s;
+  lists = this.listService.lists;
 
   isList = computed(() => this.url().startsWith('/lists'));
   hasFilter = computed(() => ['/shows/progress', '/shows/upcoming'].includes(this.url()));

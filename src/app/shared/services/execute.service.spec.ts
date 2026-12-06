@@ -55,8 +55,8 @@ describe('ExecuteService', () => {
     addToWatchlist: ReturnType<typeof vi.fn>;
     removeFromWatchlist: ReturnType<typeof vi.fn>;
     removeList: ReturnType<typeof vi.fn>;
-    watchlist: { sync: ReturnType<typeof vi.fn> };
-    lists: { sync: ReturnType<typeof vi.fn> };
+    syncWatchlist: ReturnType<typeof vi.fn>;
+    syncLists: ReturnType<typeof vi.fn>;
   };
 
   let syncServiceMock: {
@@ -151,12 +151,8 @@ describe('ExecuteService', () => {
       addToWatchlist: vi.fn(() => of({ not_found: { shows: [] } })),
       removeFromWatchlist: vi.fn(() => of({ not_found: { shows: [] } })),
       removeList: vi.fn(() => of(undefined)),
-      watchlist: {
-        sync: vi.fn(() => Promise.resolve()),
-      },
-      lists: {
-        sync: vi.fn(() => Promise.resolve()),
-      },
+      syncWatchlist: vi.fn(() => Promise.resolve([])),
+      syncLists: vi.fn(() => Promise.resolve([])),
     };
 
     syncServiceMock = {
@@ -626,7 +622,7 @@ describe('ExecuteService', () => {
 
       expect(listServiceMock.addToWatchlistOptimistically).toHaveBeenCalledWith(show);
       expect(listServiceMock.addToWatchlist).toHaveBeenCalledWith(show);
-      expect(listServiceMock.watchlist.sync).toHaveBeenCalled();
+      expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
       expect(tmdbServiceMock.ensureTmdbShow).toHaveBeenCalledWith(show);
       expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en-US');
       expect(syncServiceMock.syncEpisode).toHaveBeenCalledWith(7, 1, 1, 'en-US', { tier: 1 });
@@ -641,7 +637,7 @@ describe('ExecuteService', () => {
       expect(translationServiceMock.removeShowTranslation).toHaveBeenCalledWith(7);
       expect(episodeServiceMock.removeShowsEpisodes).toHaveBeenCalledWith(show);
       expect(translationServiceMock.removeShowsEpisodesTranslation).toHaveBeenCalledWith(show);
-      expect(listServiceMock.watchlist.sync).toHaveBeenCalled();
+      expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
     });
 
     it('should report not found and skip sync when adding to watchlist fails with missing shows', async () => {
@@ -649,7 +645,7 @@ describe('ExecuteService', () => {
 
       await service.addToWatchlist(show);
 
-      expect(listServiceMock.watchlist.sync).not.toHaveBeenCalled();
+      expect(listServiceMock.syncWatchlist).not.toHaveBeenCalled();
       expect(syncServiceMock.syncShowTranslation).not.toHaveBeenCalled();
       expect(snackBarMock.open).toHaveBeenCalledWith('Show(s) not found', 'Reload', {
         duration: 6000,
@@ -663,7 +659,7 @@ describe('ExecuteService', () => {
 
       expect(tmdbServiceMock.removeShow).not.toHaveBeenCalled();
       expect(translationServiceMock.removeShowTranslation).not.toHaveBeenCalled();
-      expect(listServiceMock.watchlist.sync).not.toHaveBeenCalled();
+      expect(listServiceMock.syncWatchlist).not.toHaveBeenCalled();
       expect(snackBarMock.open).toHaveBeenCalledWith('Show(s) not found', 'Reload', {
         duration: 6000,
       });
@@ -684,9 +680,7 @@ describe('ExecuteService', () => {
       await service.removeList('my-list');
 
       expect(listServiceMock.removeList).toHaveBeenCalled();
-      expect(listServiceMock.lists.sync).toHaveBeenCalledWith({
-        force: true,
-      });
+      expect(listServiceMock.syncLists).toHaveBeenCalled();
     });
 
     it('should report error when list removal request fails', async () => {

@@ -14,6 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 
 function toFirstEpisodeFromTmdb(tmdbShow: TmdbShow | null | undefined): EpisodeFull | undefined {
   const nextEpisode = tmdbShow?.next_episode_to_air;
@@ -65,6 +66,7 @@ export default class WatchlistComponent {
   executeService = inject(ExecuteService);
   router = inject(Router);
   queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
   private watchlistItems = this.listService.watchlistItems;
   private episodes = this.episodeService.episodes;
@@ -87,6 +89,7 @@ export default class WatchlistComponent {
   private tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
   isPending = computed(() => {
+    if (this.queryPersistence?.isRestoring()) return true;
     const queries = this.tmdbShowQueries();
     return queries.length > 0 && queries.some((q) => q.status() === 'pending');
   });

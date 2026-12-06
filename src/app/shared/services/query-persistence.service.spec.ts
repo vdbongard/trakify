@@ -392,6 +392,27 @@ describe('QueryPersistenceService', () => {
       meta: { persist: true },
     });
     await sourceClient.fetchQuery({
+      queryKey: queryKeys.watchlist(),
+      queryFn: () => Promise.resolve([{ id: 1 }]),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.lists(),
+      queryFn: () => Promise.resolve([{ ids: { trakt: 11, slug: 'favorites' } }]),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.listItems(11),
+      queryFn: () => Promise.resolve([{ id: 2 }]),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
       queryKey: queryKeys.tmdbSeason(1399, 1),
       queryFn: () => Promise.resolve({ id: 1, name: 'Fresh Season', episodes: [] }),
       gcTime: TIER_2_GC_TIME,
@@ -411,6 +432,9 @@ describe('QueryPersistenceService', () => {
         query.queryKey[0] === 'showsWatched' ||
         query.queryKey[0] === 'showTranslation' ||
         query.queryKey[0] === 'episodeTranslation' ||
+        query.queryKey[0] === 'watchlist' ||
+        query.queryKey[0] === 'lists' ||
+        query.queryKey[0] === 'listItems' ||
         query.queryKey[0] === 'tmdbEpisode'
       ) {
         query.state.dataUpdatedAt = expiredTimestamp;
@@ -445,6 +469,20 @@ describe('QueryPersistenceService', () => {
         .getQueryCache()
         .find({ queryKey: queryKeys.episodeTranslation(101, 1, 2, 'de-DE') })?.gcTime,
     ).toBe(Infinity);
+    expect(restoredClient.getQueryData(queryKeys.watchlist())).toEqual([{ id: 1 }]);
+    expect(restoredClient.getQueryCache().find({ queryKey: queryKeys.watchlist() })?.gcTime).toBe(
+      Infinity,
+    );
+    expect(restoredClient.getQueryData(queryKeys.lists())).toEqual([
+      { ids: { trakt: 11, slug: 'favorites' } },
+    ]);
+    expect(restoredClient.getQueryCache().find({ queryKey: queryKeys.lists() })?.gcTime).toBe(
+      Infinity,
+    );
+    expect(restoredClient.getQueryData(queryKeys.listItems(11))).toEqual([{ id: 2 }]);
+    expect(restoredClient.getQueryCache().find({ queryKey: queryKeys.listItems(11) })?.gcTime).toBe(
+      Infinity,
+    );
     expect(restoredClient.getQueryData(queryKeys.tmdbSeason(1399, 1))).toEqual({
       id: 1,
       name: 'Fresh Season',

@@ -32,7 +32,7 @@ export class DialogService {
 
   async manageLists(showId: number): Promise<void> {
     try {
-      const lists = this.listService.lists.s();
+      const lists = this.listService.lists();
       const listsListItems =
         lists?.map((list) => this.listService.getListItems(list.ids.slug)) ?? [];
       const isListContainingShow = listsListItems.map(

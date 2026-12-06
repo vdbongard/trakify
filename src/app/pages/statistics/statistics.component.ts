@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject } from '@angular/core';
 import { StatsService } from './data/stats.service';
-import type { Stats } from '@type/Trakt';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { minutesToDays } from '@helper/minutesToDays';
 import { injectQuery } from '@tanstack/angular-query';
@@ -25,10 +24,7 @@ export default class StatisticsComponent {
   showStats = this.statsService.getShowStats();
   episodeStats = this.statsService.getEpisodeStats();
 
-  statsQuery = injectQuery(() => ({
-    queryKey: ['stats'],
-    queryFn: (): Promise<Stats | null> => this.statsApiService.fetchStats(),
-  }));
+  statsQuery = injectQuery(() => this.statsApiService.statsQueryOptions());
 
   daysWatched = computed(() => minutesToDays(this.statsQuery.data()?.episodes?.minutes ?? 0));
 

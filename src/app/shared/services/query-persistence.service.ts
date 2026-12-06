@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { injectIsRestoring, QueryClient } from '@tanstack/angular-query';
 import type {
+  PersistedClient,
   Persister,
   PersistQueryClientUserOptions,
 } from '@tanstack/angular-query-persist-client';
@@ -11,6 +12,7 @@ import {
   QUERY_CACHE_BUSTER,
   shouldDehydrateQuery,
   TIER_2_GC_TIME,
+  trimPersistedClient,
 } from '../query-persistence';
 import { queryKeys } from '../query-keys';
 
@@ -56,9 +58,16 @@ export class QueryPersistenceService {
   }
 
   createPersistOptions(): PersistQueryClientUserOptions {
+    const trimmingPersister: Persister = {
+      persistClient: (client: PersistedClient): ReturnType<Persister['persistClient']> =>
+        this.persister.persistClient(trimPersistedClient(client)),
+      restoreClient: (): ReturnType<Persister['restoreClient']> => this.persister.restoreClient(),
+      removeClient: (): ReturnType<Persister['removeClient']> => this.persister.removeClient(),
+    };
+
     return {
       persistOptions: {
-        persister: this.persister,
+        persister: trimmingPersister,
         maxAge: Infinity,
         buster: QUERY_CACHE_BUSTER,
         hydrateOptions: {

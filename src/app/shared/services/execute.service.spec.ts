@@ -22,6 +22,7 @@ describe('ExecuteService', () => {
 
   let queryClientMock: {
     invalidateQueries: ReturnType<typeof vi.fn>;
+    setQueryData: ReturnType<typeof vi.fn>;
   };
 
   let snackBarMock: {
@@ -198,6 +199,7 @@ describe('ExecuteService', () => {
 
     queryClientMock = {
       invalidateQueries: vi.fn(() => Promise.resolve()),
+      setQueryData: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -329,19 +331,26 @@ describe('ExecuteService', () => {
   });
 
   describe('history invalidation', () => {
-    it('invalidates History after an Episode is marked as seen', async () => {
+    it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as seen', async () => {
       (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = vi.fn(
         async () => undefined,
       );
 
       await service.addEpisode(episode, show);
 
+      expect(queryClientMock.setQueryData).toHaveBeenCalledWith(
+        queryKeys.history(),
+        expect.any(Function),
+      );
       expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
         queryKey: queryKeys.history(),
       });
+      expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
+        queryKey: queryKeys.stats(),
+      });
     });
 
-    it('keeps History untouched when Trakt does not know the Episode', async () => {
+    it('keeps History and Stats untouched when Trakt does not know the Episode', async () => {
       episodeServiceMock.addEpisode.mockReturnValueOnce(of({ not_found: { episodes: [episode] } }));
       (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = vi.fn(
         async () => undefined,
@@ -352,13 +361,20 @@ describe('ExecuteService', () => {
       expect(queryClientMock.invalidateQueries).not.toHaveBeenCalled();
     });
 
-    it('invalidates History after an Episode is marked as unseen', async () => {
+    it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as unseen', async () => {
       (service as unknown as Record<string, unknown>)['removeEpisodeOptimistically'] = vi.fn();
 
       await service.removeEpisode(episode, show);
 
+      expect(queryClientMock.setQueryData).toHaveBeenCalledWith(
+        queryKeys.history(),
+        expect.any(Function),
+      );
       expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
         queryKey: queryKeys.history(),
+      });
+      expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
+        queryKey: queryKeys.stats(),
       });
     });
   });

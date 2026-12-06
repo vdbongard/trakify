@@ -2,8 +2,9 @@ import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { EMPTY, Observable, of } from 'rxjs';
-import { SyncService, SYNC_STORE_KEY, SYNC_STORE_VERSION } from './sync.service';
+import { SyncService } from './sync.service';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ConfigService } from './config.service';
 import { ShowService } from '../../pages/shows/data/show.service';
@@ -11,21 +12,15 @@ import { AuthService } from './auth.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
-import { LocalStorageService } from '@services/local-storage.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { queryKeys } from '@shared/query-keys';
+import { LEGACY_SERVER_CACHE_STORAGE_KEYS } from '@shared/query-persistence';
 import { LocalStorage } from '@type/Enum';
 import type { LastActivity } from '@type/Trakt';
 
-interface Syncable<TSignal, TArgs extends unknown[] = [options?: unknown]> {
-  s: WritableSignal<TSignal>;
-  sync: (...args: TArgs) => Promise<void>;
-  syncIds: (ids: readonly (string | number)[], options?: unknown) => Promise<void>;
-  evictWhere: (predicate: (key: string) => boolean) => void;
-  flush: () => void;
-}
-
 describe('SyncService', () => {
   let service: SyncService;
+  let queryClient: QueryClient;
 
   let httpMock: {
     get: ReturnType<typeof vi.fn>;
@@ -36,9 +31,9 @@ describe('SyncService', () => {
   let authServiceMock: {
     isLoggedIn: WritableSignal<boolean>;
   };
-  let localStorageServiceMock: {
-    getObject: ReturnType<typeof vi.fn>;
-    setObject: ReturnType<typeof vi.fn>;
+  let queryPersistenceMock: {
+    whenRestored: ReturnType<typeof vi.fn>;
+    clearCache: ReturnType<typeof vi.fn>;
   };
 
   let showsWatchedSignal: WritableSignal<unknown[]>;
@@ -55,10 +50,8 @@ describe('SyncService', () => {
     syncShowsProgress: ReturnType<typeof vi.fn>;
     clearCache: ReturnType<typeof vi.fn>;
     removeOrphanedProgress: ReturnType<typeof vi.fn>;
-    favorites: Syncable<unknown[]>;
     shows: ReturnType<typeof vi.fn>;
   };
-  let favoritesSyncable: Syncable<unknown[]>;
   let tmdbServiceMock: {
     clearCache: ReturnType<typeof vi.fn>;
     syncTmdbEpisode: ReturnType<typeof vi.fn>;
@@ -98,22 +91,6 @@ describe('SyncService', () => {
     };
   }>;
   let configSyncMock: ReturnType<typeof vi.fn>;
-  let configFlushMock: ReturnType<typeof vi.fn>;
-
-  function createSyncable<TSignal, TArgs extends unknown[] = [options?: unknown]>(
-    initial: TSignal,
-  ): Syncable<TSignal, TArgs> {
-    return {
-      s: signal(initial) as WritableSignal<TSignal>,
-      sync: vi.fn(() => Promise.resolve()) as unknown as (...args: TArgs) => Promise<void>,
-      syncIds: vi.fn(() => Promise.resolve()) as unknown as (
-        ids: readonly (string | number)[],
-        options?: unknown,
-      ) => Promise<void>,
-      evictWhere: vi.fn(() => undefined),
-      flush: vi.fn(() => undefined),
-    };
-  }
 
   function mockShow(
     traktId: number,
@@ -200,6 +177,9 @@ describe('SyncService', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
     httpMock = {
       get: vi.fn(),
     };
@@ -214,15 +194,14 @@ describe('SyncService', () => {
       isLoggedIn: signal(true),
     };
 
-    localStorageServiceMock = {
-      getObject: vi.fn((key: unknown) => (key === SYNC_STORE_KEY ? SYNC_STORE_VERSION : undefined)),
-      setObject: vi.fn(),
+    queryPersistenceMock = {
+      whenRestored: vi.fn(() => Promise.resolve()),
+      clearCache: vi.fn(() => Promise.resolve()),
     };
 
     showsWatchedSignal = signal<unknown[]>([]);
     showsHiddenSignal = signal<unknown[]>([]);
     showsProgressOverviewSignal = signal<Record<string, unknown>>({});
-    favoritesSyncable = createSyncable<unknown[]>([]);
     listServiceMock = {
       watchlist: signal<unknown[]>([]),
       lists: signal<unknown[]>([]),
@@ -242,7 +221,6 @@ describe('SyncService', () => {
       },
     });
     configSyncMock = vi.fn(() => Promise.resolve());
-    configFlushMock = vi.fn(() => undefined);
 
     tmdbServiceMock = {
       clearCache: vi.fn(),
@@ -264,7 +242,6 @@ describe('SyncService', () => {
         showsProgressOverviewSignal.set({});
       }),
       removeOrphanedProgress: vi.fn(),
-      favorites: favoritesSyncable,
       shows: vi.fn(() => []),
     };
 
@@ -272,7 +249,6 @@ describe('SyncService', () => {
       config: {
         s: configSignal,
         sync: configSyncMock,
-        flush: configFlushMock,
       },
     };
 
@@ -294,10 +270,11 @@ describe('SyncService', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideTanStackQuery(() => queryClient),
         { provide: HttpClient, useValue: httpMock },
         { provide: MatSnackBar, useValue: snackBarMock },
         { provide: AuthService, useValue: authServiceMock },
-        { provide: LocalStorageService, useValue: localStorageServiceMock },
+        { provide: QueryPersistenceService, useValue: queryPersistenceMock },
         { provide: TmdbService, useValue: tmdbServiceMock },
         { provide: ShowService, useValue: showServiceMock },
         { provide: ConfigService, useValue: configServiceMock },
@@ -307,12 +284,11 @@ describe('SyncService', () => {
       ],
     });
 
-    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {});
-
     service = TestBed.inject(SyncService);
   });
 
   afterEach(() => {
+    localStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -426,10 +402,12 @@ describe('SyncService', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+          ),
           { provide: HttpClient, useValue: httpMock },
           { provide: MatSnackBar, useValue: snackBarMock },
           { provide: AuthService, useValue: { isLoggedIn: signal(true) } },
-          { provide: LocalStorageService, useValue: localStorageServiceMock },
           {
             provide: QueryPersistenceService,
             useValue: { whenRestored: (): Promise<void> => restoredPromise },
@@ -442,7 +420,6 @@ describe('SyncService', () => {
               config: {
                 s: configSignal,
                 sync: configSyncMock,
-                flush: configFlushMock,
               },
             },
           },
@@ -768,33 +745,12 @@ describe('SyncService', () => {
       expect(syncListItemsSpy).toHaveBeenCalled();
       expect(syncShowsNextEpisodesSpy).toHaveBeenCalled();
       expect(removeUnusedSpy).toHaveBeenCalled();
-      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
-        LocalStorage.LAST_ACTIVITY,
-        activity,
-      );
+      expect(queryClient.getQueryData(queryKeys.lastActivity())).toEqual(activity);
       expect(snackBarMock.open.mock.calls.map(([message]) => message)).toEqual([
         'Sync started',
         'Sync complete',
       ]);
       expect(service.isSyncing()).toBe(false);
-    });
-
-    it('defers remaining SyncDataService list signal publishes until the sync finishes', async () => {
-      const activity = lastActivity('2024-05-01T00:00:00.000Z');
-
-      await service.sync(activity, { force: true, showSyncingSnackbar: true });
-
-      expect(showServiceMock.syncShowsWatched).toHaveBeenCalled();
-      expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
-      expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
-      expect(listServiceMock.syncLists).toHaveBeenCalled();
-      expect(favoritesSyncable.sync).toHaveBeenCalledWith(
-        expect.objectContaining({ deferPublish: true }),
-      );
-      expect(configSyncMock).toHaveBeenCalledWith(expect.objectContaining({ deferPublish: true }));
-
-      expect(favoritesSyncable.flush).toHaveBeenCalledTimes(2);
-      expect(configFlushMock).toHaveBeenCalledTimes(2);
     });
 
     it('summarizes a partial failure and keeps syncing the remaining data', async () => {
@@ -805,10 +761,7 @@ describe('SyncService', () => {
 
       expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
       expect(configSyncMock).not.toHaveBeenCalledWith({ force: true });
-      expect(localStorageServiceMock.setObject).not.toHaveBeenCalledWith(
-        LocalStorage.LAST_ACTIVITY,
-        activity,
-      );
+      expect(queryClient.getQueryData(queryKeys.lastActivity())).toBeUndefined();
       expect(snackBarMock.open).toHaveBeenCalledWith(
         'Synced, 1 failed - will retry next sync',
         undefined,
@@ -841,40 +794,16 @@ describe('SyncService', () => {
       );
       expect(configSyncMock).toHaveBeenCalledWith({ force: true });
       expect(configSignal().lastFetchedAt.sync).not.toBe(new Date(0).toISOString());
-      expect(localStorageServiceMock.setObject).not.toHaveBeenCalledWith(
-        LocalStorage.LAST_ACTIVITY,
-        activity,
-      );
-    });
-
-    it('records the store version when only isolated items failed', async () => {
-      const activity = lastActivity('2024-05-01T00:00:00.000Z');
-      configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10)]);
-      translationServiceMock.ensureShowTranslation.mockRejectedValueOnce(
-        new Error('translation failed'),
-      );
-      (service as unknown as { recordStoreVersionOnSuccess: boolean }).recordStoreVersionOnSuccess =
-        true;
-
-      await service.sync(activity, { force: true, showSyncingSnackbar: true });
-
-      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
-        SYNC_STORE_KEY,
-        SYNC_STORE_VERSION,
-      );
+      expect(queryClient.getQueryData(queryKeys.lastActivity())).toBeUndefined();
     });
 
     it('records nothing when a top-level batch fails', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
       showServiceMock.syncShowsWatched.mockRejectedValueOnce(new Error('sync failed'));
-      (service as unknown as { recordStoreVersionOnSuccess: boolean }).recordStoreVersionOnSuccess =
-        true;
-      vi.mocked(localStorageServiceMock.setObject).mockClear();
 
       await service.sync(activity, { force: true, showSyncingSnackbar: true });
 
-      expect(localStorageServiceMock.setObject).not.toHaveBeenCalled();
+      expect(queryClient.getQueryData(queryKeys.lastActivity())).toBeUndefined();
       expect(configSyncMock).not.toHaveBeenCalledWith({ force: true });
     });
 
@@ -895,10 +824,7 @@ describe('SyncService', () => {
     it('does not queue duplicate watchlist or lists syncs when remote activity is newer and cache is empty', async () => {
       const previousActivity = lastActivity('2024-04-01T00:00:00.000Z');
       const newerActivity = lastActivity('2024-05-01T00:00:00.000Z');
-      localStorageServiceMock.getObject.mockImplementation((key: string) => {
-        if (key === LocalStorage.LAST_ACTIVITY) return previousActivity;
-        return [];
-      });
+      queryClient.setQueryData(queryKeys.lastActivity(), previousActivity);
       listServiceMock.hasCachedWatchlist.mockReturnValue(false);
       listServiceMock.hasCachedLists.mockReturnValue(false);
 
@@ -922,7 +848,9 @@ describe('SyncService', () => {
   });
 
   describe('syncAll', () => {
-    it('should clear every cache including translations while keeping config and favorites', async () => {
+    it('clears QueryClient and IndexedDB snapshot while keeping config and favorites', async () => {
+      localStorage.setItem(LocalStorage.CONFIG, JSON.stringify({ language: 'en-US' }));
+      localStorage.setItem(LocalStorage.FAVORITES, JSON.stringify([1, 2]));
       const activity = lastActivity('2024-03-01T00:00:00.000Z');
       vi.spyOn(service, 'fetchLastActivity').mockResolvedValue(activity);
       const syncSpy = vi.spyOn(service, 'sync').mockResolvedValue();
@@ -930,18 +858,10 @@ describe('SyncService', () => {
 
       await service.syncAll({ showSyncingSnackbar: true });
 
-      expect(resetSpy).toHaveBeenCalled();
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(LocalStorage.SHOWS_WATCHED);
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(LocalStorage.SHOWS_TRANSLATIONS);
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(
-        LocalStorage.SHOWS_EPISODES_TRANSLATIONS,
-      );
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(
-        LocalStorage.SHOWS_PROGRESS_OVERVIEW,
-      );
-      expect(Storage.prototype.removeItem).not.toHaveBeenCalledWith(LocalStorage.CONFIG);
-      expect(Storage.prototype.removeItem).not.toHaveBeenCalledWith(LocalStorage.FAVORITES);
-      expect(Storage.prototype.removeItem).not.toHaveBeenCalledWith(SYNC_STORE_KEY);
+      expect(queryPersistenceMock.clearCache).toHaveBeenCalledTimes(1);
+      expect(resetSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(LocalStorage.CONFIG)).toBe(JSON.stringify({ language: 'en-US' }));
+      expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([1, 2]));
       expect(syncSpy).toHaveBeenCalledWith(activity, {
         showSyncingSnackbar: true,
         force: true,
@@ -949,76 +869,45 @@ describe('SyncService', () => {
     });
   });
 
-  describe('discardOutdatedStores', () => {
-    it('discards sync caches when outdated and leaves the version to the sync', () => {
-      localStorageServiceMock.getObject.mockReturnValue(undefined);
-      const resetSpy = vi.spyOn(service, 'resetSubjects');
+  describe('legacy localStorage cleanup', () => {
+    it('deletes all legacy server-cache keys on startup while preserving OAuth tokens, config, and favorites', () => {
+      TestBed.resetTestingModule();
+      for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
+        localStorage.setItem(key, JSON.stringify({ legacy: key }));
+      }
+      localStorage.setItem('access_token', 'oauth-token');
+      localStorage.setItem(LocalStorage.CONFIG, JSON.stringify({ language: 'de-DE' }));
+      localStorage.setItem(LocalStorage.FAVORITES, JSON.stringify([9]));
 
-      const migrated = service.discardOutdatedStores();
-
-      expect(migrated).toBe(true);
-      expect(resetSpy).toHaveBeenCalled();
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(LocalStorage.SHOWS_WATCHED);
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(LocalStorage.SHOWS_TRANSLATIONS);
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(
-        LocalStorage.SHOWS_EPISODES_TRANSLATIONS,
-      );
-      expect(Storage.prototype.removeItem).toHaveBeenCalledWith(
-        LocalStorage.SHOWS_PROGRESS_OVERVIEW,
-      );
-      expect(Storage.prototype.removeItem).not.toHaveBeenCalledWith(LocalStorage.CONFIG);
-      expect(Storage.prototype.removeItem).not.toHaveBeenCalledWith(LocalStorage.FAVORITES);
-      expect(localStorageServiceMock.setObject).not.toHaveBeenCalledWith(
-        SYNC_STORE_KEY,
-        SYNC_STORE_VERSION,
-      );
-    });
-
-    it('keeps caches when the stored version is current', () => {
-      localStorageServiceMock.getObject.mockReturnValue(SYNC_STORE_VERSION);
-      vi.mocked(Storage.prototype.removeItem).mockClear();
-
-      const migrated = service.discardOutdatedStores();
-
-      expect(migrated).toBe(false);
-      expect(Storage.prototype.removeItem).not.toHaveBeenCalled();
-      expect(localStorageServiceMock.setObject).not.toHaveBeenCalledWith(
-        SYNC_STORE_KEY,
-        SYNC_STORE_VERSION,
-      );
-    });
-  });
-
-  describe('upgrade sync', () => {
-    it('forces a full sync on login and records the store version on success', async () => {
-      const activity = lastActivity('2024-05-01T00:00:00.000Z');
-      (service as unknown as { upgradePending: boolean }).upgradePending = true;
-      vi.spyOn(service, 'fetchLastActivity').mockResolvedValue(activity);
-
-      await vi.waitFor(() => {
-        expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
-          LocalStorage.LAST_ACTIVITY,
-          activity,
-        );
+      TestBed.configureTestingModule({
+        providers: [
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+          ),
+          { provide: HttpClient, useValue: httpMock },
+          { provide: MatSnackBar, useValue: snackBarMock },
+          { provide: AuthService, useValue: { isLoggedIn: signal(false) } },
+          { provide: QueryPersistenceService, useValue: queryPersistenceMock },
+          { provide: TmdbService, useValue: tmdbServiceMock },
+          { provide: ShowService, useValue: showServiceMock },
+          {
+            provide: ConfigService,
+            useValue: { config: { s: configSignal, sync: configSyncMock } },
+          },
+          { provide: ListService, useValue: listServiceMock },
+          { provide: EpisodeService, useValue: episodeServiceMock },
+          { provide: TranslationService, useValue: translationServiceMock },
+        ],
       });
 
-      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
-        SYNC_STORE_KEY,
-        SYNC_STORE_VERSION,
-      );
-    });
+      TestBed.inject(SyncService);
 
-    it('does not record the store version when the forced upgrade sync fails', async () => {
-      (service as unknown as { recordStoreVersionOnSuccess: boolean }).recordStoreVersionOnSuccess =
-        true;
-      showServiceMock.syncShowsWatched.mockRejectedValueOnce(new Error('sync failed'));
-
-      await service.sync(lastActivity('2024-05-01T00:00:00.000Z'));
-
-      expect(localStorageServiceMock.setObject).not.toHaveBeenCalledWith(
-        SYNC_STORE_KEY,
-        SYNC_STORE_VERSION,
-      );
+      for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
+        expect(localStorage.getItem(key)).toBeNull();
+      }
+      expect(localStorage.getItem('access_token')).toBe('oauth-token');
+      expect(localStorage.getItem(LocalStorage.CONFIG)).toBe(JSON.stringify({ language: 'de-DE' }));
+      expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([9]));
     });
   });
 });

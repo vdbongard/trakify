@@ -11,6 +11,7 @@ import { TranslationService } from '../../pages/shows/data/translation.service';
 import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
 import { SeasonService } from '../../pages/shows/data/season.service';
+import { invalidateHistoryQuery } from '../../pages/shows/data/history.service';
 import { LoadingState } from '@type/Loading';
 import { onError } from '@helper/error';
 import type { Episode, Season, Show } from '@type/Trakt';
@@ -43,7 +44,8 @@ export class ExecuteService {
   queryClient = inject(QueryClient);
 
   private invalidateHistory(): void {
-    void this.queryClient.invalidateQueries({ queryKey: queryKeys.history() });
+    invalidateHistoryQuery(this.queryClient);
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
   }
 
   async addEpisode(

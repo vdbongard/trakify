@@ -13,7 +13,6 @@ import { LocalStorage } from '@type/Enum';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { createIndexedDbPersister, QUERY_CACHE_DB_NAME } from '@shared/query-persistence';
 import { QUERY_PERSISTER, QueryPersistenceService } from './query-persistence.service';
-import { SYNC_STORE_KEY, SYNC_STORE_VERSION } from './sync.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -161,14 +160,6 @@ describe('AuthService', () => {
 
       const config = JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}');
       expect(config.lastFetchedAt.sync).toBeNull();
-    });
-
-    it('should keep the store version so the caches are not re-migrated', async () => {
-      localStorage.setItem(SYNC_STORE_KEY, JSON.stringify(SYNC_STORE_VERSION));
-
-      await service.logout();
-
-      expect(localStorage.getItem(SYNC_STORE_KEY)).toBe(JSON.stringify(SYNC_STORE_VERSION));
     });
 
     it('should leave a config without timestamps untouched', async () => {

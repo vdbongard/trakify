@@ -11,8 +11,6 @@ import { queryKeys } from '../../src/app/shared/query-keys';
 import { LocalStorage } from '../../src/types/Enum';
 import { defaultConfig } from './fixtures';
 
-const SYNC_STORE_KEY = 'syncStoreVersion';
-const SYNC_STORE_VERSION = 2;
 const SEED_ROUTE = '/__e2e_seed__';
 
 const QUERY_CACHE_STORE_CONFIG = {
@@ -217,15 +215,9 @@ export async function seedApp(
   const config = (data.config as Record<string, unknown> | undefined) ?? defaultConfig();
   const language = typeof config['language'] === 'string' ? config['language'] : 'en-US';
   payload[LocalStorage.CONFIG] = JSON.stringify(config);
-  payload[SYNC_STORE_KEY] = String(SYNC_STORE_VERSION);
 
-  const entries: [string, unknown][] = [
-    [LocalStorage.FAVORITES, data.favorites],
-    [LocalStorage.LAST_ACTIVITY, data.lastActivity],
-  ];
-
-  for (const [key, value] of entries) {
-    if (value !== undefined) payload[key] = JSON.stringify(value);
+  if (data.favorites !== undefined) {
+    payload[LocalStorage.FAVORITES] = JSON.stringify(data.favorites);
   }
 
   await page.addInitScript((storage) => {
@@ -235,6 +227,13 @@ export async function seedApp(
   }, payload);
 
   const queryCacheEntries: SeedQueryEntry[] = [...(data.queryCache ?? [])];
+
+  if (data.lastActivity !== undefined) {
+    queryCacheEntries.push({
+      queryKey: queryKeys.lastActivity(),
+      data: data.lastActivity,
+    });
+  }
 
   if (data.showsWatched !== undefined) {
     queryCacheEntries.push({

@@ -681,4 +681,83 @@ describe('QueryPersistenceService', () => {
     expect(freshDetailQuery?.state.isInvalidated).toBe(false);
     expect(restoredClient.getQueryData(queryKeys.showProgress(2))).toBeUndefined();
   });
+
+  it('persists only page 1 of History while keeping scrolled pages in memory, and keeps stats and lastActivity in Tier 1 forever', async () => {
+    const firstPersister = createIndexedDbPersister({ dbName });
+    const { queryClient: firstClient, persistence: firstPersistence } =
+      setupPersistence(firstPersister);
+    await firstPersistence.whenRestored();
+
+    await firstClient.fetchInfiniteQuery({
+      queryKey: queryKeys.history(),
+      queryFn: ({ pageParam }) => Promise.resolve([{ id: pageParam }]),
+      initialPageParam: 1,
+      pages: 2,
+      getNextPageParam: (_lastPage, _pages, lastPageParam) => lastPageParam + 1,
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await firstClient.fetchQuery({
+      queryKey: queryKeys.stats(),
+      queryFn: () => Promise.resolve({ episodes: { minutes: 120 } }),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await firstClient.fetchQuery({
+      queryKey: queryKeys.lastActivity(),
+      queryFn: () => Promise.resolve({ all: '2026-01-01T00:00:00.000Z' }),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+
+    expect(firstClient.getQueryData(queryKeys.history())).toEqual({
+      pages: [[{ id: 1 }], [{ id: 2 }]],
+      pageParams: [1, 2],
+    });
+
+    const saved = await firstPersister.restoreClient();
+    const expiredTimestamp = Date.now() - TIER_2_GC_TIME - 60_000;
+    for (const query of saved?.clientState.queries ?? []) {
+      query.state.dataUpdatedAt = expiredTimestamp;
+    }
+    if (saved) {
+      await firstPersister.persistClient(saved);
+    }
+
+    const persistedHistory = saved?.clientState.queries.find(
+      (query) => query.queryKey[0] === queryKeys.history()[0],
+    );
+    expect(persistedHistory?.state.data).toEqual({
+      pages: [[{ id: 1 }]],
+      pageParams: [1],
+    });
+
+    TestBed.resetTestingModule();
+
+    const secondPersister = createIndexedDbPersister({ dbName });
+    const { queryClient: secondClient, persistence: secondPersistence } =
+      setupPersistence(secondPersister);
+    await secondPersistence.whenRestored();
+
+    expect(secondClient.getQueryData(queryKeys.history())).toEqual({
+      pages: [[{ id: 1 }]],
+      pageParams: [1],
+    });
+    expect(secondClient.getQueryCache().find({ queryKey: queryKeys.history() })?.gcTime).toBe(
+      Infinity,
+    );
+    expect(secondClient.getQueryData(queryKeys.stats())).toEqual({ episodes: { minutes: 120 } });
+    expect(secondClient.getQueryCache().find({ queryKey: queryKeys.stats() })?.gcTime).toBe(
+      Infinity,
+    );
+    expect(secondClient.getQueryData(queryKeys.lastActivity())).toEqual({
+      all: '2026-01-01T00:00:00.000Z',
+    });
+    expect(secondClient.getQueryCache().find({ queryKey: queryKeys.lastActivity() })?.gcTime).toBe(
+      Infinity,
+    );
+  });
 });

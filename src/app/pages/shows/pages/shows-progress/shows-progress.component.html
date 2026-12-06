@@ -1,14 +1,18 @@
-<t-shows
-  [isLoggedIn]="authService.isLoggedIn()"
-  [showsInfos]="showsInfos()"
-  [menu]="showItemMenu"
-  [back]="router.url"
-  withEpisode
-  withEpisodesCount
-  withProgressbar
-  (addFavorite)="showService.addFavorite($event)"
-  (removeFavorite)="showService.removeFavorite($event)"
-/>
+@if (isRestoring()) {
+  <t-spinner />
+} @else {
+  <t-shows
+    [isLoggedIn]="authService.isLoggedIn()"
+    [showsInfos]="showsInfos()"
+    [menu]="showItemMenu"
+    [back]="router.url"
+    withEpisode
+    withEpisodesCount
+    withProgressbar
+    (addFavorite)="showService.addFavorite($event)"
+    (removeFavorite)="showService.removeFavorite($event)"
+  />
+}
 
 <a
   mat-fab

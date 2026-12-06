@@ -629,7 +629,7 @@ describe('ExecuteService', () => {
       expect(listServiceMock.watchlist.sync).toHaveBeenCalled();
       expect(tmdbServiceMock.ensureTmdbShow).toHaveBeenCalledWith(show);
       expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en-US');
-      expect(syncServiceMock.syncEpisode).toHaveBeenCalledWith(7, 1, 1, 'en-US');
+      expect(syncServiceMock.syncEpisode).toHaveBeenCalledWith(7, 1, 1, 'en-US', { tier: 1 });
     });
 
     it('should remove from watchlist and clear local data', async () => {

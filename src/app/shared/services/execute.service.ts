@@ -144,9 +144,7 @@ export class ExecuteService {
     if (nextEpisodeNumbers && showProgress) {
       const tasks: Promise<void>[] = [
         this.episodeService
-          .fetchEpisode(show, nextEpisodeNumbers.season, nextEpisodeNumbers.number, {
-            persist: true,
-          })
+          .fetchEpisode(show, nextEpisodeNumbers.season, nextEpisodeNumbers.number)
           .then((episode) => {
             const nextEpisodeCompact = this.episodeService.getEpisodeFromEpisodeFull(episode);
             showProgress.next_episode = nextEpisodeCompact;
@@ -221,7 +219,7 @@ export class ExecuteService {
         this.listService.watchlist.sync(),
         ...(show.ids.tmdb ? [this.tmdbService.ensureTmdbShow(show)] : []),
         this.syncService.syncShowTranslation(show.ids.trakt, language),
-        this.syncService.syncEpisode(show.ids.trakt, 1, 1, language),
+        this.syncService.syncEpisode(show.ids.trakt, 1, 1, language, { tier: 1 }),
       ]);
       setTimeoutMin(() => snackBarRef.dismiss(), timeStart, snackBarMinDurationMs);
     } catch (error) {

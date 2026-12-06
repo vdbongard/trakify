@@ -1,9 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { lastValueFrom, Observable } from 'rxjs';
+import { QueryClient } from '@tanstack/angular-query';
 import { fetchParsed } from '@helper/fetchParsed';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
+import { queryKeys } from '@shared/query-keys';
+import { createNon404Retry, TIER_2_GC_TIME } from '@shared/query-persistence';
 import { TRAKT_PAGE_SIZE } from '@constants';
 import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
 import { isNextEpisodeOrLater } from '@helper/shows';
@@ -54,6 +57,17 @@ import { LocalStorageService } from '@services/local-storage.service';
 import { SyncDataService } from '@services/sync-data.service';
 import type { SyncOptions } from '@type/Sync';
 
+export interface ShowQueryOptions {
+  queryKey: ReturnType<typeof queryKeys.show>;
+  queryFn: () => Promise<Show>;
+  enabled: boolean;
+  staleTime: number;
+  gcTime: number;
+  refetchOnWindowFocus: boolean;
+  retry: (failureCount: number, error: Error) => boolean;
+  meta: { persist: true };
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -63,6 +77,7 @@ export class ShowService {
   translationService = inject(TranslationService);
   localStorageService = inject(LocalStorageService);
   syncDataService = inject(SyncDataService);
+  private readonly queryClient = inject(QueryClient);
 
   activeShow = signal<Show | undefined>(undefined);
 
@@ -141,7 +156,31 @@ export class ShowService {
     localStorageKey: LocalStorage.FAVORITES,
   });
 
-  async fetchShow(showId: number | string): Promise<Show> {
+  private readonly shouldRetry = createNon404Retry(this.queryClient);
+
+  showQueryOptions(slug: string | undefined): ShowQueryOptions {
+    const normalizedSlug = slug?.trim() ?? '';
+    return {
+      queryKey: queryKeys.show(normalizedSlug),
+      queryFn: (): Promise<Show> => this.requestShow(normalizedSlug),
+      enabled: normalizedSlug.length > 0,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      retry: this.shouldRetry,
+      meta: { persist: true },
+    };
+  }
+
+  fetchShow(showId: number | string): Promise<Show> {
+    return this.queryClient.ensureQueryData(this.showQueryOptions(String(showId)));
+  }
+
+  clearShowDetailCache(): void {
+    this.queryClient.removeQueries({ queryKey: queryKeys.shows() });
+  }
+
+  private async requestShow(showId: string): Promise<Show> {
     const show = await fetchParsed(this.http.get<Show>(toUrl(API.show, [showId])), showSchema);
     await this.translationService.ensureShowsTranslations([show]);
     return show;

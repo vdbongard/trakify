@@ -4,7 +4,6 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowProgressService, SYNTHETIC_EPISODE_TRAKT_ID } from './show-progress.service';
 import { ShowService } from './show.service';
-import { EpisodeService } from './episode.service';
 import { TmdbService } from './tmdb.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
@@ -12,12 +11,10 @@ import { queryKeys } from '@shared/query-keys';
 import { makeShow } from '@shared/mocks/mockProgress';
 import type { EpisodeFull, ShowProgress } from '@type/Trakt';
 import type { TmdbSeason } from '@type/Tmdb';
-import { toEpisodeId } from '@helper/toShowId';
 
 describe('ShowProgressService', () => {
   let service: ShowProgressService;
   let showService: ShowService;
-  let episodeService: EpisodeService;
   let tmdbService: TmdbService;
   let configService: ConfigService;
   let queryClient: QueryClient;
@@ -34,7 +31,6 @@ describe('ShowProgressService', () => {
     }).compileComponents();
     service = TestBed.inject(ShowProgressService);
     showService = TestBed.inject(ShowService);
-    episodeService = TestBed.inject(EpisodeService);
     tmdbService = TestBed.inject(TmdbService);
     configService = TestBed.inject(ConfigService);
   });
@@ -165,9 +161,7 @@ describe('ShowProgressService', () => {
       first_aired: '2020-01-01T00:00:00.000Z',
     }));
     service.setSeasonEpisodes(show, 1, episodes);
-    episodeService.showsEpisodes.s.set({
-      [toEpisodeId(show.ids.trakt, 1, 2)]: episodes[1],
-    });
+    queryClient.setQueryData(queryKeys.episode(show.ids.trakt, 1, 2), episodes[1]);
 
     expect(service.progress(show)()).toMatchObject({ aired: 2, completed: 1, remaining: 1 });
   });
@@ -185,7 +179,6 @@ describe('ShowProgressService', () => {
   it('uses stored episode detail and its translation for the Next Episode state', () => {
     configService.setLanguage(LanguageShort.DE_DE);
     const show = makeShow(7, 'Translated');
-    const episodeId = toEpisodeId(show.ids.trakt, 1, 2);
     const episode: EpisodeFull = {
       ids: { trakt: 72, tmdb: 72, tvdb: 72, tvrage: 72, imdb: 'tt72' },
       season: 1,
@@ -198,7 +191,7 @@ describe('ShowProgressService', () => {
       completed: 1,
       next_episode: { ids: { trakt: 72 }, season: 1, number: 2, title: 'Overview title' },
     });
-    episodeService.showsEpisodes.s.set({ [episodeId]: episode });
+    queryClient.setQueryData(queryKeys.episode(show.ids.trakt, 1, 2), episode);
     queryClient.setQueryData(queryKeys.episodeTranslation(show.ids.trakt, 1, 2, 'de-DE'), {
       title: 'Übersetzt',
     });

@@ -10,6 +10,10 @@ import { of, EMPTY } from 'rxjs';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import {
+  createEpisodeQueryOptionsStub,
+  createShowQueryOptionsStub,
+} from '@shared/mocks/mockQueryOptions';
 import { mockShow } from '@shared/mocks/mockShow';
 import { ShowService } from '../../data/show.service';
 import { EpisodeService } from '../../data/episode.service';
@@ -110,6 +114,7 @@ describe('EpisodeComponent', () => {
         {
           provide: ShowService,
           useValue: {
+            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             syncShowProgress: syncShowProgressMock,
             updateShowsProgress: updateShowsProgressMock,
@@ -119,9 +124,17 @@ describe('EpisodeComponent', () => {
         },
         {
           provide: EpisodeService,
-          useValue: {
-            fetchEpisode: vi.fn(() => Promise.resolve(mockEpisode)),
-          },
+          useValue: ((): Record<string, unknown> => {
+            const fetchEpisode = vi.fn(() => Promise.resolve(mockEpisode));
+            return {
+              episodeQueryOptions: createEpisodeQueryOptionsStub(() => fetchEpisode()),
+              translateEpisode: (
+                _show: unknown,
+                episode: EpisodeFull | null | undefined,
+              ): EpisodeFull | undefined => episode ?? undefined,
+              fetchEpisode,
+            };
+          })(),
         },
         {
           provide: SeasonService,

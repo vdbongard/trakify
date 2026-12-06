@@ -17,6 +17,7 @@ import { ExecuteService } from '@services/execute.service';
 import { AuthService } from '@services/auth.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
+import { createShowQueryOptionsStub } from '@shared/mocks/mockQueryOptions';
 import { EpisodeFull } from '@type/Trakt';
 
 const mockSeasons = [
@@ -62,6 +63,7 @@ describe('SeasonComponent', () => {
         {
           provide: ShowService,
           useValue: {
+            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             showsProgress: { s: signal({}) },
             activeShow: { set: vi.fn() },

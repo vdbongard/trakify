@@ -224,7 +224,6 @@ export async function seedApp(
     [LocalStorage.SHOWS_HIDDEN, data.showsHidden],
     [LocalStorage.SHOWS_PROGRESS, data.showsProgress],
     [LocalStorage.SHOWS_PROGRESS_OVERVIEW, data.showsProgressOverview],
-    [LocalStorage.SHOWS_EPISODES, data.showsEpisodes],
     [LocalStorage.FAVORITES, data.favorites],
     [LocalStorage.WATCHLIST, data.watchlist],
     [LocalStorage.LISTS, data.lists],
@@ -308,6 +307,35 @@ export async function seedApp(
       queryCacheEntries.push({
         queryKey: queryKeys.episodeTranslation(traktId, seasonNumber, episodeNumber, language),
         data: translation,
+      });
+    }
+  }
+
+  const watchlistShowIds = new Set<number>();
+  for (const item of data.watchlist ?? []) {
+    const traktId = (item as { show?: { ids?: { trakt?: unknown } } } | null)?.show?.ids?.trakt;
+    if (typeof traktId === 'number') {
+      watchlistShowIds.add(traktId);
+    }
+  }
+
+  for (const [episodeId, episode] of Object.entries(data.showsEpisodes ?? {})) {
+    const [showIdRaw, seasonNumberRaw, episodeNumberRaw] = episodeId.split('-');
+    const traktId = Number(showIdRaw);
+    const seasonNumber = Number(seasonNumberRaw);
+    const episodeNumber = Number(episodeNumberRaw);
+    if (
+      !Number.isNaN(traktId) &&
+      !Number.isNaN(seasonNumber) &&
+      !Number.isNaN(episodeNumber) &&
+      episode !== undefined
+    ) {
+      const isWatchlistFirstEpisode =
+        seasonNumber === 1 && episodeNumber === 1 && watchlistShowIds.has(traktId);
+      queryCacheEntries.push({
+        queryKey: queryKeys.episode(traktId, seasonNumber, episodeNumber),
+        data: episode,
+        ...(isWatchlistFirstEpisode ? { meta: { tier: 1 } } : {}),
       });
     }
   }

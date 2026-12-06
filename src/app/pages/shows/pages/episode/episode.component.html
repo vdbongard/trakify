@@ -27,7 +27,7 @@
     <t-episode
       [isLoggedIn]="authService.isLoggedIn()"
       [show]="showData()"
-      [episode]="episodeQuery.data() ?? undefined"
+      [episode]="episodeData()"
       [episodeProgress]="episodeProgress() ?? undefined"
       [isNewShow]="seasonProgress() === undefined"
       [tmdbEpisode]="tmdbEpisode()"

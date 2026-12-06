@@ -1,12 +1,12 @@
 import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { lastValueFrom, map } from 'rxjs';
 import { type CreateQueryResult, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { isDefaultLanguage, TranslationService } from './translation.service';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import { createNon404Retry, isHttpNotFound, TIER_2_GC_TIME } from '@shared/query-persistence';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { pick } from '@helper/pick';
 import { toUrl } from '@helper/toUrl';
@@ -86,10 +86,6 @@ function parseTmdbSeason(tmdbSeason: TmdbSeason): TmdbSeason {
   return tmdbSeasonData;
 }
 
-function isNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
-}
-
 export interface TmdbQueryOptions<TKey extends readonly unknown[], TData> {
   queryKey: TKey;
   queryFn: () => Promise<TData>;
@@ -150,22 +146,7 @@ export class TmdbService {
     return this.configService.config.s().language;
   }
 
-  private readonly shouldRetry = (failureCount: number, error: Error): boolean => {
-    if (isNotFound(error)) {
-      return false;
-    }
-    const defaultRetry = this.queryClient.getDefaultOptions().queries?.retry;
-    if (defaultRetry === false) {
-      return false;
-    }
-    if (typeof defaultRetry === 'number') {
-      return failureCount < defaultRetry;
-    }
-    if (typeof defaultRetry === 'function') {
-      return defaultRetry(failureCount, error);
-    }
-    return failureCount < 3;
-  };
+  private readonly shouldRetry = createNon404Retry(this.queryClient);
 
   private createQueryOptions<TKey extends readonly unknown[], TData>(
     queryKey: TKey,
@@ -252,7 +233,7 @@ export class TmdbService {
         await this.queryClient.ensureQueryData(queryOpts);
       }
     } catch (error) {
-      if (isNotFound(error)) return;
+      if (isHttpNotFound(error)) return;
       throw error;
     }
   }

@@ -44,7 +44,7 @@ export class ShowProgressService {
 
   private buildProgress(show: Show): ShowProgressSummary {
     const progress = this.showService.showsProgress.s()[show.ids.trakt];
-    const episodes = this.episodeService.showsEpisodes.s();
+    const episodes = this.episodeService.getCachedEpisodes();
     const cachedSeasonEpisodes = this.cachedSeasonEpisodes();
     const nextEpisode = this.getNextEpisodeState(show, progress, episodes);
     const tmdbSeason =
@@ -126,7 +126,7 @@ export class ShowProgressService {
     seasonProgress: SeasonProgress | undefined,
     cachedSeasonEpisodes: Record<string, EpisodeFull[]>,
   ): number {
-    const episodeDetails = this.episodeService.showsEpisodes.s();
+    const episodeDetails = this.episodeService.getCachedEpisodes();
     const cachedEpisodes =
       cachedSeasonEpisodes[this.seasonEpisodesKey(show.ids.trakt, seasonNumber)];
     const storedEpisodes = Object.entries(episodeDetails)

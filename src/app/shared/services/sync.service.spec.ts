@@ -59,10 +59,13 @@ describe('SyncService', () => {
     evictOutdatedTranslations: ReturnType<typeof vi.fn>;
     clearCache: ReturnType<typeof vi.fn>;
   };
-  let showsEpisodesSyncable: Syncable<
-    Record<string, unknown>,
-    [showId: number, season?: number, episode?: number, options?: unknown]
-  >;
+  let episodeServiceMock: {
+    syncEpisode: ReturnType<typeof vi.fn>;
+    removeOrphanedEpisodes: ReturnType<typeof vi.fn>;
+    clearCache: ReturnType<typeof vi.fn>;
+    addMissingShowProgress: ReturnType<typeof vi.fn>;
+  };
+  let showServiceClearShowDetailCacheMock: ReturnType<typeof vi.fn>;
 
   let configSignal: WritableSignal<{
     language: string;
@@ -202,10 +205,6 @@ describe('SyncService', () => {
     watchlistSyncable = createSyncable<unknown[]>([]);
     listsSyncable = createSyncable<unknown[]>([]);
     listItemsSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
-    showsEpisodesSyncable = createSyncable<
-      Record<string, unknown>,
-      [number, number?, number?, unknown?]
-    >({});
 
     configSignal = signal({
       language: 'en-US',
@@ -222,6 +221,7 @@ describe('SyncService', () => {
       syncTmdbEpisode: vi.fn(() => Promise.resolve()),
     };
 
+    showServiceClearShowDetailCacheMock = vi.fn();
     const showServiceMock = {
       showsWatched: showsWatchedSyncable,
       showsHidden: showsHiddenSyncable,
@@ -230,6 +230,7 @@ describe('SyncService', () => {
       favorites: favoritesSyncable,
       shows: vi.fn(() => []),
       removeShowProgress: vi.fn(),
+      clearShowDetailCache: showServiceClearShowDetailCacheMock,
     };
 
     const configServiceMock = {
@@ -246,8 +247,10 @@ describe('SyncService', () => {
       listItems: listItemsSyncable,
     };
 
-    const episodeServiceMock = {
-      showsEpisodes: showsEpisodesSyncable,
+    episodeServiceMock = {
+      syncEpisode: vi.fn(() => Promise.resolve()),
+      removeOrphanedEpisodes: vi.fn(),
+      clearCache: vi.fn(),
       addMissingShowProgress: vi.fn(),
     };
 
@@ -340,7 +343,6 @@ describe('SyncService', () => {
       showsWatchedSyncable.s.set([{ id: 1 }]);
       showsProgressSyncable.s.set({ a: { p: 1 } });
       showsHiddenSyncable.s.set([{ id: 2 }]);
-      showsEpisodesSyncable.s.set({ e: { id: 3 } });
       watchlistSyncable.s.set([{ id: 6 }]);
       listsSyncable.s.set([{ id: 7 }]);
       listItemsSyncable.s.set({ l: [{ id: 8 }] });
@@ -348,10 +350,11 @@ describe('SyncService', () => {
       service.resetSubjects();
 
       expect(showsWatchedSyncable.s()).toEqual([]);
+      expect(showServiceClearShowDetailCacheMock).toHaveBeenCalledTimes(1);
       expect(translationServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(showsProgressSyncable.s()).toEqual({});
       expect(showsHiddenSyncable.s()).toEqual([]);
-      expect(showsEpisodesSyncable.s()).toEqual({});
+      expect(episodeServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(tmdbServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(watchlistSyncable.s()).toEqual([]);
       expect(listsSyncable.s()).toEqual([]);
@@ -460,9 +463,12 @@ describe('SyncService', () => {
     it('should sync episode, tmdb episode and translation when available', async () => {
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1, 99)]);
 
-      await service.syncEpisode(1, 2, 3, 'de-DE', { force: true });
+      await service.syncEpisode(1, 2, 3, 'de-DE', { force: true, tier: 1 });
 
-      expect(showsEpisodesSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3], { force: true });
+      expect(episodeServiceMock.syncEpisode).toHaveBeenCalledWith(1, 2, 3, {
+        force: true,
+        tier: 1,
+      });
       expect(tmdbServiceMock.syncTmdbEpisode).toHaveBeenCalledWith(99, 2, 3, { force: true });
       expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(1, 2, 3, {
         language: 'de-DE',
@@ -475,7 +481,7 @@ describe('SyncService', () => {
 
       await service.syncEpisode(1, 2, 3, 'en-US');
 
-      expect(showsEpisodesSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3], undefined);
+      expect(episodeServiceMock.syncEpisode).toHaveBeenCalledWith(1, 2, 3, { force: undefined });
       expect(tmdbServiceMock.syncTmdbEpisode).not.toHaveBeenCalled();
       expect(translationServiceMock.ensureEpisodeTranslation).not.toHaveBeenCalled();
     });
@@ -507,9 +513,12 @@ describe('SyncService', () => {
         language: 'de-DE',
         force: undefined,
       });
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de-DE', { deferPublish: true });
-      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'de-DE', { deferPublish: true });
-      expect(showsEpisodesSyncable.syncIds).not.toHaveBeenCalled();
+      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de-DE', {
+        deferPublish: true,
+        tier: 1,
+      });
+      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'de-DE', expect.anything());
+      expect(episodeServiceMock.syncEpisode).not.toHaveBeenCalled();
       expect(result).toBe(0);
     });
 
@@ -525,7 +534,7 @@ describe('SyncService', () => {
       await service.syncShowsNextEpisodes();
 
       expect(translationServiceMock.ensureEpisodeTranslation).not.toHaveBeenCalled();
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'en-US', undefined);
+      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'en-US', { tier: 1 });
       expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'en-US', expect.anything());
     });
 
@@ -561,7 +570,7 @@ describe('SyncService', () => {
       const result = await service.syncShowsNextEpisodes();
 
       expect(service.syncEpisode).toHaveBeenCalledTimes(1);
-      expect(service.syncEpisode).toHaveBeenCalledWith(21, 1, 1, 'de-DE', undefined);
+      expect(service.syncEpisode).toHaveBeenCalledWith(21, 1, 1, 'de-DE', { tier: 1 });
       expect(result).toBe(0);
     });
   });
@@ -577,21 +586,21 @@ describe('SyncService', () => {
       expect(result).toBeUndefined();
     });
 
-    it('requests season 1 episode 1 once the show has aired episodes', async () => {
+    it('requests season 1 episode 1 with Tier 1 retention once the show has aired episodes', async () => {
       const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
       const show = { ...mockShow(20, 20), aired_episodes: 12 };
 
       await service.syncWatchlistEpisode(show as never, 'de', { force: true });
 
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { force: true });
+      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { force: true, tier: 1 });
     });
 
-    it('requests season 1 episode 1 when the aired episode count is unknown', async () => {
+    it('requests season 1 episode 1 with Tier 1 retention when the aired episode count is unknown', async () => {
       const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
 
       await service.syncWatchlistEpisode(mockShow(20, 20) as never, 'de');
 
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', undefined);
+      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { tier: 1 });
     });
 
     it('completes when the episode sync resolves empty (404 placeholder)', async () => {
@@ -617,16 +626,18 @@ describe('SyncService', () => {
   });
 
   describe('removeUnused', () => {
-    it('should inspect existing shows and evict orphaned translations', async () => {
+    it('should inspect existing shows and evict orphaned translations and episodes', async () => {
       const id1 = '1';
       const id3 = '3';
       const getShowsSpy = vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
+      watchlistSyncable.s.set([{ show: mockShow(2) }]);
       showsProgressSyncable.s.set({ [id1]: { progress: 1 }, [id3]: { progress: 2 } });
 
       await service.removeUnused();
 
       expect(getShowsSpy).toHaveBeenCalled();
       expect(translationServiceMock.removeOrphanedTranslations).toHaveBeenCalledWith([1]);
+      expect(episodeServiceMock.removeOrphanedEpisodes).toHaveBeenCalledWith([1], [2]);
     });
   });
 
@@ -716,7 +727,6 @@ describe('SyncService', () => {
       expect(configFlushMock).toHaveBeenCalledTimes(2);
       expect(showsProgressSyncable.flush).toHaveBeenCalledTimes(2);
       expect(listItemsSyncable.flush).toHaveBeenCalledTimes(1);
-      expect(showsEpisodesSyncable.flush).toHaveBeenCalledTimes(1);
     });
 
     it('summarizes a partial failure and keeps syncing the remaining data', async () => {

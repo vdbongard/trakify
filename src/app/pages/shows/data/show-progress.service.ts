@@ -7,7 +7,7 @@ import type {
   NextEpisodeState,
   SeasonProgressSummary,
 } from '@type/ShowProgress';
-import type { EpisodeFull, SeasonProgress, Show, ShowProgress, Translation } from '@type/Trakt';
+import type { EpisodeFull, SeasonProgress, Show, ShowProgress } from '@type/Trakt';
 import { EpisodeService } from './episode.service';
 import { ShowService } from './show.service';
 import { TmdbService } from './tmdb.service';
@@ -45,9 +45,8 @@ export class ShowProgressService {
   private buildProgress(show: Show): ShowProgressSummary {
     const progress = this.showService.showsProgress.s()[show.ids.trakt];
     const episodes = this.episodeService.showsEpisodes.s();
-    const translations = this.translationService.showsEpisodesTranslations.s();
     const cachedSeasonEpisodes = this.cachedSeasonEpisodes();
-    const nextEpisode = this.getNextEpisodeState(show, progress, episodes, translations);
+    const nextEpisode = this.getNextEpisodeState(show, progress, episodes);
     const tmdbSeason =
       nextEpisode.state === 'episode' || nextEpisode.state === 'pending'
         ? this.tmdbService.getCachedTmdbSeason(show.ids.tmdb, nextEpisode.episode.season)
@@ -102,16 +101,20 @@ export class ShowProgressService {
     show: Show,
     progress: ShowProgress | undefined,
     episodes: Record<string, EpisodeFull | undefined>,
-    translations: Record<string, Translation | undefined>,
   ): NextEpisodeState {
     const nextEpisode = progress?.next_episode;
     if (nextEpisode === undefined) return { state: 'unknown' };
     if (nextEpisode === null || nextEpisode.season === 0) return { state: 'none' };
 
     const episodeId = toEpisodeId(show.ids.trakt, nextEpisode.season, nextEpisode.number);
+    const translation = this.translationService.getEpisodeTranslation(
+      show,
+      nextEpisode.season,
+      nextEpisode.number,
+    );
     const episode = episodes[episodeId]
-      ? translated(episodes[episodeId]!, translations[episodeId])
-      : (translated(nextEpisode, translations[episodeId]) as EpisodeFull);
+      ? translated(episodes[episodeId]!, translation)
+      : (translated(nextEpisode, translation) as EpisodeFull);
     return nextEpisode.ids?.trakt === SYNTHETIC_EPISODE_TRAKT_ID
       ? { state: 'pending', episode }
       : { state: 'episode', episode };

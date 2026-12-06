@@ -6,7 +6,8 @@ import { ShowProgressService, SYNTHETIC_EPISODE_TRAKT_ID } from './show-progress
 import { ShowService } from './show.service';
 import { EpisodeService } from './episode.service';
 import { TmdbService } from './tmdb.service';
-import { TranslationService } from './translation.service';
+import { ConfigService } from '@services/config.service';
+import { LanguageShort } from '@type/Config';
 import { queryKeys } from '@shared/query-keys';
 import { makeShow } from '@shared/mocks/mockProgress';
 import type { EpisodeFull, ShowProgress } from '@type/Trakt';
@@ -18,10 +19,11 @@ describe('ShowProgressService', () => {
   let showService: ShowService;
   let episodeService: EpisodeService;
   let tmdbService: TmdbService;
-  let translationService: TranslationService;
+  let configService: ConfigService;
   let queryClient: QueryClient;
 
   beforeEach(async () => {
+    localStorage.clear();
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await TestBed.configureTestingModule({
       providers: [
@@ -34,7 +36,7 @@ describe('ShowProgressService', () => {
     showService = TestBed.inject(ShowService);
     episodeService = TestBed.inject(EpisodeService);
     tmdbService = TestBed.inject(TmdbService);
-    translationService = TestBed.inject(TranslationService);
+    configService = TestBed.inject(ConfigService);
   });
 
   function setProgress(showId: number, progress: Partial<ShowProgress>): void {
@@ -181,6 +183,7 @@ describe('ShowProgressService', () => {
   });
 
   it('uses stored episode detail and its translation for the Next Episode state', () => {
+    configService.setLanguage(LanguageShort.DE_DE);
     const show = makeShow(7, 'Translated');
     const episodeId = toEpisodeId(show.ids.trakt, 1, 2);
     const episode: EpisodeFull = {
@@ -196,7 +199,9 @@ describe('ShowProgressService', () => {
       next_episode: { ids: { trakt: 72 }, season: 1, number: 2, title: 'Overview title' },
     });
     episodeService.showsEpisodes.s.set({ [episodeId]: episode });
-    translationService.showsEpisodesTranslations.s.set({ [episodeId]: { title: 'Übersetzt' } });
+    queryClient.setQueryData(queryKeys.episodeTranslation(show.ids.trakt, 1, 2, 'de-DE'), {
+      title: 'Übersetzt',
+    });
 
     expect(service.progress(show)().nextEpisode).toMatchObject({
       state: 'episode',
@@ -205,8 +210,8 @@ describe('ShowProgressService', () => {
   });
 
   it('preserves the overview air date and translation when detail is not stored', () => {
+    configService.setLanguage(LanguageShort.DE_DE);
     const show = makeShow(8, 'Overview');
-    const episodeId = toEpisodeId(show.ids.trakt, 1, 2);
     setProgress(show.ids.trakt, {
       aired: 2,
       completed: 1,
@@ -218,7 +223,9 @@ describe('ShowProgressService', () => {
         first_aired: '2026-06-26T20:00:00.000Z',
       },
     });
-    translationService.showsEpisodesTranslations.s.set({ [episodeId]: { title: 'Übersetzt' } });
+    queryClient.setQueryData(queryKeys.episodeTranslation(show.ids.trakt, 1, 2, 'de-DE'), {
+      title: 'Übersetzt',
+    });
 
     expect(service.progress(show)().nextEpisode).toMatchObject({
       state: 'episode',
@@ -226,6 +233,29 @@ describe('ShowProgressService', () => {
         title: 'Übersetzt',
         first_aired: '2026-06-26T20:00:00.000Z',
       },
+    });
+  });
+
+  it('ignores cached episode translations when the viewer language is en-US', () => {
+    configService.setLanguage(LanguageShort.EN_US);
+    const show = makeShow(10, 'English');
+    setProgress(show.ids.trakt, {
+      aired: 2,
+      completed: 1,
+      next_episode: {
+        ids: { trakt: 102 },
+        season: 1,
+        number: 2,
+        title: 'Original title',
+      },
+    });
+    queryClient.setQueryData(queryKeys.episodeTranslation(show.ids.trakt, 1, 2, 'de-DE'), {
+      title: 'Übersetzt',
+    });
+
+    expect(service.progress(show)().nextEpisode).toMatchObject({
+      state: 'episode',
+      episode: { title: 'Original title' },
     });
   });
 });

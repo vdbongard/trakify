@@ -26,9 +26,6 @@ describe('EpisodeService', () => {
   let translationServiceMock: {
     getEpisodeTranslation: ReturnType<typeof vi.fn>;
     ensureEpisodeTranslation: ReturnType<typeof vi.fn>;
-    showsEpisodesTranslations: {
-      s: ReturnType<typeof signal<Record<string, { title?: string }>>>;
-    };
   };
   let showServiceMock: {
     showsProgress: {
@@ -81,9 +78,6 @@ describe('EpisodeService', () => {
     translationServiceMock = {
       getEpisodeTranslation: vi.fn(() => undefined),
       ensureEpisodeTranslation: vi.fn(() => Promise.resolve(undefined)),
-      showsEpisodesTranslations: {
-        s: signal<Record<string, { title?: string }>>({}),
-      },
     };
 
     showServiceMock = {
@@ -214,12 +208,11 @@ describe('EpisodeService', () => {
           first_aired: '2026-06-26T20:00:00.000Z',
         },
       } as never;
-      translationServiceMock.showsEpisodesTranslations.s.set({
-        [episodeId2]: { title: 'Folge 2' },
-      });
+      translationServiceMock.getEpisodeTranslation.mockReturnValue({ title: 'Folge 2' });
 
       const result = service.toNextEpisode(showProgress, undefined, mockShow);
 
+      expect(translationServiceMock.getEpisodeTranslation).toHaveBeenCalledWith(mockShow, 1, 2);
       expect(result?.title).toBe('Folge 2');
       expect(result?.first_aired).toBe('2026-06-26T20:00:00.000Z');
     });
@@ -275,24 +268,12 @@ describe('EpisodeService', () => {
       const fetchIds = service.showsEpisodes.fetchIds as unknown as ReturnType<typeof vi.fn>;
       expect(fetchIds).toHaveBeenCalledWith([showId, 1, 1], { persist: false });
       expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(mockShow, 1, 1, {
-        persist: false,
+        force: undefined,
       });
       expect(result?.title).toBe('Fetched title');
     });
 
-    it('persists the translation fetch when the translation is cached but the episode is missing', async () => {
-      translationServiceMock.getEpisodeTranslation.mockReturnValue({ title: 'Stored translation' });
-
-      await service.fetchEpisode(mockShow, 1, 1);
-
-      const fetchIds = service.showsEpisodes.fetchIds as unknown as ReturnType<typeof vi.fn>;
-      expect(fetchIds).toHaveBeenCalledWith([showId, 1, 1], { persist: false });
-      expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(mockShow, 1, 1, {
-        persist: true,
-      });
-    });
-
-    it('passes force and persist through to episode and translation fetch', async () => {
+    it('passes force through to episode and translation fetch', async () => {
       service.showsEpisodes.s.set({ [episodeId]: episodeFull });
 
       await service.fetchEpisode(mockShow, 1, 1, { force: true, persist: true });
@@ -301,7 +282,6 @@ describe('EpisodeService', () => {
       expect(fetchIds).toHaveBeenCalledWith([showId, 1, 1], { persist: true });
       expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(mockShow, 1, 1, {
         force: true,
-        persist: true,
       });
     });
   });
@@ -309,12 +289,11 @@ describe('EpisodeService', () => {
   describe('episodes', () => {
     it('maps episodes and applies translation per episode id', () => {
       service.showsEpisodes.s.set({ [episodeId]: episodeFull });
-      translationServiceMock.showsEpisodesTranslations.s.set({
-        [episodeId]: { title: 'Localized' },
-      });
+      translationServiceMock.getEpisodeTranslation.mockReturnValue({ title: 'Localized' });
 
       const episodes = service.episodes();
 
+      expect(translationServiceMock.getEpisodeTranslation).toHaveBeenCalledWith(showId, 1, 1);
       expect(episodes[episodeId]?.title).toBe('Localized');
     });
   });

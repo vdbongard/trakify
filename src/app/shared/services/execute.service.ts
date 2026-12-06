@@ -156,7 +156,7 @@ export class ExecuteService {
           show.ids.trakt,
           nextEpisodeNumbers.season,
           nextEpisodeNumbers.number,
-          this.configService.config.s().language.substring(0, 2),
+          this.configService.config.s().language,
         ),
         ...(show.ids.tmdb
           ? [
@@ -215,7 +215,7 @@ export class ExecuteService {
       if (res.not_found.shows.length > 0)
         return onError(res, this.snackBar, undefined, 'Show(s) not found');
 
-      const language = this.configService.config.s().language.substring(0, 2);
+      const language = this.configService.config.s().language;
 
       await Promise.all([
         this.listService.watchlist.sync(),
@@ -442,7 +442,7 @@ export class ExecuteService {
   }
 
   async refreshShow(show: Show): Promise<void> {
-    const language = this.configService.config.s().language.substring(0, 2);
+    const language = this.configService.config.s().language;
     const options: SyncOptions = { force: true };
 
     try {

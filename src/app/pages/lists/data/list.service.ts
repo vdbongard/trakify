@@ -2,7 +2,6 @@ import { computed, inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { TranslationService } from '../../shows/data/translation.service';
-import { translated } from '@helper/translation';
 import { LocalStorage } from '@type/Enum';
 import type {
   AddToListResponse,
@@ -91,7 +90,6 @@ export class ListService {
     if (!listSlug) return [];
     const lists = this.lists.s();
     const listsListItems = this.listItems.s();
-    const showsTranslations = this.translationService.showsTranslations.s();
 
     const list = lists.find((list) => list.ids.slug === listSlug);
     const listId = list ? String(list.ids.trakt) : listSlug;
@@ -99,17 +97,16 @@ export class ListService {
 
     return items?.map((listItem) => ({
       ...listItem,
-      show: translated(listItem.show, showsTranslations[listItem.show.ids.trakt]),
+      show: this.translationService.translateShow(listItem.show),
     }));
   }
 
   watchlistItems = computed(() => {
     const watchlistItems = this.watchlist.s();
-    const showsTranslations = this.translationService.showsTranslations.s();
 
     return watchlistItems.map((listItem) => ({
       ...listItem,
-      show: translated(listItem.show, showsTranslations[listItem.show.ids.trakt]),
+      show: this.translationService.translateShow(listItem.show),
     }));
   });
 

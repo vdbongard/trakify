@@ -31,7 +31,7 @@ import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.co
 import { seasonTitle } from '@helper/seasonTitle';
 import { episodeTitle } from '@helper/episodeTitle';
 import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
-import { EpisodeFull, EpisodeProgress, SeasonProgress, ShowProgress } from '@type/Trakt';
+import { EpisodeFull, EpisodeProgress, SeasonProgress } from '@type/Trakt';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
@@ -104,36 +104,20 @@ export default class EpisodeComponent implements OnDestroy {
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
-  showProgressQuery = injectQuery(() => ({
-    queryKey: queryKeys.showProgress(this.showQuery.data()?.ids.trakt),
-    queryFn: (): Promise<ShowProgress | undefined> => {
-      const show = this.showQuery.data()!;
-      return this.showService.syncShowProgress(show.ids.trakt);
-    },
-    enabled: !!this.showQuery.data(),
-    initialData: (): ShowProgress | undefined => {
-      const show = this.showQuery.data();
-      return show ? this.showService.showsProgress.s()[show.ids.trakt] : undefined;
-    },
-  }));
+  showProgressQuery = injectQuery(() =>
+    this.showService.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
+  );
 
   seasonProgress = computed<SeasonProgress | undefined>(() => {
-    const show = this.showQuery.data();
-    if (!show) return undefined;
-    const progress =
-      this.showService.showsProgress.s()?.[show.ids.trakt] ?? this.showProgressQuery.data();
-    return progress?.seasons?.find((season) => season.number === parseInt(this.season()));
+    return this.showProgressQuery
+      .data()
+      ?.seasons?.find((season) => season.number === parseInt(this.season()));
   });
 
   episodeProgress = computed<EpisodeProgress | undefined>(() => {
-    const show = this.showQuery.data();
-    if (!show) return undefined;
-
-    const progress =
-      this.showService.showsProgress.s()?.[show.ids.trakt] ?? this.showProgressQuery.data();
-    const episodeProgress = progress?.seasons?.find(
-      (season) => season.number === parseInt(this.season()),
-    )?.episodes[parseInt(this.episode()) - 1];
+    const episodeProgress = this.seasonProgress()?.episodes.find(
+      (episode) => episode.number === parseInt(this.episode()),
+    );
     return episodeProgress ? { ...episodeProgress } : undefined;
   });
 

@@ -18,6 +18,7 @@ import { AuthService } from '@services/auth.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
 import { createShowQueryOptionsStub } from '@shared/mocks/mockQueryOptions';
+import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { EpisodeFull } from '@type/Trakt';
 
 const mockSeasons = [
@@ -65,7 +66,15 @@ describe('SeasonComponent', () => {
           useValue: {
             showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
-            showsProgress: { s: signal({}) },
+            showProgressQueryOptions: (traktId?: number): Record<string, unknown> => ({
+              queryKey: queryKeys.showProgress(traktId),
+              queryFn: (): Promise<unknown> => Promise.resolve({ seasons: [] }),
+              enabled: traktId != null,
+              staleTime: Infinity,
+              gcTime: TIER_2_GC_TIME,
+              refetchOnWindowFocus: false,
+              meta: { persist: true },
+            }),
             activeShow: { set: vi.fn() },
           },
         },

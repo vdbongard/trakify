@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { signal } from '@angular/core';
 import { page } from 'vitest/browser';
 import EpisodeComponent from './episode.component';
 import { ActivatedRoute } from '@angular/router';
@@ -61,18 +61,14 @@ const mockSeasons = [
 describe('EpisodeComponent', () => {
   let component: EpisodeComponent;
   let fixture: ComponentFixture<EpisodeComponent>;
-  let syncShowProgressMock: ReturnType<typeof vi.fn>;
-  let showsProgressSignal: WritableSignal<Record<number, ShowProgress>>;
-  let updateShowsProgressMock: ReturnType<typeof vi.fn>;
+  let fetchShowProgressMock: ReturnType<typeof vi.fn<(traktId?: number) => Promise<ShowProgress>>>;
   let addEpisodeMock: ReturnType<typeof vi.fn>;
   let removeEpisodeMock: ReturnType<typeof vi.fn>;
   let queryClient: QueryClient;
 
   beforeEach(async () => {
-    syncShowProgressMock = vi.fn(() => Promise.resolve(mockShowProgress));
-    showsProgressSignal = signal({});
-    updateShowsProgressMock = vi.fn(() =>
-      showsProgressSignal.set({ [mockShow.ids.trakt]: mockShowProgress }),
+    fetchShowProgressMock = vi.fn<(traktId?: number) => Promise<ShowProgress>>(() =>
+      Promise.resolve(mockShowProgress),
     );
     addEpisodeMock = vi.fn(async () => undefined);
     removeEpisodeMock = vi.fn(async () => undefined);
@@ -116,9 +112,15 @@ describe('EpisodeComponent', () => {
           useValue: {
             showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
-            syncShowProgress: syncShowProgressMock,
-            updateShowsProgress: updateShowsProgressMock,
-            showsProgress: { s: showsProgressSignal },
+            showProgressQueryOptions: (traktId?: number): Record<string, unknown> => ({
+              queryKey: queryKeys.showProgress(traktId),
+              queryFn: (): Promise<ShowProgress> => fetchShowProgressMock(traktId),
+              enabled: traktId != null,
+              staleTime: Infinity,
+              gcTime: TIER_2_GC_TIME,
+              refetchOnWindowFocus: false,
+              meta: { persist: true },
+            }),
             activeShow: { set: vi.fn() },
           },
         },
@@ -285,7 +287,7 @@ describe('EpisodeComponent', () => {
 
   it('loads direct-route progress and switches between mark seen and unseen actions', async () => {
     await vi.waitFor(() => {
-      expect(syncShowProgressMock).toHaveBeenCalled();
+      expect(fetchShowProgressMock).toHaveBeenCalled();
       expect(component.episodeProgress()?.completed).toBe(true);
       expect(component.showProgressQuery.isPending()).toBe(false);
     });
@@ -300,20 +302,18 @@ describe('EpisodeComponent', () => {
 
     expect(removeEpisodeMock).toHaveBeenCalledWith(mockEpisode, mockShow, component.seenState);
 
-    showsProgressSignal.set({
-      [mockShow.ids.trakt]: {
-        ...mockShowProgress,
+    queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
+      ...mockShowProgress,
+      completed: 0,
+      seasons: mockShowProgress.seasons.map((season) => ({
+        ...season,
         completed: 0,
-        seasons: mockShowProgress.seasons.map((season) => ({
-          ...season,
-          completed: 0,
-          episodes: season.episodes.map((episode) => ({
-            ...episode,
-            completed: false,
-            last_watched_at: null,
-          })),
+        episodes: season.episodes.map((episode) => ({
+          ...episode,
+          completed: false,
+          last_watched_at: null,
         })),
-      },
+      })),
     });
     fixture.detectChanges();
 

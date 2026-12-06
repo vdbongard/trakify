@@ -38,15 +38,13 @@ describe('ExecuteService', () => {
     removeFavorite: ReturnType<typeof vi.fn>;
     updateShowsHidden: ReturnType<typeof vi.fn>;
     getShowWatchedIndex: ReturnType<typeof vi.fn>;
+    getShowProgress: ReturnType<typeof vi.fn>;
     markEpisodeSeen: ReturnType<typeof vi.fn>;
     unmarkEpisodeSeen: ReturnType<typeof vi.fn>;
+    setNextEpisode: ReturnType<typeof vi.fn>;
     clearNextEpisode: ReturnType<typeof vi.fn>;
-    updateShowsProgress: ReturnType<typeof vi.fn>;
-    showsProgress: {
-      s: WritableSignal<Record<number, unknown>>;
-      syncIds: ReturnType<typeof vi.fn>;
-    };
-    showsHidden: { s: WritableSignal<unknown[]> };
+    syncShowProgress: ReturnType<typeof vi.fn>;
+    showsHidden: WritableSignal<unknown[]>;
   };
 
   let listServiceMock: {
@@ -132,17 +130,13 @@ describe('ExecuteService', () => {
       removeFavorite: vi.fn(),
       updateShowsHidden: vi.fn(),
       getShowWatchedIndex: vi.fn(() => -1),
+      getShowProgress: vi.fn(() => undefined),
       markEpisodeSeen: vi.fn(() => false),
       unmarkEpisodeSeen: vi.fn(),
+      setNextEpisode: vi.fn(),
       clearNextEpisode: vi.fn(),
-      updateShowsProgress: vi.fn(),
-      showsHidden: {
-        s: signal([]),
-      },
-      showsProgress: {
-        s: signal({}),
-        syncIds: vi.fn(() => Promise.resolve()),
-      },
+      syncShowProgress: vi.fn(() => Promise.resolve(undefined)),
+      showsHidden: signal([]),
     };
 
     listServiceMock = {
@@ -433,7 +427,7 @@ describe('ExecuteService', () => {
 
       showServiceMock.getShowWatchedIndex = vi.fn(() => 0);
       showServiceMock.markEpisodeSeen = vi.fn(() => true);
-      showServiceMock.showsProgress.s.set({ 7: progress as never });
+      showServiceMock.getShowProgress = vi.fn(() => progress);
       episodeServiceMock.fetchEpisode = vi.fn(() => Promise.resolve(episodeFull3));
       episodeServiceMock.getEpisodeFromEpisodeFull = vi.fn((episode: Episode) => ({
         ids: episode.ids,
@@ -449,13 +443,12 @@ describe('ExecuteService', () => {
       await service.addEpisode(episode, show, state);
 
       expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, episode);
-      expect(progress.next_episode).toEqual({
+      expect(showServiceMock.setNextEpisode).toHaveBeenCalledWith(show, {
         ids: { trakt: 30 },
         number: 3,
         season: 1,
         title: 'Ep 3',
       });
-      expect(showServiceMock.updateShowsProgress).toHaveBeenCalled();
     });
 
     it('should skip the next-episode fetch when the mark did not advance', async () => {
@@ -536,7 +529,7 @@ describe('ExecuteService', () => {
         detailProgress.completed++;
         return true;
       });
-      showServiceMock.showsProgress.s.set({ 7: detailProgress as never });
+      showServiceMock.getShowProgress = vi.fn(() => detailProgress);
       episodeServiceMock.getEpisodeFromEpisodeFull = vi.fn((nextEpisode: Episode) => ({
         ids: nextEpisode.ids,
         number: nextEpisode.number,
@@ -560,7 +553,7 @@ describe('ExecuteService', () => {
     it('falls back to the API + sync when no local progress exists yet', async () => {
       showServiceMock.getShowWatchedIndex = vi.fn(() => -1);
       showServiceMock.markEpisodeSeen = vi.fn(() => false);
-      showServiceMock.showsProgress.s.set({});
+      showServiceMock.getShowProgress = vi.fn(() => undefined);
 
       await service.addEpisode(firstEpisode, show);
 
@@ -590,7 +583,7 @@ describe('ExecuteService', () => {
         detailProgress.completed++;
         return true;
       });
-      showServiceMock.showsProgress.s.set({ 7: detailProgress as never });
+      showServiceMock.getShowProgress = vi.fn(() => detailProgress);
       episodeServiceMock.getEpisodeFromEpisodeFull = vi.fn((nextEpisode: Episode) => ({
         ids: nextEpisode.ids,
         number: nextEpisode.number,
@@ -749,7 +742,7 @@ describe('ExecuteService', () => {
     });
 
     it('should remove hidden show optimistically and call API', async () => {
-      showServiceMock.showsHidden.s.set([
+      showServiceMock.showsHidden.set([
         {
           show: {
             ids: {
@@ -774,13 +767,13 @@ describe('ExecuteService', () => {
         duration: 2000,
       });
 
-      expect(showServiceMock.showsProgress.syncIds).toHaveBeenCalledWith([7], { force: true });
+      expect(showServiceMock.syncShowProgress).toHaveBeenCalledWith(7, { force: true });
       expect(tmdbServiceMock.refreshTmdbShow).toHaveBeenCalledWith(show);
       expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en-US', { force: true });
     });
 
     it('should handle refresh errors without throwing', async () => {
-      showServiceMock.showsProgress.syncIds.mockRejectedValueOnce(new Error('nope'));
+      showServiceMock.syncShowProgress.mockRejectedValueOnce(new Error('nope'));
 
       await service.refreshShow(show);
     });

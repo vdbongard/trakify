@@ -12,6 +12,7 @@ import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
 import { LocalStorageService } from '@services/local-storage.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { LocalStorage } from '@type/Enum';
 import type { LastActivity } from '@type/Trakt';
 
@@ -40,9 +41,23 @@ describe('SyncService', () => {
     setObject: ReturnType<typeof vi.fn>;
   };
 
-  let showsWatchedSyncable: Syncable<unknown[]>;
-  let showsHiddenSyncable: Syncable<unknown[]>;
-  let showsProgressSyncable: Syncable<Record<string, unknown>, [showId: number, options?: unknown]>;
+  let showsWatchedSignal: WritableSignal<unknown[]>;
+  let showsHiddenSignal: WritableSignal<unknown[]>;
+  let showsProgressOverviewSignal: WritableSignal<Record<string, unknown>>;
+  let showServiceMock: {
+    showsWatched: WritableSignal<unknown[]>;
+    showsHidden: WritableSignal<unknown[]>;
+    showsProgressOverview: WritableSignal<Record<string, unknown>>;
+    hasShowsWatchedCache: ReturnType<typeof vi.fn>;
+    hasShowsHiddenCache: ReturnType<typeof vi.fn>;
+    syncShowsWatched: ReturnType<typeof vi.fn>;
+    syncShowsHidden: ReturnType<typeof vi.fn>;
+    syncShowsProgress: ReturnType<typeof vi.fn>;
+    clearCache: ReturnType<typeof vi.fn>;
+    removeOrphanedProgress: ReturnType<typeof vi.fn>;
+    favorites: Syncable<unknown[]>;
+    shows: ReturnType<typeof vi.fn>;
+  };
   let favoritesSyncable: Syncable<unknown[]>;
   let tmdbServiceMock: {
     clearCache: ReturnType<typeof vi.fn>;
@@ -72,7 +87,6 @@ describe('SyncService', () => {
     clearCache: ReturnType<typeof vi.fn>;
     addMissingShowProgress: ReturnType<typeof vi.fn>;
   };
-  let showServiceClearShowDetailCacheMock: ReturnType<typeof vi.fn>;
 
   let configSignal: WritableSignal<{
     language: string;
@@ -205,9 +219,9 @@ describe('SyncService', () => {
       setObject: vi.fn(),
     };
 
-    showsWatchedSyncable = createSyncable<unknown[]>([]);
-    showsHiddenSyncable = createSyncable<unknown[]>([]);
-    showsProgressSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
+    showsWatchedSignal = signal<unknown[]>([]);
+    showsHiddenSignal = signal<unknown[]>([]);
+    showsProgressOverviewSignal = signal<Record<string, unknown>>({});
     favoritesSyncable = createSyncable<unknown[]>([]);
     listServiceMock = {
       watchlist: signal<unknown[]>([]),
@@ -235,16 +249,23 @@ describe('SyncService', () => {
       syncTmdbEpisode: vi.fn(() => Promise.resolve()),
     };
 
-    showServiceClearShowDetailCacheMock = vi.fn();
-    const showServiceMock = {
-      showsWatched: showsWatchedSyncable,
-      showsHidden: showsHiddenSyncable,
-      showsProgress: showsProgressSyncable,
-      syncShowsProgress: vi.fn(() => Promise.resolve()),
+    showServiceMock = {
+      showsWatched: showsWatchedSignal,
+      showsHidden: showsHiddenSignal,
+      showsProgressOverview: showsProgressOverviewSignal,
+      hasShowsWatchedCache: vi.fn(() => true),
+      hasShowsHiddenCache: vi.fn(() => true),
+      syncShowsWatched: vi.fn(() => Promise.resolve([])),
+      syncShowsHidden: vi.fn(() => Promise.resolve([])),
+      syncShowsProgress: vi.fn(() => Promise.resolve({})),
+      clearCache: vi.fn(() => {
+        showsWatchedSignal.set([]);
+        showsHiddenSignal.set([]);
+        showsProgressOverviewSignal.set({});
+      }),
+      removeOrphanedProgress: vi.fn(),
       favorites: favoritesSyncable,
       shows: vi.fn(() => []),
-      removeShowProgress: vi.fn(),
-      clearShowDetailCache: showServiceClearShowDetailCacheMock,
     };
 
     const configServiceMock = {
@@ -329,37 +350,35 @@ describe('SyncService', () => {
   });
 
   describe('syncEmpty', () => {
-    it('should sync keys that are missing from local storage and QueryClient', async () => {
-      localStorageServiceMock.getObject.mockImplementation((key: string) => {
-        if (key === LocalStorage.SHOWS_WATCHED) return undefined;
-        return [];
-      });
+    it('should sync stores that are missing from QueryClient', async () => {
+      showServiceMock.hasShowsWatchedCache.mockReturnValue(false);
+      showServiceMock.hasShowsHiddenCache.mockReturnValue(true);
       listServiceMock.hasCachedWatchlist.mockReturnValue(false);
       listServiceMock.hasCachedLists.mockReturnValue(true);
 
       const tasks = service.syncEmpty();
       await Promise.all(tasks);
 
-      expect(showsWatchedSyncable.sync).toHaveBeenCalled();
+      expect(showServiceMock.syncShowsWatched).toHaveBeenCalled();
       expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
-      expect(showsHiddenSyncable.sync).not.toHaveBeenCalled();
+      expect(showServiceMock.syncShowsHidden).not.toHaveBeenCalled();
       expect(listServiceMock.syncLists).not.toHaveBeenCalled();
     });
   });
 
   describe('resetSubjects', () => {
     it('should reset all tracked signals and query caches', () => {
-      showsWatchedSyncable.s.set([{ id: 1 }]);
-      showsProgressSyncable.s.set({ a: { p: 1 } });
-      showsHiddenSyncable.s.set([{ id: 2 }]);
+      showsWatchedSignal.set([{ id: 1 }]);
+      showsProgressOverviewSignal.set({ a: { p: 1 } });
+      showsHiddenSignal.set([{ id: 2 }]);
 
       service.resetSubjects();
 
-      expect(showsWatchedSyncable.s()).toEqual([]);
-      expect(showServiceClearShowDetailCacheMock).toHaveBeenCalledTimes(1);
+      expect(showServiceMock.clearCache).toHaveBeenCalledTimes(1);
+      expect(showsWatchedSignal()).toEqual([]);
       expect(translationServiceMock.clearCache).toHaveBeenCalledTimes(1);
-      expect(showsProgressSyncable.s()).toEqual({});
-      expect(showsHiddenSyncable.s()).toEqual([]);
+      expect(showsProgressOverviewSignal()).toEqual({});
+      expect(showsHiddenSignal()).toEqual([]);
       expect(episodeServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(tmdbServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(listServiceMock.clearCache).toHaveBeenCalledTimes(1);
@@ -369,7 +388,7 @@ describe('SyncService', () => {
   describe('login state on startup', () => {
     it('keeps stores hydrated from storage while the access token is being refreshed', async () => {
       const cached = [mockShow(10)];
-      showsWatchedSyncable.s.set(cached);
+      showsWatchedSignal.set(cached);
       const resetSpy = vi.spyOn(service, 'resetSubjects');
 
       authServiceMock.isLoggedIn.set(false);
@@ -378,7 +397,7 @@ describe('SyncService', () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
 
       expect(resetSpy).not.toHaveBeenCalled();
-      expect(showsWatchedSyncable.s()).toEqual(cached);
+      expect(showsWatchedSignal()).toEqual(cached);
     });
 
     it('resets the stores on a real logout', async () => {
@@ -392,6 +411,71 @@ describe('SyncService', () => {
       TestBed.tick();
 
       await vi.waitFor(() => expect(resetSpy).toHaveBeenCalled());
+    });
+
+    it('waits for QueryPersistenceService restoration before checking cached watched shows on login', async () => {
+      let resolveRestored!: () => void;
+      const restoredPromise = new Promise<void>((resolve) => {
+        resolveRestored = resolve;
+      });
+      const deferredShowServiceMock = {
+        ...showServiceMock,
+        hasShowsWatchedCache: vi.fn(() => false),
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpClient, useValue: httpMock },
+          { provide: MatSnackBar, useValue: snackBarMock },
+          { provide: AuthService, useValue: { isLoggedIn: signal(true) } },
+          { provide: LocalStorageService, useValue: localStorageServiceMock },
+          {
+            provide: QueryPersistenceService,
+            useValue: { whenRestored: (): Promise<void> => restoredPromise },
+          },
+          { provide: TmdbService, useValue: tmdbServiceMock },
+          { provide: ShowService, useValue: deferredShowServiceMock },
+          {
+            provide: ConfigService,
+            useValue: {
+              config: {
+                s: configSignal,
+                sync: configSyncMock,
+                flush: configFlushMock,
+              },
+            },
+          },
+          {
+            provide: ListService,
+            useValue: {
+              watchlist: watchlistSyncable,
+              lists: listsSyncable,
+              listItems: listItemsSyncable,
+            },
+          },
+          {
+            provide: EpisodeService,
+            useValue: { showsEpisodes: showsEpisodesSyncable, addMissingShowProgress: vi.fn() },
+          },
+          { provide: TranslationService, useValue: translationServiceMock },
+        ],
+      });
+
+      const deferredSyncService = TestBed.inject(SyncService);
+      const fetchLastActivitySpy = vi.spyOn(deferredSyncService, 'fetchLastActivity');
+
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(deferredShowServiceMock.hasShowsWatchedCache).not.toHaveBeenCalled();
+      expect(fetchLastActivitySpy).not.toHaveBeenCalled();
+
+      deferredShowServiceMock.hasShowsWatchedCache.mockReturnValue(true);
+      resolveRestored();
+      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(deferredShowServiceMock.hasShowsWatchedCache).toHaveBeenCalledTimes(1);
+      expect(fetchLastActivitySpy).not.toHaveBeenCalled();
     });
   });
 
@@ -503,7 +587,7 @@ describe('SyncService', () => {
       const show10 = '10';
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10, 10), mockShow(20)]);
-      showsProgressSyncable.s.set({
+      showsProgressOverviewSignal.set({
         [show10]: {
           next_episode: { season: 2, number: 4 },
         },
@@ -535,7 +619,7 @@ describe('SyncService', () => {
 
     it('skips the library next-episode translations when the language is English', async () => {
       configSignal.update((cfg) => ({ ...cfg, language: 'en-US' }));
-      showsProgressSyncable.s.set({
+      showsProgressOverviewSignal.set({
         '10': { next_episode: { season: 2, number: 4 } },
       });
       listServiceMock.watchlist.set([{ show: { ids: { trakt: 20 } } }]);
@@ -553,7 +637,7 @@ describe('SyncService', () => {
       const show10 = '10';
       const show11 = '11';
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      showsProgressSyncable.s.set({
+      showsProgressOverviewSignal.set({
         [show10]: { next_episode: { season: 1, number: 2 } },
         [show11]: { next_episode: { season: 1, number: 2 } },
       });
@@ -637,27 +721,24 @@ describe('SyncService', () => {
   });
 
   describe('removeUnused', () => {
-    it('should inspect existing shows and evict orphaned translations and episodes', async () => {
-      const id1 = '1';
-      const id3 = '3';
+    it('should inspect existing shows and evict orphaned translations, episodes, and progress', async () => {
       const getShowsSpy = vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
       listServiceMock.watchlist.set([{ show: mockShow(2) }]);
-      showsProgressSyncable.s.set({ [id1]: { progress: 1 }, [id3]: { progress: 2 } });
 
       await service.removeUnused();
 
       expect(getShowsSpy).toHaveBeenCalled();
       expect(translationServiceMock.removeOrphanedTranslations).toHaveBeenCalledWith([1]);
       expect(episodeServiceMock.removeOrphanedEpisodes).toHaveBeenCalledWith([1], [2]);
+      expect(showServiceMock.removeOrphanedProgress).toHaveBeenCalledWith([1]);
     });
   });
 
   describe('syncShowsProgress', () => {
-    it('bulk-syncs the unified store instead of syncing per-show progress', async () => {
+    it('bulk-syncs the progress overview query via ShowService', async () => {
       await service.syncShowsProgress();
 
       expect(service.showService.syncShowsProgress).toHaveBeenCalled();
-      expect(showsProgressSyncable.sync).not.toHaveBeenCalled();
     });
   });
 
@@ -668,7 +749,7 @@ describe('SyncService', () => {
       await service.sync(lastActivity('2024-04-01T00:00:00.000Z'));
 
       expect(service.isSyncing()).toBe(false);
-      expect(showsWatchedSyncable.sync).not.toHaveBeenCalled();
+      expect(showServiceMock.syncShowsWatched).not.toHaveBeenCalled();
     });
 
     it('runs full force sync flow and persists last activity', async () => {
@@ -687,8 +768,8 @@ describe('SyncService', () => {
 
       await service.sync(activity, { force: true, showSyncingSnackbar: true });
 
-      expect(showsWatchedSyncable.sync).toHaveBeenCalled();
-      expect(showsHiddenSyncable.sync).toHaveBeenCalled();
+      expect(showServiceMock.syncShowsWatched).toHaveBeenCalled();
+      expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
       expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
       expect(listServiceMock.syncLists).toHaveBeenCalled();
       expect(configSyncMock).toHaveBeenCalledWith({ force: true });
@@ -708,17 +789,13 @@ describe('SyncService', () => {
       expect(service.isSyncing()).toBe(false);
     });
 
-    it('defers list signal publishes until the sync finishes', async () => {
+    it('defers remaining SyncDataService list signal publishes until the sync finishes', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
 
       await service.sync(activity, { force: true, showSyncingSnackbar: true });
 
-      expect(showsWatchedSyncable.sync).toHaveBeenCalledWith(
-        expect.objectContaining({ deferPublish: true }),
-      );
-      expect(showsHiddenSyncable.sync).toHaveBeenCalledWith(
-        expect.objectContaining({ deferPublish: true }),
-      );
+      expect(showServiceMock.syncShowsWatched).toHaveBeenCalled();
+      expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
       expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
       expect(listServiceMock.syncLists).toHaveBeenCalled();
       expect(favoritesSyncable.sync).toHaveBeenCalledWith(
@@ -726,22 +803,17 @@ describe('SyncService', () => {
       );
       expect(configSyncMock).toHaveBeenCalledWith(expect.objectContaining({ deferPublish: true }));
 
-      expect(showsWatchedSyncable.flush).toHaveBeenCalledTimes(2);
-      expect(showsHiddenSyncable.flush).toHaveBeenCalledTimes(2);
       expect(favoritesSyncable.flush).toHaveBeenCalledTimes(2);
       expect(configFlushMock).toHaveBeenCalledTimes(2);
-      expect(showsProgressSyncable.flush).toHaveBeenCalledTimes(2);
     });
 
     it('summarizes a partial failure and keeps syncing the remaining data', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
-      (showsWatchedSyncable.sync as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('sync failed'),
-      );
+      showServiceMock.syncShowsWatched.mockRejectedValueOnce(new Error('sync failed'));
 
       await service.sync(activity, { force: true, showSyncingSnackbar: true });
 
-      expect(showsHiddenSyncable.sync).toHaveBeenCalled();
+      expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
       expect(configSyncMock).not.toHaveBeenCalledWith({ force: true });
       expect(localStorageServiceMock.setObject).not.toHaveBeenCalledWith(
         LocalStorage.LAST_ACTIVITY,
@@ -805,9 +877,7 @@ describe('SyncService', () => {
 
     it('records nothing when a top-level batch fails', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
-      (showsWatchedSyncable.sync as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('sync failed'),
-      );
+      showServiceMock.syncShowsWatched.mockRejectedValueOnce(new Error('sync failed'));
       (service as unknown as { recordStoreVersionOnSuccess: boolean }).recordStoreVersionOnSuccess =
         true;
       vi.mocked(localStorageServiceMock.setObject).mockClear();
@@ -951,9 +1021,7 @@ describe('SyncService', () => {
     it('does not record the store version when the forced upgrade sync fails', async () => {
       (service as unknown as { recordStoreVersionOnSuccess: boolean }).recordStoreVersionOnSuccess =
         true;
-      (showsWatchedSyncable.sync as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('sync failed'),
-      );
+      showServiceMock.syncShowsWatched.mockRejectedValueOnce(new Error('sync failed'));
 
       await service.sync(lastActivity('2024-05-01T00:00:00.000Z'));
 

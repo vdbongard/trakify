@@ -22,6 +22,7 @@ import { getQueryParameter } from '@helper/getQueryParameter';
 import { API } from '../api';
 import type { PersistenceTier } from '@shared/query-persistence';
 import { LocalStorageService } from '@services/local-storage.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncDataService } from '@services/sync-data.service';
 import { toObservable } from '@angular/core/rxjs-interop';
 
@@ -49,6 +50,7 @@ export class SyncService {
   episodeService = inject(EpisodeService);
   translationService = inject(TranslationService);
   localStorageService = inject(LocalStorageService);
+  queryPersistence = inject(QueryPersistenceService, { optional: true });
   injector = inject(Injector);
   syncDataService = inject(SyncDataService);
 
@@ -60,10 +62,7 @@ export class SyncService {
 
   private recordStoreVersionOnSuccess = false;
 
-  remoteSyncMap: Record<string, (options?: SyncOptions) => Promise<void>> = {
-    [LocalStorage.SHOWS_WATCHED]: this.showService.showsWatched.sync,
-    [LocalStorage.SHOWS_HIDDEN]: this.showService.showsHidden.sync,
-  };
+  remoteSyncMap: Record<string, (options?: SyncOptions) => Promise<void>> = {};
 
   constructor() {
     this.upgradePending = this.discardOutdatedStores();
@@ -84,17 +83,25 @@ export class SyncService {
             const withoutSync = getQueryParameter('sync') === '0';
             if (withoutSync) return of(undefined);
 
-            const forceUpgrade = this.upgradePending;
-            this.upgradePending = false;
+            const restore$ = this.queryPersistence
+              ? from(this.queryPersistence.whenRestored())
+              : of(undefined);
 
-            const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
-            const hasCachedData = localStorage.getItem(LocalStorage.SHOWS_WATCHED) !== null;
-            if (!forceUpgrade && !shouldSyncOnLogin(lastSyncedAt, hasCachedData)) {
-              return of(undefined);
-            }
+            return restore$.pipe(
+              switchMap(() => {
+                const forceUpgrade = this.upgradePending;
+                this.upgradePending = false;
 
-            return from(this.fetchLastActivity()).pipe(
-              map((lastActivity) => ({ lastActivity, force: forceUpgrade })),
+                const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
+                const hasCachedData = this.showService.hasShowsWatchedCache();
+                if (!forceUpgrade && !shouldSyncOnLogin(lastSyncedAt, hasCachedData)) {
+                  return of(undefined);
+                }
+
+                return from(this.fetchLastActivity()).pipe(
+                  map((lastActivity) => ({ lastActivity, force: forceUpgrade })),
+                );
+              }),
             );
           },
         ),
@@ -143,6 +150,8 @@ export class SyncService {
 
       if (syncAll) {
         tasks.push(
+          this.showService.syncShowsWatched().then(() => undefined),
+          this.showService.syncShowsHidden().then(() => undefined),
           ...Object.values(this.remoteSyncMap).map((syncValues) => syncValues(optionsInternal)),
         );
         tasks.push(this.listService.syncWatchlist());
@@ -155,14 +164,14 @@ export class SyncService {
           new Date(localLastActivity.episodes.watched_at);
 
         if (isShowWatchedLater) {
-          tasks.push(this.showService.showsWatched.sync());
+          tasks.push(this.showService.syncShowsWatched().then(() => undefined));
         }
 
         const isShowHiddenLater =
           new Date(lastActivity.shows.hidden_at) > new Date(localLastActivity.shows.hidden_at);
 
         if (isShowHiddenLater) {
-          tasks.push(this.showService.showsHidden.sync());
+          tasks.push(this.showService.syncShowsHidden().then(() => undefined));
         }
 
         const isWatchlistLater =
@@ -180,7 +189,14 @@ export class SyncService {
           tasks.push(this.listService.syncLists());
         }
 
-        tasks.push(...this.syncEmpty({ watchlist: isWatchlistLater, lists: isListLater }));
+        tasks.push(
+          ...this.syncEmpty({
+            showsWatched: isShowWatchedLater,
+            showsHidden: isShowHiddenLater,
+            watchlist: isWatchlistLater,
+            lists: isListLater,
+          }),
+        );
       }
 
       this.collectFailures(failures, await this.runSyncStep(tasks, '1/5'));
@@ -194,7 +210,7 @@ export class SyncService {
         failures,
         await this.runSyncStep(
           [
-            this.syncShowsProgress(optionsInternal),
+            this.syncShowsProgress(),
             this.syncShowsTranslations(optionsInternal),
             this.syncListItems({ ...optionsInternal, force: isListLater }),
           ],
@@ -237,11 +253,8 @@ export class SyncService {
   }
 
   private flushSyncedStores(): void {
-    this.showService.showsWatched.flush();
-    this.showService.showsHidden.flush();
     this.showService.favorites.flush();
     this.configService.config.flush();
-    this.showService.showsProgress.flush();
   }
 
   private collectFailures(total: SyncFailures, stepFailures: SyncFailures): void {
@@ -322,22 +335,8 @@ export class SyncService {
 
     this.translationService.removeOrphanedTranslations(showsTraktIds);
     this.episodeService.removeOrphanedEpisodes(showsTraktIds, watchlistTraktIds);
-    this.removeOrphaned(this.showService.showsProgress.s(), showsTraktIds, (showIdTrakt) =>
-      this.showService.removeShowProgress(showIdTrakt),
-    );
+    this.showService.removeOrphanedProgress(showsTraktIds);
     return Promise.resolve();
-  }
-
-  private removeOrphaned(
-    record: Record<string, unknown>,
-    showsTraktIds: number[],
-    remove: (showIdTrakt: number) => void,
-  ): void {
-    Object.entries(record).forEach(([showIdString, value]) => {
-      if (!value) return;
-      const showIdTrakt = parseInt(showIdString);
-      if (!showsTraktIds.includes(showIdTrakt)) remove(showIdTrakt);
-    });
   }
 
   syncNew(options?: SyncOptions): Promise<void> {
@@ -374,40 +373,39 @@ export class SyncService {
   }
 
   resetSubjects(): void {
-    this.showService.showsWatched.s.set([]);
-    this.showService.clearShowDetailCache();
+    this.showService.clearCache();
     this.translationService.clearCache();
-    this.showService.showsProgress.s.set({});
-    this.showService.showsHidden.s.set([]);
     this.episodeService.clearCache();
     this.tmdbService.clearCache();
     this.listService.clearCache();
   }
 
-  syncEmpty(exclude: { watchlist?: boolean; lists?: boolean } = {}): Promise<void>[] {
-    const tasks = Object.entries(this.remoteSyncMap).map(([localStorageKey, syncValues]) => {
-      const stored = this.localStorageService.getObject(localStorageKey);
-
-      if (!stored) {
-        return syncValues();
-      }
-
-      return Promise.resolve();
-    });
-
+  syncEmpty(
+    exclude: {
+      showsWatched?: boolean;
+      showsHidden?: boolean;
+      watchlist?: boolean;
+      lists?: boolean;
+    } = {},
+  ): Promise<void>[] {
+    const tasks: Promise<void>[] = [];
+    if (!exclude.showsWatched && !this.showService.hasShowsWatchedCache()) {
+      tasks.push(this.showService.syncShowsWatched().then(() => undefined));
+    }
+    if (!exclude.showsHidden && !this.showService.hasShowsHiddenCache()) {
+      tasks.push(this.showService.syncShowsHidden().then(() => undefined));
+    }
     if (!exclude.watchlist && !this.listService.hasCachedWatchlist()) {
       tasks.push(this.listService.syncWatchlist());
     }
-
     if (!exclude.lists && !this.listService.hasCachedLists()) {
       tasks.push(this.listService.syncLists());
     }
-
     return tasks;
   }
 
-  async syncShowsProgress(options?: SyncOptions): Promise<void> {
-    await this.showService.syncShowsProgress(options);
+  async syncShowsProgress(): Promise<void> {
+    await this.showService.syncShowsProgress();
   }
 
   private shouldFlush(options?: SyncOptions): boolean {
@@ -444,7 +442,7 @@ export class SyncService {
   async syncShowsNextEpisodes(options?: SyncOptions): Promise<number> {
     const language = this.configService.config.s().language;
 
-    const showsProgress = this.showService.showsProgress.s();
+    const showsProgress = this.showService.showsProgressOverview();
     const nextEpisodes = isDefaultLanguage(language)
       ? []
       : Object.entries(showsProgress).flatMap(([traktShowId, showProgress]) => {

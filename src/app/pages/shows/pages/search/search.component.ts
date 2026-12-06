@@ -18,7 +18,6 @@ import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
-import { injectQuery } from '@tanstack/angular-query';
 import { Show } from '@type/Trakt';
 
 @Component({
@@ -38,20 +37,16 @@ export default class SearchComponent {
 
   searchValue = linkedSignal(() => this.q());
 
-  localShowSearchQuery = injectQuery(() => ({
-    enabled: !!this.q(),
-    queryKey: ['localShowSearch', this.q()],
-    queryFn: (): Promise<Show[]> =>
-      Promise.resolve(this.showService.searchForAddedShows(this.q()!)),
-  }));
-
-  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.localShowSearchQuery.data);
-
-  showsInfosWithoutTmdb: Signal<ShowInfo[]> = computed(() => {
-    const searchedShows = this.localShowSearchQuery.data();
-    if (!searchedShows) return [];
-    return searchedShows.map((show) => ({ show }));
+  searchedShows = computed<Show[]>(() => {
+    const query = this.q();
+    return query ? this.showService.searchForAddedShows(query) : [];
   });
+
+  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.searchedShows);
+
+  showsInfosWithoutTmdb: Signal<ShowInfo[]> = computed(() =>
+    this.searchedShows().map((show) => ({ show })),
+  );
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
     this.tmdbShowQueries,

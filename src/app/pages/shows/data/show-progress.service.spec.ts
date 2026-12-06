@@ -3,18 +3,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowProgressService, SYNTHETIC_EPISODE_TRAKT_ID } from './show-progress.service';
-import { ShowService } from './show.service';
+import type { ShowsProgressOverviewMap } from './show.service';
 import { TmdbService } from './tmdb.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
 import { queryKeys } from '@shared/query-keys';
 import { makeShow } from '@shared/mocks/mockProgress';
-import type { EpisodeFull, ShowProgress } from '@type/Trakt';
+import type { EpisodeFull, ShowProgress, ShowProgressCompact } from '@type/Trakt';
 import type { TmdbSeason } from '@type/Tmdb';
 
 describe('ShowProgressService', () => {
   let service: ShowProgressService;
-  let showService: ShowService;
   let tmdbService: TmdbService;
   let configService: ConfigService;
   let queryClient: QueryClient;
@@ -30,16 +29,30 @@ describe('ShowProgressService', () => {
       ],
     }).compileComponents();
     service = TestBed.inject(ShowProgressService);
-    showService = TestBed.inject(ShowService);
     tmdbService = TestBed.inject(TmdbService);
     configService = TestBed.inject(ConfigService);
   });
 
+  function setProgressOverview(showId: number, progress: Partial<ShowProgressCompact>): void {
+    queryClient.setQueryData<ShowsProgressOverviewMap>(
+      queryKeys.showsProgressOverview(),
+      (current) => ({
+        ...current,
+        [String(showId)]: progress as ShowProgressCompact,
+      }),
+    );
+  }
+
+  function setProgressDetail(showId: number, progress: Partial<ShowProgress>): void {
+    queryClient.setQueryData(queryKeys.showProgress(showId), progress as ShowProgress);
+  }
+
   function setProgress(showId: number, progress: Partial<ShowProgress>): void {
-    showService.showsProgress.s.set({
-      ...showService.showsProgress.s(),
-      [showId]: progress as ShowProgress,
-    });
+    if ('seasons' in progress && progress.seasons !== undefined) {
+      setProgressDetail(showId, progress);
+    } else {
+      setProgressOverview(showId, progress as Partial<ShowProgressCompact>);
+    }
   }
 
   it.each([
@@ -98,11 +111,11 @@ describe('ShowProgressService', () => {
 
   it('uses overview counts until season details arrive, then reflects seasonal detail', () => {
     const show = makeShow(4, 'Details');
-    setProgress(show.ids.trakt, { aired: 10, completed: 3, next_episode: null });
+    setProgressOverview(show.ids.trakt, { aired: 10, completed: 3, next_episode: null });
     const progress = service.progress(show);
     expect(progress().remaining).toBe(7);
 
-    setProgress(show.ids.trakt, {
+    setProgressDetail(show.ids.trakt, {
       aired: 10,
       completed: 3,
       next_episode: null,
@@ -114,6 +127,27 @@ describe('ShowProgressService', () => {
 
     expect(progress().aired).toBe(12);
     expect(progress().remaining).toBe(9);
+  });
+
+  it('falls back to fresher overview counts when cached per-Show detail is invalidated by bulk sync', async () => {
+    const show = makeShow(11, 'Synced');
+    setProgressOverview(show.ids.trakt, { aired: 10, completed: 4, next_episode: null });
+    setProgressDetail(show.ids.trakt, {
+      aired: 10,
+      completed: 4,
+      next_episode: null,
+      seasons: [{ number: 1, aired: 10, completed: 4, title: null, episodes: [] }],
+    });
+
+    const progress = service.progress(show);
+    expect(progress().completed).toBe(4);
+    expect(progress().remaining).toBe(6);
+
+    setProgressOverview(show.ids.trakt, { aired: 10, completed: 6, next_episode: null });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.showProgress(show.ids.trakt) });
+
+    expect(progress().completed).toBe(6);
+    expect(progress().remaining).toBe(4);
   });
 
   it('uses cached TMDB season dates when available and falls back when it is not loaded', () => {

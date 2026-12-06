@@ -18,6 +18,7 @@ const TIER_2_KEY_PREFIXES = new Set<unknown>([
   queryKeys.tmdbEpisodes()[0],
   queryKeys.shows()[0],
   queryKeys.episodeDetails()[0],
+  queryKeys.showProgresses()[0],
 ]);
 
 export function isTier2Query(query: Query): boolean {

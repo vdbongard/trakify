@@ -54,7 +54,7 @@ describe('ShowsWithSearchComponent', () => {
     fetchPopularShows: ReturnType<typeof vi.fn>;
     fetchRecommendedShows: ReturnType<typeof vi.fn>;
     fetchPlayedShows: ReturnType<typeof vi.fn>;
-    showsProgress: { s: ReturnType<typeof signal<Record<number, unknown>>> };
+    showsProgressOverview: ReturnType<typeof signal<Record<string, unknown>>>;
     showsWatchedTranslated: ReturnType<typeof vi.fn>;
   };
 
@@ -109,7 +109,7 @@ describe('ShowsWithSearchComponent', () => {
       fetchPopularShows: vi.fn(() => Promise.resolve([])),
       fetchRecommendedShows: vi.fn(() => Promise.resolve([])),
       fetchPlayedShows: vi.fn(() => Promise.resolve([])),
-      showsProgress: { s: signal<Record<number, unknown>>({}) },
+      showsProgressOverview: signal<Record<string, unknown>>({}),
       showsWatchedTranslated: vi.fn(() => []),
     };
 
@@ -398,10 +398,10 @@ describe('ShowsWithSearchComponent', () => {
     expect(recommendedMeta).toEqual([{ name: 'Score 8' }]);
   });
 
-  it('builds show info using unified progress and watchlist state', () => {
+  it('builds show info using persisted progress overview and watchlist state', () => {
     const show = makeShow(10, 'Ten');
-    showServiceMock.showsProgress.s.set({
-      [show.ids.trakt]: {
+    showServiceMock.showsProgressOverview.set({
+      [String(show.ids.trakt)]: {
         aired: 10,
         completed: 5,
         last_episode: null,

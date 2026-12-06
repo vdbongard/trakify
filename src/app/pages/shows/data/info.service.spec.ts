@@ -3,13 +3,13 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { InfoService } from './info.service';
-import { ShowService } from './show.service';
+import { ShowService, type ShowsProgressOverviewMap } from './show.service';
 import { ConfigService } from '@services/config.service';
-import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
 import { queryKeys } from '@shared/query-keys';
+import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
 import { Filter, Sort } from '@type/Enum';
 import { FilterCategory } from '@type/Config';
-import type { EpisodeFull, ShowWatched } from '@type/Trakt';
+import type { EpisodeFull, ShowHidden, ShowWatched } from '@type/Trakt';
 
 describe('InfoService', () => {
   async function setup(): Promise<{
@@ -54,13 +54,15 @@ describe('InfoService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('builds show info from the unified store with or without seasonal detail', async () => {
-    const { service, showService } = await setup();
+  it('builds show info from the persisted progress overview query', async () => {
+    const { service, showService, queryClient } = await setup();
     const show = makeShow(1, 'Alpha');
-    showService.showsWatched.s.set([{ show } as ShowWatched]);
-    showService.showsHidden.s.set([]);
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [{ show } as ShowWatched]);
+    queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
     showService.favorites.s.set([]);
-    showService.showsProgress.s.set({ [show.ids.trakt]: makeCompact(10, 4) });
+    queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
+      [String(show.ids.trakt)]: makeCompact(10, 4),
+    });
 
     const showInfos = service.getShowsFilteredAndSorted()();
     expect(showInfos).toHaveLength(1);
@@ -69,20 +71,20 @@ describe('InfoService', () => {
   });
 
   it('hides no-new-episodes shows based on overview aired/completed', async () => {
-    const { service, showService, configService } = await setup();
+    const { service, showService, configService, queryClient } = await setup();
     setConfig(configService, { filters: true });
 
     const showA = makeShow(1, 'NoMore');
     const showB = makeShow(2, 'HasNew');
-    showService.showsWatched.s.set([
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [
       { show: showA } as ShowWatched,
       { show: showB } as ShowWatched,
     ]);
-    showService.showsHidden.s.set([]);
+    queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
     showService.favorites.s.set([]);
-    showService.showsProgress.s.set({
-      [showA.ids.trakt]: makeCompact(5, 5),
-      [showB.ids.trakt]: makeCompact(5, 2),
+    queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
+      [String(showA.ids.trakt)]: makeCompact(5, 5),
+      [String(showB.ids.trakt)]: makeCompact(5, 2),
     });
 
     const showInfos = service.getShowsFilteredAndSorted()();
@@ -90,20 +92,20 @@ describe('InfoService', () => {
   });
 
   it('sorts by episode progress computed from overview completed/aired', async () => {
-    const { service, showService, configService } = await setup();
+    const { service, showService, configService, queryClient } = await setup();
     setConfig(configService, { sort: Sort.EPISODE_PROGRESS });
 
     const showA = makeShow(1, 'AlmostDone');
     const showB = makeShow(2, 'JustStarted');
-    showService.showsWatched.s.set([
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [
       { show: showA } as ShowWatched,
       { show: showB } as ShowWatched,
     ]);
-    showService.showsHidden.s.set([]);
+    queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
     showService.favorites.s.set([]);
-    showService.showsProgress.s.set({
-      [showA.ids.trakt]: makeCompact(10, 9),
-      [showB.ids.trakt]: makeCompact(10, 1),
+    queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
+      [String(showA.ids.trakt)]: makeCompact(10, 9),
+      [String(showB.ids.trakt)]: makeCompact(10, 1),
     });
 
     const showInfos = service.getShowsFilteredAndSorted()();
@@ -122,11 +124,11 @@ describe('InfoService', () => {
       title: 'Next One',
       first_aired: '2026-01-01T00:00:00.000Z',
     } as EpisodeFull;
-    showService.showsWatched.s.set([{ show } as ShowWatched]);
-    showService.showsHidden.s.set([]);
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [{ show } as ShowWatched]);
+    queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
     showService.favorites.s.set([]);
-    showService.showsProgress.s.set({
-      [show.ids.trakt]: {
+    queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
+      [String(show.ids.trakt)]: {
         ...makeCompact(12, 3),
         next_episode: {
           ids: { trakt: 21, tmdb: 21 },
@@ -144,19 +146,19 @@ describe('InfoService', () => {
   });
 
   it('sorts by newest episode falling back to overview next_episode when no detail is cached', async () => {
-    const { service, showService, configService } = await setup();
+    const { service, showService, configService, queryClient } = await setup();
     setConfig(configService, { sort: Sort.NEWEST_EPISODE });
 
     const olderShow = makeShow(1, 'Older');
     const newerShow = makeShow(2, 'Newer');
-    showService.showsWatched.s.set([
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [
       { show: olderShow } as ShowWatched,
       { show: newerShow } as ShowWatched,
     ]);
-    showService.showsHidden.s.set([]);
+    queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
     showService.favorites.s.set([]);
-    showService.showsProgress.s.set({
-      [olderShow.ids.trakt]: {
+    queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
+      [String(olderShow.ids.trakt)]: {
         ...makeCompact(10, 1),
         next_episode: {
           ids: { trakt: 11, tmdb: 11 },
@@ -166,7 +168,7 @@ describe('InfoService', () => {
           first_aired: '2025-01-01T00:00:00.000Z',
         },
       },
-      [newerShow.ids.trakt]: {
+      [String(newerShow.ids.trakt)]: {
         ...makeCompact(10, 1),
         next_episode: {
           ids: { trakt: 22, tmdb: 22 },
@@ -184,15 +186,15 @@ describe('InfoService', () => {
   });
 
   it('passes the overview air date to the next-episode line when no detail is stored', async () => {
-    const { service, showService, configService } = await setup();
+    const { service, showService, configService, queryClient } = await setup();
     setConfig(configService);
 
     const show = makeShow(1, 'Alpha');
-    showService.showsWatched.s.set([{ show } as ShowWatched]);
-    showService.showsHidden.s.set([]);
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [{ show } as ShowWatched]);
+    queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
     showService.favorites.s.set([]);
-    showService.showsProgress.s.set({
-      [show.ids.trakt]: {
+    queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
+      [String(show.ids.trakt)]: {
         ...makeCompact(12, 3),
         next_episode: {
           ids: { trakt: 21, tmdb: 21 },

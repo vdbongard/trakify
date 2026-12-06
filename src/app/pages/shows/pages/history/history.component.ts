@@ -15,7 +15,7 @@ import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-s
 import { Router, RouterLink } from '@angular/router';
 import { HistoryService } from '../../data/history.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { TranslationService } from '../../data/translation.service';
+import { isDefaultLanguage, TranslationService } from '../../data/translation.service';
 import { ConfigService } from '@services/config.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
@@ -137,14 +137,14 @@ export default class HistoryComponent {
   readonly ensureEpisodeTranslations = effect(() => {
     const language = this.language();
     const episodes = this.uniqueEpisodes();
-    if (language === 'en-US' || episodes.length === 0) return;
+    if (isDefaultLanguage(language) || episodes.length === 0) return;
     void this.translationService.ensureEpisodesTranslations(
       episodes.map((play) => ({
         show: play.show,
         season: play.episode.season,
         episode: play.episode.number,
       })),
-      { language, persist: true },
+      { language },
     );
   });
 

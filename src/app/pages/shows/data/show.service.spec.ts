@@ -23,12 +23,11 @@ describe('ShowService', () => {
     getObject: ReturnType<typeof vi.fn>;
   };
   let translationServiceMock: {
-    showsTranslations: {
-      s: ReturnType<typeof signal<Record<number, { title?: string }>>>;
-    };
+    translateShow: ReturnType<typeof vi.fn>;
     ensureShowTranslation: ReturnType<typeof vi.fn>;
     ensureShowsTranslations: ReturnType<typeof vi.fn>;
   };
+  let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
   let listServiceMock: {
     watchlist: {
       s: ReturnType<typeof signal<{ show: Show }[]>>;
@@ -47,10 +46,12 @@ describe('ShowService', () => {
       getObject: vi.fn(() => undefined),
     };
 
+    showTranslationsMap = signal<Record<number, { title?: string }>>({});
     translationServiceMock = {
-      showsTranslations: {
-        s: signal<Record<number, { title?: string }>>({}),
-      },
+      translateShow: vi.fn((show: Show) => {
+        const translation = showTranslationsMap()[show.ids.trakt];
+        return translation?.title ? { ...show, title: translation.title } : { ...show };
+      }),
       ensureShowTranslation: vi.fn(() => Promise.resolve(undefined)),
       ensureShowsTranslations: vi.fn(() => Promise.resolve()),
     };
@@ -112,9 +113,7 @@ describe('ShowService', () => {
     const show = await service.fetchShow('test-show');
 
     expect(show).toEqual(mockShow);
-    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow], {
-      persist: true,
-    });
+    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
   });
 
   it('warms the translations of a searched page before it resolves', async () => {
@@ -125,9 +124,7 @@ describe('ShowService', () => {
 
     await service.fetchSearchForShows('test', 1, 10);
 
-    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow], {
-      persist: true,
-    });
+    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
   });
 
   it('fetches cast people for a show', async () => {
@@ -272,7 +269,7 @@ describe('ShowService', () => {
 
     it('should translate show titles', () => {
       showsWatchedSignal.set([{ show: mockShow } as ShowWatched]);
-      translationServiceMock.showsTranslations.s.set({
+      showTranslationsMap.set({
         [mockShow.ids.trakt]: { title: 'Localized' },
       });
 
@@ -281,7 +278,7 @@ describe('ShowService', () => {
 
     it('should translate watched shows without mutating the store', () => {
       showsWatchedSignal.set([{ show: mockShow } as ShowWatched]);
-      translationServiceMock.showsTranslations.s.set({
+      showTranslationsMap.set({
         [mockShow.ids.trakt]: { title: 'Localized' },
       });
 
@@ -318,7 +315,7 @@ describe('ShowService', () => {
 
       showsWatchedSignal.set([{ show: alpha } as ShowWatched, { show: beta } as ShowWatched]);
       listServiceMock.watchlist.s.set([]);
-      translationServiceMock.showsTranslations.s.set({
+      showTranslationsMap.set({
         [alpha.ids.trakt]: { title: 'Alpha Localized' },
       });
 

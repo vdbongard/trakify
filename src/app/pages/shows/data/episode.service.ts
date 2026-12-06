@@ -164,7 +164,6 @@ export class EpisodeService {
       }),
       this.translationService.ensureEpisodeTranslation(show, seasonNumber, episodeNumber, {
         force: options?.force,
-        persist: options?.persist ?? !!cachedTranslation,
       }),
     ]).then(
       ([episode, episodeTranslation]) => translatedOrUndefined(episode, episodeTranslation) ?? null,
@@ -173,13 +172,20 @@ export class EpisodeService {
 
   episodes = computed(() => {
     const showsEpisodes = this.showsEpisodes.s();
-    const episodesTranslations = this.translationService.showsEpisodesTranslations.s();
 
     return Object.fromEntries(
-      Object.entries(showsEpisodes).map(([episodeId, episode]) => [
-        episodeId,
-        translatedOrUndefined(episode, episodesTranslations[episodeId]),
-      ]),
+      Object.entries(showsEpisodes).map(([episodeId, episode]) => {
+        if (!episode) return [episodeId, undefined];
+        const showIdTrakt = Number(episodeId.split('-')[0]);
+        const translation = Number.isNaN(showIdTrakt)
+          ? undefined
+          : this.translationService.getEpisodeTranslation(
+              showIdTrakt,
+              episode.season,
+              episode.number,
+            );
+        return [episodeId, translatedOrUndefined(episode, translation)];
+      }),
     );
   });
 
@@ -256,7 +262,11 @@ export class EpisodeService {
     const storedEpisode = showEpisodes?.[episodeId];
     if (storedEpisode) return storedEpisode;
 
-    const translation = this.translationService.showsEpisodesTranslations.s()?.[episodeId];
+    const translation = this.translationService.getEpisodeTranslation(
+      show,
+      nextEpisode.season,
+      nextEpisode.number,
+    );
     const fallback = translated(nextEpisode, translation);
     return fallback as EpisodeFull;
   }

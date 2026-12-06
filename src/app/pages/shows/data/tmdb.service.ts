@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { lastValueFrom, map } from 'rxjs';
 import { type CreateQueryResult, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
-import { TranslationService } from './translation.service';
+import { isDefaultLanguage, TranslationService } from './translation.service';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@shared/query-persistence';
@@ -359,11 +359,10 @@ export class TmdbService {
           .get<TmdbShow>(url)
           .pipe(map(parseTmdbShow), parseResponse(tmdbShowSchema), rateLimit()),
       ),
-      language !== 'en-US'
+      !isDefaultLanguage(language)
         ? this.translationService
             .ensureShowTranslation(show, {
               language,
-              persist: true,
               ...(options?.forceTranslation ? { force: true } : {}),
             })
             .catch(() => undefined)

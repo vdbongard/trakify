@@ -25,10 +25,9 @@ describe('ListService', () => {
   let localStorageServiceMock: {
     setObject: ReturnType<typeof vi.fn>;
   };
+  let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
   let translationServiceMock: {
-    showsTranslations: {
-      s: ReturnType<typeof signal<Record<number, { title?: string }>>>;
-    };
+    translateShow: ReturnType<typeof vi.fn>;
   };
   let syncDataServiceMock: SyncDataServiceContract;
 
@@ -89,10 +88,12 @@ describe('ListService', () => {
       setObject: vi.fn(),
     };
 
+    showTranslationsMap = signal<Record<number, { title?: string }>>({});
     translationServiceMock = {
-      showsTranslations: {
-        s: signal<Record<number, { title?: string }>>({}),
-      },
+      translateShow: vi.fn((show: Show) => {
+        const translation = showTranslationsMap()[show.ids.trakt];
+        return translation?.title ? { ...show, title: translation.title } : { ...show };
+      }),
     };
 
     syncDataServiceMock = createMockSyncDataService();
@@ -181,7 +182,7 @@ describe('ListService', () => {
     it('should map existing list items with translations', () => {
       listsSignal.set([mockList]);
       listItemsSignal.set({ '10': [mockListItem] });
-      translationServiceMock.showsTranslations.s.set({
+      showTranslationsMap.set({
         [mockShow.ids.trakt]: { title: 'Translated show' },
       });
 
@@ -203,7 +204,7 @@ describe('ListService', () => {
 
   it('should map watchlist items with translations', () => {
     watchlistSignal.set([mockWatchlistItem]);
-    translationServiceMock.showsTranslations.s.set({
+    showTranslationsMap.set({
       [mockShow.ids.trakt]: { title: 'Localized' },
     });
 

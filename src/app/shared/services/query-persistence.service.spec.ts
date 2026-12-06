@@ -378,6 +378,20 @@ describe('QueryPersistenceService', () => {
       meta: { persist: true },
     });
     await sourceClient.fetchQuery({
+      queryKey: queryKeys.showTranslation(101, 'de-DE'),
+      queryFn: () => Promise.resolve({ title: 'Lokalisierter Titel' }),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.episodeTranslation(101, 1, 2, 'de-DE'),
+      queryFn: () => Promise.resolve({ title: 'Lokalisierte Folge' }),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
       queryKey: queryKeys.tmdbSeason(1399, 1),
       queryFn: () => Promise.resolve({ id: 1, name: 'Fresh Season', episodes: [] }),
       gcTime: TIER_2_GC_TIME,
@@ -393,7 +407,12 @@ describe('QueryPersistenceService', () => {
     const dehydrated = dehydrate(sourceClient, { shouldDehydrateQuery });
     const expiredTimestamp = Date.now() - TIER_2_GC_TIME - 60_000;
     for (const query of dehydrated.queries) {
-      if (query.queryKey[0] === 'showsWatched' || query.queryKey[0] === 'tmdbEpisode') {
+      if (
+        query.queryKey[0] === 'showsWatched' ||
+        query.queryKey[0] === 'showTranslation' ||
+        query.queryKey[0] === 'episodeTranslation' ||
+        query.queryKey[0] === 'tmdbEpisode'
+      ) {
         query.state.dataUpdatedAt = expiredTimestamp;
       }
     }
@@ -411,6 +430,21 @@ describe('QueryPersistenceService', () => {
     expect(restoredClient.getQueryCache().find({ queryKey: ['showsWatched'] })?.gcTime).toBe(
       Infinity,
     );
+    expect(restoredClient.getQueryData(queryKeys.showTranslation(101, 'de-DE'))).toEqual({
+      title: 'Lokalisierter Titel',
+    });
+    expect(
+      restoredClient.getQueryCache().find({ queryKey: queryKeys.showTranslation(101, 'de-DE') })
+        ?.gcTime,
+    ).toBe(Infinity);
+    expect(restoredClient.getQueryData(queryKeys.episodeTranslation(101, 1, 2, 'de-DE'))).toEqual({
+      title: 'Lokalisierte Folge',
+    });
+    expect(
+      restoredClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.episodeTranslation(101, 1, 2, 'de-DE') })?.gcTime,
+    ).toBe(Infinity);
     expect(restoredClient.getQueryData(queryKeys.tmdbSeason(1399, 1))).toEqual({
       id: 1,
       name: 'Fresh Season',

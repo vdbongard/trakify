@@ -10,7 +10,7 @@ import { ShowService } from '../../pages/shows/data/show.service';
 import { AuthService } from './auth.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
-import { TranslationService } from '../../pages/shows/data/translation.service';
+import { isDefaultLanguage, TranslationService } from '../../pages/shows/data/translation.service';
 import { onError } from '@helper/error';
 import { LocalStorage } from '@type/Enum';
 import type { LastActivity } from '@type/Trakt';
@@ -111,28 +111,6 @@ export class SyncService {
         error: (error) =>
           onError(error, this.snackBar, undefined, 'An error occurred while fetching trakt'),
       });
-
-    toObservable(this.configService.config.s, { injector: this.injector }).subscribe((config) => {
-      if (
-        (config.language === 'en-US' &&
-          this.translationService.showsTranslations.s() &&
-          Object.keys(this.translationService.showsTranslations.s()).length > 0) ||
-        !this.authService.isLoggedIn()
-      ) {
-        localStorage.removeItem(LocalStorage.SHOWS_TRANSLATIONS);
-        this.translationService.showsTranslations.s.set({});
-      }
-
-      if (
-        (config.language === 'en-US' &&
-          this.translationService.showsEpisodesTranslations.s() &&
-          Object.keys(this.translationService.showsEpisodesTranslations.s()).length > 0) ||
-        !this.authService.isLoggedIn()
-      ) {
-        localStorage.removeItem(LocalStorage.SHOWS_EPISODES_TRANSLATIONS);
-        this.translationService.showsEpisodesTranslations.s.set({});
-      }
-    });
   }
 
   fetchLastActivity(): Promise<LastActivity> {
@@ -340,11 +318,7 @@ export class SyncService {
     const shows = this.showService.shows();
     const showsTraktIds = shows.map((show) => show.ids.trakt);
 
-    this.removeOrphaned(
-      this.translationService.showsTranslations.s(),
-      showsTraktIds,
-      (showIdTrakt) => this.translationService.removeShowTranslation(showIdTrakt),
-    );
+    this.translationService.removeOrphanedTranslations(showsTraktIds);
     this.removeOrphaned(this.showService.showsProgress.s(), showsTraktIds, (showIdTrakt) =>
       this.showService.removeShowProgress(showIdTrakt),
     );
@@ -398,11 +372,10 @@ export class SyncService {
 
   resetSubjects(): void {
     this.showService.showsWatched.s.set([]);
-    this.translationService.showsTranslations.s.set({});
+    this.translationService.clearCache();
     this.showService.showsProgress.s.set({});
     this.showService.showsHidden.s.set([]);
     this.episodeService.showsEpisodes.s.set({});
-    this.translationService.showsEpisodesTranslations.s.set({});
     this.tmdbService.clearCache();
     this.listService.watchlist.s.set([]);
     this.listService.lists.s.set([]);
@@ -430,24 +403,20 @@ export class SyncService {
   }
 
   async syncShowsTranslations(options?: SyncOptions): Promise<number> {
-    const language = this.configService.config.s().language.substring(0, 2);
-    try {
-      if (language === 'en') return 0;
-      const shows = this.showService.shows();
-      return await this.runIsolated(
-        shows.map((show) => this.syncShowTranslation(show.ids.trakt, language, options)),
-      );
-    } finally {
-      if (this.shouldFlush(options)) {
-        console.debug('publish showsTranslations', this.translationService.showsTranslations.s());
-        this.translationService.showsTranslations.flush();
-      }
-    }
+    const language = this.configService.config.s().language;
+    this.translationService.evictOutdatedTranslations(language);
+    if (isDefaultLanguage(language)) return 0;
+    const shows = this.showService.shows();
+    return this.runIsolated(
+      shows.map((show) => this.syncShowTranslation(show.ids.trakt, language, options)),
+    );
   }
 
   syncShowTranslation(showId: number, language: string, options?: SyncOptions): Promise<void> {
-    return language !== 'en'
-      ? this.translationService.showsTranslations.syncIds([showId, language], options)
+    return !isDefaultLanguage(language)
+      ? this.translationService
+          .ensureShowTranslation(showId, { language, force: options?.force })
+          .then(() => undefined)
       : Promise.resolve();
   }
 
@@ -466,28 +435,31 @@ export class SyncService {
   }
 
   async syncShowsNextEpisodes(options?: SyncOptions): Promise<number> {
-    const language = this.configService.config.s().language.substring(0, 2);
+    const language = this.configService.config.s().language;
 
     try {
       const showsProgress = this.showService.showsProgress.s();
-      const nextEpisodes =
-        language === 'en'
-          ? []
-          : Object.entries(showsProgress).flatMap(([traktShowId, showProgress]) => {
-              const nextEpisode = showProgress?.next_episode;
-              if (!nextEpisode) return [];
-              const showId = parseInt(traktShowId);
-              const currentId = `${showId}-${nextEpisode.season}-${nextEpisode.number}`;
-              this.translationService.showsEpisodesTranslations.evictWhere(
-                (key) => key.startsWith(`${showId}-`) && key !== currentId,
-              );
-              return [
-                this.translationService.showsEpisodesTranslations.syncIds(
-                  [showId, nextEpisode.season, nextEpisode.number, language],
-                  options,
-                ),
-              ];
-            });
+      const nextEpisodes = isDefaultLanguage(language)
+        ? []
+        : Object.entries(showsProgress).flatMap(([traktShowId, showProgress]) => {
+            const nextEpisode = showProgress?.next_episode;
+            if (!nextEpisode) return [];
+            const showId = parseInt(traktShowId);
+            this.translationService.evictStaleEpisodeTranslations(
+              showId,
+              nextEpisode.season,
+              nextEpisode.number,
+              language,
+            );
+            return [
+              this.translationService
+                .ensureEpisodeTranslation(showId, nextEpisode.season, nextEpisode.number, {
+                  language,
+                  force: options?.force,
+                })
+                .then(() => undefined),
+            ];
+          });
 
       const watchlistItems = this.listService.watchlist.s();
       const watchlistEpisodes =
@@ -502,13 +474,8 @@ export class SyncService {
       return nextEpisodesFailed + watchlistEpisodesFailed;
     } finally {
       if (this.shouldFlush(options)) {
-        console.debug(
-          'publish showsNextEpisodes',
-          this.episodeService.showsEpisodes.s(),
-          this.translationService.showsEpisodesTranslations.s(),
-        );
+        console.debug('publish showsNextEpisodes', this.episodeService.showsEpisodes.s());
         this.episodeService.showsEpisodes.flush();
-        this.translationService.showsEpisodesTranslations.flush();
       }
     }
   }
@@ -550,12 +517,14 @@ export class SyncService {
       );
     }
 
-    if (language !== 'en') {
+    if (!isDefaultLanguage(language)) {
       tasks.push(
-        this.translationService.showsEpisodesTranslations.syncIds(
-          [showIdTrakt, seasonNumber, episodeNumber, language],
-          options,
-        ),
+        this.translationService
+          .ensureEpisodeTranslation(showIdTrakt, seasonNumber, episodeNumber, {
+            language,
+            force: options?.force,
+          })
+          .then(() => undefined),
       );
     }
 

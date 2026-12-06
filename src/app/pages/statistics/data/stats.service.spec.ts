@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { StatsService } from './stats.service';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowService } from '../../shows/data/show.service';
 import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
 import type { ShowHidden, ShowWatched } from '@type/Trakt';
@@ -9,7 +10,11 @@ import type { ShowHidden, ShowWatched } from '@type/Trakt';
 describe('StatsService', () => {
   async function setup(): Promise<{ service: StatsService; showService: ShowService }> {
     await TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTanStackQuery(() => new QueryClient()),
+      ],
     }).compileComponents();
     return {
       service: TestBed.inject(StatsService),

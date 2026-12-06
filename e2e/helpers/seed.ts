@@ -50,6 +50,8 @@ export interface SeedData {
   showsProgress?: Record<string, unknown>;
   showsProgressOverview?: Record<string, unknown>;
   showsEpisodes?: Record<string, unknown>;
+  showsTranslations?: Record<string, unknown>;
+  showsEpisodesTranslations?: Record<string, unknown>;
   tmdbShows?: Record<string, unknown>;
   tmdbSeasons?: Record<string, unknown>;
   tmdbEpisodes?: Record<string, unknown>;
@@ -278,6 +280,34 @@ export async function seedApp(
       queryCacheEntries.push({
         queryKey: queryKeys.tmdbEpisode(tmdbId, seasonNumber, episodeNumber),
         data: tmdbEpisode,
+      });
+    }
+  }
+
+  for (const [showId, translation] of Object.entries(data.showsTranslations ?? {})) {
+    const traktId = Number(showId);
+    if (!Number.isNaN(traktId) && translation !== undefined) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.showTranslation(traktId, language),
+        data: translation,
+      });
+    }
+  }
+
+  for (const [episodeId, translation] of Object.entries(data.showsEpisodesTranslations ?? {})) {
+    const [showIdRaw, seasonNumberRaw, episodeNumberRaw] = episodeId.split('-');
+    const traktId = Number(showIdRaw);
+    const seasonNumber = Number(seasonNumberRaw);
+    const episodeNumber = Number(episodeNumberRaw);
+    if (
+      !Number.isNaN(traktId) &&
+      !Number.isNaN(seasonNumber) &&
+      !Number.isNaN(episodeNumber) &&
+      translation !== undefined
+    ) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.episodeTranslation(traktId, seasonNumber, episodeNumber, language),
+        data: translation,
       });
     }
   }

@@ -11,12 +11,25 @@ export const queryKeys = {
     ['seasonEpisodes', traktId, seasonNumber] as const,
   episode: (traktId?: number, seasonNumber?: number, episodeNumber?: number) =>
     ['episode', traktId, seasonNumber, episodeNumber] as const,
-  upcomingEpisodeTranslation: (
-    traktId?: number,
-    seasonNumber?: number,
-    episodeNumber?: number,
-    language?: string,
-  ) => ['upcomingEpisodeTranslation', traktId, seasonNumber, episodeNumber, language] as const,
+  showTranslations: () => ['showTranslation'] as const,
+  showTranslationByShowId: (traktId: number) => ['showTranslation', traktId] as const,
+  showTranslation: (traktId: number | undefined, language: string) =>
+    ['showTranslation', traktId ?? null, language] as const,
+  episodeTranslations: () => ['episodeTranslation'] as const,
+  episodeTranslationsByShowId: (traktId: number) => ['episodeTranslation', traktId] as const,
+  episodeTranslation: (
+    traktId: number | undefined,
+    seasonNumber: number | undefined,
+    episodeNumber: number | undefined,
+    language: string,
+  ) =>
+    [
+      'episodeTranslation',
+      traktId ?? null,
+      seasonNumber ?? null,
+      episodeNumber ?? null,
+      language,
+    ] as const,
   tmdbEpisodes: () => ['tmdbEpisode'] as const,
   tmdbEpisode: (tmdbId?: number | null, seasonNumber?: number, episodeNumber?: number) =>
     ['tmdbEpisode', tmdbId ?? null, seasonNumber, episodeNumber] as const,

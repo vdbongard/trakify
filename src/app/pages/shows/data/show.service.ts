@@ -5,7 +5,6 @@ import { fetchParsed } from '@helper/fetchParsed';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
 import { TRAKT_PAGE_SIZE } from '@constants';
-import { translated } from '@helper/translation';
 import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
 import { isNextEpisodeOrLater } from '@helper/shows';
 import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
@@ -144,7 +143,7 @@ export class ShowService {
 
   async fetchShow(showId: number | string): Promise<Show> {
     const show = await fetchParsed(this.http.get<Show>(toUrl(API.show, [showId])), showSchema);
-    await this.translationService.ensureShowsTranslations([show], { persist: true });
+    await this.translationService.ensureShowsTranslations([show]);
     return show;
   }
 
@@ -160,7 +159,7 @@ export class ShowService {
       this.http.get<ShowSearch[]>(toUrl(API.showSearch, [query, page, limit])),
       showSearchSchema.array(),
     );
-    await this.ensureShowsTranslations(shows.map((show) => show.show));
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
   }
 
@@ -169,13 +168,13 @@ export class ShowService {
       this.http.get<TrendingShow[]>(API.showsTrending),
       trendingShowSchema.array(),
     );
-    await this.ensureShowsTranslations(shows.map((show) => show.show));
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
   }
 
   async fetchPopularShows(): Promise<Show[]> {
     const shows = await fetchParsed(this.http.get<Show[]>(API.showsPopular), showSchema.array());
-    await this.ensureShowsTranslations(shows);
+    await this.translationService.ensureShowsTranslations(shows);
     return shows;
   }
 
@@ -184,7 +183,7 @@ export class ShowService {
       this.http.get<RecommendedShow[]>(API.showsRecommended),
       recommendedShowSchema.array(),
     );
-    await this.ensureShowsTranslations(shows.map((show) => show.show));
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
   }
 
@@ -193,7 +192,7 @@ export class ShowService {
       this.http.get<AnticipatedShow[]>(API.showsAnticipated),
       anticipatedShowSchema.array(),
     );
-    await this.ensureShowsTranslations(shows.map((show) => show.show));
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
   }
 
@@ -202,7 +201,7 @@ export class ShowService {
       this.http.get<ShowWatchedOrPlayedAll[]>(toUrl(API.showsWatched, [period])),
       showWatchedOrPlayedAllSchema.array(),
     );
-    await this.ensureShowsTranslations(shows.map((show) => show.show));
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
   }
 
@@ -211,12 +210,8 @@ export class ShowService {
       this.http.get<ShowWatchedOrPlayedAll[]>(toUrl(API.showsPlayed, [period])),
       showWatchedOrPlayedAllSchema.array(),
     );
-    await this.ensureShowsTranslations(shows.map((show) => show.show));
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
-  }
-
-  private ensureShowsTranslations(shows: Show[]): Promise<void> {
-    return this.translationService.ensureShowsTranslations(shows, { persist: true });
   }
 
   addShowAsSeen(show: Show): Observable<AddToHistoryResponse> {
@@ -271,14 +266,10 @@ export class ShowService {
 
   showsWatchedTranslated = computed(() => {
     const showsWatched = this.showsWatched.s();
-    const showsTranslations = this.translationService.showsTranslations.s();
 
     return showsWatched.map((showWatched) => ({
       ...showWatched,
-      show: {
-        ...showWatched.show,
-        title: showsTranslations[showWatched.show.ids.trakt]?.title ?? showWatched.show.title,
-      },
+      show: this.translationService.translateShow(showWatched.show),
     }));
   });
 
@@ -287,10 +278,9 @@ export class ShowService {
     ...this.listService.watchlist.s().map((watchlistItem) => watchlistItem.show),
   ]);
 
-  showsTranslated = computed(() => {
-    const showsTranslations = this.translationService.showsTranslations.s();
-    return this.shows().map((show) => translated(show, showsTranslations[show.ids.trakt]));
-  });
+  showsTranslated = computed(() =>
+    this.shows().map((show) => this.translationService.translateShow(show)),
+  );
 
   async syncShowProgress(showIdTrakt: number): Promise<ShowProgress | undefined> {
     await this.showsProgress.fetchIds([showIdTrakt], { persist: true });

@@ -51,14 +51,14 @@ describe('SyncService', () => {
   let watchlistSyncable: Syncable<unknown[]>;
   let listsSyncable: Syncable<unknown[]>;
   let listItemsSyncable: Syncable<Record<string, unknown>, [listId: number, options?: unknown]>;
-  let showsTranslationsSyncable: Syncable<
-    Record<string, unknown>,
-    [showId: number, language: string, options?: unknown]
-  >;
-  let showsEpisodesTranslationsSyncable: Syncable<
-    Record<string, unknown>,
-    [showId: number, season?: number, episode?: number, language?: string, options?: unknown]
-  >;
+  let translationServiceMock: {
+    ensureShowTranslation: ReturnType<typeof vi.fn>;
+    ensureEpisodeTranslation: ReturnType<typeof vi.fn>;
+    evictStaleEpisodeTranslations: ReturnType<typeof vi.fn>;
+    removeOrphanedTranslations: ReturnType<typeof vi.fn>;
+    evictOutdatedTranslations: ReturnType<typeof vi.fn>;
+    clearCache: ReturnType<typeof vi.fn>;
+  };
   let showsEpisodesSyncable: Syncable<
     Record<string, unknown>,
     [showId: number, season?: number, episode?: number, options?: unknown]
@@ -202,13 +202,6 @@ describe('SyncService', () => {
     watchlistSyncable = createSyncable<unknown[]>([]);
     listsSyncable = createSyncable<unknown[]>([]);
     listItemsSyncable = createSyncable<Record<string, unknown>, [number, unknown?]>({});
-    showsTranslationsSyncable = createSyncable<Record<string, unknown>, [number, string, unknown?]>(
-      {},
-    );
-    showsEpisodesTranslationsSyncable = createSyncable<
-      Record<string, unknown>,
-      [number, number?, number?, string?, unknown?]
-    >({});
     showsEpisodesSyncable = createSyncable<
       Record<string, unknown>,
       [number, number?, number?, unknown?]
@@ -258,10 +251,13 @@ describe('SyncService', () => {
       addMissingShowProgress: vi.fn(),
     };
 
-    const translationServiceMock = {
-      showsTranslations: showsTranslationsSyncable,
-      showsEpisodesTranslations: showsEpisodesTranslationsSyncable,
-      removeShowTranslation: vi.fn(),
+    translationServiceMock = {
+      ensureShowTranslation: vi.fn(() => Promise.resolve(undefined)),
+      ensureEpisodeTranslation: vi.fn(() => Promise.resolve(undefined)),
+      evictStaleEpisodeTranslations: vi.fn(),
+      removeOrphanedTranslations: vi.fn(),
+      evictOutdatedTranslations: vi.fn(),
+      clearCache: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -306,15 +302,18 @@ describe('SyncService', () => {
 
   describe('syncShowTranslation', () => {
     it('should sync translation for non-English language', async () => {
-      await service.syncShowTranslation(42, 'de');
+      await service.syncShowTranslation(42, 'de-DE');
 
-      expect(showsTranslationsSyncable.syncIds).toHaveBeenCalledWith([42, 'de'], undefined);
+      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(42, {
+        language: 'de-DE',
+        force: undefined,
+      });
     });
 
     it('should skip translation for English language', async () => {
-      await service.syncShowTranslation(42, 'en');
+      await service.syncShowTranslation(42, 'en-US');
 
-      expect(showsTranslationsSyncable.syncIds).not.toHaveBeenCalled();
+      expect(translationServiceMock.ensureShowTranslation).not.toHaveBeenCalled();
     });
   });
 
@@ -337,13 +336,11 @@ describe('SyncService', () => {
   });
 
   describe('resetSubjects', () => {
-    it('should reset all tracked signals', () => {
+    it('should reset all tracked signals and query caches', () => {
       showsWatchedSyncable.s.set([{ id: 1 }]);
-      showsTranslationsSyncable.s.set({ a: { t: 'x' } });
       showsProgressSyncable.s.set({ a: { p: 1 } });
       showsHiddenSyncable.s.set([{ id: 2 }]);
       showsEpisodesSyncable.s.set({ e: { id: 3 } });
-      showsEpisodesTranslationsSyncable.s.set({ e: { t: 'x' } });
       watchlistSyncable.s.set([{ id: 6 }]);
       listsSyncable.s.set([{ id: 7 }]);
       listItemsSyncable.s.set({ l: [{ id: 8 }] });
@@ -351,11 +348,10 @@ describe('SyncService', () => {
       service.resetSubjects();
 
       expect(showsWatchedSyncable.s()).toEqual([]);
-      expect(showsTranslationsSyncable.s()).toEqual({});
+      expect(translationServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(showsProgressSyncable.s()).toEqual({});
       expect(showsHiddenSyncable.s()).toEqual([]);
       expect(showsEpisodesSyncable.s()).toEqual({});
-      expect(showsEpisodesTranslationsSyncable.s()).toEqual({});
       expect(tmdbServiceMock.clearCache).toHaveBeenCalledTimes(1);
       expect(watchlistSyncable.s()).toEqual([]);
       expect(listsSyncable.s()).toEqual([]);
@@ -422,39 +418,41 @@ describe('SyncService', () => {
 
       await service.syncShowsTranslations();
 
-      expect(showsTranslationsSyncable.syncIds).toHaveBeenCalledWith([10, 'de'], undefined);
-      expect(showsTranslationsSyncable.syncIds).toHaveBeenCalledWith([11, 'de'], undefined);
+      expect(translationServiceMock.evictOutdatedTranslations).toHaveBeenCalledWith('de-DE');
+      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(10, {
+        language: 'de-DE',
+        force: undefined,
+      });
+      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(11, {
+        language: 'de-DE',
+        force: undefined,
+      });
     });
 
-    it('should skip translation syncing when language is English', async () => {
+    it('should evict stale translations and skip syncing when language is English', async () => {
       configSignal.update((cfg) => ({ ...cfg, language: 'en-US' }));
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10)]);
 
       await service.syncShowsTranslations();
 
-      expect(showsTranslationsSyncable.syncIds).not.toHaveBeenCalled();
-    });
-
-    it('should flush merged translations when deferPublish is true', async () => {
-      configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10)]);
-
-      await service.syncShowsTranslations({ deferPublish: true });
-
-      expect(showsTranslationsSyncable.flush).toHaveBeenCalled();
+      expect(translationServiceMock.evictOutdatedTranslations).toHaveBeenCalledWith('en-US');
+      expect(translationServiceMock.ensureShowTranslation).not.toHaveBeenCalled();
     });
 
     it('isolates per-show failures and reports the failure count', async () => {
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10), mockShow(11)]);
-      (showsTranslationsSyncable.syncIds as unknown as ReturnType<typeof vi.fn>)
+      translationServiceMock.ensureShowTranslation
         .mockRejectedValueOnce(new Error('translation failed'))
         .mockResolvedValueOnce(undefined);
 
       const result = await service.syncShowsTranslations();
 
       expect(result).toBe(1);
-      expect(showsTranslationsSyncable.syncIds).toHaveBeenCalledWith([11, 'de'], undefined);
+      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(11, {
+        language: 'de-DE',
+        force: undefined,
+      });
     });
   });
 
@@ -462,11 +460,12 @@ describe('SyncService', () => {
     it('should sync episode, tmdb episode and translation when available', async () => {
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1, 99)]);
 
-      await service.syncEpisode(1, 2, 3, 'de', { force: true });
+      await service.syncEpisode(1, 2, 3, 'de-DE', { force: true });
 
       expect(showsEpisodesSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3], { force: true });
       expect(tmdbServiceMock.syncTmdbEpisode).toHaveBeenCalledWith(99, 2, 3, { force: true });
-      expect(showsEpisodesTranslationsSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3, 'de'], {
+      expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(1, 2, 3, {
+        language: 'de-DE',
         force: true,
       });
     });
@@ -474,11 +473,11 @@ describe('SyncService', () => {
     it('should skip tmdb and translation when tmdb id missing and language is English', async () => {
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
 
-      await service.syncEpisode(1, 2, 3, 'en');
+      await service.syncEpisode(1, 2, 3, 'en-US');
 
       expect(showsEpisodesSyncable.syncIds).toHaveBeenCalledWith([1, 2, 3], undefined);
       expect(tmdbServiceMock.syncTmdbEpisode).not.toHaveBeenCalled();
-      expect(showsEpisodesTranslationsSyncable.syncIds).not.toHaveBeenCalled();
+      expect(translationServiceMock.ensureEpisodeTranslation).not.toHaveBeenCalled();
     });
   });
 
@@ -498,12 +497,18 @@ describe('SyncService', () => {
 
       const result = await service.syncShowsNextEpisodes({ deferPublish: true });
 
-      expect(showsEpisodesTranslationsSyncable.syncIds).toHaveBeenCalledWith([10, 2, 4, 'de'], {
-        deferPublish: true,
+      expect(translationServiceMock.evictStaleEpisodeTranslations).toHaveBeenCalledWith(
+        10,
+        2,
+        4,
+        'de-DE',
+      );
+      expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(10, 2, 4, {
+        language: 'de-DE',
+        force: undefined,
       });
-      expect(showsEpisodesTranslationsSyncable.evictWhere).toHaveBeenCalled();
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { deferPublish: true });
-      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'de', { deferPublish: true });
+      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de-DE', { deferPublish: true });
+      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'de-DE', { deferPublish: true });
       expect(showsEpisodesSyncable.syncIds).not.toHaveBeenCalled();
       expect(result).toBe(0);
     });
@@ -519,9 +524,9 @@ describe('SyncService', () => {
 
       await service.syncShowsNextEpisodes();
 
-      expect(showsEpisodesTranslationsSyncable.syncIds).not.toHaveBeenCalled();
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'en', undefined);
-      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'en', expect.anything());
+      expect(translationServiceMock.ensureEpisodeTranslation).not.toHaveBeenCalled();
+      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'en-US', undefined);
+      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'en-US', expect.anything());
     });
 
     it('counts isolated per-show translation failures without blocking the rest', async () => {
@@ -532,17 +537,17 @@ describe('SyncService', () => {
         [show10]: { next_episode: { season: 1, number: 2 } },
         [show11]: { next_episode: { season: 1, number: 2 } },
       });
-      (showsEpisodesTranslationsSyncable.syncIds as unknown as ReturnType<typeof vi.fn>)
+      translationServiceMock.ensureEpisodeTranslation
         .mockRejectedValueOnce(new Error('translation failed'))
         .mockResolvedValueOnce(undefined);
 
       const result = await service.syncShowsNextEpisodes();
 
       expect(result).toBe(1);
-      expect(showsEpisodesTranslationsSyncable.syncIds).toHaveBeenCalledWith(
-        [11, 1, 2, 'de'],
-        undefined,
-      );
+      expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(11, 1, 2, {
+        language: 'de-DE',
+        force: undefined,
+      });
     });
 
     it('does not fail the step for a watchlist show that has not aired yet', async () => {
@@ -556,7 +561,7 @@ describe('SyncService', () => {
       const result = await service.syncShowsNextEpisodes();
 
       expect(service.syncEpisode).toHaveBeenCalledTimes(1);
-      expect(service.syncEpisode).toHaveBeenCalledWith(21, 1, 1, 'de', undefined);
+      expect(service.syncEpisode).toHaveBeenCalledWith(21, 1, 1, 'de-DE', undefined);
       expect(result).toBe(0);
     });
   });
@@ -612,17 +617,16 @@ describe('SyncService', () => {
   });
 
   describe('removeUnused', () => {
-    it('should inspect existing shows and complete cleanup pass', async () => {
+    it('should inspect existing shows and evict orphaned translations', async () => {
       const id1 = '1';
-      const id2 = '2';
       const id3 = '3';
       const getShowsSpy = vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
-      showsTranslationsSyncable.s.set({ [id1]: { title: 'A' }, [id2]: { title: 'B' } });
       showsProgressSyncable.s.set({ [id1]: { progress: 1 }, [id3]: { progress: 2 } });
 
       await service.removeUnused();
 
       expect(getShowsSpy).toHaveBeenCalled();
+      expect(translationServiceMock.removeOrphanedTranslations).toHaveBeenCalledWith([1]);
     });
   });
 
@@ -711,10 +715,8 @@ describe('SyncService', () => {
       expect(favoritesSyncable.flush).toHaveBeenCalledTimes(2);
       expect(configFlushMock).toHaveBeenCalledTimes(2);
       expect(showsProgressSyncable.flush).toHaveBeenCalledTimes(2);
-      expect(showsTranslationsSyncable.flush).toHaveBeenCalledTimes(1);
       expect(listItemsSyncable.flush).toHaveBeenCalledTimes(1);
       expect(showsEpisodesSyncable.flush).toHaveBeenCalledTimes(1);
-      expect(showsEpisodesTranslationsSyncable.flush).toHaveBeenCalledTimes(1);
     });
 
     it('summarizes a partial failure and keeps syncing the remaining data', async () => {
@@ -750,7 +752,7 @@ describe('SyncService', () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10), mockShow(11)]);
-      (showsTranslationsSyncable.syncIds as unknown as ReturnType<typeof vi.fn>)
+      translationServiceMock.ensureShowTranslation
         .mockRejectedValueOnce(new Error('translation failed'))
         .mockResolvedValueOnce(undefined);
 
@@ -773,9 +775,9 @@ describe('SyncService', () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10)]);
-      (
-        showsTranslationsSyncable.syncIds as unknown as ReturnType<typeof vi.fn>
-      ).mockRejectedValueOnce(new Error('translation failed'));
+      translationServiceMock.ensureShowTranslation.mockRejectedValueOnce(
+        new Error('translation failed'),
+      );
       (service as unknown as { recordStoreVersionOnSuccess: boolean }).recordStoreVersionOnSuccess =
         true;
 

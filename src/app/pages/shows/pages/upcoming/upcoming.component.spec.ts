@@ -161,7 +161,7 @@ describe('UpcomingComponent', () => {
         Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` }),
       options?: {
         language?: string;
-        ensureEpisodeTranslation?: (show: { ids: { trakt: number } }) => Promise<unknown>;
+        fetchEpisodeTranslation?: (showIdTrakt: number) => Promise<unknown>;
         fetchCalendarImpl?: (days: number, date: string) => Promise<unknown>;
       },
     ): Promise<{
@@ -169,7 +169,7 @@ describe('UpcomingComponent', () => {
       fixture: ComponentFixture<UpcomingComponent>;
       fetchCalendar: ReturnType<typeof vi.fn>;
       getShowTranslation: ReturnType<typeof vi.fn>;
-      ensureEpisodeTranslation: ReturnType<typeof vi.fn>;
+      fetchEpisodeTranslation: ReturnType<typeof vi.fn>;
       fetchTmdbShowEntry: ReturnType<typeof vi.fn>;
     }> {
       TestBed.resetTestingModule();
@@ -183,8 +183,8 @@ describe('UpcomingComponent', () => {
       const getShowTranslation = vi.fn((show: { title: string }) => ({
         title: `Localized ${show.title}`,
       }));
-      const ensureEpisodeTranslation = vi.fn(
-        options?.ensureEpisodeTranslation ??
+      const fetchEpisodeTranslation = vi.fn(
+        options?.fetchEpisodeTranslation ??
           ((): Promise<unknown> => Promise.resolve({ title: 'Localized episode' })),
       );
       const fetchTmdbShowEntry = vi.fn(fetchTmdbShowEntryImpl);
@@ -196,7 +196,34 @@ describe('UpcomingComponent', () => {
           { provide: EpisodeService, useValue: { fetchCalendar } },
           {
             provide: TranslationService,
-            useValue: { getShowTranslation, ensureEpisodeTranslation },
+            useValue: {
+              getShowTranslation,
+              episodeTranslationQueryOptions: (
+                showIdTrakt: number | undefined,
+                seasonNumber: number | undefined,
+                episodeNumber: number | undefined,
+                language: string,
+              ): Record<string, unknown> => ({
+                queryKey: queryKeys.episodeTranslation(
+                  showIdTrakt,
+                  seasonNumber,
+                  episodeNumber,
+                  language,
+                ),
+                queryFn: (): Promise<unknown> =>
+                  fetchEpisodeTranslation(showIdTrakt!).then((res) => res ?? null),
+                enabled:
+                  showIdTrakt != null &&
+                  seasonNumber != null &&
+                  episodeNumber != null &&
+                  language !== 'en-US',
+                staleTime: Infinity,
+                gcTime: Infinity,
+                refetchOnWindowFocus: false,
+                retry: (): boolean => false,
+                meta: { persist: true },
+              }),
+            },
           },
           {
             provide: TmdbService,
@@ -242,7 +269,7 @@ describe('UpcomingComponent', () => {
         fixture: joinFixture,
         fetchCalendar,
         getShowTranslation,
-        ensureEpisodeTranslation,
+        fetchEpisodeTranslation,
         fetchTmdbShowEntry,
       };
     }
@@ -265,7 +292,7 @@ describe('UpcomingComponent', () => {
     });
 
     it('joins calendar airings with translations and tmdb artwork', async () => {
-      const { component, ensureEpisodeTranslation, fetchTmdbShowEntry } = await setupJoinComponent([
+      const { component, fetchEpisodeTranslation, fetchTmdbShowEntry } = await setupJoinComponent([
         createAiring(1, addDays(new Date(), 1).toISOString()),
       ]);
 
@@ -276,9 +303,7 @@ describe('UpcomingComponent', () => {
 
       const info = component.showInfos()?.[0]?.[0];
       expect(info?.nextEpisode?.title).toBe('Localized episode');
-      expect(ensureEpisodeTranslation).toHaveBeenCalledWith(expect.anything(), 1, 1, {
-        persist: true,
-      });
+      expect(fetchEpisodeTranslation).toHaveBeenCalledWith(1);
       expect(fetchTmdbShowEntry).toHaveBeenCalledWith(expect.anything());
     });
 
@@ -286,9 +311,9 @@ describe('UpcomingComponent', () => {
       const events: string[] = [];
       const fetchCalendarImpl = pagedCalendar((airingId) => events.push(`calendar:${airingId}`));
 
-      const ensureEpisodeTranslation = (show: { ids: { trakt: number } }): Promise<unknown> => {
-        events.push(`translation:${show.ids.trakt}`);
-        return Promise.resolve({ title: `Localized ${show.ids.trakt}` });
+      const fetchEpisodeTranslation = (showIdTrakt: number): Promise<unknown> => {
+        events.push(`translation:${showIdTrakt}`);
+        return Promise.resolve({ title: `Localized ${showIdTrakt}` });
       };
       const fetchTmdbShowEntryImpl = (show: { ids: { tmdb: number } }): Promise<unknown> => {
         events.push(`tmdb:${show.ids.tmdb}`);
@@ -297,7 +322,7 @@ describe('UpcomingComponent', () => {
 
       await setupJoinComponent([], fetchTmdbShowEntryImpl, {
         fetchCalendarImpl,
-        ensureEpisodeTranslation,
+        fetchEpisodeTranslation,
       });
 
       await vi.waitFor(() => {
@@ -412,7 +437,7 @@ describe('UpcomingComponent', () => {
       const { component } = await setupJoinComponent(
         [createAiring(1, addDays(new Date(), 1).toISOString())],
         undefined,
-        { ensureEpisodeTranslation: () => Promise.resolve(undefined) },
+        { fetchEpisodeTranslation: () => Promise.resolve(null) },
       );
 
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -430,7 +455,7 @@ describe('UpcomingComponent', () => {
     });
 
     it('skips episode translation queries for en-US', async () => {
-      const { component, ensureEpisodeTranslation } = await setupJoinComponent(
+      const { component, fetchEpisodeTranslation } = await setupJoinComponent(
         [createAiring(1, addDays(new Date(), 1).toISOString())],
         undefined,
         { language: 'en-US' },
@@ -441,7 +466,7 @@ describe('UpcomingComponent', () => {
       });
 
       expect(component.episodeTranslationQueries()).toHaveLength(0);
-      expect(ensureEpisodeTranslation).not.toHaveBeenCalled();
+      expect(fetchEpisodeTranslation).not.toHaveBeenCalled();
       expect(component.showInfos()?.[0]?.[0]?.nextEpisode?.title).toBe('Episode 1');
     });
 

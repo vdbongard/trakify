@@ -64,17 +64,13 @@ export class HistoryService {
 
   private async ensurePlaysTranslations(plays: HistoryPlay[]): Promise<void> {
     await Promise.all([
-      this.translationService.ensureShowsTranslations(
-        plays.map((play) => play.show),
-        { persist: true },
-      ),
+      this.translationService.ensureShowsTranslations(plays.map((play) => play.show)),
       this.translationService.ensureEpisodesTranslations(
         plays.map((play) => ({
           show: play.show,
           season: play.episode.season,
           episode: play.episode.number,
         })),
-        { persist: true },
       ),
     ]);
   }
@@ -118,7 +114,6 @@ export class HistoryService {
     await this.translationService
       .ensureEpisodeTranslation(show, episode.season, episode.number, {
         ...(language ? { language } : {}),
-        persist: true,
       })
       .catch(() => undefined);
     return fetchTmdbEpisode();

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
 import { EpisodeService } from './episode.service';
 import { TranslationService } from './translation.service';
@@ -10,6 +11,7 @@ import { SeasonService } from './season.service';
 import { ConfigService } from '@services/config.service';
 import { LocalStorageService } from '@services/local-storage.service';
 import { SyncDataService } from '@services/sync-data.service';
+import { queryKeys } from '@shared/query-keys';
 import { delayedResponse } from '@shared/mocks/mockRateLimit';
 import { resetRateLimit } from '@operator/rateLimit';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -17,6 +19,7 @@ import { mockShow } from '@shared/mocks/mockShow';
 describe('EpisodeService mark-as-seen translation request', () => {
   let episodeService: EpisodeService;
   let translationService: TranslationService;
+  let queryClient: QueryClient;
   let configSignal: ReturnType<typeof signal<{ language: string }>>;
   let httpMock: { get: ReturnType<typeof vi.fn> };
   let localStorageServiceMock: {
@@ -46,6 +49,7 @@ describe('EpisodeService mark-as-seen translation request', () => {
   beforeEach(() => {
     resetRateLimit();
     configSignal = signal({ language: 'en-US' });
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     translationTracking = { inFlight: 0, maxInFlight: 0 };
 
     httpMock = {
@@ -68,6 +72,7 @@ describe('EpisodeService mark-as-seen translation request', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideTanStackQuery(() => queryClient),
         { provide: ConfigService, useValue: { config: { s: configSignal } } },
         { provide: LocalStorageService, useValue: localStorageServiceMock },
         { provide: HttpClient, useValue: httpMock },
@@ -93,6 +98,7 @@ describe('EpisodeService mark-as-seen translation request', () => {
     episodeService = TestBed.inject(EpisodeService);
     translationService = TestBed.inject(TranslationService);
     configSignal.set({ language: 'de-DE' });
+    TestBed.tick();
   });
 
   const pageEpisodeQuery = (): Promise<unknown> =>
@@ -103,34 +109,24 @@ describe('EpisodeService mark-as-seen translation request', () => {
       forkJoin([
         episodeService.fetchEpisode(mockShow, 2, 8, { persist: true }),
         episodeService.showsEpisodes.syncIds([mockShow.ids.trakt, 2, 8]),
-        translationService.showsEpisodesTranslations.syncIds([mockShow.ids.trakt, 2, 8, 'de']),
+        translationService.ensureEpisodeTranslation(mockShow, 2, 8, { language: 'de-DE' }),
         of(undefined),
       ]).pipe(catchError(() => of([undefined, undefined, undefined, undefined]))),
     );
 
-  const syncShowsNextEpisodes = (): Promise<void> =>
-    translationService.showsEpisodesTranslations.syncIds([mockShow.ids.trakt, 2, 8, 'de']);
+  const syncShowsNextEpisodes = (): Promise<unknown> =>
+    translationService.ensureEpisodeTranslation(mockShow, 2, 8, { language: 'de-DE' });
 
-  it('persists a direct sync=true episode translation fetch', async () => {
-    configSignal.set({ language: 'de-DE' });
-
-    await translationService.showsEpisodesTranslations.fetchIds([mockShow.ids.trakt, 2, 8, 'de'], {
-      persist: true,
-    });
+  it('caches an ensureEpisodeTranslation fetch in QueryClient', async () => {
+    await translationService.ensureEpisodeTranslation(mockShow, 2, 8);
 
     expect(translationRequests()).toBe(1);
-    expect(translationService.showsEpisodesTranslations.s()[`${mockShow.ids.trakt}-2-8`]).toEqual({
+    expect(
+      queryClient.getQueryData(queryKeys.episodeTranslation(mockShow.ids.trakt, 2, 8, 'de-DE')),
+    ).toEqual({
       title: 'Die Folge',
     });
-  });
-
-  it('persists a persist=true ensureEpisodeTranslation fetch', async () => {
-    configSignal.set({ language: 'de-DE' });
-
-    await translationService.ensureEpisodeTranslation(mockShow, 2, 8, { persist: true });
-
-    expect(translationRequests()).toBe(1);
-    expect(translationService.showsEpisodesTranslations.s()[`${mockShow.ids.trakt}-2-8`]).toEqual({
+    expect(translationService.getEpisodeTranslation(mockShow, 2, 8)).toEqual({
       title: 'Die Folge',
     });
   });
@@ -144,9 +140,7 @@ describe('EpisodeService mark-as-seen translation request', () => {
 
   it('fetches the episode translation once across the full mark-as-seen flow', async () => {
     await pageEpisodeQuery();
-    expect(
-      translationService.showsEpisodesTranslations.s()[`${mockShow.ids.trakt}-2-8`],
-    ).toBeDefined();
+    expect(translationService.getEpisodeTranslation(mockShow, 2, 8)).toBeDefined();
     expect(translationRequests()).toBe(1);
 
     await executeForkJoin();

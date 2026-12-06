@@ -9,7 +9,11 @@ import { EpisodeAiring, EpisodeFull, Translation } from '@type/Trakt';
 import { ShowInfo } from '@type/Show';
 import { TmdbService } from '../../data/tmdb.service';
 import { translated } from '@helper/translation';
-import { TranslationService } from '../../data/translation.service';
+import {
+  type EpisodeTranslationQueryOptions,
+  isDefaultLanguage,
+  TranslationService,
+} from '../../data/translation.service';
 import { TmdbShow } from '@type/Tmdb';
 import { addDays, isPast } from 'date-fns';
 import { MatButton } from '@angular/material/button';
@@ -22,11 +26,6 @@ import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { queryKeys } from '@shared/query-keys';
 import { dedupeByKey } from '@helper/dedupeByKey';
-
-interface EpisodeTranslationQueryOptions {
-  queryKey: ReturnType<typeof queryKeys.upcomingEpisodeTranslation>;
-  queryFn: () => Promise<Translation | null>;
-}
 
 @Component({
   selector: 't-upcoming',
@@ -107,20 +106,12 @@ export default class UpcomingComponent {
     airing: EpisodeAiring,
     language: string,
   ): EpisodeTranslationQueryOptions {
-    return {
-      queryKey: queryKeys.upcomingEpisodeTranslation(
-        airing.show.ids.trakt,
-        airing.episode.season,
-        airing.episode.number,
-        language,
-      ),
-      queryFn: (): Promise<Translation | null> =>
-        this.translationService
-          .ensureEpisodeTranslation(airing.show, airing.episode.season, airing.episode.number, {
-            persist: true,
-          })
-          .then((translation) => translation ?? null),
-    };
+    return this.translationService.episodeTranslationQueryOptions(
+      airing.show.ids.trakt,
+      airing.episode.season,
+      airing.episode.number,
+      language,
+    );
   }
 
   showInfos = computed<ShowInfo[][] | undefined>(() => {
@@ -278,7 +269,7 @@ export default class UpcomingComponent {
 export const UPCOMING_DAYS = 33;
 
 function uniqueTranslations(airings: EpisodeAiring[], language: string): EpisodeAiring[] {
-  if (language === 'en-US') return [];
+  if (isDefaultLanguage(language)) return [];
   return dedupeByKey(airings, (airing) => translationKey(airing, language));
 }
 
@@ -291,7 +282,7 @@ function uniqueTmdbShows(airings: EpisodeAiring[], language: string): EpisodeAir
 
 function translationKey(airing: EpisodeAiring, language: string): string {
   return JSON.stringify(
-    queryKeys.upcomingEpisodeTranslation(
+    queryKeys.episodeTranslation(
       airing.show.ids.trakt,
       airing.episode.season,
       airing.episode.number,

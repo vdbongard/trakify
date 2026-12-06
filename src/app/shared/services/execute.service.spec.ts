@@ -628,8 +628,8 @@ describe('ExecuteService', () => {
       expect(listServiceMock.addToWatchlist).toHaveBeenCalledWith(show);
       expect(listServiceMock.watchlist.sync).toHaveBeenCalled();
       expect(tmdbServiceMock.ensureTmdbShow).toHaveBeenCalledWith(show);
-      expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en');
-      expect(syncServiceMock.syncEpisode).toHaveBeenCalledWith(7, 1, 1, 'en');
+      expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en-US');
+      expect(syncServiceMock.syncEpisode).toHaveBeenCalledWith(7, 1, 1, 'en-US');
     });
 
     it('should remove from watchlist and clear local data', async () => {
@@ -782,7 +782,7 @@ describe('ExecuteService', () => {
 
       expect(showServiceMock.showsProgress.syncIds).toHaveBeenCalledWith([7], { force: true });
       expect(tmdbServiceMock.refreshTmdbShow).toHaveBeenCalledWith(show);
-      expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en', { force: true });
+      expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en-US', { force: true });
     });
 
     it('should handle refresh errors without throwing', async () => {

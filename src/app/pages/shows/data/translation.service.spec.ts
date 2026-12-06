@@ -1,38 +1,50 @@
+import { computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { dehydrate, provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { TranslationService } from './translation.service';
-import { signal } from '@angular/core';
 import { ConfigService } from '@services/config.service';
-import { LocalStorageService } from '@services/local-storage.service';
-import { SyncDataService } from '@services/sync-data.service';
+import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
+import {
+  createIndexedDbPersister,
+  QUERY_CACHE_BUSTER,
+  QUERY_CACHE_DB_NAME,
+  shouldDehydrateQuery,
+  TIER_2_GC_TIME,
+} from '@shared/query-persistence';
+import { queryKeys } from '@shared/query-keys';
+import { deleteIndexedDb } from '@shared/mocks/indexed-db';
+import { mockShow } from '@shared/mocks/mockShow';
+import { resetRateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';
 import type { Show, Translation } from '@type/Trakt';
-import { mockShow } from '@shared/mocks/mockShow';
-import { createMockSyncDataService } from '@shared/mocks/mockSyncDataService';
 
 describe('TranslationService', () => {
   let service: TranslationService;
+  let queryClient: QueryClient;
+  let httpMock: HttpTestingController;
   let configSignal: ReturnType<typeof signal<{ language: string }>>;
-  let showsTranslationsSignal: ReturnType<typeof signal<Record<string, Translation | undefined>>>;
-  let showsEpisodesTranslationsSignal: ReturnType<
-    typeof signal<Record<string, Translation | undefined>>
-  >;
-  let fetchShowTranslationMock: ReturnType<typeof vi.spyOn>;
-  let fetchEpisodeTranslationMock: ReturnType<typeof vi.spyOn>;
-  let localStorageServiceMock: {
-    setObject: ReturnType<typeof vi.fn>;
-  };
+
+  const showId = mockShow.ids.trakt;
   const otherShowId = 999;
-  const otherEpisodeId = '999-1-1';
+  const otherShow: Show = {
+    ...mockShow,
+    ids: { ...mockShow.ids, trakt: otherShowId, slug: 'other-show' },
+  };
 
   beforeEach(() => {
+    resetRateLimit();
+    localStorage.clear();
     configSignal = signal({ language: 'en-US' });
-
-    localStorageServiceMock = {
-      setObject: vi.fn(),
-    };
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTanStackQuery(() => queryClient),
         {
           provide: ConfigService,
           useValue: {
@@ -41,315 +53,631 @@ describe('TranslationService', () => {
             },
           },
         },
-        {
-          provide: LocalStorageService,
-          useValue: localStorageServiceMock,
-        },
-        {
-          provide: SyncDataService,
-          useValue: createMockSyncDataService(),
-        },
       ],
     });
+
     service = TestBed.inject(TranslationService);
-    showsTranslationsSignal = service.showsTranslations.s;
-    showsEpisodesTranslationsSignal = service.showsEpisodesTranslations.s;
-    fetchShowTranslationMock = vi
-      .spyOn(service.showsTranslations, 'fetchIds')
-      .mockResolvedValue({ title: 'Fetched show title' });
-    fetchEpisodeTranslationMock = vi
-      .spyOn(service.showsEpisodesTranslations, 'fetchIds')
-      .mockResolvedValue({ title: 'Fetched episode title' });
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
   });
 
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
 
-  describe('getShowTranslation', () => {
-    it('should return the stored translation without fetching', () => {
-      showsTranslationsSignal.set({ [mockShow.ids.trakt]: { title: 'Stored title' } });
+  describe('Tier 1 query options', () => {
+    it('configures Tier 1 persistence options with language in query keys', () => {
+      const showOpts = service.showTranslationQueryOptions(showId, 'de-DE');
+      const episodeOpts = service.episodeTranslationQueryOptions(showId, 1, 2, 'de-DE');
 
-      const translation = service.getShowTranslation(mockShow);
+      expect(showOpts.queryKey).toEqual(queryKeys.showTranslation(showId, 'de-DE'));
+      expect(showOpts.staleTime).toBe(Infinity);
+      expect(showOpts.gcTime).toBe(Infinity);
+      expect(showOpts.refetchOnWindowFocus).toBe(false);
+      expect(showOpts.retry).toBe(false);
+      expect(showOpts.meta).toEqual({ persist: true });
+      expect(showOpts.enabled).toBe(true);
 
-      expect(translation).toEqual({ title: 'Stored title' });
-      expect(fetchShowTranslationMock).not.toHaveBeenCalled();
+      expect(episodeOpts.queryKey).toEqual(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'));
+      expect(episodeOpts.staleTime).toBe(Infinity);
+      expect(episodeOpts.gcTime).toBe(Infinity);
+      expect(episodeOpts.refetchOnWindowFocus).toBe(false);
+      expect(episodeOpts.retry).toBe(false);
+      expect(episodeOpts.meta).toEqual({ persist: true });
+      expect(episodeOpts.enabled).toBe(true);
     });
 
-    it('should return undefined when missing without fetching', () => {
-      configSignal.set({ language: 'de-DE' });
-
-      const translation = service.getShowTranslation(mockShow);
-
-      expect(translation).toBeUndefined();
-      expect(fetchShowTranslationMock).not.toHaveBeenCalled();
+    it('disables translation queries for en-US or missing identifiers', () => {
+      expect(service.showTranslationQueryOptions(showId, 'en-US').enabled).toBe(false);
+      expect(service.showTranslationQueryOptions(undefined, 'de-DE').enabled).toBe(false);
+      expect(service.episodeTranslationQueryOptions(showId, 1, 2, 'en-US').enabled).toBe(false);
+      expect(service.episodeTranslationQueryOptions(undefined, 1, 2, 'de-DE').enabled).toBe(false);
+      expect(service.episodeTranslationQueryOptions(showId, undefined, 2, 'de-DE').enabled).toBe(
+        false,
+      );
+      expect(service.episodeTranslationQueryOptions(showId, 1, undefined, 'de-DE').enabled).toBe(
+        false,
+      );
     });
   });
 
-  describe('translateShow', () => {
-    it('applies the stored translation to a copy of the show', () => {
-      showsTranslationsSignal.set({ [mockShow.ids.trakt]: { title: 'Lokalisierter Titel' } });
+  describe('synchronous cache reads and signal reactivity', () => {
+    it('reads cached show translation without issuing HTTP requests and returns undefined when missing', () => {
+      configSignal.set({ language: 'de-DE' });
 
-      const show = service.translateShow(mockShow);
+      expect(service.getShowTranslation(mockShow)).toBeUndefined();
 
-      expect(show).not.toBe(mockShow);
-      expect(show.title).toBe('Lokalisierter Titel');
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), {
+        title: 'Stored title',
+      });
+
+      expect(service.getShowTranslation(mockShow)).toEqual({ title: 'Stored title' });
+    });
+
+    it('applies cached show translation to a copy without mutating the original show', () => {
+      configSignal.set({ language: 'de-DE' });
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), {
+        title: 'Lokalisierter Titel',
+      });
+
+      const translatedShow = service.translateShow(mockShow);
+
+      expect(translatedShow).not.toBe(mockShow);
+      expect(translatedShow.title).toBe('Lokalisierter Titel');
       expect(mockShow.title).toBe('Test Show');
     });
 
-    it('returns an unchanged copy when no translation is stored', () => {
-      const show = service.translateShow(mockShow);
+    it('never applies episode or show translations when the viewer language is en-US', () => {
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), {
+        title: 'Deutscher Titel',
+      });
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'en-US'), {
+        title: 'Stale English',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 3, 'de-DE'), {
+        title: 'Deutsche Folge',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 3, 'en-US'), {
+        title: 'Stale Episode',
+      });
 
-      expect(show).not.toBe(mockShow);
-      expect(show.title).toBe(mockShow.title);
+      expect(service.getShowTranslation(mockShow)).toBeUndefined();
+      expect(service.translateShow(mockShow).title).toBe(mockShow.title);
+      expect(service.getEpisodeTranslation(mockShow, 1, 3)).toBeUndefined();
+    });
+
+    it('reads cached episode translation by Show or numeric Trakt id', () => {
+      configSignal.set({ language: 'de-DE' });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 3, 'de-DE'), {
+        title: 'Stored episode',
+      });
+
+      expect(service.getEpisodeTranslation(mockShow, 1, 3)).toEqual({ title: 'Stored episode' });
+      expect(service.getEpisodeTranslation(showId, 1, 3)).toEqual({ title: 'Stored episode' });
+      expect(service.getEpisodeTranslation(mockShow, 1, 4)).toBeUndefined();
+    });
+
+    it('notifies reactive computeds immediately when translations land in or are removed from QueryClient', () => {
+      configSignal.set({ language: 'de-DE' });
+      const showTitle = computed(() => service.translateShow(mockShow).title);
+      const episodeTitle = computed(
+        () => service.getEpisodeTranslation(mockShow, 1, 2)?.title ?? 'Original Episode',
+      );
+
+      expect(showTitle()).toBe('Test Show');
+      expect(episodeTitle()).toBe('Original Episode');
+
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), {
+        title: 'Test Show (DE)',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'), {
+        title: 'Folge 2',
+      });
+
+      expect(showTitle()).toBe('Test Show (DE)');
+      expect(episodeTitle()).toBe('Folge 2');
+
+      service.removeShowTranslation(showId);
+      service.removeShowsEpisodesTranslation(mockShow);
+
+      expect(showTitle()).toBe('Test Show');
+      expect(episodeTitle()).toBe('Original Episode');
     });
   });
 
-  describe('getEpisodeTranslation', () => {
-    it('should return undefined for en-US even when a translation is stored', () => {
-      showsEpisodesTranslationsSignal.set({
-        [`${mockShow.ids.trakt}-1-3`]: { title: 'Stored episode' },
-      });
-
-      const translation = service.getEpisodeTranslation(mockShow, 1, 3);
-
-      expect(translation).toBeUndefined();
-      expect(fetchEpisodeTranslationMock).not.toHaveBeenCalled();
+  describe('ensureShowTranslation and ensureEpisodeTranslation', () => {
+    it('does not fetch for en-US even when forced', async () => {
+      await expect(
+        service.ensureShowTranslation(mockShow, { force: true }),
+      ).resolves.toBeUndefined();
+      await expect(
+        service.ensureEpisodeTranslation(mockShow, 1, 1, { force: true }),
+      ).resolves.toBeUndefined();
     });
 
-    it('should return the stored translation without fetching', () => {
-      configSignal.set({ language: 'de-DE' });
-      showsEpisodesTranslationsSignal.set({
-        [`${mockShow.ids.trakt}-1-3`]: { title: 'Stored episode' },
-      });
-
-      const translation = service.getEpisodeTranslation(mockShow, 1, 3);
-
-      expect(translation).toEqual({ title: 'Stored episode' });
-      expect(fetchEpisodeTranslationMock).not.toHaveBeenCalled();
-    });
-
-    it('should return undefined when missing without fetching', () => {
+    it('fetches, caches in QueryClient without localStorage writes, and reuses cached show translation', async () => {
       configSignal.set({ language: 'de-DE' });
 
-      const translation = service.getEpisodeTranslation(mockShow, 1, 3);
+      const pending = service.ensureShowTranslation(mockShow);
+      await Promise.resolve();
 
-      expect(translation).toBeUndefined();
-      expect(fetchEpisodeTranslationMock).not.toHaveBeenCalled();
-    });
-  });
+      const req = httpMock.expectOne(`https://api.trakt.tv/shows/${showId}/translations/de`);
+      req.flush([{ title: 'Breaking Bad (DE)', overview: 'Beschreibung', language: 'de' }]);
 
-  describe('ensureShowTranslation', () => {
-    it('should return the stored translation for en-US without fetching', async () => {
-      showsTranslationsSignal.set({ [mockShow.ids.trakt]: { title: 'Stored title' } });
+      const translation = await pending;
+      expect(translation).toEqual({
+        title: 'Breaking Bad (DE)',
+        overview: 'Beschreibung',
+        language: 'de',
+      });
+      expect(localStorage.getItem(LocalStorage.SHOWS_TRANSLATIONS)).toBeNull();
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE'))).toEqual(
+        translation,
+      );
 
-      const translation = await service.ensureShowTranslation(mockShow, { force: true });
-
-      expect(translation).toEqual({ title: 'Stored title' });
-      expect(fetchShowTranslationMock).not.toHaveBeenCalled();
-    });
-
-    it('should return the stored translation without fetching when not forced', async () => {
-      configSignal.set({ language: 'de-DE' });
-      showsTranslationsSignal.set({ [mockShow.ids.trakt]: { title: 'Stored title' } });
-
-      const translation = await service.ensureShowTranslation(mockShow);
-
-      expect(translation).toEqual({ title: 'Stored title' });
-      expect(fetchShowTranslationMock).not.toHaveBeenCalled();
+      const cached = await service.ensureShowTranslation(mockShow);
+      expect(cached).toEqual(translation);
     });
 
-    it('should fetch the show translation when missing', async () => {
+    it('fetches, caches in QueryClient without localStorage writes, and reuses cached episode translation', async () => {
       configSignal.set({ language: 'de-DE' });
 
-      const translation = await service.ensureShowTranslation(mockShow);
+      const pending = service.ensureEpisodeTranslation(mockShow, 2, 5);
+      await Promise.resolve();
 
-      expect(fetchShowTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 'de'], {
-        persist: false,
-      });
-      expect(translation).toEqual({ title: 'Fetched show title' });
+      const req = httpMock.expectOne(
+        `https://api.trakt.tv/shows/${showId}/seasons/2/episodes/5/translations/de`,
+      );
+      req.flush([{ title: 'Bruch (DE)', language: 'de' }]);
+
+      const translation = await pending;
+      expect(translation).toEqual({ title: 'Bruch (DE)', language: 'de' });
+      expect(localStorage.getItem(LocalStorage.SHOWS_EPISODES_TRANSLATIONS)).toBeNull();
+      expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 2, 5, 'de-DE'))).toEqual(
+        translation,
+      );
+
+      const cached = await service.ensureEpisodeTranslation(mockShow, 2, 5);
+      expect(cached).toEqual(translation);
     });
 
-    it('should persist the fetched show translation when requested', async () => {
+    it('deduplicates concurrent in-flight translation requests via QueryClient', async () => {
       configSignal.set({ language: 'de-DE' });
 
-      await service.ensureShowTranslation(mockShow, { persist: true });
+      const first = service.ensureEpisodeTranslation(mockShow, 1, 2);
+      const second = service.ensureEpisodeTranslation(mockShow, 1, 2);
+      await Promise.resolve();
 
-      expect(fetchShowTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 'de'], {
-        persist: true,
-      });
+      const req = httpMock.expectOne(
+        `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2/translations/de`,
+      );
+      req.flush([{ title: 'Deduped (DE)' }]);
+
+      await expect(Promise.all([first, second])).resolves.toEqual([
+        { title: 'Deduped (DE)' },
+        { title: 'Deduped (DE)' },
+      ]);
     });
 
-    it('should refetch the show translation when forced', async () => {
-      configSignal.set({ language: 'de-DE' });
-      showsTranslationsSignal.set({ [mockShow.ids.trakt]: { title: 'Stored title' } });
-
-      const translation = await service.ensureShowTranslation(mockShow, { force: true });
-
-      expect(fetchShowTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 'de'], {
-        persist: true,
-      });
-      expect(translation).toEqual({ title: 'Fetched show title' });
-    });
-
-    it('should use the requested language', async () => {
-      await service.ensureShowTranslation(mockShow, { language: 'fr-FR' });
-
-      expect(fetchShowTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 'fr'], {
-        persist: false,
-      });
-    });
-  });
-
-  describe('ensureEpisodeTranslation', () => {
-    it('should return undefined for en-US without fetching', async () => {
-      const translation = await service.ensureEpisodeTranslation(mockShow, 1, 1, { force: true });
-
-      expect(translation).toBeUndefined();
-      expect(fetchEpisodeTranslationMock).not.toHaveBeenCalled();
-    });
-
-    it('should return the stored translation without fetching when not forced', async () => {
-      configSignal.set({ language: 'de-DE' });
-      showsEpisodesTranslationsSignal.set({
-        [`${mockShow.ids.trakt}-1-3`]: { title: 'Stored episode' },
-      });
-
-      const translation = await service.ensureEpisodeTranslation(mockShow, 1, 3);
-
-      expect(translation).toEqual({ title: 'Stored episode' });
-      expect(fetchEpisodeTranslationMock).not.toHaveBeenCalled();
-    });
-
-    it('should fetch the episode translation when missing', async () => {
+    it('caches an empty Trakt translation array as null without refetching', async () => {
       configSignal.set({ language: 'de-DE' });
 
-      const translation = await service.ensureEpisodeTranslation(mockShow, 1, 2);
+      const pending = service.ensureEpisodeTranslation(mockShow, 1, 3);
+      await Promise.resolve();
 
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 1, 2, 'de'], {
-        persist: false,
-      });
-      expect(translation).toEqual({ title: 'Fetched episode title' });
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/3/translations/de`)
+        .flush([]);
+
+      await expect(pending).resolves.toBeUndefined();
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 3, 'de-DE')),
+      ).toBeNull();
+
+      await expect(service.ensureEpisodeTranslation(mockShow, 1, 3)).resolves.toBeUndefined();
     });
 
-    it('should persist the fetched episode translation when requested', async () => {
+    it('tolerates 404 without caching while propagating non-404 errors', async () => {
       configSignal.set({ language: 'de-DE' });
 
-      await service.ensureEpisodeTranslation(mockShow, 1, 2, { persist: true });
+      const notFoundPromise = service.ensureEpisodeTranslation(mockShow, 1, 9);
+      await Promise.resolve();
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/9/translations/de`)
+        .flush({}, { status: 404, statusText: 'Not Found' });
 
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 1, 2, 'de'], {
-        persist: true,
-      });
+      await expect(notFoundPromise).resolves.toBeUndefined();
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 9, 'de-DE')),
+      ).toBeUndefined();
+
+      const serverErrorPromise = service.ensureEpisodeTranslation(mockShow, 1, 10);
+      await Promise.resolve();
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/10/translations/de`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+
+      await expect(serverErrorPromise).rejects.toThrow();
     });
 
-    it('should refetch the episode translation when forced', async () => {
+    it('refetches cached translation when force is true and honors language override', async () => {
       configSignal.set({ language: 'de-DE' });
-      showsEpisodesTranslationsSignal.set({
-        [`${mockShow.ids.trakt}-1-3`]: { title: 'Stored episode' },
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), {
+        title: 'Old Title',
       });
 
-      const translation = await service.ensureEpisodeTranslation(mockShow, 1, 3, { force: true });
+      const forced = service.ensureShowTranslation(mockShow, { force: true });
+      await Promise.resolve();
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/translations/de`)
+        .flush([{ title: 'Fresh Title' }]);
 
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 1, 3, 'de'], {
-        persist: true,
-      });
-      expect(translation).toEqual({ title: 'Fetched episode title' });
-    });
+      await expect(forced).resolves.toEqual({ title: 'Fresh Title' });
+      expect(service.getShowTranslation(mockShow)).toEqual({ title: 'Fresh Title' });
 
-    it('should persist the refetch when cached even if persist is false', async () => {
-      configSignal.set({ language: 'de-DE' });
-      showsEpisodesTranslationsSignal.set({
-        [`${mockShow.ids.trakt}-1-3`]: { title: 'Stored episode' },
-      });
+      const french = service.ensureShowTranslation(mockShow, { language: 'fr-FR' });
+      await Promise.resolve();
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/translations/fr`)
+        .flush([{ title: 'Titre FR' }]);
 
-      await service.ensureEpisodeTranslation(mockShow, 1, 3, { force: true, persist: false });
-
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 1, 3, 'de'], {
-        persist: true,
+      await expect(french).resolves.toEqual({ title: 'Titre FR' });
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'fr-FR'))).toEqual({
+        title: 'Titre FR',
       });
     });
   });
 
-  describe('warming a page', () => {
-    it('fetches each Show once and persists the translations', async () => {
+  describe('warming a page (ADR 0010)', () => {
+    it('fetches each unique Show once and isolates per-item failures', async () => {
       configSignal.set({ language: 'de-DE' });
-      const otherShow = { ...mockShow, ids: { ...mockShow.ids, trakt: otherShowId } };
 
-      await service.ensureShowsTranslations([mockShow, mockShow, otherShow]);
+      const warmPromise = service.ensureShowsTranslations([mockShow, mockShow, otherShow]);
+      await Promise.resolve();
 
-      expect(fetchShowTranslationMock).toHaveBeenCalledTimes(2);
-      expect(fetchShowTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 'de'], {
-        persist: true,
-      });
-      expect(fetchShowTranslationMock).toHaveBeenCalledWith([otherShowId, 'de'], { persist: true });
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/translations/de`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${otherShowId}/translations/de`)
+        .flush([{ title: 'Other (DE)' }]);
+
+      await expect(warmPromise).resolves.toBeUndefined();
+      expect(service.getShowTranslation(mockShow)).toBeUndefined();
+      expect(service.getShowTranslation(otherShow)).toEqual({ title: 'Other (DE)' });
     });
 
-    it('does not fetch any Show for en-US', async () => {
-      await service.ensureShowsTranslations([mockShow]);
-
-      expect(fetchShowTranslationMock).not.toHaveBeenCalled();
-    });
-
-    it('fetches each Episode once and keeps a failed translation from blocking the page', async () => {
+    it('fetches each unique Episode once and isolates per-item failures', async () => {
       configSignal.set({ language: 'de-DE' });
-      fetchEpisodeTranslationMock.mockRejectedValueOnce(new Error('offline'));
-      const episodes = [
+
+      const warmPromise = service.ensureEpisodesTranslations([
         { show: mockShow, season: 1, episode: 3 },
         { show: mockShow, season: 1, episode: 3 },
         { show: mockShow, season: 1, episode: 4 },
-      ];
+      ]);
+      await Promise.resolve();
 
-      await expect(service.ensureEpisodesTranslations(episodes)).resolves.toBeUndefined();
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/3/translations/de`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      httpMock
+        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/4/translations/de`)
+        .flush([{ title: 'Folge 4' }]);
 
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledTimes(2);
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 1, 3, 'de'], {
-        persist: true,
-      });
-      expect(fetchEpisodeTranslationMock).toHaveBeenCalledWith([mockShow.ids.trakt, 1, 4, 'de'], {
-        persist: true,
-      });
+      await expect(warmPromise).resolves.toBeUndefined();
+      expect(service.getEpisodeTranslation(mockShow, 1, 3)).toBeUndefined();
+      expect(service.getEpisodeTranslation(mockShow, 1, 4)).toEqual({ title: 'Folge 4' });
     });
 
-    it('does not fetch any Episode for en-US', async () => {
+    it('does not fetch any Show or Episode when language is en-US', async () => {
+      await service.ensureShowsTranslations([mockShow]);
       await service.ensureEpisodesTranslations([{ show: mockShow, season: 1, episode: 3 }]);
-
-      expect(fetchEpisodeTranslationMock).not.toHaveBeenCalled();
     });
   });
 
-  describe('remove methods', () => {
-    it('should remove a stored show translation and persist', () => {
-      showsTranslationsSignal.set({
-        [mockShow.ids.trakt]: { title: 'Stored title' },
-        [otherShowId]: { title: 'Other' },
+  describe('eviction and language switching', () => {
+    it('removes show and episode translations for a specific show without touching other shows', () => {
+      configSignal.set({ language: 'de-DE' });
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), { title: 'Show A' });
+      queryClient.setQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'), {
+        title: 'Show B',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
+        title: 'Ep 1',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'), {
+        title: 'Ep 2',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(otherShowId, 1, 1, 'de-DE'), {
+        title: 'Other Ep',
       });
 
-      service.removeShowTranslation(mockShow.ids.trakt);
+      service.removeShowTranslation(showId);
+      service.removeShowsEpisodesTranslation(mockShow);
 
-      expect(service.showsTranslations.s()[mockShow.ids.trakt]).toBeUndefined();
-      expect(service.showsTranslations.s()[otherShowId]).toEqual({ title: 'Other' });
-      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
-        LocalStorage.SHOWS_TRANSLATIONS,
-        service.showsTranslations.s(),
-      );
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE'))).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'))).toEqual({
+        title: 'Show B',
+      });
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE')),
+      ).toBeUndefined();
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE')),
+      ).toBeUndefined();
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(otherShowId, 1, 1, 'de-DE')),
+      ).toEqual({ title: 'Other Ep' });
     });
 
-    it('should remove matching episode translations by show id prefix', () => {
-      showsEpisodesTranslationsSignal.set({
-        [`${mockShow.ids.trakt}-1-1`]: { title: 'Episode one' },
-        [`${mockShow.ids.trakt}-1-2`]: { title: 'Episode two' },
-        [otherEpisodeId]: { title: 'Other show' },
+    it('evicts stale episode translations for a show while keeping the current next episode', () => {
+      configSignal.set({ language: 'de-DE' });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
+        title: 'Old Ep',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'), {
+        title: 'Next Ep',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(otherShowId, 1, 1, 'de-DE'), {
+        title: 'Other Show Ep',
       });
 
-      service.removeShowsEpisodesTranslation(mockShow as Show);
+      service.evictStaleEpisodeTranslations(showId, 1, 2, 'de-DE');
 
-      expect(service.showsEpisodesTranslations.s()).toEqual({
-        [otherEpisodeId]: { title: 'Other show' },
-      });
-      expect(localStorageServiceMock.setObject).toHaveBeenCalledWith(
-        LocalStorage.SHOWS_EPISODES_TRANSLATIONS,
-        service.showsEpisodesTranslations.s(),
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE')),
+      ).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'))).toEqual(
+        { title: 'Next Ep' },
       );
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(otherShowId, 1, 1, 'de-DE')),
+      ).toEqual({ title: 'Other Show Ep' });
+    });
+
+    it('removes orphaned show and episode translations for deleted shows', () => {
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), { title: 'Keep' });
+      queryClient.setQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'), { title: 'Drop' });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
+        title: 'Keep Ep',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(otherShowId, 1, 1, 'de-DE'), {
+        title: 'Drop Ep',
+      });
+
+      service.removeOrphanedTranslations([showId]);
+
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE'))).toEqual({
+        title: 'Keep',
+      });
+      expect(
+        queryClient.getQueryData(queryKeys.showTranslation(otherShowId, 'de-DE')),
+      ).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'))).toEqual(
+        { title: 'Keep Ep' },
+      );
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(otherShowId, 1, 1, 'de-DE')),
+      ).toBeUndefined();
+    });
+
+    it('evicts outdated translation queries when switching languages or switching back to en-US', () => {
+      configSignal.set({ language: 'de-DE' });
+      TestBed.tick();
+
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), { title: 'DE Show' });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
+        title: 'DE Ep',
+      });
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'fr-FR'), { title: 'FR Show' });
+      queryClient.setQueryData(['unrelated'], 'keep');
+
+      configSignal.set({ language: 'fr-FR' });
+      TestBed.tick();
+
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE'))).toBeUndefined();
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE')),
+      ).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'fr-FR'))).toEqual({
+        title: 'FR Show',
+      });
+      expect(queryClient.getQueryData(['unrelated'])).toBe('keep');
+
+      configSignal.set({ language: 'en-US' });
+      TestBed.tick();
+
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'fr-FR'))).toBeUndefined();
+      expect(queryClient.getQueryData(['unrelated'])).toBe('keep');
+    });
+
+    it('clears all translation queries without affecting unrelated queries on clearCache', () => {
+      queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), { title: 'DE Show' });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
+        title: 'DE Ep',
+      });
+      queryClient.setQueryData(['unrelated'], 'keep');
+
+      service.clearCache();
+
+      expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE'))).toBeUndefined();
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE')),
+      ).toBeUndefined();
+      expect(queryClient.getQueryData(['unrelated'])).toBe('keep');
+    });
+  });
+
+  describe('Tier 1 IndexedDB persistence round-trip', () => {
+    let dbName: string;
+
+    beforeEach(() => {
+      dbName = `${QUERY_CACHE_DB_NAME}-translation-test-${crypto.randomUUID()}`;
+    });
+
+    afterEach(async () => {
+      await deleteIndexedDb(dbName);
+    });
+
+    it('persists Show and Episode translations in IndexedDB as Tier 1 and restores them even after 14 days', async () => {
+      TestBed.resetTestingModule();
+
+      const firstPersister = createIndexedDbPersister({ dbName });
+      const firstConfig = signal({ language: 'de-DE' });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: QUERY_PERSISTER, useValue: firstPersister },
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
+          ),
+          { provide: ConfigService, useValue: { config: { s: firstConfig } } },
+        ],
+      });
+
+      const firstPersistence = TestBed.inject(QueryPersistenceService);
+      await firstPersistence.whenRestored();
+
+      const firstTranslations = TestBed.inject(TranslationService);
+      const firstClient = TestBed.inject(QueryClient);
+      const firstHttp = TestBed.inject(HttpTestingController);
+
+      const showPromise = firstTranslations.ensureShowTranslation(mockShow);
+      const episodePromise = firstTranslations.ensureEpisodeTranslation(mockShow, 1, 2);
+      await Promise.resolve();
+
+      firstHttp
+        .expectOne(`https://api.trakt.tv/shows/${showId}/translations/de`)
+        .flush([{ title: 'Breaking Bad (DE)' }]);
+      firstHttp
+        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2/translations/de`)
+        .flush([{ title: 'Die Katze ist im Sack' }]);
+
+      await Promise.all([showPromise, episodePromise]);
+      firstHttp.verify();
+
+      const dehydrated = dehydrate(firstClient, { shouldDehydrateQuery });
+      const agedTimestamp = Date.now() - TIER_2_GC_TIME - 60_000;
+      for (const query of dehydrated.queries) {
+        query.state.dataUpdatedAt = agedTimestamp;
+      }
+      await firstPersister.persistClient({
+        timestamp: agedTimestamp,
+        buster: QUERY_CACHE_BUSTER,
+        clientState: dehydrated,
+      });
+
+      TestBed.resetTestingModule();
+
+      const secondPersister = createIndexedDbPersister({ dbName });
+      const secondConfig = signal({ language: 'de-DE' });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: QUERY_PERSISTER, useValue: secondPersister },
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
+          ),
+          { provide: ConfigService, useValue: { config: { s: secondConfig } } },
+        ],
+      });
+
+      const secondPersistence = TestBed.inject(QueryPersistenceService);
+      await secondPersistence.whenRestored();
+
+      const secondTranslations = TestBed.inject(TranslationService);
+      const secondClient = TestBed.inject(QueryClient);
+      httpMock = TestBed.inject(HttpTestingController);
+
+      expect(secondTranslations.getShowTranslation(mockShow)).toEqual({
+        title: 'Breaking Bad (DE)',
+      });
+      expect(secondTranslations.getEpisodeTranslation(mockShow, 1, 2)).toEqual({
+        title: 'Die Katze ist im Sack',
+      });
+      const showQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.showTranslation(showId, 'de-DE') });
+      const episodeQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.episodeTranslation(showId, 1, 2, 'de-DE') });
+      expect(showQuery?.gcTime).toBe(Infinity);
+      expect(showQuery?.state.isInvalidated).toBe(false);
+      expect(episodeQuery?.gcTime).toBe(Infinity);
+      expect(episodeQuery?.state.isInvalidated).toBe(false);
+
+      await expect(secondTranslations.ensureShowTranslation(mockShow)).resolves.toEqual({
+        title: 'Breaking Bad (DE)',
+      });
+      await expect(secondTranslations.ensureEpisodeTranslation(mockShow, 1, 2)).resolves.toEqual({
+        title: 'Die Katze ist im Sack',
+      });
+    });
+
+    it('evicts stale non-English translations restored from IndexedDB when viewer language is en-US', async () => {
+      TestBed.resetTestingModule();
+
+      const sourceClient = new QueryClient();
+      await sourceClient.fetchQuery({
+        queryKey: queryKeys.showTranslation(showId, 'de-DE'),
+        queryFn: (): Promise<Translation> => Promise.resolve({ title: 'Stale Show (DE)' }),
+        staleTime: Infinity,
+        gcTime: Infinity,
+        meta: { persist: true },
+      });
+      await sourceClient.fetchQuery({
+        queryKey: queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'),
+        queryFn: (): Promise<Translation> => Promise.resolve({ title: 'Stale Episode (DE)' }),
+        staleTime: Infinity,
+        gcTime: Infinity,
+        meta: { persist: true },
+      });
+
+      const persister = createIndexedDbPersister({ dbName });
+      await persister.persistClient({
+        timestamp: Date.now(),
+        buster: QUERY_CACHE_BUSTER,
+        clientState: dehydrate(sourceClient, { shouldDehydrateQuery }),
+      });
+
+      const englishConfig = signal({ language: 'en-US' });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: QUERY_PERSISTER, useValue: persister },
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
+          ),
+          { provide: ConfigService, useValue: { config: { s: englishConfig } } },
+        ],
+      });
+
+      const persistence = TestBed.inject(QueryPersistenceService);
+      await persistence.whenRestored();
+
+      const translations = TestBed.inject(TranslationService);
+      const restoredClient = TestBed.inject(QueryClient);
+      httpMock = TestBed.inject(HttpTestingController);
+
+      TestBed.tick();
+
+      expect(translations.getShowTranslation(mockShow)).toBeUndefined();
+      expect(translations.getEpisodeTranslation(mockShow, 1, 2)).toBeUndefined();
+      expect(
+        restoredClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE')),
+      ).toBeUndefined();
+      expect(
+        restoredClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE')),
+      ).toBeUndefined();
     });
   });
 });

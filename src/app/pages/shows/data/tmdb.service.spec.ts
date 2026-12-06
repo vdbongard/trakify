@@ -287,7 +287,6 @@ describe('TmdbService', () => {
       expect(result.overview).toBe('Deutsche Beschreibung');
       expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(mockShow, {
         language: 'de-DE',
-        persist: true,
       });
     });
 
@@ -386,7 +385,6 @@ describe('TmdbService', () => {
       expect(service.getCachedTmdbShow(showId, 'de-DE')?.poster_path).toBe('/refreshed-poster.jpg');
       expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(mockShow, {
         language: 'de-DE',
-        persist: true,
         force: true,
       });
     });

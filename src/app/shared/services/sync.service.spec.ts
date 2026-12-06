@@ -446,18 +446,8 @@ describe('SyncService', () => {
               },
             },
           },
-          {
-            provide: ListService,
-            useValue: {
-              watchlist: watchlistSyncable,
-              lists: listsSyncable,
-              listItems: listItemsSyncable,
-            },
-          },
-          {
-            provide: EpisodeService,
-            useValue: { showsEpisodes: showsEpisodesSyncable, addMissingShowProgress: vi.fn() },
-          },
+          { provide: ListService, useValue: listServiceMock },
+          { provide: EpisodeService, useValue: episodeServiceMock },
           { provide: TranslationService, useValue: translationServiceMock },
         ],
       });

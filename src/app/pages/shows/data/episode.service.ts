@@ -16,12 +16,8 @@ import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
-import {
-  createNon404Retry,
-  isHttpNotFound,
-  type PersistenceTier,
-  TIER_2_GC_TIME,
-} from '@shared/query-persistence';
+import { type PersistenceTier, TIER_2_GC_TIME } from '@shared/query-persistence';
+import { createNon404Retry, isHttpNotFound } from '@helper/queryRetry';
 import {
   Episode,
   EpisodeAiring,

@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import type { Query, QueryClient } from '@tanstack/angular-query';
+import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
 import { queryKeys } from './query-keys';
 
@@ -29,31 +28,6 @@ export function isTier2Query(query: Query): boolean {
 export function isExpiredTier2Query(query: Query, now = Date.now()): boolean {
   if (!isTier2Query(query)) return false;
   return query.state.dataUpdatedAt > 0 && now - query.state.dataUpdatedAt > TIER_2_GC_TIME;
-}
-
-export function isHttpNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
-}
-
-export function createNon404Retry(
-  queryClient: QueryClient,
-): (failureCount: number, error: Error) => boolean {
-  return (failureCount: number, error: Error): boolean => {
-    if (isHttpNotFound(error)) {
-      return false;
-    }
-    const defaultRetry = queryClient.getDefaultOptions().queries?.retry;
-    if (defaultRetry === false) {
-      return false;
-    }
-    if (typeof defaultRetry === 'number') {
-      return failureCount < defaultRetry;
-    }
-    if (typeof defaultRetry === 'function') {
-      return defaultRetry(failureCount, error);
-    }
-    return failureCount < 3;
-  };
 }
 
 export function shouldDehydrateQuery(query: Query): boolean {

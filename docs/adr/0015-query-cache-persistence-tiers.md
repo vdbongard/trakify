@@ -11,11 +11,12 @@ therefore divided into three explicit tiers.
 
 - **Tier 1 — Core Synced library (`meta: { persist: true }`, `staleTime: Infinity`,
   `gcTime: Infinity`)**: watched Shows, Hidden Shows, bulk Show Progress overview, Watchlist, custom
-  lists, list items, last-activity marker, Show and Episode translations, and Watchlist S1E1
-  Episodes. Freshness is driven exclusively by Trakt's `lastActivity` Sync and mutations rather than
-  focus/mount refetches. Because the set is naturally bounded by the User's Trakt account and pruned
-  by Sync orphan cleanup, `gcTime` stays `Infinity` so the library never expires after weeks away
-  from the app.
+  lists, list items, last-activity marker, Show and Episode translations, Watchlist S1E1 Episodes,
+  Statistics (`stats`), and bounded **History page 1** (latest 50 Plays). Freshness is driven
+  exclusively by Trakt's `lastActivity` Sync and mutations rather than focus/mount refetches.
+  Because the set is naturally bounded by the User's Trakt account (and History dehydration is
+  capped to page 1) and pruned by Sync orphan cleanup, `gcTime` stays `Infinity` so the library
+  never expires after weeks away from the app.
 - **Tier 2 — Visited detail and TMDB cache (`meta: { persist: true }`, `gcTime: 14 days`,
   `staleTime: Infinity` in-session, `refetchOnWindowFocus: false`)**: TMDB Show, TMDB Season, TMDB
   Episode, Trakt Episode, Trakt Show, and per-Show detailed Show Progress. Any Show opened from
@@ -23,10 +24,13 @@ therefore divided into three explicit tiers.
   The 14-day TTL acts as automatic expiry so browsed Shows do not accumulate forever in the startup
   snapshot. On cold start, restored `tmdbShow` entries are invalidated once right after IndexedDB
   hydration so cached posters paint immediately and updated Show artwork for returning or newly
-  aired Shows swaps in without in-session refetch spam.
+  aired Shows swaps in without in-session refetch spam. When `lastActivity.episodes.watched_at`
+  advances or a Show's `showsProgressOverview` (`completed`, `aired`, `last_watched_at`) changes
+  during Sync, cached per-Show `showProgress` entries are invalidated so cross-device Plays and
+  newly aired Episodes never leave stale Season checkmarks for up to 14 days.
 - **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, discovery lists,
-  History (ADR 0004), Upcoming airings, Statistics, Show People, and failed queries. These stay out
-  of IndexedDB so snapshots remain small and time-sensitive views stay live.
+  Upcoming airings, Show People, full-show Episodes map, and failed queries. These stay out of
+  IndexedDB so snapshots remain small and time-sensitive views stay live.
 
 ## Why Tier 1 and Tier 2 are not merged
 
@@ -52,10 +56,27 @@ Only the small header summary overlaps; keeping them separate eliminates the fra
 that previously copied loaded `seasons` onto every bulk Sync response, and lets optimistic Episode
 mutations patch both keys cleanly.
 
+## Bounded History page-1 and Statistics persistence
+
+`stats` (`/users/me/stats`) is a small, fixed-size summary whose Episode minutes change only when
+`lastActivity.episodes.watched_at` advances or when a Play is added/removed, so it fits cleanly in
+Tier 1.
+
+History (`/users/me/history/episodes`) remains fetched on demand rather than pre-fetched during Sync
+(ADR 0004), but with IndexedDB replacing `localStorage`, persisting **only page 1** (the latest 50
+Plays) gives instant History tab loads and preserves post-reload Episode-to-History view transitions
+(ADR 0010) without letting scrolled infinite-query pages grow the startup snapshot. On dehydration,
+extra History pages beyond page 1 are trimmed; when `lastActivity.episodes.watched_at` advances or
+when `ExecuteService` mutates Plays, the History query is reset/invalidated so only page 1 refetches
+instead of re-fetching deep scrolled pages.
+
 ## Consequences
 
 Every new TanStack Query must choose a tier explicitly: omit `meta: { persist: true }` for Tier 3
 ephemeral data, or opt into persistence and declare whether it belongs to Sync-managed Tier 1
 (`gcTime: Infinity`) or auto-expiring Tier 2 (`gcTime: 14 days`, registered in the Tier 2 key
 prefix set). Any optimistic Episode mutation must update both `showsProgressOverview` and any cached
-per-Show `showProgress` entry.
+per-Show `showProgress` entry, and invalidate `history` (trimmed to page 1) and `stats`. Any Sync
+that observes a newer `episodes.watched_at` (or changed `showsProgressOverview` counts) must
+invalidate `stats`, reset/invalidate `history`, and invalidate affected cached `showProgress`
+entries.

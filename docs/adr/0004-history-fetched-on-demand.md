@@ -11,3 +11,9 @@ Because there is no local store to update optimistically, `ExecuteService` inval
 query whenever a Play is added or removed (marking an Episode, Season or Show seen, or unmarking
 it); a mounted History tab then refetches. This is the documented exception to the "Sync" term in
 `GLOSSARY.md`, which describes fetching the User's Trakt data into local storage.
+
+> **Update (ADR 0015):** With TanStack Query persisting to IndexedDB instead of `localStorage`,
+> History stays fetched on demand (never mirrored or pre-fetched during Sync), while **page 1 only**
+> (the latest 50 Plays) is persisted in IndexedDB as a bounded Tier 1 entry. Extra scrolled pages
+> are trimmed on dehydration, and the History query is reset/invalidated whenever
+> `lastActivity.episodes.watched_at` advances during Sync or a Play is added/removed.

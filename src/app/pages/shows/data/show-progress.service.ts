@@ -43,7 +43,12 @@ export class ShowProgressService {
   }
 
   private buildProgress(show: Show): ShowProgressSummary {
-    const progress = this.showService.showsProgress.s()[show.ids.trakt];
+    const overview = this.showService.getShowProgressOverview(show.ids.trakt);
+    const detail = this.showService.getCachedShowProgress(show.ids.trakt);
+    const detailInvalidated = this.showService.isShowProgressInvalidated(show.ids.trakt);
+    const useOverviewSummary = !!overview && (!detail || detailInvalidated);
+    const progress: ShowProgress | undefined = useOverviewSummary ? overview : (detail ?? overview);
+    const seasonsSource = useOverviewSummary ? undefined : detail?.seasons;
     const episodes = this.episodeService.getCachedEpisodes();
     const cachedSeasonEpisodes = this.cachedSeasonEpisodes();
     const nextEpisode = this.getNextEpisodeState(show, progress, episodes);
@@ -52,7 +57,7 @@ export class ShowProgressService {
         ? this.tmdbService.getCachedTmdbSeason(show.ids.tmdb, nextEpisode.episode.season)
         : undefined;
 
-    const seasonProgress = progress?.seasons ?? [];
+    const seasonProgress = seasonsSource ?? [];
     const seasonNumbers = new Set(seasonProgress.map((season) => season.number));
     for (const season of this.episodeServiceSeasonNumbers(show, episodes, cachedSeasonEpisodes)) {
       seasonNumbers.add(season);
@@ -80,7 +85,7 @@ export class ShowProgressService {
     }
 
     const aired = progress
-      ? progress.seasons === undefined
+      ? seasonsSource === undefined
         ? progress.aired
         : Math.max(progress.aired, seasonalAired)
       : undefined;

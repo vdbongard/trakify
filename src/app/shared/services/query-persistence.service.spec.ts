@@ -587,4 +587,98 @@ describe('QueryPersistenceService', () => {
     expect(watchlistPilotQuery?.meta?.['tier']).toBe(1);
     expect(watchlistPilotQuery?.state.isInvalidated).toBe(false);
   });
+
+  it('keeps Tier 1 watched, hidden, and progress overview queries forever while expiring Tier 2 per-Show progress after 14 days', async () => {
+    const persister = createIndexedDbPersister({ dbName });
+    const sourceClient = new QueryClient();
+
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.showsWatched(),
+      queryFn: () => Promise.resolve([{ show: { ids: { trakt: 1 } } }]),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.showsHidden(),
+      queryFn: () => Promise.resolve([{ show: { ids: { trakt: 2 } } }]),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.showsProgressOverview(),
+      queryFn: () => Promise.resolve({ '1': { aired: 10, completed: 4 } }),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.showProgress(1),
+      queryFn: () => Promise.resolve({ aired: 10, completed: 4, seasons: [] }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await sourceClient.fetchQuery({
+      queryKey: queryKeys.showProgress(2),
+      queryFn: () => Promise.resolve({ aired: 5, completed: 1, seasons: [] }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+
+    const dehydrated = dehydrate(sourceClient, { shouldDehydrateQuery });
+    const expiredTimestamp = Date.now() - TIER_2_GC_TIME - 60_000;
+    for (const query of dehydrated.queries) {
+      if (
+        query.queryKey[0] === queryKeys.showsWatched()[0] ||
+        query.queryKey[0] === queryKeys.showsHidden()[0] ||
+        query.queryKey[0] === queryKeys.showsProgressOverview()[0] ||
+        (query.queryKey[0] === queryKeys.showProgresses()[0] && query.queryKey[1] === 2)
+      ) {
+        query.state.dataUpdatedAt = expiredTimestamp;
+      }
+    }
+
+    await persister.persistClient({
+      timestamp: Date.now(),
+      buster: QUERY_CACHE_BUSTER,
+      clientState: dehydrated,
+    });
+
+    const { queryClient: restoredClient, persistence } = setupPersistence(persister);
+    await persistence.whenRestored();
+
+    expect(restoredClient.getQueryData(queryKeys.showsWatched())).toEqual([
+      { show: { ids: { trakt: 1 } } },
+    ]);
+    expect(
+      restoredClient.getQueryCache().find({ queryKey: queryKeys.showsWatched() })?.gcTime,
+    ).toBe(Infinity);
+    expect(restoredClient.getQueryData(queryKeys.showsHidden())).toEqual([
+      { show: { ids: { trakt: 2 } } },
+    ]);
+    expect(restoredClient.getQueryCache().find({ queryKey: queryKeys.showsHidden() })?.gcTime).toBe(
+      Infinity,
+    );
+    expect(restoredClient.getQueryData(queryKeys.showsProgressOverview())).toEqual({
+      '1': { aired: 10, completed: 4 },
+    });
+    expect(
+      restoredClient.getQueryCache().find({ queryKey: queryKeys.showsProgressOverview() })?.gcTime,
+    ).toBe(Infinity);
+
+    expect(restoredClient.getQueryData(queryKeys.showProgress(1))).toEqual({
+      aired: 10,
+      completed: 4,
+      seasons: [],
+    });
+    const freshDetailQuery = restoredClient
+      .getQueryCache()
+      .find({ queryKey: queryKeys.showProgress(1) });
+    expect(freshDetailQuery?.gcTime).toBe(TIER_2_GC_TIME);
+    expect(freshDetailQuery?.state.isInvalidated).toBe(false);
+    expect(restoredClient.getQueryData(queryKeys.showProgress(2))).toBeUndefined();
+  });
 });

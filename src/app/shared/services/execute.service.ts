@@ -93,10 +93,10 @@ export class ExecuteService {
       this.showService.moveShowWatchedToFront(showWatchedIndex);
     }
 
-    const preMarkProgress = this.showService.showsProgress.s()[show.ids.trakt];
+    const preMarkProgress = this.showService.getShowProgress(show);
     const showIsNew = !showWatched && !!preMarkProgress && preMarkProgress.completed === 0;
     const advanceNeeded = this.showService.markEpisodeSeen(show, episode);
-    const showProgress = this.showService.showsProgress.s()[show.ids.trakt];
+    const showProgress = this.showService.getShowProgress(show);
 
     if (showProgress && advanceNeeded && show.ids.tmdb != null) {
       const nextEpisodeTmdb = this.tmdbService.getTmdbEpisode(
@@ -116,13 +116,12 @@ export class ExecuteService {
             this.showService.clearNextEpisode(show);
           } else {
             nextEpisodeNumbers = { season: nextSeasonTmdb.season_number, number: 1 };
-            showProgress!.next_episode = {
+            this.showService.setNextEpisode(show, {
               ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
               number: 1,
               season: nextSeasonTmdb.season_number,
               title: null,
-            };
-            this.showService.updateShowsProgress();
+            });
           }
         }
       } else {
@@ -147,8 +146,7 @@ export class ExecuteService {
           .fetchEpisode(show, nextEpisodeNumbers.season, nextEpisodeNumbers.number)
           .then((episode) => {
             const nextEpisodeCompact = this.episodeService.getEpisodeFromEpisodeFull(episode);
-            showProgress.next_episode = nextEpisodeCompact;
-            this.showService.updateShowsProgress();
+            this.showService.setNextEpisode(show, nextEpisodeCompact);
           }),
         this.syncService.syncEpisode(
           show.ids.trakt,
@@ -337,12 +335,14 @@ export class ExecuteService {
   }
 
   async addShowHidden(show: Show): Promise<void> {
-    this.showService.showsHidden.s()?.push({
-      hidden_at: new Date().toISOString(),
-      show,
-      type: 'show',
-    });
-    this.showService.updateShowsHidden();
+    this.showService.updateShowsHidden([
+      ...this.showService.showsHidden(),
+      {
+        hidden_at: new Date().toISOString(),
+        show,
+        type: 'show',
+      },
+    ]);
 
     try {
       const res = await firstValueFrom(this.showService.addShowHidden(show));
@@ -354,9 +354,9 @@ export class ExecuteService {
   }
 
   async removeShowHidden(show: Show): Promise<void> {
-    const showsHidden = this.showService.showsHidden
-      .s()
-      ?.filter((showHidden) => showHidden.show.ids.trakt !== show.ids.trakt);
+    const showsHidden = this.showService
+      .showsHidden()
+      .filter((showHidden) => showHidden.show.ids.trakt !== show.ids.trakt);
     this.showService.updateShowsHidden(showsHidden);
 
     try {
@@ -445,7 +445,7 @@ export class ExecuteService {
 
     try {
       await Promise.all([
-        this.showService.showsProgress.syncIds([show.ids.trakt], options),
+        this.showService.syncShowProgress(show.ids.trakt, { force: true }),
         ...(show.ids.tmdb ? [this.tmdbService.refreshTmdbShow(show)] : []),
         this.syncService.syncShowTranslation(show.ids.trakt, language, options),
       ]);

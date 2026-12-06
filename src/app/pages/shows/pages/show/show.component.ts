@@ -24,7 +24,6 @@ import { EpisodeService } from '../../data/episode.service';
 import { ShowProgressService } from '../../data/show-progress.service';
 import { onError } from '@helper/error';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
-import { isDetailedProgress } from '@helper/episodes';
 import { ExecuteService } from '@services/execute.service';
 import { SM } from '@constants';
 import { LoadingState } from '@type/Loading';
@@ -144,20 +143,24 @@ export default class ShowComponent implements OnDestroy {
     const show = this.showData();
     if (!show) return undefined;
     return (
-      this.showService.showsWatched
-        .s()
-        ?.find((showWatched) => showWatched.show.ids.trakt === show.ids.trakt) ??
+      this.showService
+        .showsWatched()
+        .find((showWatched) => showWatched.show.ids.trakt === show.ids.trakt) ??
       this.info?.showWatched
     );
   });
 
+  showProgressQuery = injectQuery(() =>
+    this.showService.showProgressQueryOptions(this.showData()?.ids.trakt),
+  );
+
   showProgress = computed(() => {
     const show = this.showData();
     if (!show) return undefined;
-    const infoProgress = this.info?.showProgress;
-    const showProgress =
-      this.showService.showsProgress.s()?.[show.ids.trakt] ??
-      (isDetailedProgress(infoProgress) ? infoProgress : undefined);
+    const showProgress: ShowProgress | undefined =
+      this.showProgressQuery.data() ??
+      this.showService.getShowProgressOverview(show.ids.trakt) ??
+      this.info?.showProgress;
     if (!showProgress) return undefined;
     return { ...showProgress, seasons: [...(showProgress.seasons ?? [])].reverse() };
   });
@@ -177,19 +180,6 @@ export default class ShowComponent implements OnDestroy {
     const isLoading = this.showProgressQuery.isPending() || this.showProgressQuery.isLoading();
     return isLoading ? undefined : true;
   });
-
-  showProgressQuery = injectQuery(() => ({
-    queryKey: queryKeys.showProgress(this.showData()?.ids.trakt),
-    queryFn: (): Promise<ShowProgress | undefined> => {
-      const show = this.showData()!;
-      return this.showService.syncShowProgress(show.ids.trakt);
-    },
-    enabled: !!this.showData(),
-    initialData: (): ShowProgress | undefined => {
-      const show = this.showData();
-      return show ? this.showService.showsProgress.s()[show.ids.trakt] : undefined;
-    },
-  }));
 
   language = computed(() => this.configService.config.s().language);
 

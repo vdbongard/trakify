@@ -20,9 +20,9 @@ export class InfoService {
   getShowsFilteredAndSorted(): Signal<ShowInfo[]> {
     return computed<ShowInfo[]>(() => {
       const episodes = this.episodeService.episodes();
-      const showsHidden = this.showService.showsHidden.s();
+      const showsHidden = this.showService.showsHidden();
       const config = this.configService.config.s();
-      const showsProgress = this.showService.showsProgress.s();
+      const showsProgress = this.showService.showsProgressOverview();
 
       const showInfos = this.showService
         .showsWatchedTranslated()

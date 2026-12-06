@@ -2,7 +2,9 @@ import { computed, inject, Injectable, Signal } from '@angular/core';
 import { ShowService } from '../../shows/data/show.service';
 import { sum } from '@helper/sum';
 import type { EpisodeStats, ShowStats } from '@type/Stats';
-import type { ShowHidden, ShowProgress } from '@type/Trakt';
+import type { ShowHidden, ShowProgress, ShowProgressCompact } from '@type/Trakt';
+
+type ProgressEntry = ShowProgress | ShowProgressCompact;
 
 @Injectable({
   providedIn: 'root',
@@ -12,10 +14,12 @@ export class StatsService {
 
   getEpisodeStats(): Signal<EpisodeStats> {
     return computed(() => {
-      const showsProgress = this.showService.showsProgress.s();
-      const showsHidden = this.showService.showsHidden.s();
+      const showsProgress = this.showService.showsProgressOverview();
+      const showsHidden = this.showService.showsHidden();
 
-      const allShowsProgress = Object.values(showsProgress).filter((v): v is ShowProgress => !!v);
+      const allShowsProgress = Object.values(showsProgress).filter(
+        (v): v is ShowProgressCompact => !!v,
+      );
       const showsNotHiddenProgress = this.getShowsNotHiddenProgress(showsProgress, showsHidden);
 
       const showsEpisodesCounts = allShowsProgress.map((progress) => progress.aired);
@@ -38,8 +42,8 @@ export class StatsService {
 
   getShowStats(): Signal<ShowStats> {
     return computed(() => {
-      const showsWatched = this.showService.showsWatched.s();
-      const showsHidden = this.showService.showsHidden.s();
+      const showsWatched = this.showService.showsWatched();
+      const showsHidden = this.showService.showsHidden();
 
       const showsCount = showsWatched?.length ?? 0;
       const showsHiddenCount = showsHidden?.length ?? 0;
@@ -52,15 +56,15 @@ export class StatsService {
   }
 
   getShowsNotHiddenProgress(
-    showsProgress: Record<string, ShowProgress | undefined>,
+    showsProgress: Record<string, ProgressEntry | undefined>,
     showsHidden: ShowHidden[],
-  ): ShowProgress[] {
+  ): ProgressEntry[] {
     const showsHiddenIds = showsHidden?.map((showHidden) => showHidden.show.ids.trakt) ?? [];
     const showsNotHiddenProgressEntries = Object.entries(showsProgress).filter(
       ([showProgressId]) => !showsHiddenIds.includes(parseInt(showProgressId)),
     );
     return showsNotHiddenProgressEntries
       .map((entry) => entry[1])
-      .filter((v): v is ShowProgress => !!v);
+      .filter((v): v is ProgressEntry => !!v);
   }
 }

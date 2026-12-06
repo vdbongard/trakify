@@ -151,7 +151,7 @@ export class EpisodeService {
 
   private isOnWatchlist(showIdTrakt: number): boolean {
     return (
-      this.listService?.watchlist.s().some((item) => item.show.ids.trakt === showIdTrakt) ?? false
+      this.listService?.watchlist().some((item) => item.show.ids.trakt === showIdTrakt) ?? false
     );
   }
 

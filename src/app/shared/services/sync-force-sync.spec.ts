@@ -17,12 +17,14 @@ import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { SeasonService } from '../../pages/shows/data/season.service';
 import { InfoService } from '../../pages/shows/data/info.service';
 import { mockShow } from '@shared/mocks/mockShow';
+import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
 
 describe('SyncService force sync', () => {
   let syncService: SyncService;
   let infoService: InfoService;
   let showService: ShowService;
+  let queryClient: QueryClient;
 
   const freshNext = {
     season: 2,
@@ -52,9 +54,10 @@ describe('SyncService force sync', () => {
 
   beforeEach(() => {
     resetRateLimit();
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     TestBed.configureTestingModule({
       providers: [
-        provideTanStackQuery(() => new QueryClient()),
+        provideTanStackQuery(() => queryClient),
         {
           provide: HttpClient,
           useValue: {
@@ -96,7 +99,7 @@ describe('SyncService force sync', () => {
   it('keeps the freshly synced next episode instead of evicting it as an orphan', async () => {
     await syncService.sync({} as never, { force: true });
 
-    const progress = showService.showsProgress.s()[mockShow.ids.trakt];
+    const progress = showService.getShowProgressOverview(mockShow.ids.trakt);
     expect(progress?.next_episode).toMatchObject({ season: 2, number: 4 });
   });
 
@@ -110,8 +113,8 @@ describe('SyncService force sync', () => {
 
   it('still evicts progress for shows that are no longer synced', async () => {
     const orphanId = 999999;
-    showService.showsProgress.s.set({
-      [orphanId]: {
+    queryClient.setQueryData(queryKeys.showsProgressOverview(), {
+      [String(orphanId)]: {
         aired: 1,
         completed: 0,
         last_episode: null,
@@ -119,12 +122,24 @@ describe('SyncService force sync', () => {
         next_episode: null,
         reset_at: null,
       },
-    } as never);
+    });
+    queryClient.setQueryData(queryKeys.showProgress(orphanId), {
+      aired: 1,
+      completed: 0,
+      last_episode: null,
+      last_watched_at: null,
+      next_episode: null,
+      reset_at: null,
+      seasons: [],
+    });
 
     await syncService.sync({} as never, { force: true });
 
-    const progress = showService.showsProgress.s();
-    expect(progress[orphanId]).toBeUndefined();
-    expect(progress[mockShow.ids.trakt]?.next_episode).toMatchObject({ season: 2, number: 4 });
+    expect(showService.getShowProgressOverview(orphanId)).toBeUndefined();
+    expect(showService.getCachedShowProgress(orphanId)).toBeUndefined();
+    expect(showService.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toMatchObject({
+      season: 2,
+      number: 4,
+    });
   });
 });

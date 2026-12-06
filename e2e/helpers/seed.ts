@@ -220,10 +220,6 @@ export async function seedApp(
   payload[SYNC_STORE_KEY] = String(SYNC_STORE_VERSION);
 
   const entries: [string, unknown][] = [
-    [LocalStorage.SHOWS_WATCHED, data.showsWatched],
-    [LocalStorage.SHOWS_HIDDEN, data.showsHidden],
-    [LocalStorage.SHOWS_PROGRESS, data.showsProgress],
-    [LocalStorage.SHOWS_PROGRESS_OVERVIEW, data.showsProgressOverview],
     [LocalStorage.FAVORITES, data.favorites],
     [LocalStorage.LAST_ACTIVITY, data.lastActivity],
   ];
@@ -239,6 +235,37 @@ export async function seedApp(
   }, payload);
 
   const queryCacheEntries: SeedQueryEntry[] = [...(data.queryCache ?? [])];
+
+  if (data.showsWatched !== undefined) {
+    queryCacheEntries.push({
+      queryKey: queryKeys.showsWatched(),
+      data: data.showsWatched,
+    });
+  }
+
+  if (data.showsHidden !== undefined) {
+    queryCacheEntries.push({
+      queryKey: queryKeys.showsHidden(),
+      data: data.showsHidden,
+    });
+  }
+
+  if (data.showsProgressOverview !== undefined) {
+    queryCacheEntries.push({
+      queryKey: queryKeys.showsProgressOverview(),
+      data: data.showsProgressOverview,
+    });
+  }
+
+  for (const [showId, showProgress] of Object.entries(data.showsProgress ?? {})) {
+    const traktId = Number(showId);
+    if (!Number.isNaN(traktId) && showProgress !== undefined) {
+      queryCacheEntries.push({
+        queryKey: queryKeys.showProgress(traktId),
+        data: showProgress,
+      });
+    }
+  }
 
   for (const [tmdbId, tmdbShow] of Object.entries(data.tmdbShows ?? {})) {
     const numericTmdbId = Number(tmdbId);

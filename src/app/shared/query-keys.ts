@@ -39,6 +39,10 @@ export const queryKeys = {
   tmdbSeasons: () => ['tmdbSeason'] as const,
   tmdbSeason: (tmdbId?: number | null, seasonNumber?: number) =>
     ['tmdbSeason', tmdbId ?? null, seasonNumber] as const,
+  showsWatched: () => ['showsWatched'] as const,
+  showsHidden: () => ['showsHidden'] as const,
+  showsProgressOverview: () => ['showsProgressOverview'] as const,
+  showProgresses: () => ['showProgress'] as const,
   showProgress: (traktId?: number) => ['showProgress', traktId] as const,
   watchlist: () => ['watchlist'] as const,
   lists: () => ['lists'] as const,

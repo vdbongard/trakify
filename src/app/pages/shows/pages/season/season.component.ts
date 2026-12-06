@@ -47,13 +47,14 @@ export default class SeasonComponent implements OnDestroy {
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
+  showProgressQuery = injectQuery(() =>
+    this.showService.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
+  );
+
   seasonProgress = computed<SeasonProgress | undefined>(() => {
-    const show = this.showQuery.data();
-    if (!show) return;
-    const showsProgress = this.showService.showsProgress.s();
-    return showsProgress?.[show.ids.trakt]?.seasons?.find(
-      (s) => s.number === parseInt(this.season()),
-    );
+    return this.showProgressQuery
+      .data()
+      ?.seasons?.find((s) => s.number === parseInt(this.season()));
   });
 
   progressView = computed(() => {

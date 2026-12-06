@@ -100,15 +100,29 @@ function createTmdbServiceMock(tmdbShowData: unknown): {
 describe('ShowComponent', () => {
   let component: ShowComponent;
   let fixture: ComponentFixture<ShowComponent>;
-  let showsProgressSignal: ReturnType<typeof signal<Record<string, unknown>>>;
+  let showsProgressOverviewSignal: ReturnType<typeof signal<Record<string, unknown>>>;
   let watchlistSignal: ReturnType<typeof signal<{ show: { ids: { trakt: number } } }[]>>;
-  let syncShowProgressMock: ReturnType<typeof vi.fn>;
+  let fetchShowProgressMock: ReturnType<typeof vi.fn<(traktId?: number) => Promise<unknown>>>;
   let queryClient: QueryClient;
 
+  function createShowProgressQueryOptionsMock(
+    fetchFn: (traktId?: number) => Promise<unknown>,
+  ): (traktId?: number) => Record<string, unknown> {
+    return (traktId?: number): Record<string, unknown> => ({
+      queryKey: queryKeys.showProgress(traktId),
+      queryFn: (): Promise<unknown> => fetchFn(traktId),
+      enabled: traktId != null,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      meta: { persist: true },
+    });
+  }
+
   beforeEach(async () => {
-    showsProgressSignal = signal<Record<string, unknown>>({});
+    showsProgressOverviewSignal = signal<Record<string, unknown>>({});
     watchlistSignal = signal<{ show: { ids: { trakt: number } } }[]>([]);
-    syncShowProgressMock = vi.fn(() =>
+    fetchShowProgressMock = vi.fn<(traktId?: number) => Promise<unknown>>(() =>
       Promise.resolve({
         aired: 0,
         completed: 0,
@@ -159,10 +173,11 @@ describe('ShowComponent', () => {
             showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
-            showsWatched: { s: signal([]) },
-            showsProgress: { s: showsProgressSignal },
-            syncShowProgress: syncShowProgressMock,
-            updateShowsProgress: vi.fn(),
+            showsWatched: signal([]),
+            showsProgressOverview: showsProgressOverviewSignal,
+            getShowProgressOverview: (traktId: number): unknown =>
+              showsProgressOverviewSignal()[String(traktId)],
+            showProgressQueryOptions: createShowProgressQueryOptionsMock(fetchShowProgressMock),
             favorites: { s: signal<number[]>([]) },
             isFavorite: vi.fn(() => false),
             activeShow: { set: vi.fn() },
@@ -366,9 +381,9 @@ describe('ShowComponent', () => {
 
   describe('isNewShow', () => {
     it('is undefined while the progress record is still unknown', () => {
-      syncShowProgressMock.mockImplementation(() => new Promise(() => {}));
+      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
       fixture.destroy();
-      queryClient.removeQueries({ queryKey: ['showProgress', mockShow.ids.trakt] });
+      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
       fixture = TestBed.createComponent(ShowComponent);
       component = fixture.componentInstance;
       fixture.componentRef.setInput('show', 'test-show');
@@ -382,11 +397,9 @@ describe('ShowComponent', () => {
     });
 
     it('is true when the fetched progress has no watched episodes (unstarted show)', () => {
-      showsProgressSignal.set({
-        [mockShow.ids.trakt]: {
-          completed: 0,
-          seasons: [],
-        },
+      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
+        completed: 0,
+        seasons: [],
       });
       fixture.detectChanges();
 
@@ -394,11 +407,9 @@ describe('ShowComponent', () => {
     });
 
     it('is false once the show has watched episodes', () => {
-      showsProgressSignal.set({
-        [mockShow.ids.trakt]: {
-          completed: 3,
-          seasons: [],
-        },
+      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
+        completed: 3,
+        seasons: [],
       });
       fixture.detectChanges();
 
@@ -406,11 +417,9 @@ describe('ShowComponent', () => {
     });
 
     it('keeps the header button for an unstarted watchlist show', () => {
-      showsProgressSignal.set({
-        [mockShow.ids.trakt]: {
-          completed: 0,
-          seasons: [],
-        },
+      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
+        completed: 0,
+        seasons: [],
       });
       watchlistSignal.set([{ show: mockShow }]);
       fixture.detectChanges();
@@ -433,7 +442,7 @@ describe('ShowComponent', () => {
     async function setupReactiveComponent(options: ReactiveSetupOptions): Promise<{
       fixture: ComponentFixture<ShowComponent>;
       component: ShowComponent;
-      showsProgressSignal: ReturnType<typeof signal<Record<string, unknown>>>;
+      queryClient: QueryClient;
       episodeServiceMock: {
         episodeQueryOptions: (
           showId?: number,
@@ -455,6 +464,7 @@ describe('ShowComponent', () => {
 
       const queryClient = new QueryClient();
       queryClient.setQueryData(['show', 'test-show'], mockShow);
+      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), options.showProgress);
       queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], {
         id: 10,
         status: options.tmdbStatus,
@@ -485,9 +495,6 @@ describe('ShowComponent', () => {
         setTitle: vi.fn(),
       };
 
-      const showsProgressSignal = signal<Record<string, unknown>>({});
-      showsProgressSignal.set({ [mockShow.ids.trakt]: options.showProgress });
-
       TestBed.configureTestingModule({
         providers: [
           provideTanStackQuery(() => queryClient),
@@ -502,10 +509,12 @@ describe('ShowComponent', () => {
             useValue: {
               showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
               fetchShow: vi.fn(() => Promise.resolve(mockShow)),
-              showsWatched: { s: signal([]) },
-              showsProgress: { s: showsProgressSignal },
-              syncShowProgress: vi.fn(() => Promise.resolve(undefined)),
-              updateShowsProgress: vi.fn(),
+              showsWatched: signal([]),
+              showsProgressOverview: signal({}),
+              getShowProgressOverview: vi.fn(() => undefined),
+              showProgressQueryOptions: createShowProgressQueryOptionsMock(
+                vi.fn(() => Promise.resolve(options.showProgress)),
+              ),
               favorites: { s: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
@@ -597,7 +606,7 @@ describe('ShowComponent', () => {
       return {
         fixture: branchFixture,
         component: branchComponent,
-        showsProgressSignal,
+        queryClient,
         episodeServiceMock,
         tmdbServiceMock,
         titleMock,
@@ -666,7 +675,7 @@ describe('ShowComponent', () => {
     it('keeps the current next episode mounted while the next one loads after mark as seen', async () => {
       const {
         component: branchComponent,
-        showsProgressSignal,
+        queryClient: branchQueryClient,
         fixture,
       } = await setupReactiveComponent({
         showProgress: {
@@ -683,11 +692,9 @@ describe('ShowComponent', () => {
 
       expect(branchComponent.nextTraktEpisode()).toMatchObject({ season: 1, number: 2 });
 
-      showsProgressSignal.set({
-        [mockShow.ids.trakt]: {
-          next_episode: { ids: { trakt: 0 }, season: 1, number: 3, title: null },
-          seasons: [],
-        },
+      branchQueryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
+        next_episode: { ids: { trakt: 0 }, season: 1, number: 3, title: null },
+        seasons: [],
       });
       fixture.detectChanges();
 
@@ -758,10 +765,12 @@ describe('ShowComponent', () => {
             useValue: {
               showQueryOptions: createShowQueryOptionsStub(failingFetchShow),
               fetchShow: failingFetchShow,
-              showsWatched: { s: signal([]) },
-              showsProgress: { s: signal({}) },
-              syncShowProgress: vi.fn(() => Promise.resolve(undefined)),
-              updateShowsProgress: vi.fn(),
+              showsWatched: signal([]),
+              showsProgressOverview: signal({}),
+              getShowProgressOverview: vi.fn(() => undefined),
+              showProgressQueryOptions: createShowProgressQueryOptionsMock(
+                vi.fn(() => Promise.resolve({ aired: 0, completed: 0, seasons: [] })),
+              ),
               favorites: { s: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },

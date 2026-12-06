@@ -316,7 +316,7 @@ export default class ShowsWithSearchComponent {
   }
 
   getShowInfo(showWithMeta: ShowWithMeta): ShowInfo {
-    const showsProgress = this.showService.showsProgress.s();
+    const showsProgress = this.showService.showsProgressOverview();
     const showsWatched = this.showService.showsWatchedTranslated();
     const show = showWithMeta.show;
     return {

@@ -117,7 +117,7 @@ describe('EpisodeService', () => {
     });
 
     it('configures Tier 1 persistence for Watchlist S1E1 Episodes', () => {
-      listService.watchlist.s.set([
+      listService.updateWatchlist([
         {
           id: showId,
           listed_at: '2026-01-01T00:00:00.000Z',
@@ -721,8 +721,8 @@ describe('EpisodeService', () => {
     it('delegates aired-entry reconciliation to ShowService using cached episodes', () => {
       const reconcileSpy = vi.spyOn(showService, 'reconcileAiredEntries');
       queryClient.setQueryData(queryKeys.episode(showId, 1, 2), episode2Full);
-      showService.showsProgress.s.set({
-        [showId]: {
+      queryClient.setQueryData(queryKeys.showsProgressOverview(), {
+        [String(showId)]: {
           aired: 1,
           completed: 0,
           next_episode: null,

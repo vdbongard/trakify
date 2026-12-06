@@ -20,6 +20,7 @@ import type { SyncOptions } from '@type/Sync';
 import { shouldSyncOnLogin } from '@helper/sync';
 import { getQueryParameter } from '@helper/getQueryParameter';
 import { API } from '../api';
+import type { PersistenceTier } from '@shared/query-persistence';
 import { LocalStorageService } from '@services/local-storage.service';
 import { SyncDataService } from '@services/sync-data.service';
 import { toObservable } from '@angular/core/rxjs-interop';
@@ -31,6 +32,8 @@ interface SyncFailures {
   blocking: number;
   items: number;
 }
+
+type SyncEpisodeOptions = SyncOptions & { tier?: PersistenceTier };
 
 @Injectable({
   providedIn: 'root',
@@ -317,8 +320,10 @@ export class SyncService {
   removeUnused(): Promise<void> {
     const shows = this.showService.shows();
     const showsTraktIds = shows.map((show) => show.ids.trakt);
+    const watchlistTraktIds = this.listService.watchlist.s().map((item) => item.show.ids.trakt);
 
     this.translationService.removeOrphanedTranslations(showsTraktIds);
+    this.episodeService.removeOrphanedEpisodes(showsTraktIds, watchlistTraktIds);
     this.removeOrphaned(this.showService.showsProgress.s(), showsTraktIds, (showIdTrakt) =>
       this.showService.removeShowProgress(showIdTrakt),
     );
@@ -372,10 +377,11 @@ export class SyncService {
 
   resetSubjects(): void {
     this.showService.showsWatched.s.set([]);
+    this.showService.clearShowDetailCache();
     this.translationService.clearCache();
     this.showService.showsProgress.s.set({});
     this.showService.showsHidden.s.set([]);
-    this.episodeService.showsEpisodes.s.set({});
+    this.episodeService.clearCache();
     this.tmdbService.clearCache();
     this.listService.watchlist.s.set([]);
     this.listService.lists.s.set([]);
@@ -437,47 +443,40 @@ export class SyncService {
   async syncShowsNextEpisodes(options?: SyncOptions): Promise<number> {
     const language = this.configService.config.s().language;
 
-    try {
-      const showsProgress = this.showService.showsProgress.s();
-      const nextEpisodes = isDefaultLanguage(language)
-        ? []
-        : Object.entries(showsProgress).flatMap(([traktShowId, showProgress]) => {
-            const nextEpisode = showProgress?.next_episode;
-            if (!nextEpisode) return [];
-            const showId = parseInt(traktShowId);
-            this.translationService.evictStaleEpisodeTranslations(
-              showId,
-              nextEpisode.season,
-              nextEpisode.number,
-              language,
-            );
-            return [
-              this.translationService
-                .ensureEpisodeTranslation(showId, nextEpisode.season, nextEpisode.number, {
-                  language,
-                  force: options?.force,
-                })
-                .then(() => undefined),
-            ];
-          });
+    const showsProgress = this.showService.showsProgress.s();
+    const nextEpisodes = isDefaultLanguage(language)
+      ? []
+      : Object.entries(showsProgress).flatMap(([traktShowId, showProgress]) => {
+          const nextEpisode = showProgress?.next_episode;
+          if (!nextEpisode) return [];
+          const showId = parseInt(traktShowId);
+          this.translationService.evictStaleEpisodeTranslations(
+            showId,
+            nextEpisode.season,
+            nextEpisode.number,
+            language,
+          );
+          return [
+            this.translationService
+              .ensureEpisodeTranslation(showId, nextEpisode.season, nextEpisode.number, {
+                language,
+                force: options?.force,
+              })
+              .then(() => undefined),
+          ];
+        });
 
-      const watchlistItems = this.listService.watchlist.s();
-      const watchlistEpisodes =
-        watchlistItems?.map((watchlistItem) =>
-          this.syncWatchlistEpisode(watchlistItem.show, language, options),
-        ) ?? [];
+    const watchlistItems = this.listService.watchlist.s();
+    const watchlistEpisodes =
+      watchlistItems?.map((watchlistItem) =>
+        this.syncWatchlistEpisode(watchlistItem.show, language, options),
+      ) ?? [];
 
-      const [nextEpisodesFailed, watchlistEpisodesFailed] = await Promise.all([
-        this.runIsolated(nextEpisodes),
-        this.runIsolated(watchlistEpisodes),
-      ]);
-      return nextEpisodesFailed + watchlistEpisodesFailed;
-    } finally {
-      if (this.shouldFlush(options)) {
-        console.debug('publish showsNextEpisodes', this.episodeService.showsEpisodes.s());
-        this.episodeService.showsEpisodes.flush();
-      }
-    }
+    const [nextEpisodesFailed, watchlistEpisodesFailed] = await Promise.all([
+      this.runIsolated(nextEpisodes),
+      this.runIsolated(watchlistEpisodes),
+    ]);
+    return nextEpisodesFailed + watchlistEpisodesFailed;
   }
 
   syncWatchlistEpisode(
@@ -487,7 +486,7 @@ export class SyncService {
   ): Promise<void> {
     if (show.aired_episodes === 0) return Promise.resolve();
 
-    return this.syncEpisode(show.ids.trakt, 1, 1, language, options);
+    return this.syncEpisode(show.ids.trakt, 1, 1, language, { ...options, tier: 1 });
   }
 
   async syncEpisode(
@@ -495,17 +494,17 @@ export class SyncService {
     seasonNumber: number,
     episodeNumber: number,
     language: string,
-    options?: SyncOptions,
+    options?: SyncEpisodeOptions,
   ): Promise<void> {
     const shows = this.showService.shows();
     const tasks: Promise<void>[] = [];
     const show = shows.find((show) => show.ids.trakt === showIdTrakt);
 
     tasks.push(
-      this.episodeService.showsEpisodes.syncIds(
-        [showIdTrakt, seasonNumber, episodeNumber],
-        options,
-      ),
+      this.episodeService.syncEpisode(showIdTrakt, seasonNumber, episodeNumber, {
+        force: options?.force,
+        ...(options?.tier !== undefined ? { tier: options.tier } : {}),
+      }),
     );
 
     const tmdbId = show?.ids.tmdb;

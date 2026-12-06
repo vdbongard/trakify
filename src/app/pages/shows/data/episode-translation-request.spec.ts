@@ -101,14 +101,13 @@ describe('EpisodeService mark-as-seen translation request', () => {
     TestBed.tick();
   });
 
-  const pageEpisodeQuery = (): Promise<unknown> =>
-    episodeService.fetchEpisode(mockShow, 2, 8, { persist: true });
+  const pageEpisodeQuery = (): Promise<unknown> => episodeService.fetchEpisode(mockShow, 2, 8);
 
   const executeForkJoin = (): Promise<unknown> =>
     firstValueFrom(
       forkJoin([
-        episodeService.fetchEpisode(mockShow, 2, 8, { persist: true }),
-        episodeService.showsEpisodes.syncIds([mockShow.ids.trakt, 2, 8]),
+        episodeService.fetchEpisode(mockShow, 2, 8),
+        episodeService.syncEpisode(mockShow.ids.trakt, 2, 8),
         translationService.ensureEpisodeTranslation(mockShow, 2, 8, { language: 'de-DE' }),
         of(undefined),
       ]).pipe(catchError(() => of([undefined, undefined, undefined, undefined]))),

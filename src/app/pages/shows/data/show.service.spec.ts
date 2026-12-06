@@ -1,13 +1,24 @@
+import { computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { computed, signal } from '@angular/core';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { of } from 'rxjs';
 import { ShowService } from './show.service';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
 import { LocalStorageService } from '@services/local-storage.service';
 import { SyncDataService } from '@services/sync-data.service';
+import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
+import { queryKeys } from '@shared/query-keys';
+import {
+  createIndexedDbPersister,
+  QUERY_CACHE_DB_NAME,
+  TIER_2_GC_TIME,
+} from '@shared/query-persistence';
+import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { LocalStorage } from '@type/Enum';
 import type { Show, ShowWatched } from '@type/Trakt';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -34,6 +45,7 @@ describe('ShowService', () => {
     };
   };
   let syncDataServiceMock: SyncDataServiceContract;
+  let queryClient: QueryClient;
 
   let favoritesSignal: ReturnType<typeof signal<number[]>>;
   let showsWatchedSignal: ReturnType<typeof signal<ShowWatched[]>>;
@@ -63,9 +75,11 @@ describe('ShowService', () => {
     };
 
     syncDataServiceMock = createMockSyncDataService();
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     TestBed.configureTestingModule({
       providers: [
+        provideTanStackQuery(() => queryClient),
         { provide: HttpClient, useValue: { get: vi.fn(), post: vi.fn() } },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
         { provide: ListService, useValue: listServiceMock },
@@ -104,16 +118,117 @@ describe('ShowService', () => {
     expect(shows).toEqual([]);
   });
 
-  it('warms the Show translation before the Show resolves', async () => {
+  it('warms the Show translation before the Show resolves and reuses cached Show without refetching', async () => {
     const httpMock = TestBed.inject(HttpClient) as unknown as {
       get: ReturnType<typeof vi.fn>;
     };
     httpMock.get.mockReturnValue(of(mockShow));
 
     const show = await service.fetchShow('test-show');
+    const cached = await service.fetchShow('test-show');
 
     expect(show).toEqual(mockShow);
+    expect(cached).toEqual(mockShow);
+    expect(httpMock.get).toHaveBeenCalledTimes(1);
+    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledTimes(1);
     expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
+    expect(queryClient.getQueryData(queryKeys.show('test-show'))).toEqual(mockShow);
+  });
+
+  describe('showQueryOptions and persisted Show detail cache', () => {
+    it('configures Tier 2 persistence options and disables blank slugs', () => {
+      const options = service.showQueryOptions('test-show');
+
+      expect(options.queryKey).toEqual(queryKeys.show('test-show'));
+      expect(options.enabled).toBe(true);
+      expect(options.staleTime).toBe(Infinity);
+      expect(options.gcTime).toBe(TIER_2_GC_TIME);
+      expect(options.refetchOnWindowFocus).toBe(false);
+      expect(options.meta).toEqual({ persist: true });
+
+      expect(service.showQueryOptions('').enabled).toBe(false);
+      expect(service.showQueryOptions('   ').enabled).toBe(false);
+      expect(service.showQueryOptions(undefined).enabled).toBe(false);
+
+      queryClient.setDefaultOptions({ queries: { retry: 3 } });
+      expect(options.retry(0, new HttpErrorResponse({ status: 404 }) as unknown as Error)).toBe(
+        false,
+      );
+      expect(options.retry(0, new HttpErrorResponse({ status: 500 }) as unknown as Error)).toBe(
+        true,
+      );
+    });
+
+    it('clears cached Show detail entries in clearShowDetailCache', () => {
+      queryClient.setQueryData(queryKeys.show('test-show'), mockShow);
+
+      service.clearShowDetailCache();
+
+      expect(queryClient.getQueryData(queryKeys.show('test-show'))).toBeUndefined();
+    });
+
+    it('persists Trakt Show detail in IndexedDB and restores it with 14-day gcTime on reboot', async () => {
+      const dbName = `${QUERY_CACHE_DB_NAME}-show-service-${crypto.randomUUID()}`;
+      try {
+        TestBed.resetTestingModule();
+        const firstClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const firstPersister = createIndexedDbPersister({ dbName });
+        TestBed.configureTestingModule({
+          providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: QUERY_PERSISTER, useValue: firstPersister },
+            provideTanStackQuery(
+              () => firstClient,
+              withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
+            ),
+          ],
+        });
+
+        const firstPersistence = TestBed.inject(QueryPersistenceService);
+        await firstPersistence.whenRestored();
+        const firstService = TestBed.inject(ShowService);
+        const firstHttp = TestBed.inject(HttpTestingController);
+
+        const fetchPromise = firstClient.fetchQuery(firstService.showQueryOptions('test-show'));
+        await Promise.resolve();
+        firstHttp.expectOne('https://api.trakt.tv/shows/test-show').flush(mockShow);
+        expect(await fetchPromise).toEqual(mockShow);
+        firstHttp.verify();
+
+        const saved = await firstPersister.restoreClient();
+        expect(saved?.clientState.queries.map((query) => query.queryKey)).toEqual([
+          queryKeys.show('test-show'),
+        ]);
+
+        TestBed.resetTestingModule();
+        const secondClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const secondPersister = createIndexedDbPersister({ dbName });
+        TestBed.configureTestingModule({
+          providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: QUERY_PERSISTER, useValue: secondPersister },
+            provideTanStackQuery(
+              () => secondClient,
+              withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
+            ),
+          ],
+        });
+
+        const secondPersistence = TestBed.inject(QueryPersistenceService);
+        await secondPersistence.whenRestored();
+        const restoredQuery = secondClient
+          .getQueryCache()
+          .find({ queryKey: queryKeys.show('test-show') });
+
+        expect(restoredQuery?.state.data).toEqual(mockShow);
+        expect(restoredQuery?.gcTime).toBe(TIER_2_GC_TIME);
+        expect(restoredQuery?.state.isInvalidated).toBe(false);
+      } finally {
+        await deleteIndexedDb(dbName);
+      }
+    });
   });
 
   it('warms the translations of a searched page before it resolves', async () => {
@@ -391,6 +506,9 @@ describe('ShowService', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+          ),
           { provide: HttpClient, useValue: { get: vi.fn(), post: vi.fn() } },
           { provide: MatSnackBar, useValue: { open: vi.fn() } },
           { provide: ListService, useValue: listServiceMock },

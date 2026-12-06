@@ -4,33 +4,33 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { InfoService } from './info.service';
 import { ShowService } from './show.service';
-import { EpisodeService } from './episode.service';
 import { ConfigService } from '@services/config.service';
 import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
+import { queryKeys } from '@shared/query-keys';
 import { Filter, Sort } from '@type/Enum';
 import { FilterCategory } from '@type/Config';
 import type { EpisodeFull, ShowWatched } from '@type/Trakt';
-import { toEpisodeId } from '@helper/toShowId';
 
 describe('InfoService', () => {
   async function setup(): Promise<{
     service: InfoService;
     showService: ShowService;
-    episodeService: EpisodeService;
     configService: ConfigService;
+    queryClient: QueryClient;
   }> {
+    const queryClient = new QueryClient();
     await TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideTanStackQuery(() => new QueryClient()),
+        provideTanStackQuery(() => queryClient),
       ],
     }).compileComponents();
     return {
       service: TestBed.inject(InfoService),
       showService: TestBed.inject(ShowService),
-      episodeService: TestBed.inject(EpisodeService),
       configService: TestBed.inject(ConfigService),
+      queryClient,
     };
   }
 
@@ -110,8 +110,8 @@ describe('InfoService', () => {
     expect(showInfos.map((showInfo) => showInfo.show.ids.trakt)).toEqual([2, 1]);
   });
 
-  it('resolves the next-episode line from the overview next episode', async () => {
-    const { service, showService, episodeService, configService } = await setup();
+  it('resolves the next-episode line from cached episode detail in QueryClient', async () => {
+    const { service, showService, queryClient, configService } = await setup();
     setConfig(configService);
 
     const show = makeShow(1, 'Alpha');
@@ -136,11 +136,51 @@ describe('InfoService', () => {
         },
       },
     });
-    episodeService.showsEpisodes.s.set({ [toEpisodeId(show.ids.trakt, 2, 1)]: episodeFull });
+    queryClient.setQueryData(queryKeys.episode(show.ids.trakt, 2, 1), episodeFull);
     TestBed.flushEffects();
 
     const showInfos = service.getShowsFilteredAndSorted()();
     expect(showInfos[0]?.nextEpisode?.first_aired).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('sorts by newest episode falling back to overview next_episode when no detail is cached', async () => {
+    const { service, showService, configService } = await setup();
+    setConfig(configService, { sort: Sort.NEWEST_EPISODE });
+
+    const olderShow = makeShow(1, 'Older');
+    const newerShow = makeShow(2, 'Newer');
+    showService.showsWatched.s.set([
+      { show: olderShow } as ShowWatched,
+      { show: newerShow } as ShowWatched,
+    ]);
+    showService.showsHidden.s.set([]);
+    showService.favorites.s.set([]);
+    showService.showsProgress.s.set({
+      [olderShow.ids.trakt]: {
+        ...makeCompact(10, 1),
+        next_episode: {
+          ids: { trakt: 11, tmdb: 11 },
+          season: 1,
+          number: 2,
+          title: 'Earlier Ep',
+          first_aired: '2025-01-01T00:00:00.000Z',
+        },
+      },
+      [newerShow.ids.trakt]: {
+        ...makeCompact(10, 1),
+        next_episode: {
+          ids: { trakt: 22, tmdb: 22 },
+          season: 1,
+          number: 2,
+          title: 'Later Ep',
+          first_aired: '2026-06-01T00:00:00.000Z',
+        },
+      },
+    });
+    TestBed.flushEffects();
+
+    const showInfos = service.getShowsFilteredAndSorted()();
+    expect(showInfos.map((info) => info.show.ids.trakt)).toEqual([2, 1]);
   });
 
   it('passes the overview air date to the next-episode line when no detail is stored', async () => {

@@ -7,9 +7,7 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { page } from 'vitest/browser';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 import { ListService } from '../../../lists/data/list.service';
-import { EpisodeService } from '../../data/episode.service';
 import { queryKeys } from '@shared/query-keys';
-import { toEpisodeId } from '@helper/toShowId';
 import type { EpisodeFull } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import type { WatchlistItem } from '@type/TraktList';
@@ -116,7 +114,6 @@ describe('WatchlistComponent', () => {
 
   it('should display TMDB first air date for unaired shows and sort by air date', async () => {
     const listService = TestBed.inject(ListService);
-    const episodeService = TestBed.inject(EpisodeService);
     const queryClient = TestBed.inject(QueryClient);
 
     for (const show of [
@@ -128,10 +125,11 @@ describe('WatchlistComponent', () => {
     ]) {
       queryClient.setQueryData(queryKeys.tmdbShow(show.id, 'en-US'), show);
     }
-    episodeService.showsEpisodes.s.set({
-      [toEpisodeId(4, 1, 1)]: makeEpisode(4, 'Pilot', '2020-01-15T20:00:00.000Z'),
-      [toEpisodeId(5, 1, 1)]: makeEpisode(5, 'Premiere', null),
-    });
+    queryClient.setQueryData(
+      queryKeys.episode(4, 1, 1),
+      makeEpisode(4, 'Pilot', '2020-01-15T20:00:00.000Z'),
+    );
+    queryClient.setQueryData(queryKeys.episode(5, 1, 1), makeEpisode(5, 'Premiere', null));
     listService.watchlist.s.set([
       makeWatchlistItem(1, 'Later Unaired', 0),
       makeWatchlistItem(2, 'Undated Show', 0),
@@ -174,7 +172,6 @@ describe('WatchlistComponent', () => {
 
   it('should show TMDB next_episode_to_air when Trakt S01E01 is missing and ignore non-S01E01 episodes', async () => {
     const listService = TestBed.inject(ListService);
-    const episodeService = TestBed.inject(EpisodeService);
     const queryClient = TestBed.inject(QueryClient);
 
     for (const show of [
@@ -206,9 +203,10 @@ describe('WatchlistComponent', () => {
     ]) {
       queryClient.setQueryData(queryKeys.tmdbShow(show.id, 'en-US'), show);
     }
-    episodeService.showsEpisodes.s.set({
-      [toEpisodeId(3, 1, 1)]: makeEpisode(3, 'Hades', '2026-11-25T20:00:00.000Z'),
-    });
+    queryClient.setQueryData(
+      queryKeys.episode(3, 1, 1),
+      makeEpisode(3, 'Hades', '2026-11-25T20:00:00.000Z'),
+    );
     listService.watchlist.s.set([
       makeWatchlistItem(4, 'Later Planned Show', 0),
       makeWatchlistItem(1, 'Harry Potter', 0),

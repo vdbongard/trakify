@@ -31,7 +31,7 @@ import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.co
 import { seasonTitle } from '@helper/seasonTitle';
 import { episodeTitle } from '@helper/episodeTitle';
 import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
-import { EpisodeFull, EpisodeProgress, SeasonProgress, Show, ShowProgress } from '@type/Trakt';
+import { EpisodeFull, EpisodeProgress, SeasonProgress, ShowProgress } from '@type/Trakt';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
@@ -95,9 +95,8 @@ export default class EpisodeComponent implements OnDestroy {
   lightbox?: ArtworkLightbox;
 
   showQuery = injectQuery(() => ({
-    queryKey: queryKeys.show(this.show()),
-    queryFn: (): Promise<Show> => this.showService.fetchShow(this.show()),
-    initialData: (): Show | undefined => this.episodeInfo()?.show,
+    ...this.showService.showQueryOptions(this.show()),
+    placeholderData: this.episodeInfo()?.show,
   }));
 
   showData = computed(() => {
@@ -157,23 +156,22 @@ export default class EpisodeComponent implements OnDestroy {
       ),
   );
 
-  episodeForHeader = computed(() => this.episodeQuery.data() ?? this.seasonEpisode());
+  episodeQuery = injectQuery(() => {
+    const show = this.showQuery.data();
+    const season = parseInt(this.season());
+    const episode = parseInt(this.episode());
+    const options = this.episodeService.episodeQueryOptions(show?.ids.trakt, season, episode);
+    return {
+      ...options,
+      enabled: options.enabled && !!show,
+    };
+  });
 
-  episodeQuery = injectQuery(() => ({
-    queryKey: queryKeys.episode(
-      this.showQuery.data()?.ids.trakt,
-      parseInt(this.season()),
-      parseInt(this.episode()),
-    ),
-    queryFn: (): Promise<EpisodeFull | null> =>
-      this.episodeService.fetchEpisode(
-        this.showQuery.data()!,
-        parseInt(this.season()),
-        parseInt(this.episode()),
-        { force: true },
-      ),
-    enabled: !!this.showQuery.data(),
-  }));
+  episodeData = computed(() =>
+    this.episodeService.translateEpisode(this.showQuery.data(), this.episodeQuery.data()),
+  );
+
+  episodeForHeader = computed(() => this.episodeData() ?? this.seasonEpisode());
 
   tmdbEpisodeQuery = injectQuery(() => {
     const show = this.showQuery.data();

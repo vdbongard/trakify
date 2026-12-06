@@ -108,9 +108,8 @@ export default class ShowComponent implements OnDestroy {
   );
 
   showQuery = injectQuery(() => ({
-    queryKey: queryKeys.show(this.show()),
-    queryFn: (): Promise<Show> => this.showService.fetchShow(this.show()),
-    initialData: (): Show | undefined => this.info?.show,
+    ...this.showService.showQueryOptions(this.show()),
+    placeholderData: this.info?.show,
   }));
 
   isError = computed(() => this.showQuery.isError());
@@ -297,20 +296,20 @@ export default class ShowComponent implements OnDestroy {
     return { season, episode };
   });
 
-  nextEpisodeQuery = injectQuery(() => ({
-    queryKey: queryKeys.episode(
-      this.showData()?.ids.trakt,
-      this.nextEpisodeNumbers()?.season,
-      this.nextEpisodeNumbers()?.episode,
-    ),
-    queryFn: (): Promise<EpisodeFull | null> => {
-      const show = this.showData()!;
-      const { season, episode } = this.nextEpisodeNumbers()!;
-      return this.episodeService.fetchEpisode(show, season, episode, { persist: true });
-    },
-    placeholderData: keepPreviousData,
-    enabled: !!this.showData() && !!this.showProgress() && !!this.nextEpisodeNumbers(),
-  }));
+  nextEpisodeQuery = injectQuery(() => {
+    const show = this.showData();
+    const numbers = this.nextEpisodeNumbers();
+    const options = this.episodeService.episodeQueryOptions(
+      show?.ids.trakt,
+      numbers?.season,
+      numbers?.episode,
+    );
+    return {
+      ...options,
+      placeholderData: keepPreviousData,
+      enabled: options.enabled && !!show && !!this.showProgress() && !!numbers,
+    };
+  });
 
   tmdbEpisodeQuery = injectQuery(() => {
     const show = this.showData();
@@ -349,7 +348,8 @@ export default class ShowComponent implements OnDestroy {
       return [null, null, null];
     }
 
-    const episode = this.nextEpisodeQuery.data() ?? null;
+    const episode =
+      this.episodeService.translateEpisode(show, this.nextEpisodeQuery.data()) ?? null;
     const tmdbEpisodeData =
       this.tmdbService.translateTmdbEpisode(
         show,
@@ -376,6 +376,8 @@ export default class ShowComponent implements OnDestroy {
     if (!this.showProgress()) {
       return this.showProgressQuery.isPending() || this.showProgressQuery.isLoading();
     }
+
+    if (this.nextEpisodeQuery.isError()) return false;
 
     if (this.nextSeasonNumber() !== null && this.nextEpisodeNumber() !== null) {
       return this.nextEpisode()?.[0] == null;

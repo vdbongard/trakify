@@ -1,4 +1,5 @@
 export const queryKeys = {
+  shows: () => ['show'] as const,
   show: (slug: string) => ['show', slug] as const,
   showPeople: (traktId?: number) => ['showPeople', traktId] as const,
   tmdbShows: () => ['tmdbShow'] as const,
@@ -9,8 +10,10 @@ export const queryKeys = {
   seasons: (traktId?: number) => ['seasons', traktId] as const,
   seasonEpisodes: (traktId?: number, seasonNumber?: number) =>
     ['seasonEpisodes', traktId, seasonNumber] as const,
+  episodeDetails: () => ['episode'] as const,
+  episodesByShowId: (traktId: number) => ['episode', traktId] as const,
   episode: (traktId?: number, seasonNumber?: number, episodeNumber?: number) =>
-    ['episode', traktId, seasonNumber, episodeNumber] as const,
+    ['episode', traktId ?? null, seasonNumber ?? null, episodeNumber ?? null] as const,
   showTranslations: () => ['showTranslation'] as const,
   showTranslationByShowId: (traktId: number) => ['showTranslation', traktId] as const,
   showTranslation: (traktId: number | undefined, language: string) =>

@@ -25,6 +25,10 @@ import { TranslationService } from '../../data/translation.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import {
+  createEpisodeQueryOptionsStub,
+  createShowQueryOptionsStub,
+} from '@shared/mocks/mockQueryOptions';
 
 function createTmdbServiceMock(tmdbShowData: unknown): {
   tmdbShowQueryOptions: (
@@ -152,6 +156,7 @@ describe('ShowComponent', () => {
         {
           provide: ShowService,
           useValue: {
+            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
             showsWatched: { s: signal([]) },
@@ -196,7 +201,8 @@ describe('ShowComponent', () => {
         {
           provide: EpisodeService,
           useValue: {
-            showsEpisodes: { s: signal({}) },
+            episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(undefined)),
+            translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
             fetchEpisode: vi.fn(() => Promise.resolve(undefined)),
             fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
           },
@@ -427,7 +433,12 @@ describe('ShowComponent', () => {
       component: ShowComponent;
       showsProgressSignal: ReturnType<typeof signal<Record<string, unknown>>>;
       episodeServiceMock: {
-        showsEpisodes: { s: ReturnType<typeof signal> };
+        episodeQueryOptions: (
+          showId?: number,
+          season?: number,
+          episode?: number,
+        ) => Record<string, unknown>;
+        translateEpisode: (_show: unknown, episode: unknown) => unknown;
         fetchEpisode: ReturnType<typeof vi.fn>;
         fetchEpisodesFromShow: ReturnType<typeof vi.fn>;
       };
@@ -449,11 +460,15 @@ describe('ShowComponent', () => {
         aggregate_credits: { cast: [] },
       });
 
+      const fetchEpisode = vi.fn((_show: unknown, _season: unknown, episodeNumber: number) =>
+        Promise.resolve(options.episodeDetails?.[episodeNumber] ?? undefined),
+      );
       const episodeServiceMock = {
-        showsEpisodes: { s: signal<Record<string, unknown>>({}) },
-        fetchEpisode: vi.fn((_show: unknown, _season: unknown, episodeNumber: number) =>
-          Promise.resolve(options.episodeDetails?.[episodeNumber] ?? undefined),
+        episodeQueryOptions: createEpisodeQueryOptionsStub((showId, season, episode) =>
+          fetchEpisode(showId, season, episode),
         ),
+        translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
+        fetchEpisode,
         fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
       };
 
@@ -483,6 +498,7 @@ describe('ShowComponent', () => {
           {
             provide: ShowService,
             useValue: {
+              showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
               fetchShow: vi.fn(() => Promise.resolve(mockShow)),
               showsWatched: { s: signal([]) },
               showsProgress: { s: showsProgressSignal },
@@ -713,7 +729,17 @@ describe('ShowComponent', () => {
       if (options.seedShow) {
         queryClient.setQueryData(['show', 'test-show'], mockShow);
         queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], tmdbShowData);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.show('test-show') });
       }
+
+      const failingFetchShow = vi.fn(() =>
+        Promise.reject(
+          new HttpErrorResponse({
+            status: 0,
+            url: 'https://api.trakt.tv/shows/test-show',
+          }),
+        ),
+      );
 
       await TestBed.configureTestingModule({
         providers: [
@@ -727,14 +753,8 @@ describe('ShowComponent', () => {
           {
             provide: ShowService,
             useValue: {
-              fetchShow: vi.fn(() =>
-                Promise.reject(
-                  new HttpErrorResponse({
-                    status: 0,
-                    url: 'https://api.trakt.tv/shows/test-show',
-                  }),
-                ),
-              ),
+              showQueryOptions: createShowQueryOptionsStub(failingFetchShow),
+              fetchShow: failingFetchShow,
               showsWatched: { s: signal([]) },
               showsProgress: { s: signal({}) },
               syncShowProgress: vi.fn(() => Promise.resolve(undefined)),
@@ -769,7 +789,8 @@ describe('ShowComponent', () => {
           {
             provide: EpisodeService,
             useValue: {
-              showsEpisodes: { s: signal({}) },
+              episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(undefined)),
+              translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
               fetchEpisode: vi.fn(() => Promise.resolve(undefined)),
               fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
             },

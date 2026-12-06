@@ -6,7 +6,7 @@ import { ShowService } from '../../data/show.service';
 import { SeasonService } from '../../data/season.service';
 import { TranslationService } from '../../data/translation.service';
 import { ExecuteService } from '@services/execute.service';
-import { EpisodeFull, Season, SeasonProgress, Show } from '@type/Trakt';
+import { EpisodeFull, Season, SeasonProgress } from '@type/Trakt';
 import { AuthService } from '@services/auth.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
@@ -40,10 +40,7 @@ export default class SeasonComponent implements OnDestroy {
 
   breadcrumbParts = signal<BreadcrumbPart[]>([]);
 
-  showQuery = injectQuery(() => ({
-    queryKey: queryKeys.show(this.show()),
-    queryFn: (): Promise<Show> => this.showService.fetchShow(this.show()),
-  }));
+  showQuery = injectQuery(() => this.showService.showQueryOptions(this.show()));
 
   showData = computed(() => {
     const show = this.showQuery.data();

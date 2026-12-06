@@ -579,6 +579,56 @@ export function makeList(
   };
 }
 
+export function makeLastActivity(timestamp: string): Record<string, unknown> {
+  return {
+    all: timestamp,
+    movies: {
+      watched_at: timestamp,
+      collected_at: timestamp,
+      rated_at: timestamp,
+      watchlisted_at: timestamp,
+      recommendations_at: timestamp,
+      commented_at: timestamp,
+      paused_at: timestamp,
+      hidden_at: timestamp,
+    },
+    episodes: {
+      watched_at: timestamp,
+      collected_at: timestamp,
+      rated_at: timestamp,
+      watchlisted_at: timestamp,
+      commented_at: timestamp,
+      paused_at: timestamp,
+    },
+    shows: {
+      rated_at: timestamp,
+      watchlisted_at: timestamp,
+      recommendations_at: timestamp,
+      commented_at: timestamp,
+      hidden_at: timestamp,
+    },
+    comments: { liked_at: timestamp, blocked_at: timestamp },
+    lists: { liked_at: timestamp, updated_at: timestamp, commented_at: timestamp },
+    watchlist: { updated_at: timestamp },
+    recommendations: { updated_at: timestamp },
+    account: {
+      settings_at: timestamp,
+      followed_at: timestamp,
+      following_at: timestamp,
+      pending_at: timestamp,
+      requested_at: timestamp,
+    },
+    collaborations: { updated_at: timestamp },
+    saved_filters: { updated_at: timestamp },
+    seasons: {
+      rated_at: timestamp,
+      watchlisted_at: timestamp,
+      commented_at: timestamp,
+      hidden_at: timestamp,
+    },
+  };
+}
+
 export function defaultConfig(): Config {
   const syncAt = new Date(Date.now() - 5000).toISOString();
   return {

@@ -253,7 +253,7 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
     await seedApp(page, {
       config: { ...defaultConfig(), language: 'de-DE' },
       showsWatched: [makeShowWatched(breakingBad), makeShowWatched(theWire)],
-      showsProgress: {
+      showsProgressOverview: {
         [String(breakingBad.ids.trakt)]: {
           aired: 10,
           completed: 1,

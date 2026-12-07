@@ -9,8 +9,6 @@ import { ShowService } from './show.service';
 import { TmdbService } from './tmdb.service';
 import { SeasonService } from './season.service';
 import { ConfigService } from '@services/config.service';
-import { LocalStorageService } from '@services/local-storage.service';
-import { SyncDataService } from '@services/sync-data.service';
 import { queryKeys } from '@shared/query-keys';
 import { delayedResponse } from '@shared/mocks/mockRateLimit';
 import { resetRateLimit } from '@operator/rateLimit';
@@ -22,10 +20,6 @@ describe('EpisodeService mark-as-seen translation request', () => {
   let queryClient: QueryClient;
   let configSignal: ReturnType<typeof signal<{ language: string }>>;
   let httpMock: { get: ReturnType<typeof vi.fn> };
-  let localStorageServiceMock: {
-    getObject: ReturnType<typeof vi.fn>;
-    setObject: ReturnType<typeof vi.fn>;
-  };
   let translationTracking: { inFlight: number; maxInFlight: number };
 
   const translationRequests = (): number =>
@@ -65,16 +59,10 @@ describe('EpisodeService mark-as-seen translation request', () => {
       }),
     };
 
-    localStorageServiceMock = {
-      getObject: vi.fn(() => undefined),
-      setObject: vi.fn(),
-    };
-
     TestBed.configureTestingModule({
       providers: [
         provideTanStackQuery(() => queryClient),
         { provide: ConfigService, useValue: { config: { s: configSignal } } },
-        { provide: LocalStorageService, useValue: localStorageServiceMock },
         { provide: HttpClient, useValue: httpMock },
         {
           provide: ShowService,
@@ -89,7 +77,6 @@ describe('EpisodeService mark-as-seen translation request', () => {
           useValue: {},
         },
         { provide: SeasonService, useValue: {} },
-        SyncDataService,
         TranslationService,
         EpisodeService,
       ],

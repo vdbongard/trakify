@@ -18,7 +18,6 @@ import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
-import { LocalStorage } from '@type/Enum';
 import type { Show, Translation } from '@type/Trakt';
 
 describe('TranslationService', () => {
@@ -213,7 +212,7 @@ describe('TranslationService', () => {
         overview: 'Beschreibung',
         language: 'de',
       });
-      expect(localStorage.getItem(LocalStorage.SHOWS_TRANSLATIONS)).toBeNull();
+      expect(localStorage.getItem('showsTranslations')).toBeNull();
       expect(queryClient.getQueryData(queryKeys.showTranslation(showId, 'de-DE'))).toEqual(
         translation,
       );
@@ -235,7 +234,7 @@ describe('TranslationService', () => {
 
       const translation = await pending;
       expect(translation).toEqual({ title: 'Bruch (DE)', language: 'de' });
-      expect(localStorage.getItem(LocalStorage.SHOWS_EPISODES_TRANSLATIONS)).toBeNull();
+      expect(localStorage.getItem('showsEpisodesTranslations')).toBeNull();
       expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 2, 5, 'de-DE'))).toEqual(
         translation,
       );

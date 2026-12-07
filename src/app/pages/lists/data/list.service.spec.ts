@@ -19,7 +19,6 @@ import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
-import { LocalStorage } from '@type/Enum';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
 
@@ -168,7 +167,7 @@ describe('ListService', () => {
       expect(query?.isStale()).toBe(false);
       expect(query?.gcTime).toBe(Infinity);
       expect(titles()).toEqual([mockShow.title]);
-      expect(localStorage.getItem(LocalStorage.WATCHLIST)).toBeNull();
+      expect(localStorage.getItem('watchlist')).toBeNull();
     });
 
     it('composes Show translations onto watchlistItems reactively without mutating cached data', () => {
@@ -232,7 +231,7 @@ describe('ListService', () => {
       );
       expect(queryClient.getQueryData(queryKeys.listItems(10))).toEqual([mockListItem]);
       expect(queryClient.getQueryData(queryKeys.listItems(99))).toBeUndefined();
-      expect(localStorage.getItem(LocalStorage.LISTS)).toBeNull();
+      expect(localStorage.getItem('lists')).toBeNull();
     });
   });
 
@@ -250,7 +249,7 @@ describe('ListService', () => {
 
       expect(queryClient.getQueryData(queryKeys.listItems(22))).toEqual([mockListItem]);
       expect(service.getListItems('1')).toEqual([mockListItem]);
-      expect(localStorage.getItem(LocalStorage.LIST_ITEMS)).toBeNull();
+      expect(localStorage.getItem('listItems')).toBeNull();
     });
 
     it('reuses cached list items when force is not set and refetches when force is true', async () => {
@@ -308,7 +307,7 @@ describe('ListService', () => {
       expect(service.watchlist()).toEqual([mockWatchlistItem]);
       expect(query?.meta).toEqual({ persist: true });
       expect(query?.gcTime).toBe(Infinity);
-      expect(localStorage.getItem(LocalStorage.WATCHLIST)).toBeNull();
+      expect(localStorage.getItem('watchlist')).toBeNull();
     });
 
     it('adds a show to watchlist optimistically without mutating previous array or duplicating', () => {

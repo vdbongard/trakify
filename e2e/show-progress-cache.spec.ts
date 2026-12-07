@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LocalStorage } from '../src/types/Enum';
 import { queryKeys } from '../src/app/shared/query-keys';
 import {
   blockExternalTraffic,
@@ -82,12 +81,7 @@ test.describe('Watched Shows, Hidden Shows, and split Show Progress IndexedDB ca
 
     const legacyKeys = await page.evaluate(
       (keys) => keys.map((key) => localStorage.getItem(key)),
-      [
-        LocalStorage.SHOWS_WATCHED,
-        LocalStorage.SHOWS_HIDDEN,
-        LocalStorage.SHOWS_PROGRESS,
-        LocalStorage.SHOWS_PROGRESS_OVERVIEW,
-      ],
+      ['showsWatched', 'showHidden', 'showsProgress', 'showsProgressOverview'],
     );
     expect(legacyKeys).toEqual([null, null, null, null]);
 

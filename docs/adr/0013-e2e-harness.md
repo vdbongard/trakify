@@ -24,22 +24,24 @@ lightbox when it appears late.
 
 ## Seeded state mirrors the app's own bookkeeping
 
-`seed.ts` writes app data, the OAuth token and a freshly synced config into localStorage before any
-app code runs. It mirrors the app's sync-store versioning: without the version marker the app treats
-the seeded stores as pre-upgrade caches and discards them (`discardOutdatedStores` +
-`clearCacheKeys`), so no seeded page state would render. The marker must be bumped together with
-`SYNC_STORE_VERSION` in `sync.service.ts`. Applying the injection script again on the same page
-replaces the seeded values.
+`seed.ts` seeds server query data directly into IndexedDB (`trakify-query-cache`, via
+`seedQueryCache`) using the app's `queryKeys` and `QUERY_CACHE_BUSTER` from
+`src/app/shared/query-persistence.ts`, while writing only client-only state (OAuth tokens, `config`,
+and `favorites`) into `localStorage` before any app code runs. Because `seed.ts` imports
+`QUERY_CACHE_BUSTER` directly, seeded IndexedDB snapshots stay aligned with the app's cache buster
+automatically (and tests can override `queryCacheBuster` when testing mismatch invalidation).
 
-Fixtures are hand-crafted builders whose shape matches the Trakt/TMDB responses and the objects the
-app stores in localStorage. Two progress shapes exist and are not interchangeable:
+Fixtures are hand-crafted builders whose shape matches the Trakt/TMDB responses and the query data
+the app persists in IndexedDB. Two progress shapes exist and are not interchangeable (ADR 0015):
 
-- `showsProgress` is the detailed per-show store, filled on demand by the Show page.
-- `showsProgressOverview` is the compact bulk store the Progress list and Statistics read.
+- `showsProgressOverview` (`queryKeys.showsProgressOverview()`, Tier 1) is the compact bulk map the
+  Progress list, Search, and Statistics read.
+- `showProgress` (`queryKeys.showProgress(showId)`, Tier 2) is the detailed per-show query filled on
+  demand by the Show, Season, and Episode pages.
 
-The shared watched-show seed builds the watchlist, progress, overview, episodes and TMDB rows
-together. A History fixture that models a rewatch lists the same Episode twice, with the first Play
-being the one the tests follow.
+The shared watched-show seed builds the watchlist, progress overview, per-show progress, episodes
+and TMDB rows together. A History fixture that models a rewatch lists the same Episode twice, with
+the first Play being the one the tests follow.
 
 ## Transitions are recorded from the router
 

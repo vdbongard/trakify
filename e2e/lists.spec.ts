@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { LocalStorage } from '../src/types/Enum';
 import { queryKeys } from '../src/app/shared/query-keys';
 import { blockExternalTraffic, mockTrakt, pathEquals, traktBaseUrl } from './helpers/api';
 import { readPersistedQueryCache, seedApp } from './helpers/seed';
@@ -187,7 +186,7 @@ test.describe('Lists', () => {
 
     const legacyKeys = await page.evaluate(
       (keys) => keys.map((key) => localStorage.getItem(key)),
-      [LocalStorage.LISTS, LocalStorage.LIST_ITEMS],
+      ['lists', 'listItems'],
     );
     expect(legacyKeys).toEqual([null, null]);
 

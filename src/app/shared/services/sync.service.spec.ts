@@ -739,7 +739,7 @@ describe('SyncService', () => {
       expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
       expect(listServiceMock.syncWatchlist).toHaveBeenCalled();
       expect(listServiceMock.syncLists).toHaveBeenCalled();
-      expect(configSyncMock).toHaveBeenCalledWith({ force: true });
+      expect(configSyncMock).toHaveBeenCalled();
       expect(syncShowsProgressSpy).toHaveBeenCalled();
       expect(syncShowsTranslationsSpy).toHaveBeenCalled();
       expect(syncListItemsSpy).toHaveBeenCalled();
@@ -792,7 +792,7 @@ describe('SyncService', () => {
         undefined,
         { duration: 2000 },
       );
-      expect(configSyncMock).toHaveBeenCalledWith({ force: true });
+      expect(configSyncMock).toHaveBeenCalled();
       expect(configSignal().lastFetchedAt.sync).not.toBe(new Date(0).toISOString());
       expect(queryClient.getQueryData(queryKeys.lastActivity())).toBeUndefined();
     });

@@ -1,20 +1,15 @@
-import { effect, inject, Injectable } from '@angular/core';
+import { effect, Injectable } from '@angular/core';
 import { defaultConfig } from '../default-config';
 import { LocalStorage, Theme } from '@type/Enum';
 import type { Config } from '@type/Config';
 import { LanguageShort } from '@type/Config';
-import { SyncDataService } from '@services/sync-data.service';
+import { createLocalStorageObjectSignal } from '@helper/localStorageSignal';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ConfigService {
-  syncDataService = inject(SyncDataService);
-
-  config = this.syncDataService.syncObjectWithDefault<Config>({
-    localStorageKey: LocalStorage.CONFIG,
-    default: defaultConfig(),
-  });
+  config = createLocalStorageObjectSignal<Config>(LocalStorage.CONFIG, defaultConfig());
 
   readonly updateSystemTheme = effect(() => {
     if (this.config.s().theme === Theme.SYSTEM) {

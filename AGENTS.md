@@ -72,11 +72,11 @@ src/
 
 ## State Management
 
-- `SyncDataService` (signal + localStorage hybrid). Returns `{ s: WritableSignal<T>, sync: (options?) => Promise<void> }`.
-- `ExecuteService` handles optimistic updates + API calls.
-- `ConfigService` wraps config sync.
-- TanStack Angular Query for server state (`provideTanStackQuery`).
-- Sync flow (gate, bookkeeping, store version, traps): see `docs/agents/sync-flow.md`.
+- TanStack Angular Query (`provideTanStackQuery`) with native IndexedDB persistence (`QueryPersistenceService`, `src/app/shared/query-persistence.ts`, 3-tier policy in ADR 0015) for all server state.
+- `SyncService` orchestrates Trakt `lastActivity`-driven incremental Sync over `QueryClient`.
+- `ExecuteService` handles TanStack Query mutations with snapshot-based optimistic updates and automatic rollback on API failure.
+- Lightweight `localStorage` signals (`src/app/shared/helper/localStorageSignal.ts`) persist client-only `ConfigService` (`config`) and `ShowService.favorites` (`favorites`).
+- Sync flow (hydration wait, gate, bookkeeping, cache buster, traps): see `docs/agents/sync-flow.md`.
 
 ## Testing Notes
 
@@ -84,7 +84,7 @@ src/
 - Test files: `*.spec.ts` alongside source
 - Mocks in `src/app/shared/mocks/`
 - Single-file runs allowed during iteration: `pnpm test --include='src/path/to.spec.ts'`, `pnpm e2e e2e/name.spec.ts`. Always run the full `pnpm e2e` before finishing (pre-commit and after any app or e2e change).
-- `e2e/` helpers: `seed.ts` (localStorage + OAuth token seeding), `fixtures.ts` (Trakt/TMDB fixture builders), `api.ts` (route interception, `blockExternalTraffic` first).
+- `e2e/` helpers: `seed.ts` (IndexedDB query cache + `localStorage` OAuth/`config`/`favorites` seeding), `fixtures.ts` (Trakt/TMDB fixture builders), `api.ts` (route interception, `blockExternalTraffic` first).
 
 ## OAuth & APIs
 

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LocalStorage } from '../src/types/Enum';
 import { queryKeys } from '../src/app/shared/query-keys';
 import {
   blockExternalTraffic,
@@ -311,7 +310,7 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
 
     const legacyTmdbKeys = await page.evaluate(
       (keys) => keys.map((key) => localStorage.getItem(key)),
-      [LocalStorage.TMDB_SHOWS, LocalStorage.TMDB_SEASONS, LocalStorage.TMDB_EPISODES],
+      ['tmdbShows', 'tmdbSeasons', 'tmdbEpisodes'],
     );
     expect(legacyTmdbKeys).toEqual([null, null, null]);
     expect(tmdbEpisodeRequests).toBe(1);

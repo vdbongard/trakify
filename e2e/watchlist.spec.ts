@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { LocalStorage } from '../src/types/Enum';
 import { queryKeys } from '../src/app/shared/query-keys';
 import { blockExternalTraffic, mockTmdb, pathEquals, traktBaseUrl } from './helpers/api';
 import { readPersistedQueryCache, seedApp } from './helpers/seed';
@@ -148,10 +147,7 @@ test.describe('Watchlist', () => {
     await expect(page.getByRole('heading', { name: 'Game of Thrones' })).toBeVisible();
     expect(watchlistRequests).toBe(0);
 
-    const legacyWatchlist = await page.evaluate(
-      (key) => localStorage.getItem(key),
-      LocalStorage.WATCHLIST,
-    );
+    const legacyWatchlist = await page.evaluate((key) => localStorage.getItem(key), 'watchlist');
     expect(legacyWatchlist).toBeNull();
 
     const persisted = await readPersistedQueryCache(page);

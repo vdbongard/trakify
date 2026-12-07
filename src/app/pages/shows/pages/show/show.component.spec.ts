@@ -136,7 +136,9 @@ describe('ShowComponent', () => {
       }),
     );
 
-    queryClient = new QueryClient();
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     queryClient.setQueryData(['show', 'test-show'], mockShow);
     queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], {
       id: 10,
@@ -219,9 +221,9 @@ describe('ShowComponent', () => {
         {
           provide: EpisodeService,
           useValue: {
-            episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(undefined)),
+            episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(null)),
             translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
-            fetchEpisode: vi.fn(() => Promise.resolve(undefined)),
+            fetchEpisode: vi.fn(() => Promise.resolve(null)),
             fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
           },
         },
@@ -466,7 +468,9 @@ describe('ShowComponent', () => {
     }> {
       TestBed.resetTestingModule();
 
-      const queryClient = new QueryClient();
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
       queryClient.setQueryData(['show', 'test-show'], mockShow);
       queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), options.showProgress);
       queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], {
@@ -477,7 +481,7 @@ describe('ShowComponent', () => {
       });
 
       const fetchEpisode = vi.fn((_show: unknown, _season: unknown, episodeNumber: number) =>
-        Promise.resolve(options.episodeDetails?.[episodeNumber] ?? undefined),
+        Promise.resolve(options.episodeDetails?.[episodeNumber] ?? null),
       );
       const episodeServiceMock = {
         episodeQueryOptions: createEpisodeQueryOptionsStub((showId, season, episode) =>
@@ -513,6 +517,7 @@ describe('ShowComponent', () => {
             useValue: {
               showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
               fetchShow: vi.fn(() => Promise.resolve(mockShow)),
+              fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
@@ -792,6 +797,7 @@ describe('ShowComponent', () => {
             useValue: {
               showQueryOptions: createShowQueryOptionsStub(fetchShow),
               fetchShow,
+              fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
@@ -828,9 +834,9 @@ describe('ShowComponent', () => {
           {
             provide: EpisodeService,
             useValue: {
-              episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(undefined)),
+              episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(null)),
               translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
-              fetchEpisode: vi.fn(() => Promise.resolve(undefined)),
+              fetchEpisode: vi.fn(() => Promise.resolve(null)),
               fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
             },
           },

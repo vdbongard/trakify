@@ -12,7 +12,7 @@ import { TranslationService } from '../../pages/shows/data/translation.service';
 import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
 import { SeasonService } from '../../pages/shows/data/season.service';
-import { QueryClient } from '@tanstack/angular-query';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
 import type { LoadingState } from '@type/Loading';
 import type { Episode, ShowProgress } from '@type/Trakt';
@@ -20,10 +20,9 @@ import type { Episode, ShowProgress } from '@type/Trakt';
 describe('ExecuteService', () => {
   let service: ExecuteService;
 
-  let queryClientMock: {
-    invalidateQueries: ReturnType<typeof vi.fn>;
-    setQueryData: ReturnType<typeof vi.fn>;
-  };
+  let queryClient: QueryClient;
+  let invalidateQueriesSpy: ReturnType<typeof vi.spyOn>;
+  let setQueryDataSpy: ReturnType<typeof vi.spyOn>;
 
   let snackBarMock: {
     open: ReturnType<typeof vi.fn>;
@@ -197,13 +196,18 @@ describe('ExecuteService', () => {
       },
     };
 
-    queryClientMock = {
-      invalidateQueries: vi.fn(() => Promise.resolve()),
-      setQueryData: vi.fn(),
-    };
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    invalidateQueriesSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    setQueryDataSpy = vi.spyOn(queryClient, 'setQueryData');
 
     TestBed.configureTestingModule({
       providers: [
+        provideTanStackQuery(() => queryClient),
         { provide: MatSnackBar, useValue: snackBarMock },
         { provide: TmdbService, useValue: tmdbServiceMock },
         { provide: ShowService, useValue: showServiceMock },
@@ -214,7 +218,6 @@ describe('ExecuteService', () => {
         { provide: DialogService, useValue: dialogServiceMock },
         { provide: SyncService, useValue: syncServiceMock },
         { provide: SeasonService, useValue: seasonServiceMock },
-        { provide: QueryClient, useValue: queryClientMock },
       ],
     });
 
@@ -222,6 +225,7 @@ describe('ExecuteService', () => {
   });
 
   afterEach(() => {
+    queryClient.clear();
     vi.restoreAllMocks();
   });
 
@@ -338,14 +342,11 @@ describe('ExecuteService', () => {
 
       await service.addEpisode(episode, show);
 
-      expect(queryClientMock.setQueryData).toHaveBeenCalledWith(
-        queryKeys.history(),
-        expect.any(Function),
-      );
-      expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
+      expect(setQueryDataSpy).toHaveBeenCalledWith(queryKeys.history(), expect.any(Function));
+      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
         queryKey: queryKeys.history(),
       });
-      expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
+      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
         queryKey: queryKeys.stats(),
       });
     });
@@ -358,7 +359,7 @@ describe('ExecuteService', () => {
 
       await service.addEpisode(episode, show);
 
-      expect(queryClientMock.invalidateQueries).not.toHaveBeenCalled();
+      expect(invalidateQueriesSpy).not.toHaveBeenCalled();
     });
 
     it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as unseen', async () => {
@@ -366,27 +367,24 @@ describe('ExecuteService', () => {
 
       await service.removeEpisode(episode, show);
 
-      expect(queryClientMock.setQueryData).toHaveBeenCalledWith(
-        queryKeys.history(),
-        expect.any(Function),
-      );
-      expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
+      expect(setQueryDataSpy).toHaveBeenCalledWith(queryKeys.history(), expect.any(Function));
+      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
         queryKey: queryKeys.history(),
       });
-      expect(queryClientMock.invalidateQueries).toHaveBeenCalledWith({
+      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
         queryKey: queryKeys.stats(),
       });
     });
   });
 
   describe('removeEpisode', () => {
-    it('should call remove endpoint and optimistic updater', () => {
+    it('should call remove endpoint and optimistic updater', async () => {
       const state = signal<LoadingState>('loading');
       const optimisticSpy = vi.fn(() => undefined);
       (service as unknown as Record<string, unknown>)['removeEpisodeOptimistically'] =
         optimisticSpy;
 
-      service.removeEpisode(episode, show, state);
+      await service.removeEpisode(episode, show, state);
 
       expect(optimisticSpy).toHaveBeenCalledWith(episode, show);
       expect(episodeServiceMock.removeEpisode).toHaveBeenCalledWith(episode, {});

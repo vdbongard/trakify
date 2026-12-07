@@ -11,6 +11,8 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { EMPTY, of } from 'rxjs';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { Episode } from '@type/Trakt';
+import type { ShowInfo } from '@type/Show';
+import type { TmdbShow } from '@type/Tmdb';
 import { TmdbService } from '../../data/tmdb.service';
 import { ShowService } from '../../data/show.service';
 import { EpisodeService } from '../../data/episode.service';
@@ -146,6 +148,7 @@ describe('ShowComponent', () => {
       episode_run_time: [],
       first_air_date: '2022-01-01',
       homepage: '',
+      networks: [],
       number_of_episodes: 0,
       overview: '',
       poster_path: null,
@@ -320,6 +323,7 @@ describe('ShowComponent', () => {
       episode_run_time: [],
       first_air_date: '2022-01-01',
       homepage: '',
+      networks: [],
       number_of_episodes: 0,
       overview: '',
       poster_path: null,
@@ -710,46 +714,69 @@ describe('ShowComponent', () => {
   });
 
   describe('show query errors', () => {
+    const mockTmdbShow: TmdbShow = {
+      id: 10,
+      name: 'Test Show',
+      status: 'Returning Series',
+      seasons: [],
+      genres: [],
+      created_by: [],
+      episode_run_time: [],
+      first_air_date: '2022-01-01',
+      homepage: '',
+      networks: [],
+      number_of_episodes: 0,
+      overview: 'A detailed show description the user is reading.',
+      poster_path: null,
+      type: 'Scripted',
+      vote_average: 0,
+      vote_count: 0,
+      aggregate_credits: { cast: [] },
+    };
+
     async function setupShowQueryErrorComponent(options: {
       seedShow: boolean;
+      navigationInfo?: ShowInfo;
+      failShow?: boolean;
+      failTmdbShow?: boolean;
     }): Promise<{ fixture: ComponentFixture<ShowComponent>; component: ShowComponent }> {
       TestBed.resetTestingModule();
 
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
-      const tmdbShowData = {
-        id: 10,
-        name: 'Test Show',
-        status: 'Returning Series',
-        seasons: [],
-        genres: [],
-        created_by: [],
-        episode_run_time: [],
-        first_air_date: '2022-01-01',
-        homepage: '',
-        number_of_episodes: 0,
-        overview: '',
-        poster_path: null,
-        type: 'Scripted',
-        vote_average: 0,
-        vote_count: 0,
-        aggregate_credits: { cast: [] },
-      };
       if (options.seedShow) {
         queryClient.setQueryData(['show', 'test-show'], mockShow);
-        queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], tmdbShowData);
+        queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], mockTmdbShow);
         void queryClient.invalidateQueries({ queryKey: queryKeys.show('test-show') });
       }
 
-      const failingFetchShow = vi.fn(() =>
-        Promise.reject(
-          new HttpErrorResponse({
-            status: 0,
-            url: 'https://api.trakt.tv/shows/test-show',
-          }),
-        ),
-      );
+      const failShow = options.failShow ?? true;
+      const fetchShow = failShow
+        ? vi.fn(() =>
+            Promise.reject(
+              new HttpErrorResponse({
+                status: 0,
+                url: 'https://api.trakt.tv/shows/test-show',
+              }),
+            ),
+          )
+        : vi.fn(() => Promise.resolve(mockShow));
+
+      const tmdbServiceMock = createTmdbServiceMock(mockTmdbShow);
+      if (options.failTmdbShow) {
+        const baseTmdbShowQueryOptions = tmdbServiceMock.tmdbShowQueryOptions;
+        tmdbServiceMock.tmdbShowQueryOptions = (show, language): Record<string, unknown> => ({
+          ...baseTmdbShowQueryOptions(show, language),
+          queryFn: (): Promise<unknown> =>
+            Promise.reject(
+              new HttpErrorResponse({
+                status: 0,
+                url: `https://api.themoviedb.org/3/tv/${show?.ids.tmdb ?? ''}`,
+              }),
+            ),
+        });
+      }
 
       await TestBed.configureTestingModule({
         providers: [
@@ -763,8 +790,8 @@ describe('ShowComponent', () => {
           {
             provide: ShowService,
             useValue: {
-              showQueryOptions: createShowQueryOptionsStub(failingFetchShow),
-              fetchShow: failingFetchShow,
+              showQueryOptions: createShowQueryOptionsStub(fetchShow),
+              fetchShow,
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
@@ -796,7 +823,7 @@ describe('ShowComponent', () => {
           },
           {
             provide: TmdbService,
-            useValue: createTmdbServiceMock(tmdbShowData),
+            useValue: tmdbServiceMock,
           },
           {
             provide: EpisodeService,
@@ -824,7 +851,9 @@ describe('ShowComponent', () => {
           {
             provide: Router,
             useValue: {
-              currentNavigation: vi.fn(() => null),
+              currentNavigation: vi.fn(() =>
+                options.navigationInfo ? { extras: { info: options.navigationInfo } } : null,
+              ),
             },
           },
           {
@@ -892,6 +921,61 @@ describe('ShowComponent', () => {
       expect(fixture.nativeElement.querySelector('t-show-header')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('t-show-cast')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('t-show-details')).toBeTruthy();
+    });
+
+    async function expectPreservedNavigationShowWithSnackbar(
+      fixture: ComponentFixture<ShowComponent>,
+    ): Promise<void> {
+      const snackBar = TestBed.inject(MatSnackBar);
+
+      await vi.waitFor(() => {
+        expect(snackBar.open).toHaveBeenCalledWith(
+          'Could not reach the server. Check your connection and try again.',
+          'Retry',
+          { duration: 8000 },
+        );
+      });
+      expect(fixture.nativeElement.querySelector('t-error-text')).toBeNull();
+      expect(fixture.nativeElement.querySelector('t-show-header')).toBeTruthy();
+      expect(fixture.nativeElement.textContent).toContain(mockTmdbShow.overview);
+      expect(fixture.nativeElement.querySelector('t-show-details')).toBeTruthy();
+    }
+
+    it('keeps navigation-state show content and description and shows a Snackbar when the show query fails', async () => {
+      const { fixture } = await setupShowQueryErrorComponent({
+        seedShow: false,
+        navigationInfo: { show: mockShow, tmdbShow: mockTmdbShow },
+      });
+
+      await expectPreservedNavigationShowWithSnackbar(fixture);
+    });
+
+    it('keeps the navigation-state show description and shows a Snackbar when the TMDB show query fails', async () => {
+      const { fixture } = await setupShowQueryErrorComponent({
+        seedShow: false,
+        navigationInfo: { show: mockShow, tmdbShow: mockTmdbShow },
+        failShow: false,
+        failTmdbShow: true,
+      });
+
+      await expectPreservedNavigationShowWithSnackbar(fixture);
+    });
+
+    it('ignores navigation-state show data when the route switches to a different show that fails to load', async () => {
+      const { fixture } = await setupShowQueryErrorComponent({
+        seedShow: false,
+        navigationInfo: { show: mockShow, tmdbShow: mockTmdbShow },
+      });
+
+      fixture.componentRef.setInput('show', 'other-show');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      await vi.waitFor(() => {
+        expect(fixture.nativeElement.querySelector('t-error-text')).toBeTruthy();
+      });
+      expect(fixture.nativeElement.querySelector('t-show-header')).toBeNull();
     });
   });
 

@@ -1,4 +1,4 @@
-@if (showQuery.isPending()) {
+@if (!showData() && showQuery.isPending()) {
   <t-spinner />
 } @else if (!showData()) {
   @if (showQuery.error(); as error) {
@@ -16,7 +16,7 @@
       [isSmall]="isSmall()"
       [isNewShow]="isNewShow()"
       [isWatchlist]="isWatchlist()"
-      [disablePosterFadeIn]="!!info?.tmdbShow"
+      [disablePosterFadeIn]="!!info()?.tmdbShow"
       (addFavorite)="showService.addFavorite($event)"
       (removeFavorite)="showService.removeFavorite($event)"
       (addToWatchlist)="executeService.addToWatchlist($event)"

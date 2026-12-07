@@ -1,4 +1,4 @@
-@if (showQuery.isPending()) {
+@if (!showData() && showQuery.isPending()) {
   <t-spinner />
 } @else if (!showData() && showQuery.error(); as error) {
   <t-error-text [error]="error" showRetry (retry)="showQuery.refetch()" />

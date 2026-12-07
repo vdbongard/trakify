@@ -99,13 +99,15 @@ export default class EpisodeComponent implements OnDestroy {
     placeholderData: this.episodeInfo()?.show,
   }));
 
+  private untranslatedShow = computed(() => this.showQuery.data() ?? this.episodeInfo()?.show);
+
   showData = computed(() => {
-    const show = this.showQuery.data();
+    const show = this.untranslatedShow();
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
   showProgressQuery = injectQuery(() =>
-    this.showService.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
+    this.showService.showProgressQueryOptions(this.untranslatedShow()?.ids.trakt),
   );
 
   seasonProgress = computed<SeasonProgress | undefined>(() => {
@@ -122,13 +124,13 @@ export default class EpisodeComponent implements OnDestroy {
   });
 
   seasonEpisodesQuery = injectQuery(() => ({
-    queryKey: queryKeys.seasonEpisodes(this.showQuery.data()?.ids.trakt, parseInt(this.season())),
+    queryKey: queryKeys.seasonEpisodes(this.untranslatedShow()?.ids.trakt, parseInt(this.season())),
     queryFn: (): Promise<EpisodeFull[]> =>
       this.seasonService.getSeasonEpisodes<EpisodeFull>(
-        this.showQuery.data()!,
+        this.untranslatedShow()!,
         parseInt(this.season()),
       ),
-    enabled: !!this.showQuery.data(),
+    enabled: !!this.untranslatedShow(),
   }));
 
   seasonEpisode = computed(() =>
@@ -141,7 +143,7 @@ export default class EpisodeComponent implements OnDestroy {
   );
 
   episodeQuery = injectQuery(() => {
-    const show = this.showQuery.data();
+    const show = this.untranslatedShow();
     const season = parseInt(this.season());
     const episode = parseInt(this.episode());
     const options = this.episodeService.episodeQueryOptions(show?.ids.trakt, season, episode);
@@ -152,13 +154,13 @@ export default class EpisodeComponent implements OnDestroy {
   });
 
   episodeData = computed(() =>
-    this.episodeService.translateEpisode(this.showQuery.data(), this.episodeQuery.data()),
+    this.episodeService.translateEpisode(this.untranslatedShow(), this.episodeQuery.data()),
   );
 
   episodeForHeader = computed(() => this.episodeData() ?? this.seasonEpisode());
 
   tmdbEpisodeQuery = injectQuery(() => {
-    const show = this.showQuery.data();
+    const show = this.untranslatedShow();
     const season = parseInt(this.season());
     const episode = parseInt(this.episode());
     const options = this.tmdbService.tmdbEpisodeQueryOptions(show?.ids.tmdb, season, episode);
@@ -170,7 +172,7 @@ export default class EpisodeComponent implements OnDestroy {
 
   tmdbEpisode = computed(() =>
     this.tmdbService.translateTmdbEpisode(
-      this.showQuery.data(),
+      this.untranslatedShow(),
       parseInt(this.season()),
       parseInt(this.episode()),
       this.tmdbEpisodeQuery.data(),
@@ -187,9 +189,9 @@ export default class EpisodeComponent implements OnDestroy {
         hasEpisode ? this.tmdbEpisodeQuery.error() : null,
       ],
       () => {
-        void this.showQuery.refetch();
-        void this.episodeQuery.refetch();
-        void this.tmdbEpisodeQuery.refetch();
+        if (this.showQuery.error()) void this.showQuery.refetch();
+        if (this.episodeQuery.error()) void this.episodeQuery.refetch();
+        if (this.tmdbEpisodeQuery.error()) void this.tmdbEpisodeQuery.refetch();
       },
     );
   });

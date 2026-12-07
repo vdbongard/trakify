@@ -90,11 +90,30 @@ export default class ShowComponent implements OnDestroy {
   private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
   back = history.state?.back;
   lightbox?: ArtworkLightbox;
-  info =
-    (this.router.currentNavigation()?.extras.info as ShowInfo | undefined) ??
-    (history.state?.showInfo as ShowInfo | undefined);
+  private readonly initialNavigationInfo = this.router.currentNavigation()?.extras.info as
+    | ShowInfo
+    | undefined;
+
+  info = computed<ShowInfo | undefined>(() => {
+    const showSlug = this.show().trim();
+    if (!showSlug) return undefined;
+    return (
+      this.matchingShowInfo(this.initialNavigationInfo, showSlug) ??
+      this.matchingShowInfo(history.state?.showInfo as ShowInfo | undefined, showSlug)
+    );
+  });
 
   previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
+
+  private matchingShowInfo(
+    candidate: ShowInfo | undefined,
+    showSlug: string,
+  ): ShowInfo | undefined {
+    if (!candidate?.show) return undefined;
+    return candidate.show.ids.slug === showSlug || String(candidate.show.ids.trakt) === showSlug
+      ? candidate
+      : undefined;
+  }
 
   constructor() {
     afterNextRender(() => {
@@ -108,13 +127,13 @@ export default class ShowComponent implements OnDestroy {
 
   showQuery = injectQuery(() => ({
     ...this.showService.showQueryOptions(this.show()),
-    placeholderData: this.info?.show,
+    placeholderData: this.info()?.show,
   }));
 
   isError = computed(() => this.showQuery.isError());
 
   showData = computed(() => {
-    const show = this.showQuery.data();
+    const show = this.showQuery.data() ?? this.info()?.show;
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
@@ -146,7 +165,7 @@ export default class ShowComponent implements OnDestroy {
       this.showService
         .showsWatched()
         .find((showWatched) => showWatched.show.ids.trakt === show.ids.trakt) ??
-      this.info?.showWatched
+      this.info()?.showWatched
     );
   });
 
@@ -160,7 +179,7 @@ export default class ShowComponent implements OnDestroy {
     const showProgress: ShowProgress | undefined =
       this.showProgressQuery.data() ??
       this.showService.getShowProgressOverview(show.ids.trakt) ??
-      this.info?.showProgress;
+      this.info()?.showProgress;
     if (!showProgress) return undefined;
     return { ...showProgress, seasons: [...(showProgress.seasons ?? [])].reverse() };
   });
@@ -185,7 +204,7 @@ export default class ShowComponent implements OnDestroy {
 
   tmdbShowQuery = injectQuery(() => ({
     ...this.tmdbService.tmdbShowQueryOptions(this.showData(), this.language()),
-    placeholderData: this.info?.tmdbShow ?? undefined,
+    placeholderData: this.info()?.tmdbShow ?? undefined,
   }));
 
   private readonly refreshErrorNotice = effect(() => {
@@ -194,14 +213,14 @@ export default class ShowComponent implements OnDestroy {
       this.queryErrorNotice,
       [this.showQuery.error(), this.tmdbShowQuery.error()],
       () => {
-        void this.showQuery.refetch();
-        void this.tmdbShowQuery.refetch();
+        if (this.showQuery.error()) void this.showQuery.refetch();
+        if (this.tmdbShowQuery.error()) void this.tmdbShowQuery.refetch();
       },
     );
   });
 
   tmdbShow = computed(() => {
-    let tmdbShow = this.tmdbShowQuery.data();
+    let tmdbShow = this.tmdbShowQuery.data() ?? this.info()?.tmdbShow;
     if (!tmdbShow) return;
 
     if (this.showProgress()) {
@@ -226,7 +245,7 @@ export default class ShowComponent implements OnDestroy {
     return getShowPosterPath(
       this.tmdbShow(),
       this.showProgress()?.next_episode?.season,
-      this.info?.tmdbSeason,
+      this.info()?.tmdbSeason,
     );
   });
 
@@ -375,7 +394,7 @@ export default class ShowComponent implements OnDestroy {
   });
 
   tmdbSeason = computed<TmdbSeason | undefined>(
-    () => this.tmdbSeasonQuery.data() ?? this.info?.tmdbSeason ?? undefined,
+    () => this.tmdbSeasonQuery.data() ?? this.info()?.tmdbSeason ?? undefined,
   );
 
   episodesQuery = injectQuery(() => ({

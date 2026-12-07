@@ -151,6 +151,43 @@ test.describe('Show page', () => {
     await expect(page.getByText('The Next')).toBeVisible();
   });
 
+  test('keeps the show description on screen and shows a Snackbar when the show request fails after navigating from a list', async ({
+    page,
+  }) => {
+    const overview = 'A high school chemistry teacher turns to manufacturing methamphetamine.';
+    await seedApp(page, {
+      ...watchedSeed,
+      tmdbShows: {
+        [String(breakingBad.ids.tmdb)]: {
+          ...makeTmdbShow(breakingBad),
+          overview,
+        },
+      },
+    });
+    await page.route(`https://api.trakt.tv/shows/${breakingBad.ids.slug}**`, (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await page.route(`https://api.themoviedb.org/3/tv/${breakingBad.ids.tmdb}**`, (route) =>
+      route.abort('internetdisconnected'),
+    );
+
+    await page.goto('/shows/progress');
+    await page.locator('t-show-list-item-wrapper a').first().click();
+
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByText(overview)).toBeVisible();
+
+    const snackbar = page.locator('mat-snack-bar-container');
+    await expect(snackbar).toContainText(
+      'Could not reach the server. Check your connection and try again.',
+      { timeout: 15000 },
+    );
+    await expect(page.locator('t-error-text')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByText(overview)).toBeVisible();
+  });
+
   test('keeps the Progress list poster when the Show page opens', async ({ page }) => {
     const seasonTwo = makeEpisode(breakingBad, { season: 2, number: 1, title: 'The Next' });
     await seedApp(

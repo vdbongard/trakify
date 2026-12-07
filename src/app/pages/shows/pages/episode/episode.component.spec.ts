@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { page } from 'vitest/browser';
 import EpisodeComponent from './episode.component';
 import { ActivatedRoute } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { of, EMPTY } from 'rxjs';
@@ -66,25 +66,19 @@ describe('EpisodeComponent', () => {
   let removeEpisodeMock: ReturnType<typeof vi.fn>;
   let queryClient: QueryClient;
 
-  beforeEach(async () => {
-    fetchShowProgressMock = vi.fn<(traktId?: number) => Promise<ShowProgress>>(() =>
-      Promise.resolve(mockShowProgress),
-    );
-    addEpisodeMock = vi.fn(async () => undefined);
-    removeEpisodeMock = vi.fn(async () => undefined);
-    queryClient = new QueryClient();
-    queryClient.setQueryData(queryKeys.show('test-show'), mockShow);
-    queryClient.setQueryData(queryKeys.seasons(mockShow.ids.trakt), mockSeasons);
-    queryClient.setQueryData(queryKeys.seasonEpisodes(mockShow.ids.trakt, 1), [] as EpisodeFull[]);
-    queryClient.setQueryData(queryKeys.episode(mockShow.ids.trakt, 1, 1), mockEpisode);
-    queryClient.setQueryData(
-      queryKeys.tmdbEpisode(mockShow.ids.tmdb, 1, 1),
-      null as TmdbEpisode | null,
-    );
+  async function configureEpisodeTestingModule(options: {
+    client: QueryClient;
+    fetchShow?: () => Promise<typeof mockShow>;
+    snackBarOpen?: ReturnType<typeof vi.fn>;
+  }): Promise<void> {
+    const fetchShow = options.fetchShow ?? vi.fn(() => Promise.resolve(mockShow));
+    const snackBarOpen =
+      options.snackBarOpen ??
+      vi.fn(() => ({ onAction: (): typeof EMPTY => EMPTY, dismiss: vi.fn() }));
 
     await TestBed.configureTestingModule({
       providers: [
-        provideTanStackQuery(() => queryClient),
+        provideTanStackQuery(() => options.client),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -110,8 +104,8 @@ describe('EpisodeComponent', () => {
         {
           provide: ShowService,
           useValue: {
-            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
-            fetchShow: vi.fn(() => Promise.resolve(mockShow)),
+            showQueryOptions: createShowQueryOptionsStub(fetchShow),
+            fetchShow,
             showProgressQueryOptions: (traktId?: number): Record<string, unknown> => ({
               queryKey: queryKeys.showProgress(traktId),
               queryFn: (): Promise<ShowProgress> => fetchShowProgressMock(traktId),
@@ -178,12 +172,7 @@ describe('EpisodeComponent', () => {
           },
         },
         { provide: Title, useValue: { setTitle: vi.fn() } },
-        {
-          provide: MatSnackBar,
-          useValue: {
-            open: vi.fn(() => ({ onAction: (): typeof EMPTY => EMPTY, dismiss: vi.fn() })),
-          },
-        },
+        { provide: MatSnackBar, useValue: { open: snackBarOpen } },
         {
           provide: ExecuteService,
           useValue: {
@@ -199,6 +188,25 @@ describe('EpisodeComponent', () => {
         },
       ],
     }).compileComponents();
+  }
+
+  beforeEach(async () => {
+    fetchShowProgressMock = vi.fn<(traktId?: number) => Promise<ShowProgress>>(() =>
+      Promise.resolve(mockShowProgress),
+    );
+    addEpisodeMock = vi.fn(async () => undefined);
+    removeEpisodeMock = vi.fn(async () => undefined);
+    queryClient = new QueryClient();
+    queryClient.setQueryData(queryKeys.show('test-show'), mockShow);
+    queryClient.setQueryData(queryKeys.seasons(mockShow.ids.trakt), mockSeasons);
+    queryClient.setQueryData(queryKeys.seasonEpisodes(mockShow.ids.trakt, 1), [] as EpisodeFull[]);
+    queryClient.setQueryData(queryKeys.episode(mockShow.ids.trakt, 1, 1), mockEpisode);
+    queryClient.setQueryData(
+      queryKeys.tmdbEpisode(mockShow.ids.tmdb, 1, 1),
+      null as TmdbEpisode | null,
+    );
+
+    await configureEpisodeTestingModule({ client: queryClient });
 
     fixture = TestBed.createComponent(EpisodeComponent);
     component = fixture.componentInstance;
@@ -321,5 +329,60 @@ describe('EpisodeComponent', () => {
     button?.click();
 
     expect(addEpisodeMock).toHaveBeenCalledWith(mockEpisode, mockShow, component.seenState);
+  });
+
+  it('keeps navigation-state episode page content and shows a Snackbar when the show query fails', async () => {
+    const originalState = history.state;
+    history.replaceState({ ...originalState, episodeInfo: { show: mockShow } }, '');
+
+    try {
+      TestBed.resetTestingModule();
+
+      const errorQueryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      errorQueryClient.setQueryData(queryKeys.episode(mockShow.ids.trakt, 1, 1), mockEpisode);
+      errorQueryClient.setQueryData(
+        queryKeys.tmdbEpisode(mockShow.ids.tmdb, 1, 1),
+        null as TmdbEpisode | null,
+      );
+
+      const failingFetchShow = vi.fn(() =>
+        Promise.reject(
+          new HttpErrorResponse({
+            status: 0,
+            url: 'https://api.trakt.tv/shows/test-show',
+          }),
+        ),
+      );
+      const snackBarOpen = vi.fn(() => ({ onAction: (): typeof EMPTY => EMPTY, dismiss: vi.fn() }));
+
+      await configureEpisodeTestingModule({
+        client: errorQueryClient,
+        fetchShow: failingFetchShow,
+        snackBarOpen,
+      });
+
+      const errorFixture = TestBed.createComponent(EpisodeComponent);
+      errorFixture.componentRef.setInput('show', 'test-show');
+      errorFixture.componentRef.setInput('season', '1');
+      errorFixture.componentRef.setInput('episode', '1');
+      errorFixture.detectChanges();
+      await errorFixture.whenStable();
+      errorFixture.detectChanges();
+
+      await vi.waitFor(() => {
+        expect(snackBarOpen).toHaveBeenCalledWith(
+          'Could not reach the server. Check your connection and try again.',
+          'Retry',
+          { duration: 8000 },
+        );
+      });
+      expect(errorFixture.nativeElement.querySelector('t-error-text')).toBeNull();
+      expect(errorFixture.nativeElement.querySelector('t-episode-header')).toBeTruthy();
+      expect(errorFixture.nativeElement.querySelector('t-episode')).toBeTruthy();
+    } finally {
+      history.replaceState(originalState, '');
+    }
   });
 });

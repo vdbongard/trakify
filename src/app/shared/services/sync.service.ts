@@ -307,7 +307,7 @@ export class SyncService {
       lastFetchedAt.episodes = currentDateString;
     }
 
-    this.configService.config.sync({ force: true });
+    this.configService.config.sync();
   }
 
   private isolateFailures(syncable: Promise<unknown>): Promise<number> {

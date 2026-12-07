@@ -45,7 +45,7 @@ The next Episode of a Show the User has not yet marked as watched in their Histo
 _Avoid_: Upcoming episode, queued episode
 
 **Sync**:
-The act of fetching the User's current Trakt data into the app's local storage.
+The act of fetching the User's current Trakt data into the app's local cache.
 _Avoid_: Refresh, update
 
 **Trakt**:

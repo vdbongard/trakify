@@ -1,20 +1,6 @@
 export enum LocalStorage {
-  LAST_ACTIVITY = 'lastActivity',
-  SHOWS_WATCHED = 'showsWatched',
-  SHOWS_TRANSLATIONS = 'showsTranslations',
-  SHOWS_PROGRESS = 'showsProgress',
-  SHOWS_PROGRESS_OVERVIEW = 'showsProgressOverview',
-  SHOWS_HIDDEN = 'showHidden',
-  SHOWS_EPISODES = 'showsEpisodes',
-  SHOWS_EPISODES_TRANSLATIONS = 'showsEpisodesTranslations',
-  TMDB_SHOWS = 'tmdbShows',
-  TMDB_SEASONS = 'tmdbSeasons',
-  TMDB_EPISODES = 'tmdbEpisodes',
   FAVORITES = 'favorites',
   CONFIG = 'config',
-  WATCHLIST = 'watchlist',
-  LISTS = 'lists',
-  LIST_ITEMS = 'listItems',
 }
 
 export enum Theme {

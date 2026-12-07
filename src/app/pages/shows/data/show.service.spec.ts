@@ -371,7 +371,7 @@ describe('ShowService', () => {
       expect(service.hasShowsWatchedCache()).toBe(true);
       expect(service.showsWatched()).toEqual(watched);
       expect(queryClient.getQueryData(queryKeys.showsWatched())).toEqual(watched);
-      expect(localStorage.getItem(LocalStorage.SHOWS_WATCHED)).toBeNull();
+      expect(localStorage.getItem('showsWatched')).toBeNull();
     });
 
     it('pages hidden shows into QueryClient and never writes them to localStorage', async () => {
@@ -399,7 +399,7 @@ describe('ShowService', () => {
       expect(service.hasShowsHiddenCache()).toBe(true);
       expect(service.showsHidden()).toEqual(hidden);
       expect(service.isHidden(mockShow)).toBe(true);
-      expect(localStorage.getItem(LocalStorage.SHOWS_HIDDEN)).toBeNull();
+      expect(localStorage.getItem('showHidden')).toBeNull();
     });
 
     it('stores bulk progress overview separately without merging seasons and invalidates changed detail queries', async () => {
@@ -454,8 +454,8 @@ describe('ShowService', () => {
       expect(
         queryClient.getQueryState(queryKeys.showProgress(unchangedShow.ids.trakt))?.isInvalidated,
       ).toBe(false);
-      expect(localStorage.getItem(LocalStorage.SHOWS_PROGRESS)).toBeNull();
-      expect(localStorage.getItem(LocalStorage.SHOWS_PROGRESS_OVERVIEW)).toBeNull();
+      expect(localStorage.getItem('showsProgress')).toBeNull();
+      expect(localStorage.getItem('showsProgressOverview')).toBeNull();
     });
 
     it('fetches per-Show detailed progress into its own Tier 2 query and updates overview on force refresh', async () => {
@@ -674,7 +674,7 @@ describe('ShowService', () => {
 
       service.removeShowWatched(show2);
       expect(service.showsWatched().map((entry) => entry.show.ids.trakt)).toEqual([1]);
-      expect(localStorage.getItem(LocalStorage.SHOWS_WATCHED)).toBeNull();
+      expect(localStorage.getItem('showsWatched')).toBeNull();
     });
 
     it('searches added shows with starts-with matches first', () => {
@@ -726,13 +726,43 @@ describe('ShowService', () => {
       expect(service.getCachedShowProgress(mockShow.ids.trakt)).toBeUndefined();
     });
 
-    it('keeps local-only favorites working via SyncDataService', () => {
+    it('persists local-only favorites directly to localStorage', () => {
       service.favorites.s.set([1, 2]);
       service.addFavorite(mockShow);
       expect(service.isFavorite(mockShow)).toBe(true);
+      expect(JSON.parse(localStorage.getItem(LocalStorage.FAVORITES) ?? '[]')).toEqual([
+        1,
+        2,
+        mockShow.ids.trakt,
+      ]);
 
       service.removeFavorite(mockShow);
       expect(service.isFavorite(mockShow)).toBe(false);
+      expect(JSON.parse(localStorage.getItem(LocalStorage.FAVORITES) ?? '[]')).toEqual([1, 2]);
+    });
+
+    it('hydrates favorites from localStorage and falls back to empty array on malformed JSON', () => {
+      const createFreshService = (): ShowService => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            provideTanStackQuery(
+              () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+            ),
+            { provide: ListService, useValue: listServiceMock },
+            { provide: TranslationService, useValue: translationServiceMock },
+          ],
+        });
+        return TestBed.inject(ShowService);
+      };
+
+      localStorage.setItem(LocalStorage.FAVORITES, JSON.stringify([mockShow.ids.trakt]));
+      expect(createFreshService().isFavorite(mockShow)).toBe(true);
+
+      localStorage.setItem(LocalStorage.FAVORITES, '{broken-json');
+      expect(createFreshService().favorites.s()).toEqual([]);
     });
   });
 

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LocalStorage } from '../src/types/Enum';
 import { queryKeys } from '../src/app/shared/query-keys';
 import {
   blockExternalTraffic,
@@ -93,7 +92,7 @@ test.describe('Translation IndexedDB cache, warm-up, and language switching', ()
 
     const legacyTranslationKeys = await page.evaluate(
       (keys) => keys.map((key) => localStorage.getItem(key)),
-      [LocalStorage.SHOWS_TRANSLATIONS, LocalStorage.SHOWS_EPISODES_TRANSLATIONS],
+      ['showsTranslations', 'showsEpisodesTranslations'],
     );
     expect(legacyTranslationKeys).toEqual([null, null]);
 

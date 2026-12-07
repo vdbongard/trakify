@@ -5,10 +5,8 @@ import { signal } from '@angular/core';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { of } from 'rxjs';
 import { SyncService } from './sync.service';
-import { SyncDataService } from './sync-data.service';
 import { ConfigService } from './config.service';
 import { AuthService } from './auth.service';
-import { LocalStorageService } from './local-storage.service';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
@@ -73,13 +71,8 @@ describe('SyncService force sync', () => {
             }),
           },
         },
-        {
-          provide: LocalStorageService,
-          useValue: { getObject: vi.fn(() => undefined), setObject: vi.fn() },
-        },
         { provide: AuthService, useValue: { isLoggedIn: signal(true) } },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
-        SyncDataService,
         ConfigService,
         ShowService,
         ListService,

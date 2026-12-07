@@ -22,7 +22,6 @@ import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LanguageShort } from '@type/Config';
-import { LocalStorage } from '@type/Enum';
 import type { Episode, EpisodeFull, SeasonProgress, ShowProgress } from '@type/Trakt';
 
 describe('EpisodeService', () => {
@@ -113,7 +112,7 @@ describe('EpisodeService', () => {
       const result = await promise;
       expect(result).toEqual(episode2Full);
       expect(queryClient.getQueryData(queryKeys.episode(showId, 1, 2))).toEqual(episode2Full);
-      expect(localStorage.getItem(LocalStorage.SHOWS_EPISODES)).toBeNull();
+      expect(localStorage.getItem('showsEpisodes')).toBeNull();
     });
 
     it('configures Tier 1 persistence for Watchlist S1E1 Episodes', () => {
@@ -198,7 +197,7 @@ describe('EpisodeService', () => {
       expect(query?.state.data).toEqual(episodeFull);
       expect(query?.gcTime).toBe(Infinity);
       expect(query?.meta).toEqual({ persist: true, tier: 1 });
-      expect(localStorage.getItem(LocalStorage.SHOWS_EPISODES)).toBeNull();
+      expect(localStorage.getItem('showsEpisodes')).toBeNull();
 
       await service.syncEpisode(showId, 1, 1, { tier: 1 });
       httpTesting.expectNone(
@@ -356,7 +355,7 @@ describe('EpisodeService', () => {
       expect(queryClient.getQueryData(queryKeys.episode(showId, 1, 1))).toBeUndefined();
       expect(queryClient.getQueryData(queryKeys.episode(showId, 1, 2))).toBeUndefined();
       expect(queryClient.getQueryData(queryKeys.episode(otherShowId, 1, 1))).toEqual(episodeFull);
-      expect(localStorage.getItem(LocalStorage.SHOWS_EPISODES)).toBeNull();
+      expect(localStorage.getItem('showsEpisodes')).toBeNull();
     });
 
     it('prunes orphaned Tier 1 episodes, downgrades watched ones to Tier 2, and leaves Tier 2 untouched', async () => {

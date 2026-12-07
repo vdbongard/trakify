@@ -56,7 +56,7 @@ import type {
 import { parseResponse } from '@operator/parseResponse';
 import { API } from '@shared/api';
 import { toUrl } from '@helper/toUrl';
-import { SyncDataService } from '@services/sync-data.service';
+import { createLocalStorageArraySignal } from '@helper/localStorageSignal';
 
 export type ShowsProgressOverviewMap = Record<string, ShowProgressCompact | undefined>;
 
@@ -146,13 +146,10 @@ export class ShowService {
   private readonly destroyRef = inject(DestroyRef);
   listService = inject(ListService);
   translationService = inject(TranslationService);
-  syncDataService = inject(SyncDataService);
 
   activeShow = signal<Show | undefined>(undefined);
 
-  favorites = this.syncDataService.syncArray<number>({
-    localStorageKey: LocalStorage.FAVORITES,
-  });
+  favorites = createLocalStorageArraySignal<number>(LocalStorage.FAVORITES);
 
   private readonly showsWatchedVersion = signal(0);
   private readonly showsHiddenVersion = signal(0);
@@ -569,16 +566,15 @@ export class ShowService {
   addFavorite(show: Show): void {
     const favorites = this.favorites.s();
     if (favorites.includes(show.ids.trakt)) return;
-    favorites.push(show.ids.trakt);
+    this.favorites.s.set([...favorites, show.ids.trakt]);
     this.favorites.sync();
   }
 
   removeFavorite(show: Show): void {
-    let favorites = this.favorites.s();
+    const favorites = this.favorites.s();
     if (!favorites.includes(show.ids.trakt)) return;
-    favorites = favorites.filter((favorite) => favorite !== show.ids.trakt);
-    this.favorites.s.set([...favorites]);
-    this.favorites.sync({ deferPublish: true });
+    this.favorites.s.set(favorites.filter((favorite) => favorite !== show.ids.trakt));
+    this.favorites.sync();
   }
 
   showsWatchedTranslated = computed(() =>

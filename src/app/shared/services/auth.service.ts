@@ -7,6 +7,7 @@ import { LocalStorage } from '@type/Enum';
 import { authCodeFlowConfig } from '@shared/auth-config';
 import type { Config } from '@type/Config';
 import { QueryPersistenceService } from './query-persistence.service';
+import { cleanupLegacyServerCacheStorage } from '@shared/query-persistence';
 
 interface TraktTokenResponse {
   access_token: string;
@@ -109,6 +110,7 @@ export class AuthService {
       if ([LocalStorage.CONFIG].includes(key)) continue;
       localStorage.removeItem(key);
     }
+    cleanupLegacyServerCacheStorage();
 
     const storedConfig = localStorage.getItem(LocalStorage.CONFIG);
     if (storedConfig) {

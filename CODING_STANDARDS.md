@@ -44,11 +44,11 @@
 
 ## 5. State and data
 
-- Local/shared state: `SyncDataService` (signal + localStorage hybrid, `{ s, sync }`).
-- Mutations: `ExecuteService` optimistic update then API call.
-- Async / HTTP / server state: always TanStack Angular Query (`provideTanStackQuery` in `app.config.ts`). Do not use `resource` / `httpResource`.
-- Config: `ConfigService` wraps config sync.
-- Sync flow details (gate, bookkeeping, store version, traps): `docs/agents/sync-flow.md`.
+- Server state & persistence: always TanStack Angular Query (`provideTanStackQuery` in `app.config.ts`) with native IndexedDB persistence (`QueryPersistenceService`, `src/app/shared/query-persistence.ts`, 3-tier policy in ADR 0015). Do not use `resource` / `httpResource`.
+- Sync: `SyncService` orchestrates Trakt `lastActivity`-driven incremental Sync over `QueryClient`.
+- Mutations: `ExecuteService` TanStack Query mutations with snapshot-based optimistic updates and automatic rollback on API failure.
+- Client-only preferences: lightweight `localStorage` signals (`src/app/shared/helper/localStorageSignal.ts`) for `ConfigService` (`config`) and `ShowService.favorites` (`favorites`).
+- Sync flow details (hydration wait, gate, bookkeeping, cache buster, traps): `docs/agents/sync-flow.md`.
 - Domain terms: see `GLOSSARY.md` (Show, Season, Episode, Watchlist, History, Favorite, Trakt, TMDB).
 
 ## 6. HTTP, routing, forms

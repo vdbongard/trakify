@@ -1,6 +1,5 @@
 import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
-import { LocalStorage } from '../../types/Enum';
 import { queryKeys } from './query-keys';
 
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
@@ -18,20 +17,20 @@ export const TIER_1_QUERY_DEFAULTS = {
 };
 
 export const LEGACY_SERVER_CACHE_STORAGE_KEYS: readonly string[] = [
-  LocalStorage.LAST_ACTIVITY,
-  LocalStorage.SHOWS_WATCHED,
-  LocalStorage.SHOWS_TRANSLATIONS,
-  LocalStorage.SHOWS_PROGRESS,
-  LocalStorage.SHOWS_PROGRESS_OVERVIEW,
-  LocalStorage.SHOWS_HIDDEN,
-  LocalStorage.SHOWS_EPISODES,
-  LocalStorage.SHOWS_EPISODES_TRANSLATIONS,
-  LocalStorage.TMDB_SHOWS,
-  LocalStorage.TMDB_SEASONS,
-  LocalStorage.TMDB_EPISODES,
-  LocalStorage.WATCHLIST,
-  LocalStorage.LISTS,
-  LocalStorage.LIST_ITEMS,
+  'lastActivity',
+  'showsWatched',
+  'showsTranslations',
+  'showsProgress',
+  'showsProgressOverview',
+  'showHidden',
+  'showsEpisodes',
+  'showsEpisodesTranslations',
+  'tmdbShows',
+  'tmdbSeasons',
+  'tmdbEpisodes',
+  'watchlist',
+  'lists',
+  'listItems',
   'syncStoreVersion',
 ];
 

@@ -17,7 +17,6 @@ import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
-import { LocalStorage } from '@type/Enum';
 import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
 import type { Show, ShowProgress } from '@type/Trakt';
 
@@ -261,7 +260,7 @@ describe('TmdbService', () => {
       expect(result.videos?.results.map((v) => v.type)).toEqual(['Trailer']);
       expect(result.backdrop_path).toBeUndefined();
 
-      expect(localStorage.getItem(LocalStorage.TMDB_SHOWS)).toBeNull();
+      expect(localStorage.getItem('tmdbShows')).toBeNull();
       expect(queryClient.getQueryData(queryKeys.tmdbShow(showId, 'en-US'))).toEqual(result);
 
       const cached = await service.ensureTmdbShow(mockShow);
@@ -310,7 +309,7 @@ describe('TmdbService', () => {
       const result = await resultPromise;
 
       expect(result).toEqual(tmdbSeason);
-      expect(localStorage.getItem(LocalStorage.TMDB_SEASONS)).toBeNull();
+      expect(localStorage.getItem('tmdbSeasons')).toBeNull();
       expect(service.getCachedTmdbSeason(showId, 1)).toEqual(tmdbSeason);
       expect(service.getTmdbEpisode(mockShow, 1, 1)?.id).toBe(200);
       expect(service.getTmdbEpisode(mockShow, 1, 99)).toBeUndefined();
@@ -337,7 +336,7 @@ describe('TmdbService', () => {
       const result = await resultPromise;
 
       expect(result).toEqual(tmdbEpisode);
-      expect(localStorage.getItem(LocalStorage.TMDB_EPISODES)).toBeNull();
+      expect(localStorage.getItem('tmdbEpisodes')).toBeNull();
       expect(queryClient.getQueryData(queryKeys.tmdbEpisode(showId, 1, 1))).toEqual(tmdbEpisode);
     });
 

@@ -262,7 +262,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     expect(queryClient.getQueryCache().find({ queryKey: queryKeys.lastActivity() })?.gcTime).toBe(
       Infinity,
     );
-    expect(localStorage.getItem(LocalStorage.LAST_ACTIVITY)).toBeNull();
+    expect(localStorage.getItem('lastActivity')).toBeNull();
 
     const persisted = await firstPersister.restoreClient();
     expect(

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LocalStorage } from '../src/types/Enum';
 import { queryKeys } from '../src/app/shared/query-keys';
 import {
   blockExternalTraffic,
@@ -135,7 +134,7 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
 
     const legacyEpisodesStorage = await page.evaluate(
       (key) => localStorage.getItem(key),
-      LocalStorage.SHOWS_EPISODES,
+      'showsEpisodes',
     );
     expect(legacyEpisodesStorage).toBeNull();
 
@@ -234,7 +233,7 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
 
     const legacyEpisodesStorage = await page.evaluate(
       (key) => localStorage.getItem(key),
-      LocalStorage.SHOWS_EPISODES,
+      'showsEpisodes',
     );
     expect(legacyEpisodesStorage).toBeNull();
   });

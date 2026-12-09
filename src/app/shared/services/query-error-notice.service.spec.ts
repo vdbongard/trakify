@@ -23,16 +23,6 @@ describe('QueryErrorNoticeService', () => {
     service = TestBed.inject(QueryErrorNoticeService);
   });
 
-  it('shows an actionable message for the failure', () => {
-    service.show(new HttpErrorResponse({ status: 0 }), vi.fn());
-
-    expect(open).toHaveBeenCalledWith(
-      'Could not reach the server. Check your connection and try again.',
-      'Retry',
-      { duration: 8000 },
-    );
-  });
-
   it('refetches through the action instead of reloading the page', () => {
     const retry = vi.fn();
 

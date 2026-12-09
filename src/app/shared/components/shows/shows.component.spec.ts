@@ -30,10 +30,6 @@ describe('ShowsComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should not render list when showsInfos is undefined', () => {
     const list = fixture.nativeElement.querySelector('mat-list');
     expect(list).toBeFalsy();

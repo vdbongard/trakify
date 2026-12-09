@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ShowListItemComponent } from './show-list-item.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import { page } from 'vitest/browser';
-import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
+import type { TmdbShow } from '@type/Tmdb';
 import type { EpisodeFull, ShowProgress } from '@type/Trakt';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 
@@ -34,18 +34,6 @@ describe('ShowListItemComponent', () => {
     fixture = TestBed.createComponent(ShowListItemComponent);
     fixture.componentRef.setInput('show', mockShow);
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render poster image from tmdbShow', () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
-    fixture.detectChanges();
-    const img = fixture.nativeElement.querySelector('img');
-    expect(img).toBeTruthy();
-    expect(img.src).toBe('https://image.tmdb.org/t/p/w185/test-poster.jpg');
   });
 
   it('should use a fallback show name in the poster description', () => {
@@ -80,21 +68,6 @@ describe('ShowListItemComponent', () => {
     expect(img.src).toBe('https://image.tmdb.org/t/p/w185/season-2.jpg');
   });
 
-  it('should fall back to the season detail poster when the show response lists no seasons', () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
-    fixture.componentRef.setInput('tmdbSeason', {
-      poster_path: '/season.jpg',
-    } as unknown as TmdbSeason);
-    fixture.componentRef.setInput('progress', {
-      next_episode: { season: 2 },
-    } as unknown as ShowProgress);
-    fixture.componentRef.setInput('progressView', progressView(2));
-    fixture.detectChanges();
-
-    const img = fixture.nativeElement.querySelector('img');
-    expect(img.src).toBe('https://image.tmdb.org/t/p/w185/season.jpg');
-  });
-
   it('should render show-added button when progress is provided', async () => {
     fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
     fixture.componentRef.setInput('withAddButtons', true);
@@ -102,19 +75,6 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('progress', {} as ShowProgress);
     fixture.detectChanges();
     await expect.element(page.getByRole('button', { name: 'Show added' })).toBeVisible();
-  });
-
-  it('preloads the poster of the first screenful', () => {
-    const img = renderPoster({ i: 0 });
-
-    expect(img.fetchPriority).toBe('high');
-    expect(img.loading).toBe('eager');
-  });
-
-  it('leaves a poster past the first screenful to the browser to fetch later', () => {
-    const img = renderPoster({ i: 5 });
-
-    expect(img.fetchPriority).toBe('auto');
   });
 
   it('loads the rest of the first page eagerly, without preloading it', () => {

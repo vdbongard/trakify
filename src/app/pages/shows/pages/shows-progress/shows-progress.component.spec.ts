@@ -35,10 +35,6 @@ describe('ShowsProgressComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render FAB with add show link', () => {
     const fab: HTMLAnchorElement = fixture.nativeElement.querySelector('a[mat-fab]');
     expect(fab).toBeTruthy();

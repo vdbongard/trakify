@@ -36,11 +36,6 @@ describe('SeasonEpisodeItemComponent', () => {
     await TestBed.configureTestingModule({}).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render episode title and number', () => {
     createComponent({ episode: baseEpisode });
     const title = fixture.nativeElement.querySelector('h3.title');

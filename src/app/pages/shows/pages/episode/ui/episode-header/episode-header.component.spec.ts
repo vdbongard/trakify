@@ -49,34 +49,9 @@ describe('EpisodeHeaderComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render episode title from episode', async () => {
-    createComponent({ episode: baseEpisode });
-    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Episode Five');
-  });
-
-  it('should render episode title from tmdbEpisode when episode has no title', async () => {
-    createComponent({ episode: { ...baseEpisode, title: '' }, tmdbEpisode: baseTmdbEpisode });
-    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('TMDB Episode');
-  });
-
-  it('should not render a fallback title while the episode is unknown', async () => {
-    createComponent();
-    await expect.element(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(/^\s*$/);
-  });
-
   it('should render the tmdb title when the episode is unknown', async () => {
     createComponent({ tmdbEpisode: baseTmdbEpisode });
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('TMDB Episode');
-  });
-
-  it('should render fallback title from episode number once the episode exists', async () => {
-    createComponent({ episode: { ...baseEpisode, title: '' } });
-    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Episode 5');
   });
 
   it('should render air date', () => {

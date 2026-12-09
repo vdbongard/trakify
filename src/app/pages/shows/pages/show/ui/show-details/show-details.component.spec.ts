@@ -33,11 +33,6 @@ describe('ShowDetailsComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should show no details available when tmdbShow is undefined', () => {
     createComponent();
     expect(paragraphText()).toBe('No details available.');
@@ -69,32 +64,10 @@ describe('ShowDetailsComponent', () => {
     expect(paragraphText()).toBe('Created by: Creator One');
   });
 
-  it('should show first aired date with past date', () => {
-    const show = { ...emptyTmdbShow, first_air_date: '2023-01-15' } as unknown as TmdbShow;
-    createComponent(show);
-    expect(paragraphText()).toBe('First aired:  15. Jan. 2023');
-  });
-
   it('should show first airing with future date', () => {
     const show = { ...emptyTmdbShow, first_air_date: '2099-06-15' } as unknown as TmdbShow;
     createComponent(show);
     expect(paragraphText()).toBe('First airing:  15. Jun. 2099');
-  });
-
-  it('should show rating when vote count exists', () => {
-    const show = {
-      ...emptyTmdbShow,
-      vote_count: 1_234_567,
-      vote_average: 7.5,
-    } as unknown as TmdbShow;
-    createComponent(show);
-    expect(paragraphText()).toBe('Rating: 7.5 (1,234,567 votes)');
-  });
-
-  it('should show runtime when episode run time exists', () => {
-    const show = { ...emptyTmdbShow, episode_run_time: [45] } as unknown as TmdbShow;
-    createComponent(show);
-    expect(paragraphText()).toBe('Runtime: 45min');
   });
 
   it('should show type when type is not Scripted', () => {

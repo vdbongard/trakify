@@ -12,10 +12,6 @@ describe('TransitionGroupItemDirective', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should apply directive to the element', () => {
     const item = fixture.nativeElement.querySelector('div[tTransitionGroupItem]');
 

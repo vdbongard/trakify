@@ -3,7 +3,6 @@ import { BreadcrumbComponent } from './breadcrumb.component';
 import { provideRouter } from '@angular/router';
 
 describe('BreadcrumbComponent', () => {
-  let component: BreadcrumbComponent;
   let fixture: ComponentFixture<BreadcrumbComponent>;
   let nativeElement: HTMLElement;
 
@@ -14,13 +13,8 @@ describe('BreadcrumbComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(BreadcrumbComponent);
-    component = fixture.componentInstance;
     nativeElement = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
   });
 
   it('should render empty state placeholder when parts is empty', async () => {

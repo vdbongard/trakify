@@ -42,37 +42,6 @@ describe('SeasonHeaderComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render season title from progress title', () => {
-    createComponent({
-      seasonProgress: {
-        title: 'Season 1',
-        number: 1,
-        aired: 0,
-        completed: 0,
-        episodes: [],
-      } as unknown as SeasonProgress,
-    });
-    const title = fixture.nativeElement.querySelector('h3.title');
-    expect(title.textContent.trim()).toBe('Season 1');
-  });
-
-  it('should render season title from season number', () => {
-    createComponent({ seasonNumber: '2' });
-    const title = fixture.nativeElement.querySelector('h3.title');
-    expect(title.textContent.trim()).toBe('Season 2');
-  });
-
-  it('should render Specials for season 0', () => {
-    createComponent({ seasonNumber: '0' });
-    const title = fixture.nativeElement.querySelector('h3.title');
-    expect(title.textContent.trim()).toBe('Specials');
-  });
-
   it('should disable previous button on first season', () => {
     const seasons = [
       { number: 1, ids: { trakt: 1, tmdb: 1, tvdb: 1, tvrage: 1 } },

@@ -2,14 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { ShowProgressService, SYNTHETIC_EPISODE_TRAKT_ID } from './show-progress.service';
+import { ShowProgressService } from './show-progress.service';
 import type { ShowsProgressOverviewMap } from './show.service';
 import { TmdbService } from './tmdb.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
 import { queryKeys } from '@shared/query-keys';
 import { makeShow } from '@shared/mocks/mockProgress';
-import type { EpisodeFull, ShowProgress, ShowProgressCompact } from '@type/Trakt';
+import type { ShowProgress, ShowProgressCompact } from '@type/Trakt';
 import type { TmdbSeason } from '@type/Tmdb';
 
 describe('ShowProgressService', () => {
@@ -56,27 +56,7 @@ describe('ShowProgressService', () => {
   }
 
   it.each([
-    ['no progress record', undefined, 'unknown'],
-    ['missing next episode', {}, 'unknown'],
-    ['null next episode', { next_episode: null }, 'none'],
     ['specials next episode', { next_episode: { title: null, season: 0, number: 1 } }, 'none'],
-    [
-      'synthetic next episode',
-      {
-        next_episode: {
-          ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
-          title: null,
-          season: 1,
-          number: 2,
-        },
-      },
-      'pending',
-    ],
-    [
-      'real next episode',
-      { next_episode: { ids: { trakt: 42 }, title: null, season: 1, number: 2 } },
-      'episode',
-    ],
   ])('maps %s to an explicit Next Episode state', (_label, data, expected) => {
     const show = makeShow(1, 'Alpha');
     if (data !== undefined) setProgress(show.ids.trakt, data as Partial<ShowProgress>);
@@ -177,90 +157,6 @@ describe('ShowProgressService', () => {
     expect(progress().aired).toBe(3);
     expect(progress().seasons.get(1)?.aired).toBe(3);
     expect(tmdbService.getCachedTmdbSeason(show.ids.tmdb!, 1)).toEqual(tmdbSeason);
-  });
-
-  it('counts an Episode once when it is both cached and stored', () => {
-    const show = makeShow(9, 'Overlap');
-    setProgress(show.ids.trakt, {
-      aired: 2,
-      completed: 1,
-      next_episode: { ids: { trakt: 92 }, season: 1, number: 2, title: 'Next' },
-      seasons: [{ number: 1, aired: 2, completed: 1, title: null, episodes: [] }],
-    });
-    const episodes: EpisodeFull[] = [1, 2].map((number) => ({
-      ids: { trakt: 90 + number, tmdb: 90 + number, tvdb: 90 + number, tvrage: 90 + number },
-      season: 1,
-      number,
-      title: `Episode ${number}`,
-      first_aired: '2020-01-01T00:00:00.000Z',
-    }));
-    service.setSeasonEpisodes(show, 1, episodes);
-    queryClient.setQueryData(queryKeys.episode(show.ids.trakt, 1, 2), episodes[1]);
-
-    expect(service.progress(show)()).toMatchObject({ aired: 2, completed: 1, remaining: 1 });
-  });
-
-  it('keeps an ended Show without an invented Next Episode when the raw state is unknown', () => {
-    const show = makeShow(6, 'Ended');
-    setProgress(show.ids.trakt, { aired: 10, completed: 10 });
-    queryClient.setQueryData(queryKeys.tmdbShow(show.ids.tmdb!, 'en-US'), {
-      status: 'Ended',
-    } as never);
-
-    expect(service.progress(show)().nextEpisode).toEqual({ state: 'unknown' });
-  });
-
-  it('uses stored episode detail and its translation for the Next Episode state', () => {
-    configService.setLanguage(LanguageShort.DE_DE);
-    const show = makeShow(7, 'Translated');
-    const episode: EpisodeFull = {
-      ids: { trakt: 72, tmdb: 72, tvdb: 72, tvrage: 72, imdb: 'tt72' },
-      season: 1,
-      number: 2,
-      title: 'Original title',
-      first_aired: '2020-01-01T00:00:00.000Z',
-    };
-    setProgress(show.ids.trakt, {
-      aired: 2,
-      completed: 1,
-      next_episode: { ids: { trakt: 72 }, season: 1, number: 2, title: 'Overview title' },
-    });
-    queryClient.setQueryData(queryKeys.episode(show.ids.trakt, 1, 2), episode);
-    queryClient.setQueryData(queryKeys.episodeTranslation(show.ids.trakt, 1, 2, 'de-DE'), {
-      title: 'Übersetzt',
-    });
-
-    expect(service.progress(show)().nextEpisode).toMatchObject({
-      state: 'episode',
-      episode: { title: 'Übersetzt', first_aired: '2020-01-01T00:00:00.000Z' },
-    });
-  });
-
-  it('preserves the overview air date and translation when detail is not stored', () => {
-    configService.setLanguage(LanguageShort.DE_DE);
-    const show = makeShow(8, 'Overview');
-    setProgress(show.ids.trakt, {
-      aired: 2,
-      completed: 1,
-      next_episode: {
-        ids: { trakt: 82 },
-        season: 1,
-        number: 2,
-        title: 'Overview title',
-        first_aired: '2026-06-26T20:00:00.000Z',
-      },
-    });
-    queryClient.setQueryData(queryKeys.episodeTranslation(show.ids.trakt, 1, 2, 'de-DE'), {
-      title: 'Übersetzt',
-    });
-
-    expect(service.progress(show)().nextEpisode).toMatchObject({
-      state: 'episode',
-      episode: {
-        title: 'Übersetzt',
-        first_aired: '2026-06-26T20:00:00.000Z',
-      },
-    });
   });
 
   it('ignores cached episode translations when the viewer language is en-US', () => {

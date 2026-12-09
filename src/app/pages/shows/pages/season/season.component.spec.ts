@@ -26,7 +26,6 @@ const mockSeasons = [
 ] as import('@type/Trakt').Season[];
 
 describe('SeasonComponent', () => {
-  let component: SeasonComponent;
   let fixture: ComponentFixture<SeasonComponent>;
 
   beforeEach(async () => {
@@ -133,14 +132,9 @@ describe('SeasonComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(SeasonComponent);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('show', 'test-show');
     fixture.componentRef.setInput('season', '1');
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
   });
 
   it('should render season page sections', () => {

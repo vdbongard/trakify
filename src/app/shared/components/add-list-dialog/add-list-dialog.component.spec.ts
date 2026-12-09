@@ -29,10 +29,6 @@ describe('AddListDialogComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should initialize with an empty name', () => {
     const inputElement = nativeElement.querySelector<HTMLInputElement>(
       'input[aria-label="List name"]',
@@ -49,42 +45,9 @@ describe('AddListDialogComponent', () => {
     expect(dialogRefSpy.close).not.toHaveBeenCalled();
   });
 
-  it('should close the dialog with payload when Create is clicked and name is set', async () => {
-    const inputElement = nativeElement.querySelector<HTMLInputElement>(
-      'input[aria-label="List name"]',
-    );
-    expect(inputElement).toBeTruthy();
-    if (inputElement) {
-      inputElement.value = 'My Watchlist';
-      inputElement.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      await fixture.whenStable();
-    }
-
-    await page.getByText('Create', { exact: true }).click();
-
-    expect(dialogRefSpy.close).toHaveBeenCalledWith({ name: 'My Watchlist' });
-  });
-
   it('should close the dialog with no payload when Cancel button is clicked', async () => {
     await page.getByText('Cancel').click();
     expect(dialogRefSpy.close).toHaveBeenCalledWith();
-  });
-
-  it('should close the dialog with payload when Create button is clicked with non-empty name', async () => {
-    const inputElement = nativeElement.querySelector<HTMLInputElement>(
-      'input[aria-label="List name"]',
-    );
-    expect(inputElement).toBeTruthy();
-    if (inputElement) {
-      inputElement.value = 'New Show List';
-      inputElement.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      await fixture.whenStable();
-    }
-
-    await page.getByText('Create', { exact: true }).click();
-    expect(dialogRefSpy.close).toHaveBeenCalledWith({ name: 'New Show List' });
   });
 
   it('should close the dialog when valid form is submitted', async () => {

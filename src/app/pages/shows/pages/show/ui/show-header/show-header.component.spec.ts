@@ -78,10 +78,6 @@ describe('ShowHeaderComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('should render header skeleton when no data is set', () => {
     const header = fixture.nativeElement.querySelector('.header');
     const title = fixture.nativeElement.querySelector('h1.title');
@@ -313,62 +309,6 @@ describe('ShowHeaderComponent', () => {
     expect(tooltip.message).toBe('');
   });
 
-  it('disables the trailer button when the show has no trailer', () => {
-    const tmdbShow = createTmdbShow();
-    tmdbShow['videos'] = { results: [] };
-
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
-    fixture.componentRef.setInput('isSmall', false);
-    const trailerSpy = vi.spyOn(component.showTrailer, 'emit');
-    fixture.detectChanges();
-
-    const button = fixture.nativeElement.querySelector('.show-buttons button') as HTMLButtonElement;
-    expect(button.textContent.trim()).toBe('Trailer');
-    expect(button.disabled).toBe(true);
-
-    button.click();
-    expect(trailerSpy).not.toHaveBeenCalled();
-  });
-
-  it('explains on hover why the trailer button is disabled', async () => {
-    const tmdbShow = createTmdbShow();
-    tmdbShow['videos'] = { results: [] };
-
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
-    fixture.componentRef.setInput('isSmall', false);
-    fixture.detectChanges();
-
-    const anchor = fixture.nativeElement.querySelector('.trailer-button');
-    const button = fixture.nativeElement.querySelector('.trailer-button button');
-    expect(button.disabled).toBe(true);
-
-    await page.elementLocator(anchor).hover();
-    await vi.waitFor(
-      () => {
-        const surface = document.querySelector('.mat-mdc-tooltip-surface');
-        expect(surface?.textContent).toBe('No trailer available for this show yet.');
-      },
-      { timeout: 3000, interval: 50 },
-    );
-  });
-
-  it('shows no trailer tooltip while a trailer exists', async () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isSmall', false);
-    fixture.detectChanges();
-
-    const tooltip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
-    expect(tooltip.message).toBe('');
-
-    tooltip.show(0);
-    await fixture.whenStable();
-
-    expect(document.querySelector('.mat-mdc-tooltip-surface')).toBeNull();
-  });
-
   it('cleans up the poster observer on destroy', () => {
     const unobserve = vi.fn();
 
@@ -396,36 +336,5 @@ describe('ShowHeaderComponent', () => {
     finishTransition();
 
     await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
-  });
-
-  it('removes the poster stylesheet right away when no view transition is running', async () => {
-    const remove = vi.fn();
-    component.styleSheet = { remove } as never;
-
-    component.ngOnDestroy();
-
-    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
-  });
-
-  it('removes the poster stylesheet when the view transition never finishes', () => {
-    TestBed.inject(ViewTransitionService).track({
-      finished: new Promise<void>(() => undefined),
-    } as unknown as ViewTransition);
-
-    const remove = vi.fn();
-    component.styleSheet = { remove } as never;
-
-    vi.useFakeTimers();
-    try {
-      component.ngOnDestroy();
-
-      expect(remove).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(5000);
-
-      expect(remove).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

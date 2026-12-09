@@ -40,11 +40,6 @@ describe('ListDialogComponent', () => {
     fixture.detectChanges();
   }
 
-  it('should create', async () => {
-    await createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render list names', async () => {
     await createComponent();
     const items = fixture.nativeElement.querySelectorAll('mat-checkbox');

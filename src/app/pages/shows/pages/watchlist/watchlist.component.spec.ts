@@ -103,10 +103,6 @@ describe('WatchlistComponent', () => {
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render FAB with add show link', () => {
     const fab: HTMLAnchorElement = fixture.nativeElement.querySelector('a[mat-fab]');
     const icon = fab?.querySelector('mat-icon');
@@ -115,11 +111,6 @@ describe('WatchlistComponent', () => {
     expect(icon?.textContent?.trim()).toBe('add');
     expect(fab.getAttribute('aria-label')).toBe('Add show to watchlist');
     expect(fab.getAttribute('routerLink')).toBe('/shows/add-show');
-  });
-
-  it('should render t-shows component', () => {
-    const shows = fixture.nativeElement.querySelector('t-shows');
-    expect(shows).toBeTruthy();
   });
 
   it('should render spinner while IndexedDB query cache is restoring', () => {

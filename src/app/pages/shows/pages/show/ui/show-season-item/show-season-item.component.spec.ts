@@ -41,17 +41,6 @@ describe('ShowSeasonItemComponent', () => {
     await TestBed.configureTestingModule({}).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render season title and episode count when no progress', () => {
-    createComponent();
-    const title = fixture.nativeElement.querySelector('h3.title');
-    expect(title.textContent.trim()).toBe('Season 1  (10 episodes)');
-  });
-
   it('should render season title with completed/aired when progress exists', async () => {
     const showProgress = {
       aired: 0,

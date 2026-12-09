@@ -27,10 +27,6 @@ describe('SearchComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render search form and shows list container', () => {
     const form = fixture.nativeElement.querySelector('form');
     const searchInput = fixture.nativeElement.querySelector('input[type="search"]');

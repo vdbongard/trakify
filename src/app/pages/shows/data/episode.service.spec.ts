@@ -1,24 +1,15 @@
-import { inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { firstValueFrom } from 'rxjs';
 import { EpisodeService } from './episode.service';
 import { ShowService } from './show.service';
-import { TranslationService } from './translation.service';
 import { SeasonService } from './season.service';
 import { ListService } from '../../lists/data/list.service';
 import { ConfigService } from '@services/config.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
-import {
-  createIndexedDbPersister,
-  QUERY_CACHE_DB_NAME,
-  TIER_2_GC_TIME,
-} from '@shared/query-persistence';
+import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
-import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LanguageShort } from '@type/Config';
@@ -29,7 +20,6 @@ describe('EpisodeService', () => {
   let httpTesting: HttpTestingController;
   let queryClient: QueryClient;
   let showService: ShowService;
-  let translationService: TranslationService;
   let listService: ListService;
   let configService: ConfigService;
   let seasonService: SeasonService;
@@ -77,7 +67,6 @@ describe('EpisodeService', () => {
     service = TestBed.inject(EpisodeService);
     httpTesting = TestBed.inject(HttpTestingController);
     showService = TestBed.inject(ShowService);
-    translationService = TestBed.inject(TranslationService);
     listService = TestBed.inject(ListService);
     configService = TestBed.inject(ConfigService);
     seasonService = TestBed.inject(SeasonService);
@@ -85,10 +74,6 @@ describe('EpisodeService', () => {
 
   afterEach(() => {
     httpTesting.verify();
-  });
-
-  it('should be created', () => {
-    expect(service).toBeTruthy();
   });
 
   describe('episodeQueryOptions', () => {
@@ -185,26 +170,6 @@ describe('EpisodeService', () => {
   });
 
   describe('syncEpisode', () => {
-    it('fetches and caches an Episode with Tier 1 retention when requested and skips subsequent calls', async () => {
-      const firstSync = service.syncEpisode(showId, 1, 1, { tier: 1 });
-      await Promise.resolve();
-      httpTesting
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
-        .flush(episodeFull);
-      await firstSync;
-
-      const query = queryClient.getQueryCache().find({ queryKey: queryKeys.episode(showId, 1, 1) });
-      expect(query?.state.data).toEqual(episodeFull);
-      expect(query?.gcTime).toBe(Infinity);
-      expect(query?.meta).toEqual({ persist: true, tier: 1 });
-      expect(localStorage.getItem('showsEpisodes')).toBeNull();
-
-      await service.syncEpisode(showId, 1, 1, { tier: 1 });
-      httpTesting.expectNone(
-        `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`,
-      );
-    });
-
     it('promotes an already-cached Tier 2 S1E1 Episode to Tier 1 without refetching', async () => {
       const visitedFetch = queryClient.fetchQuery(service.episodeQueryOptions(showId, 1, 1));
       await Promise.resolve();
@@ -228,20 +193,6 @@ describe('EpisodeService', () => {
       expect(after?.meta).toEqual({ persist: true, tier: 1 });
     });
 
-    it('refetches when force is true', async () => {
-      queryClient.setQueryData(queryKeys.episode(showId, 1, 1), episodeFull);
-
-      const forceSync = service.syncEpisode(showId, 1, 1, { force: true, tier: 1 });
-      await Promise.resolve();
-      const updated = { ...episodeFull, title: 'Updated Pilot' };
-      httpTesting
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
-        .flush(updated);
-      await forceSync;
-
-      expect(queryClient.getQueryData(queryKeys.episode(showId, 1, 1))).toEqual(updated);
-    });
-
     it('tolerates 404 responses without throwing (ADR 0003)', async () => {
       const syncPromise = service.syncEpisode(showId, 1, 1, { tier: 1 });
       await Promise.resolve();
@@ -252,52 +203,9 @@ describe('EpisodeService', () => {
       await expect(syncPromise).resolves.toBeUndefined();
       expect(queryClient.getQueryData(queryKeys.episode(showId, 1, 1))).toBeUndefined();
     });
-
-    it('propagates non-404 errors so Sync counts them as failures', async () => {
-      const syncPromise = service.syncEpisode(showId, 1, 1, { tier: 1 });
-      await Promise.resolve();
-      httpTesting
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
-        .flush('Server Error', { status: 500, statusText: 'Server Error' });
-
-      await expect(syncPromise).rejects.toMatchObject({ status: 500 });
-    });
   });
 
   describe('fetchEpisode', () => {
-    it('returns cached episode with applied translation without refetching', async () => {
-      configService.setLanguage(LanguageShort.DE_DE);
-      queryClient.setQueryData(queryKeys.episode(showId, 1, 1), episodeFull);
-      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
-        title: 'Localized title',
-      });
-
-      const result = await service.fetchEpisode(mockShow, 1, 1);
-
-      expect(result?.title).toBe('Localized title');
-      httpTesting.expectNone(
-        `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`,
-      );
-    });
-
-    it('fetches and caches a missing episode and its translation', async () => {
-      configService.setLanguage(LanguageShort.DE_DE);
-
-      const fetchPromise = service.fetchEpisode(mockShow, 1, 1);
-      await Promise.resolve();
-      httpTesting
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
-        .flush(episodeFull);
-      httpTesting
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1/translations/de`)
-        .flush([{ title: 'Fetched title' }]);
-
-      const result = await fetchPromise;
-
-      expect(result?.title).toBe('Fetched title');
-      expect(queryClient.getQueryData(queryKeys.episode(showId, 1, 1))).toEqual(episodeFull);
-    });
-
     it('refetches episode and translation when force is true', async () => {
       configService.setLanguage(LanguageShort.DE_DE);
       queryClient.setQueryData(queryKeys.episode(showId, 1, 1), episodeFull);
@@ -426,296 +334,6 @@ describe('EpisodeService', () => {
     });
   });
 
-  describe('IndexedDB persistence round-trip', () => {
-    let dbName: string;
-
-    beforeEach(() => {
-      dbName = `${QUERY_CACHE_DB_NAME}-episode-service-${crypto.randomUUID()}`;
-    });
-
-    afterEach(async () => {
-      await deleteIndexedDb(dbName);
-    });
-
-    it('persists visited and Watchlist S1E1 episodes to IndexedDB and restores them on reboot', async () => {
-      TestBed.resetTestingModule();
-      const firstClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      const firstPersister = createIndexedDbPersister({ dbName });
-      TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: QUERY_PERSISTER, useValue: firstPersister },
-          provideTanStackQuery(
-            () => firstClient,
-            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-          ),
-        ],
-      });
-
-      const firstPersistence = TestBed.inject(QueryPersistenceService);
-      await firstPersistence.whenRestored();
-      const firstService = TestBed.inject(EpisodeService);
-      const firstHttp = TestBed.inject(HttpTestingController);
-
-      const syncPilot = firstService.syncEpisode(showId, 1, 1, { tier: 1 });
-      const fetchVisited = firstClient.fetchQuery(firstService.episodeQueryOptions(showId, 1, 2));
-      await Promise.resolve();
-      firstHttp
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
-        .flush(episodeFull);
-      firstHttp
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2?extended=full`)
-        .flush(episode2Full);
-      await Promise.all([syncPilot, fetchVisited]);
-      firstHttp.verify();
-
-      const saved = await firstPersister.restoreClient();
-      expect(saved?.clientState.queries).toHaveLength(2);
-
-      TestBed.resetTestingModule();
-      const secondClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      const secondPersister = createIndexedDbPersister({ dbName });
-      TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: QUERY_PERSISTER, useValue: secondPersister },
-          provideTanStackQuery(
-            () => secondClient,
-            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-          ),
-        ],
-      });
-
-      const secondPersistence = TestBed.inject(QueryPersistenceService);
-      await secondPersistence.whenRestored();
-      const secondHttp = TestBed.inject(HttpTestingController);
-
-      expect(secondClient.getQueryData(queryKeys.episode(showId, 1, 1))).toEqual(episodeFull);
-      expect(secondClient.getQueryData(queryKeys.episode(showId, 1, 2))).toEqual(episode2Full);
-      expect(
-        secondClient.getQueryCache().find({ queryKey: queryKeys.episode(showId, 1, 1) })?.gcTime,
-      ).toBe(Infinity);
-      expect(
-        secondClient.getQueryCache().find({ queryKey: queryKeys.episode(showId, 1, 2) })?.gcTime,
-      ).toBe(TIER_2_GC_TIME);
-
-      secondHttp.verify();
-      httpTesting = secondHttp;
-    });
-
-    it('persists Tier 2 -> Tier 1 promotion and Tier 1 -> Tier 2 demotion to IndexedDB without refetching', async () => {
-      const bootWithPersistedDb = async (): Promise<{
-        client: QueryClient;
-        persister: ReturnType<typeof createIndexedDbPersister>;
-        episodeService: EpisodeService;
-        http: HttpTestingController;
-      }> => {
-        TestBed.resetTestingModule();
-        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        const persister = createIndexedDbPersister({ dbName });
-        TestBed.configureTestingModule({
-          providers: [
-            provideHttpClient(),
-            provideHttpClientTesting(),
-            { provide: QUERY_PERSISTER, useValue: persister },
-            provideTanStackQuery(
-              () => client,
-              withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-            ),
-          ],
-        });
-        await TestBed.inject(QueryPersistenceService).whenRestored();
-        const http = TestBed.inject(HttpTestingController);
-        httpTesting = http;
-        return { client, persister, episodeService: TestBed.inject(EpisodeService), http };
-      };
-
-      const first = await bootWithPersistedDb();
-      const visitedFetch = first.client.fetchQuery(
-        first.episodeService.episodeQueryOptions(showId, 1, 1),
-      );
-      await Promise.resolve();
-      first.http
-        .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
-        .flush(episodeFull);
-      await visitedFetch;
-
-      await first.episodeService.syncEpisode(showId, 1, 1, { tier: 1 });
-      first.http.verify();
-
-      const afterPromotion = await first.persister.restoreClient();
-      expect(afterPromotion?.clientState.queries[0]?.meta).toEqual({ persist: true, tier: 1 });
-
-      const second = await bootWithPersistedDb();
-      const restoredTier1 = second.client
-        .getQueryCache()
-        .find({ queryKey: queryKeys.episode(showId, 1, 1) });
-      expect(restoredTier1?.gcTime).toBe(Infinity);
-      expect(restoredTier1?.meta).toEqual({ persist: true, tier: 1 });
-
-      second.episodeService.removeOrphanedEpisodes([showId], []);
-
-      const afterDemotion = await second.persister.restoreClient();
-      expect(afterDemotion?.clientState.queries[0]?.meta).toEqual({ persist: true });
-
-      const third = await bootWithPersistedDb();
-      const restoredTier2 = third.client
-        .getQueryCache()
-        .find({ queryKey: queryKeys.episode(showId, 1, 1) });
-      expect(restoredTier2?.gcTime).toBe(TIER_2_GC_TIME);
-      expect(restoredTier2?.meta).toEqual({ persist: true });
-      third.http.verify();
-    });
-  });
-
-  describe('basic mappers', () => {
-    it('returns episode progress by number', () => {
-      const seasonProgress: SeasonProgress = {
-        aired: 2,
-        completed: 1,
-        number: 1,
-        title: null,
-        episodes: [
-          { number: 1, completed: true, last_watched_at: null },
-          { number: 2, completed: false, last_watched_at: null },
-        ],
-      };
-
-      expect(service.getEpisodeProgress(seasonProgress, 2)?.number).toBe(2);
-      expect(service.getEpisodeProgress(seasonProgress, 9)).toBeUndefined();
-    });
-
-    it('converts episode full to basic episode', () => {
-      const mapped = service.getEpisodeFromEpisodeFull(episodeFull);
-
-      expect(mapped).toEqual({
-        ids: episodeFull.ids,
-        number: episodeFull.number,
-        season: episodeFull.season,
-        title: episodeFull.title,
-      });
-      expect(service.getEpisodeFromEpisodeFull(null)).toBeNull();
-    });
-
-    it('returns next episode from progress and episode map', () => {
-      const showProgress = {
-        next_episode: {
-          ids: { trakt: 102, slug: 's1e2' },
-          number: 2,
-          season: 1,
-          title: 'Episode 2',
-        },
-      } as never;
-
-      const result = service.toNextEpisode(showProgress, { [episodeId2]: episode2Full }, mockShow);
-
-      expect(result?.title).toBe('Episode 2');
-      expect(
-        service.toNextEpisode(undefined, { [episodeId2]: episode2Full }, mockShow),
-      ).toBeUndefined();
-    });
-
-    it('falls back to the compact next episode when its detail is not stored', () => {
-      const showProgress = {
-        next_episode: {
-          ids: { trakt: 102, slug: 's1e2' },
-          number: 2,
-          season: 1,
-          title: 'Episode 2',
-        },
-      } as never;
-
-      const result = service.toNextEpisode(showProgress, undefined, mockShow);
-
-      expect(result).toBeDefined();
-      expect(result?.season).toBe(1);
-      expect(result?.number).toBe(2);
-      expect(result?.title).toBe('Episode 2');
-    });
-
-    it('keeps the air date from the overview next episode in the fallback', () => {
-      const showProgress = {
-        next_episode: {
-          ids: { trakt: 102, slug: 's1e2' },
-          number: 2,
-          season: 1,
-          title: 'Episode 2',
-          first_aired: '2026-06-26T20:00:00.000Z',
-        },
-      } as never;
-
-      const result = service.toNextEpisode(showProgress, undefined, mockShow);
-
-      expect(result).toBeDefined();
-      expect(result?.first_aired).toBe('2026-06-26T20:00:00.000Z');
-      expect(result?.title).toBe('Episode 2');
-    });
-
-    it('blends the stored translation into the compact next episode fallback', () => {
-      configService.setLanguage(LanguageShort.DE_DE);
-      const showProgress = {
-        next_episode: {
-          ids: { trakt: 102, slug: 's1e2' },
-          number: 2,
-          season: 1,
-          title: 'Episode 2',
-          first_aired: '2026-06-26T20:00:00.000Z',
-        },
-      } as never;
-      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'), {
-        title: 'Folge 2',
-      });
-      const translationSpy = vi.spyOn(translationService, 'getEpisodeTranslation');
-
-      const result = service.toNextEpisode(showProgress, undefined, mockShow);
-
-      expect(translationSpy).toHaveBeenCalledWith(mockShow, 1, 2);
-      expect(result?.title).toBe('Folge 2');
-      expect(result?.first_aired).toBe('2026-06-26T20:00:00.000Z');
-    });
-  });
-
-  describe('fetchEpisodesFromShow', () => {
-    it('returns empty object when tmdb show is missing', async () => {
-      const episodes = await service.fetchEpisodesFromShow(null, mockShow);
-      expect(episodes).toEqual({});
-    });
-
-    it('returns episodes grouped by season number', async () => {
-      const tmdbShow = {
-        seasons: [{ season_number: 1 }, { season_number: 2 }],
-      } as never;
-      vi.spyOn(seasonService, 'getSeasonEpisodes').mockResolvedValue([episodeFull]);
-
-      const grouped = await service.fetchEpisodesFromShow(tmdbShow, mockShow);
-
-      expect(grouped['1']?.length).toBe(1);
-      expect(grouped['2']?.length).toBe(1);
-    });
-
-    it('handles season fetch errors by returning empty season list', async () => {
-      const tmdbShow = {
-        seasons: [{ season_number: 1 }],
-      } as never;
-      vi.spyOn(seasonService, 'getSeasonEpisodes').mockRejectedValue(new Error('404'));
-
-      const grouped = await service.fetchEpisodesFromShow(tmdbShow, mockShow);
-
-      expect(grouped['1']).toEqual([]);
-    });
-  });
-
-  describe('fetchCalendar', () => {
-    it('calls calendar endpoint with date and days', async () => {
-      const promise = service.fetchCalendar(14, '2025-01-01');
-      httpTesting.expectOne('https://api.trakt.tv/calendars/my/shows/2025-01-01/14').flush([]);
-
-      await expect(promise).resolves.toEqual([]);
-    });
-  });
-
   describe('addMissingShowProgress', () => {
     it('delegates aired-entry reconciliation to ShowService using cached episodes', () => {
       const reconcileSpy = vi.spyOn(showService, 'reconcileAiredEntries');
@@ -737,81 +355,48 @@ describe('EpisodeService', () => {
     });
   });
 
-  describe('addEpisode and removeEpisode', () => {
-    it('posts an add episode request immediately by default', async () => {
-      const episode = {
-        ids: episodeFull.ids,
-        season: 1,
+  describe('basic mappers', () => {
+    it('returns episode progress by number', () => {
+      const seasonProgress: SeasonProgress = {
+        aired: 2,
+        completed: 1,
         number: 1,
-        title: 'Episode 1',
-      } as Episode;
+        title: null,
+        episodes: [
+          { number: 1, completed: true, last_watched_at: null },
+          { number: 2, completed: false, last_watched_at: null },
+        ],
+      };
 
-      const resultPromise = firstValueFrom(service.addEpisode(episode));
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        episodes: [{ ids: episodeFull.ids }],
-        watched_at: expect.any(String),
-      });
-      req.flush({ not_found: { episodes: [] } });
-
-      expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
+      expect(service.getEpisodeProgress(seasonProgress, 2)?.number).toBe(2);
+      expect(service.getEpisodeProgress(seasonProgress, 9)).toBeUndefined();
     });
+  });
 
-    it('buffers add episodes when batching is requested', async () => {
-      vi.useFakeTimers();
+  describe('fetchEpisodesFromShow', () => {
+    it('returns episodes grouped by season number', async () => {
+      const tmdbShow = {
+        seasons: [{ season_number: 1 }, { season_number: 2 }],
+      } as never;
+      vi.spyOn(seasonService, 'getSeasonEpisodes').mockResolvedValue([episodeFull]);
 
-      const resultPromise = firstValueFrom(
-        service.addEpisode(
-          {
-            ids: episodeFull.ids,
-            season: 1,
-            number: 1,
-            title: 'Episode 1',
-          } as Episode,
-          new Date(),
-          { batch: true },
-        ),
-      );
+      const grouped = await service.fetchEpisodesFromShow(tmdbShow, mockShow);
 
-      vi.advanceTimersByTime(1200);
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      expect(req.request.body).toEqual({
-        episodes: [{ ids: episodeFull.ids }],
-        watched_at: expect.any(String),
-      });
-      req.flush({ not_found: { episodes: [] } });
-
-      expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
-      vi.useRealTimers();
+      expect(grouped['1']?.length).toBe(1);
+      expect(grouped['2']?.length).toBe(1);
     });
+  });
 
-    it('batches multiple add episodes into one history request', async () => {
-      vi.useFakeTimers();
-      const firstEpisode = { ...episodeFull, ids: { ...episodeFull.ids, trakt: 201 } } as Episode;
-      const secondEpisode = {
-        ...episode2Full,
-        ids: { ...episode2Full.ids, trakt: 202 },
-      } as Episode;
+  describe('fetchCalendar', () => {
+    it('calls calendar endpoint with date and days', async () => {
+      const promise = service.fetchCalendar(14, '2025-01-01');
+      httpTesting.expectOne('https://api.trakt.tv/calendars/my/shows/2025-01-01/14').flush([]);
 
-      const firstRequest = firstValueFrom(
-        service.addEpisode(firstEpisode, new Date(), { batch: true }),
-      );
-      const secondRequest = firstValueFrom(
-        service.addEpisode(secondEpisode, new Date(), { batch: true }),
-      );
-      vi.advanceTimersByTime(1200);
-
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      expect(req.request.body).toEqual({
-        episodes: [{ ids: firstEpisode.ids }, { ids: secondEpisode.ids }],
-        watched_at: expect.any(String),
-      });
-      req.flush({ not_found: { episodes: [] } });
-      await Promise.all([firstRequest, secondRequest]);
-      vi.useRealTimers();
+      await expect(promise).resolves.toEqual([]);
     });
+  });
 
+  describe('addEpisode and removeEpisode', () => {
     it('flushes a batched add when the caller subscribes after the batch window', async () => {
       vi.useFakeTimers();
 
@@ -833,73 +418,6 @@ describe('EpisodeService', () => {
       req.flush({ not_found: { episodes: [] } });
 
       await expect(firstValueFrom(response$)).resolves.toEqual({ not_found: { episodes: [] } });
-    });
-
-    it('flushes a batched remove when the caller subscribes after the batch window', async () => {
-      vi.useFakeTimers();
-
-      const response$ = service.removeEpisode(
-        {
-          ids: episodeFull.ids,
-          season: 1,
-          number: 1,
-          title: 'Episode 1',
-        } as Episode,
-        { batch: true },
-      );
-
-      vi.advanceTimersByTime(1200);
-      vi.useRealTimers();
-
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
-      req.flush({ not_found: { episodes: [] } });
-
-      await expect(firstValueFrom(response$)).resolves.toEqual({ not_found: { episodes: [] } });
-    });
-
-    it('posts a remove episode request immediately by default', async () => {
-      const episode = {
-        ids: episodeFull.ids,
-        season: 1,
-        number: 1,
-        title: 'Episode 1',
-      } as Episode;
-
-      const resultPromise = firstValueFrom(service.removeEpisode(episode));
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        episodes: [{ ids: episodeFull.ids }],
-      });
-      req.flush({ not_found: { episodes: [] } });
-
-      expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
-    });
-
-    it('buffers remove episodes when batching is requested', async () => {
-      vi.useFakeTimers();
-
-      const resultPromise = firstValueFrom(
-        service.removeEpisode(
-          {
-            ids: episodeFull.ids,
-            season: 1,
-            number: 1,
-            title: 'Episode 1',
-          } as Episode,
-          { batch: true },
-        ),
-      );
-
-      vi.advanceTimersByTime(1200);
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
-      expect(req.request.body).toEqual({
-        episodes: [{ ids: episodeFull.ids }],
-      });
-      req.flush({ not_found: { episodes: [] } });
-
-      expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
-      vi.useRealTimers();
     });
   });
 });

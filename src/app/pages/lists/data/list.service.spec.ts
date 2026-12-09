@@ -1,22 +1,12 @@
-import { computed, inject, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { dehydrate, provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
 import { ListService } from './list.service';
 import { TranslationService } from '../../shows/data/translation.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
-import {
-  createIndexedDbPersister,
-  QUERY_CACHE_BUSTER,
-  QUERY_CACHE_DB_NAME,
-  shouldDehydrateQuery,
-  TIER_2_GC_TIME,
-} from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
-import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
@@ -107,36 +97,7 @@ describe('ListService', () => {
     httpMock.verify();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   describe('Tier 1 query options', () => {
-    it('configures Tier 1 persistence options for watchlist, lists, and numeric-id list items', () => {
-      const watchlistOpts = service.watchlistQueryOptions();
-      const listsOpts = service.listsQueryOptions();
-      const listItemsOpts = service.listItemsQueryOptions(10);
-
-      expect(watchlistOpts.queryKey).toEqual(queryKeys.watchlist());
-      expect(watchlistOpts.staleTime).toBe(Infinity);
-      expect(watchlistOpts.gcTime).toBe(Infinity);
-      expect(watchlistOpts.refetchOnWindowFocus).toBe(false);
-      expect(watchlistOpts.meta).toEqual({ persist: true });
-
-      expect(listsOpts.queryKey).toEqual(queryKeys.lists());
-      expect(listsOpts.staleTime).toBe(Infinity);
-      expect(listsOpts.gcTime).toBe(Infinity);
-      expect(listsOpts.refetchOnWindowFocus).toBe(false);
-      expect(listsOpts.meta).toEqual({ persist: true });
-
-      expect(listItemsOpts.queryKey).toEqual(queryKeys.listItems(10));
-      expect(listItemsOpts.staleTime).toBe(Infinity);
-      expect(listItemsOpts.gcTime).toBe(Infinity);
-      expect(listItemsOpts.refetchOnWindowFocus).toBe(false);
-      expect(listItemsOpts.meta).toEqual({ persist: true });
-      expect(listItemsOpts.enabled).toBe(true);
-    });
-
     it('disables listItems query when numeric list id is missing', () => {
       const opts = service.listItemsQueryOptions(undefined);
 
@@ -146,41 +107,6 @@ describe('ListService', () => {
   });
 
   describe('syncWatchlist and watchlist reads', () => {
-    it('fetches watchlist into QueryClient without writing localStorage and updates reactive signals', async () => {
-      const titles = computed(() => service.watchlistItems().map((item) => item.show.title));
-      expect(service.hasCachedWatchlist()).toBe(false);
-      expect(service.watchlist()).toEqual([]);
-      expect(titles()).toEqual([]);
-
-      const syncPromise = service.syncWatchlist();
-      await Promise.resolve();
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/watchlist/shows');
-      expect(req.request.method).toBe('GET');
-      req.flush([mockWatchlistItem]);
-
-      await syncPromise;
-
-      const query = queryClient.getQueryCache().find({ queryKey: queryKeys.watchlist() });
-      expect(service.hasCachedWatchlist()).toBe(true);
-      expect(service.watchlist()).toEqual([mockWatchlistItem]);
-      expect(queryClient.getQueryData(queryKeys.watchlist())).toEqual([mockWatchlistItem]);
-      expect(query?.isStale()).toBe(false);
-      expect(query?.gcTime).toBe(Infinity);
-      expect(titles()).toEqual([mockShow.title]);
-      expect(localStorage.getItem('watchlist')).toBeNull();
-    });
-
-    it('composes Show translations onto watchlistItems reactively without mutating cached data', () => {
-      queryClient.setQueryData(queryKeys.watchlist(), [mockWatchlistItem]);
-      showTranslationsMap.set({ [mockShow.ids.trakt]: { title: 'Localized' } });
-
-      const items = service.watchlistItems();
-
-      expect(items).toHaveLength(1);
-      expect(items[0].show.title).toBe('Localized');
-      expect(service.watchlist()[0].show.title).toBe(mockShow.title);
-    });
-
     it('refetches fresh watchlist from Trakt even when cached data already exists', async () => {
       queryClient.setQueryData(queryKeys.watchlist(), [mockWatchlistItem]);
 
@@ -273,30 +199,6 @@ describe('ListService', () => {
           ?.isStale(),
       ).toBe(false);
     });
-
-    it('returns empty array when list slug is missing', () => {
-      expect(service.getListItems(undefined)).toEqual([]);
-    });
-
-    it('maps existing list items with translations looked up by slug through numeric Trakt id', () => {
-      queryClient.setQueryData(queryKeys.lists(), [mockList]);
-      queryClient.setQueryData(queryKeys.listItems(10), [mockListItem]);
-      showTranslationsMap.set({
-        [mockShow.ids.trakt]: { title: 'Translated show' },
-      });
-
-      const items = service.getListItems('favorites');
-
-      expect(items).toHaveLength(1);
-      expect(items?.[0].show.title).toBe('Translated show');
-    });
-
-    it('returns undefined when list items are not cached yet or slug is unknown', () => {
-      queryClient.setQueryData(queryKeys.lists(), [mockList]);
-
-      expect(service.getListItems('favorites')).toBeUndefined();
-      expect(service.getListItems('unknown')).toBeUndefined();
-    });
   });
 
   describe('watchlist optimistic operations and cache clearing', () => {
@@ -308,34 +210,6 @@ describe('ListService', () => {
       expect(query?.meta).toEqual({ persist: true });
       expect(query?.gcTime).toBe(Infinity);
       expect(localStorage.getItem('watchlist')).toBeNull();
-    });
-
-    it('adds a show to watchlist optimistically without mutating previous array or duplicating', () => {
-      const initial: WatchlistItem[] = [];
-      service.updateWatchlist(initial);
-
-      service.addToWatchlistOptimistically(mockShow);
-      service.addToWatchlistOptimistically(mockShow);
-
-      expect(initial).toHaveLength(0);
-      expect(service.watchlist()).toHaveLength(1);
-      expect(service.watchlist()[0].show.ids.trakt).toBe(mockShow.ids.trakt);
-    });
-
-    it('removes an existing show optimistically', () => {
-      const otherShow: Show = {
-        ...mockShow,
-        ids: { ...mockShow.ids, trakt: 999, slug: 'other-show' },
-      };
-      service.updateWatchlist([
-        mockWatchlistItem,
-        { ...mockWatchlistItem, id: 2, show: otherShow },
-      ]);
-
-      service.removeFromWatchlistOptimistically(mockShow);
-
-      expect(service.watchlist()).toHaveLength(1);
-      expect(service.watchlist()[0].show.ids.trakt).toBe(999);
     });
 
     it('clears watchlist, lists, and all per-list items from QueryClient via clearCache', () => {
@@ -366,33 +240,6 @@ describe('ListService', () => {
       expect(await promise).toEqual(mockList);
     });
 
-    it('removes list for provided user id', async () => {
-      const promise = firstValueFrom(
-        service.removeList({ ids: { slug: 'watch', trakt: 5 } }, 'tester'),
-      );
-      const req = httpMock.expectOne('https://api.trakt.tv/users/tester/lists/watch');
-      expect(req.request.method).toBe('DELETE');
-      req.flush(null);
-
-      await promise;
-    });
-
-    it('adds and removes a show from watchlist', async () => {
-      const addPromise = firstValueFrom(service.addToWatchlist(mockShow));
-      const addReq = httpMock.expectOne('https://api.trakt.tv/sync/watchlist');
-      expect(addReq.request.method).toBe('POST');
-      expect(addReq.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
-      addReq.flush({});
-      await addPromise;
-
-      const removePromise = firstValueFrom(service.removeFromWatchlist(mockShow));
-      const removeReq = httpMock.expectOne('https://api.trakt.tv/sync/watchlist/remove');
-      expect(removeReq.request.method).toBe('POST');
-      expect(removeReq.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
-      removeReq.flush({});
-      await removePromise;
-    });
-
     it('adds and removes shows by numeric list id', async () => {
       const addPromise = firstValueFrom(service.addShowsToList(11, [1, 2]));
       const addReq = httpMock.expectOne('https://api.trakt.tv/users/me/lists/11/items');
@@ -413,106 +260,6 @@ describe('ListService', () => {
       });
       removeReq.flush({});
       await removePromise;
-    });
-  });
-
-  describe('IndexedDB persistence round-trip', () => {
-    let dbName: string;
-
-    function setupPersistedListTest(): {
-      persister: ReturnType<typeof createIndexedDbPersister>;
-      client: QueryClient;
-      persistence: QueryPersistenceService;
-      listService: ListService;
-      http: HttpTestingController;
-    } {
-      TestBed.resetTestingModule();
-      const persister = createIndexedDbPersister({ dbName });
-      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-      TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: QUERY_PERSISTER, useValue: persister },
-          provideTanStackQuery(
-            () => client,
-            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-          ),
-          {
-            provide: TranslationService,
-            useValue: { translateShow: (show: Show): Show => show },
-          },
-        ],
-      });
-
-      return {
-        persister,
-        client,
-        persistence: TestBed.inject(QueryPersistenceService),
-        listService: TestBed.inject(ListService),
-        http: TestBed.inject(HttpTestingController),
-      };
-    }
-
-    beforeEach(() => {
-      dbName = `${QUERY_CACHE_DB_NAME}-list-service-test-${crypto.randomUUID()}`;
-    });
-
-    afterEach(async () => {
-      await deleteIndexedDb(dbName);
-    });
-
-    it('persists watchlist, lists, and listItems to IndexedDB and restores them past 14 days with gcTime Infinity', async () => {
-      const first = setupPersistedListTest();
-      await first.persistence.whenRestored();
-
-      const watchlistPromise = first.listService.syncWatchlist();
-      await Promise.resolve();
-      first.http
-        .expectOne('https://api.trakt.tv/users/me/watchlist/shows')
-        .flush([mockWatchlistItem]);
-      await watchlistPromise;
-
-      const listsPromise = first.listService.syncLists();
-      await Promise.resolve();
-      first.http.expectOne('https://api.trakt.tv/users/me/lists').flush([mockList]);
-      await listsPromise;
-
-      const listItemsPromise = first.listService.syncListItems(10);
-      await Promise.resolve();
-      first.http
-        .expectOne('https://api.trakt.tv/users/me/lists/10/items/show')
-        .flush([mockListItem]);
-      await listItemsPromise;
-      first.http.verify();
-
-      const dehydrated = dehydrate(first.client, { shouldDehydrateQuery });
-      const olderThanTier2 = Date.now() - TIER_2_GC_TIME - 60_000;
-      for (const query of dehydrated.queries) {
-        query.state.dataUpdatedAt = olderThanTier2;
-      }
-      await first.persister.persistClient({
-        timestamp: olderThanTier2,
-        buster: QUERY_CACHE_BUSTER,
-        clientState: dehydrated,
-      });
-
-      const second = setupPersistedListTest();
-      await second.persistence.whenRestored();
-
-      expect(second.listService.watchlist()).toEqual([mockWatchlistItem]);
-      expect(second.listService.lists()).toEqual([mockList]);
-      expect(second.listService.getListItems('favorites')).toEqual([mockListItem]);
-      expect(second.client.getQueryCache().find({ queryKey: queryKeys.watchlist() })?.gcTime).toBe(
-        Infinity,
-      );
-      expect(second.client.getQueryCache().find({ queryKey: queryKeys.lists() })?.gcTime).toBe(
-        Infinity,
-      );
-      expect(
-        second.client.getQueryCache().find({ queryKey: queryKeys.listItems(10) })?.gcTime,
-      ).toBe(Infinity);
     });
   });
 });

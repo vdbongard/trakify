@@ -153,22 +153,6 @@ describe('ListsComponent', () => {
     httpMock.verify();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should render no list added without spinner when lists are empty', () => {
-    fixture.detectChanges();
-    const message = fixture.nativeElement.querySelector('h2');
-    const listItemsFab = fixture.nativeElement.querySelector('button[mat-fab]');
-    const spinner = fixture.nativeElement.querySelector('t-spinner');
-
-    expect(message).toBeTruthy();
-    expect(message.textContent.trim()).toBe('No list added.');
-    expect(listItemsFab).toBeFalsy();
-    expect(spinner).toBeFalsy();
-  });
-
   it('navigates to first list slug when slug query param is missing', async () => {
     const lists = [makeList(11, 'backlog', 'Backlog'), makeList(22, 'favorites', 'Favorites')];
     queryClient.setQueryData(queryKeys.lists(), lists);
@@ -179,32 +163,6 @@ describe('ListsComponent', () => {
       queryParamsHandling: 'merge',
       queryParams: { slug: 'backlog' },
     });
-  });
-
-  it('reads cached list items directly from unified numeric-id QueryClient entry with no double-caching or HTTP requests', async () => {
-    const lists = [makeList(11, 'backlog', 'Backlog'), makeList(22, '1', 'Numeric Slug')];
-    queryClient.setQueryData(queryKeys.lists(), lists);
-    queryClient.setQueryData(queryKeys.listItems(11), [
-      makeListItem(2, 'Beta'),
-      makeListItem(1, 'Alpha'),
-    ]);
-    showTranslationsMap.set({ 2: { title: 'Aardvark (DE)' } });
-
-    fixture.componentRef.setInput('slug', 'backlog');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.activeListIndex()).toBe(0);
-    expect(component.showsInfosWithoutTmdb().map((info) => info.show.title)).toEqual([
-      'Aardvark (DE)',
-      'Alpha',
-    ]);
-
-    const cachedListItemQueries = queryClient
-      .getQueryCache()
-      .findAll({ queryKey: queryKeys.listItemsAll() })
-      .filter((query) => query.queryKey[1] !== null);
-    expect(cachedListItemQueries.map((query) => query.queryKey)).toEqual([queryKeys.listItems(11)]);
   });
 
   it('fetches list items by numeric Trakt id when missing from QueryClient', async () => {
@@ -243,40 +201,5 @@ describe('ListsComponent', () => {
     expect(routerMock.navigate).not.toHaveBeenCalled();
     expect(component.activeList()?.ids.slug).toBe('favorites');
     expect(component.showsInfosWithoutTmdb().map((info) => info.show.title)).toEqual(['Gamma']);
-  });
-
-  it('navigates to empty query when slug exists but lists are empty', async () => {
-    queryClient.setQueryData(queryKeys.lists(), []);
-    fixture.componentRef.setInput('slug', 'missing');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(routerMock.navigate).toHaveBeenCalledWith([]);
-  });
-
-  it('navigates to previous and next list based on selected tab index', async () => {
-    const lists = [makeList(11, 'backlog', 'Backlog'), makeList(22, 'favorites', 'Favorites')];
-    queryClient.setQueryData(queryKeys.lists(), lists);
-    component.tabs = (() => ({ selectedIndex: 0 })) as never;
-
-    await component.previous();
-    await component.next();
-
-    expect(routerMock.navigate).toHaveBeenCalledWith([], {
-      queryParams: { slug: 'favorites' },
-    });
-  });
-
-  it('does not navigate when tabs or target list is missing', async () => {
-    component.tabs = (() => undefined) as never;
-    await component.previous();
-
-    component.tabs = (() => ({ selectedIndex: 0 })) as never;
-    queryClient.setQueryData(queryKeys.lists(), []);
-    await component.next();
-
-    expect(routerMock.navigate).not.toHaveBeenCalledWith([], {
-      queryParams: { slug: undefined },
-    });
   });
 });

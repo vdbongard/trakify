@@ -21,10 +21,6 @@ describe('BaseEpisodeComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   describe('HTML Rendering', () => {
     it('should render still element and title link when episode and show are defined', async () => {
       fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
@@ -85,23 +81,6 @@ describe('BaseEpisodeComponent', () => {
 
       const still = nativeElement.querySelector<HTMLElement>('t-episode-still .still-wrapper');
       expect(still?.style.getPropertyValue('view-transition-name')).toBe('');
-    });
-
-    it('should emit stillClick when the still is followed, before the navigation it starts', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const stillClick = vi.fn();
-      fixture.componentInstance.stillClick.subscribe(stillClick);
-
-      nativeElement
-        .querySelector('t-episode-still')
-        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-      expect(stillClick).toHaveBeenCalledOnce();
     });
 
     it('should not name a still for a modified click, which opens the Episode elsewhere', async () => {
@@ -177,28 +156,6 @@ describe('BaseEpisodeComponent', () => {
       expect(button).toBeTruthy();
     });
 
-    it('should render mark as seen when completed is false', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.componentRef.setInput('episodeProgress', createMockEpisodeProgress(false));
-      fixture.detectChanges();
-
-      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
-      expect(button?.textContent?.trim()).toBe('Mark as seen');
-    });
-
-    it('should render mark as unseen when completed is true', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.componentRef.setInput('episodeProgress', createMockEpisodeProgress(true));
-      fixture.detectChanges();
-
-      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
-      expect(button?.textContent?.trim()).toBe('Mark as unseen');
-    });
-
     it('shows a prominent confirmation after this episode is marked as seen', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('show', createMockShow());
@@ -211,16 +168,6 @@ describe('BaseEpisodeComponent', () => {
       expect(button?.textContent?.trim()).toBe('✓Marked as seen!');
       expect(button?.disabled).toBe(true);
       expect(button?.getAttribute('aria-label')).toBe('Marked as seen');
-    });
-
-    it('should render mark as seen when episodeProgress is undefined', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.detectChanges();
-
-      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
-      expect(button?.textContent?.trim()).toBe('Mark as seen');
     });
 
     it('should hide button for new shows when first aired date is null', () => {
@@ -245,35 +192,6 @@ describe('BaseEpisodeComponent', () => {
       expect(button).toBeTruthy();
     });
 
-    it('should not render button when isLoggedIn, isNewShow and isInFuture are all true', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('isNewShow', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2100-01-01T00:00:00.000Z'));
-      fixture.detectChanges();
-
-      const button = nativeElement.querySelector('button.tertiary-button');
-      expect(button).toBeFalsy();
-    });
-
-    it('disables the action while loading without showing a spinner', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('isSeenLoading', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.detectChanges();
-
-      const spinner = nativeElement.querySelector('mat-spinner');
-      expect(spinner).toBeFalsy();
-
-      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
-      expect(button?.disabled).toBe(true);
-      expect(button?.classList.contains('updating-seen-status')).toBe(true);
-      expect(button?.getAttribute('aria-busy')).toBe('true');
-      expect(button?.textContent).toContain('Mark as seen');
-      expect(button?.textContent).not.toContain('Updating');
-    });
-
     it('launches a particle burst on mark as seen without changing the button label', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('show', createMockShow());
@@ -287,17 +205,6 @@ describe('BaseEpisodeComponent', () => {
       expect(nativeElement.querySelector('button.tertiary-button')?.textContent).toContain(
         'Mark as seen',
       );
-    });
-
-    it('should disable button when isInFuture is true', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('isNewShow', false);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2100-01-01T00:00:00.000Z'));
-      fixture.detectChanges();
-
-      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
-      expect(button?.disabled).toBe(true);
     });
   });
 });

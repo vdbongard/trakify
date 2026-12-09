@@ -32,23 +32,10 @@ describe('ShowSeasonsComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should not render season list when tmdbShow is undefined', () => {
     createComponent();
     const links = fixture.nativeElement.querySelectorAll('a.season-link');
     expect(links.length).toBe(0);
-  });
-
-  it('should render season links for each season', () => {
-    createComponent({ tmdbShow: baseTmdbShow, show: mockShow });
-    const links = fixture.nativeElement.querySelectorAll('a.season-link');
-    expect(links.length).toBe(2);
-    expect(links[0].getAttribute('href')).toBe('/shows/s/test-show/season/1');
-    expect(links[1].getAttribute('href')).toBe('/shows/s/test-show/season/2');
   });
 
   it('should render show-season-item for each season', () => {

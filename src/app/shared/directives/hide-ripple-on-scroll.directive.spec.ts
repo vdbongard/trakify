@@ -15,10 +15,6 @@ describe('HideRippleOnScrollDirective', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should show ripple on click', () => {
     const div = fixture.nativeElement.querySelector('div');
 

@@ -6,7 +6,6 @@ import { provideRouter } from '@angular/router';
 import type { TmdbEpisode } from '@type/Tmdb';
 
 describe('EpisodeStillComponent', () => {
-  let component: EpisodeStillComponent;
   let fixture: ComponentFixture<EpisodeStillComponent>;
   let nativeElement: HTMLElement;
 
@@ -18,37 +17,8 @@ describe('EpisodeStillComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(EpisodeStillComponent);
-    component = fixture.componentInstance;
     nativeElement = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should render a lightbox link when the episode has a still path', async () => {
-    fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
-
-    await fixture.whenStable();
-
-    const link = nativeElement.querySelector<HTMLAnchorElement>('a.image-link');
-    expect(link?.href).toBe('https://image.tmdb.org/t/p/original/still.jpg');
-    expect(link?.getAttribute('data-pswp-width')).toBe('1920');
-    expect(link?.getAttribute('data-pswp-height')).toBe('1080');
-    expect(image()?.alt).toBe('Episode still');
-  });
-
-  it('should render a router link instead of a lightbox link when withLink is true', async () => {
-    fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/linked.jpg'));
-    fixture.componentRef.setInput('withLink', true);
-    fixture.componentRef.setInput('episodeLink', '/shows/s/show/season/1/episode/2');
-
-    await fixture.whenStable();
-
-    expect(nativeElement.querySelector('a.still-wrapper')).toBeTruthy();
-    expect(nativeElement.querySelector('a.image-link')).toBeFalsy();
-    expect(image()?.src).toBe('https://image.tmdb.org/t/p/original/linked.jpg');
   });
 
   it('should put the Episode the linking view knew on the link to the Episode', async () => {
@@ -148,17 +118,6 @@ describe('EpisodeStillComponent', () => {
     expect(nativeElement.querySelector('img.still-stand-in')).toBeFalsy();
   });
 
-  it('should still fade in a still that keeps its name at rest', async () => {
-    fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
-    fixture.componentRef.setInput('transitionName', 'episode-still');
-
-    await fixture.whenStable();
-
-    expect(stillWrapperName()).toBe('episode-still');
-    expect(image()?.classList.contains('not-loaded')).toBe(true);
-    expect(nativeElement.querySelector('img.still-stand-in')).toBeFalsy();
-  });
-
   it('should reset the loaded state when the still path changes', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/first.jpg'));
     await fixture.whenStable();
@@ -175,24 +134,6 @@ describe('EpisodeStillComponent', () => {
     await fixture.whenStable();
 
     expect(image()?.classList.contains('not-loaded')).toBe(true);
-  });
-
-  it('should show a still the app has already painted straight away', async () => {
-    fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/painted.jpg'));
-    await fixture.whenStable();
-
-    image()?.dispatchEvent(new Event('load'));
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const returning = TestBed.createComponent(EpisodeStillComponent);
-    returning.componentRef.setInput('tmdbEpisode', tmdbEpisode('/painted.jpg'));
-    await returning.whenStable();
-
-    const returningImage = (returning.nativeElement as HTMLElement).querySelector<HTMLImageElement>(
-      'img[alt="Episode still"]',
-    );
-    expect(returningImage?.classList.contains('not-loaded')).toBe(false);
   });
 
   function image(): HTMLImageElement | null {

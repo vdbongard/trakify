@@ -38,11 +38,6 @@ describe('ListItemsDialogComponent', () => {
     fixture.detectChanges();
   }
 
-  it('should create', async () => {
-    await createComponent(mockListItems);
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render list items for each show', async () => {
     await createComponent(mockListItems);
     const items = fixture.nativeElement.querySelectorAll('t-list-item');

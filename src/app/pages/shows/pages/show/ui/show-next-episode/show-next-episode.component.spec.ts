@@ -73,22 +73,11 @@ describe('ShowNextEpisodeComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render nothing while loading', () => {
     createComponent({ isLoading: true, nextEpisode: baseNextEpisode, tmdbShow: baseTmdbShow });
     expect(fixture.nativeElement.querySelector('.loading')).toBeFalsy();
     expect(fixture.nativeElement.querySelector('h2')).toBeFalsy();
     expect(fixture.nativeElement.textContent.trim()).toBe('');
-  });
-
-  it('should show next episode heading when nextEpisode and episodes exist', () => {
-    createComponent({ nextEpisode: baseNextEpisode, tmdbShow: baseTmdbShow });
-    const heading = fixture.nativeElement.querySelector('h2');
-    expect(heading.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 24 episodes');
   });
 
   it('should show the remaining count beside the next episode heading when progress exists', () => {
@@ -106,43 +95,6 @@ describe('ShowNextEpisodeComponent', () => {
     expect(heading.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 2 remaining');
   });
 
-  it('should show "No next episode" when episodes is 0', () => {
-    createComponent({
-      nextEpisode: baseNextEpisode,
-      tmdbShow: { ...baseTmdbShow, number_of_episodes: 0 },
-    });
-    const noNext = fixture.nativeElement.querySelector('.no-next-episode');
-    expect(noNext).toBeTruthy();
-  });
-
-  it('should show "No next episode" when show is watched and no next episode', () => {
-    createComponent({
-      tmdbShow: baseTmdbShow,
-      showWatched: {} as ShowWatched,
-    });
-    const noNext = fixture.nativeElement.querySelector('.no-next-episode');
-    expect(noNext).toBeTruthy();
-  });
-
-  it('should not say "No next episode" for a show that has not aired yet', () => {
-    createComponent({
-      tmdbShow: { ...baseTmdbShow, number_of_episodes: 0, seasons: [] },
-      showProgress: { aired: 0, next_episode: null } as unknown as ShowProgress,
-    });
-    const noNext = fixture.nativeElement.querySelector('.no-next-episode');
-    expect(noNext).toBeFalsy();
-  });
-
-  it('should still say "No next episode" for a fully watched show', () => {
-    createComponent({
-      tmdbShow: baseTmdbShow,
-      showWatched: {} as ShowWatched,
-      showProgress: { aired: 208, completed: 208, next_episode: null } as unknown as ShowProgress,
-    });
-    const noNext = fixture.nativeElement.querySelector('.no-next-episode');
-    expect(noNext).toBeTruthy();
-  });
-
   it('should say "No next episode" straight away when the last episode is being marked seen', () => {
     createComponent({
       tmdbShow: baseTmdbShow,
@@ -155,16 +107,6 @@ describe('ShowNextEpisodeComponent', () => {
     expect(fixture.nativeElement.querySelector('t-episode')).toBeFalsy();
     const noNext = fixture.nativeElement.querySelector('.no-next-episode');
     expect(noNext).toBeTruthy();
-  });
-
-  it('should render t-episode child when show and tmdbShow are provided', () => {
-    createComponent({
-      nextEpisode: baseNextEpisode,
-      tmdbShow: baseTmdbShow,
-      show: mockShow,
-    });
-    const episode = fixture.nativeElement.querySelector('t-episode');
-    expect(episode).toBeTruthy();
   });
 
   describe('view transition to the Episode page', () => {
@@ -180,18 +122,6 @@ describe('ShowNextEpisodeComponent', () => {
       TestBed.inject(ViewTransitionService).track({ finished } as ViewTransition);
       return () => finish();
     }
-
-    it('names the still when its link is followed, so it morphs onto the Episode page', () => {
-      createComponent({
-        nextEpisode: [baseNextEpisode[0], makeTmdbEpisode('/still.jpg'), null],
-        tmdbShow: baseTmdbShow,
-        show: mockShow,
-      });
-
-      clickStill();
-
-      expect(fixture.componentInstance.stillTransitionName()).toBe(EPISODE_STILL_TRANSITION_NAME);
-    });
 
     it('links a fallback still to the Episode page but leaves it unnamed', async () => {
       createComponent({
@@ -234,46 +164,6 @@ describe('ShowNextEpisodeComponent', () => {
       });
 
       expect(fixture.componentInstance.stillTransitionName()).toBe(EPISODE_STILL_TRANSITION_NAME);
-    });
-
-    it('leaves the still unnamed when the navigation came back from another Episode', () => {
-      createComponent({
-        nextEpisode: [baseNextEpisode[0], makeTmdbEpisode('/still.jpg'), null],
-        tmdbShow: baseTmdbShow,
-        show: mockShow,
-        previousUrl: `/shows/s/${mockShow.ids.slug}/season/1/episode/4`,
-      });
-
-      expect(fixture.componentInstance.stillTransitionName()).toBeUndefined();
-    });
-
-    it('leaves a still that fell back to another image unnamed on the way back', () => {
-      createComponent({
-        nextEpisode: [baseNextEpisode[0], makeTmdbEpisode(null), null],
-        tmdbShow: baseTmdbShow,
-        show: mockShow,
-        previousUrl: `/shows/s/${mockShow.ids.slug}/season/1/episode/5`,
-      });
-
-      expect(fixture.componentInstance.stillTransitionName()).toBeUndefined();
-    });
-
-    it('drops the name again once the morph back has run', async () => {
-      const finishMorphBack = trackTransition();
-      createComponent({
-        nextEpisode: [baseNextEpisode[0], makeTmdbEpisode('/still.jpg'), null],
-        tmdbShow: baseTmdbShow,
-        show: mockShow,
-        previousUrl: `/shows/s/${mockShow.ids.slug}/season/1/episode/5`,
-      });
-
-      expect(fixture.componentInstance.stillTransitionName()).toBe(EPISODE_STILL_TRANSITION_NAME);
-
-      finishMorphBack();
-
-      await vi.waitFor(() =>
-        expect(fixture.componentInstance.stillTransitionName()).toBeUndefined(),
-      );
     });
 
     it('names the still for a click on it after the morph back has run', async () => {

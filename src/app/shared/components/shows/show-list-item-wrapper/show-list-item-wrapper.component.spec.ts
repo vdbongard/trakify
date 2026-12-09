@@ -24,11 +24,6 @@ describe('ShowListItemWrapperComponent', () => {
     });
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render link to show page', () => {
     createComponent();
     const link = fixture.nativeElement.querySelector('a');

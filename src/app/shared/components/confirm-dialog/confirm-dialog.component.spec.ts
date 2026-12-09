@@ -6,7 +6,6 @@ import type { ConfirmDialogData } from '@type/Dialog';
 import { vi } from 'vitest';
 
 describe('ConfirmDialogComponent', () => {
-  let component: ConfirmDialogComponent;
   let fixture: ComponentFixture<ConfirmDialogComponent>;
   let nativeElement: HTMLElement;
   let dialogRefSpy: { close: ReturnType<typeof vi.fn> };
@@ -35,13 +34,8 @@ describe('ConfirmDialogComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ConfirmDialogComponent);
-    component = fixture.componentInstance;
     nativeElement = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
   });
 
   it('should render dialog data (title, message, button label) correctly', async () => {

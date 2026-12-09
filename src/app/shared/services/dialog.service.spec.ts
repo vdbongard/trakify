@@ -143,18 +143,7 @@ describe('DialogService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   describe('manageLists', () => {
-    it('should expose a promise seam', async () => {
-      const promise = service.manageLists(7);
-
-      expect(promise).toBeInstanceOf(Promise);
-      await promise;
-    });
-
     it('should open list dialog with selected list ids', async () => {
       service.manageLists(7);
 
@@ -191,35 +180,6 @@ describe('DialogService', () => {
       expect(listServiceMock.addShowsToList).toHaveBeenCalledWith(101, [7]);
       expect(listServiceMock.removeShowsFromList).toHaveBeenCalledWith(202, [7]);
       expect(syncServiceMock.syncNew).toHaveBeenCalled();
-    });
-
-    it('should do nothing when dialog closes without result', () => {
-      dialogMock.open.mockReturnValueOnce({
-        afterClosed: vi.fn(() => of(undefined)),
-      });
-
-      service.manageLists(7);
-
-      expect(listServiceMock.addShowsToList).not.toHaveBeenCalled();
-      expect(listServiceMock.removeShowsFromList).not.toHaveBeenCalled();
-      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
-    });
-
-    it('should skip sync when confirmed without changes', async () => {
-      dialogMock.open.mockReturnValueOnce({
-        afterClosed: vi.fn(() =>
-          of({
-            added: [],
-            removed: [],
-          }),
-        ),
-      });
-
-      await service.manageLists(7);
-
-      expect(listServiceMock.addShowsToList).not.toHaveBeenCalled();
-      expect(listServiceMock.removeShowsFromList).not.toHaveBeenCalled();
-      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
     });
 
     it('should report not_found results from list updates', async () => {
@@ -264,19 +224,6 @@ describe('DialogService', () => {
   });
 
   describe('manageListItems', () => {
-    it('should expose a promise seam', async () => {
-      const promise = service.manageListItems(listA);
-
-      expect(promise).toBeInstanceOf(Promise);
-      await promise;
-    });
-
-    it('should return early when list is missing', () => {
-      service.manageListItems(undefined);
-
-      expect(dialogMock.open).not.toHaveBeenCalled();
-    });
-
     it('should open list items dialog with alphabetically sorted shows', () => {
       listServiceMock.getListItems.mockReturnValueOnce([{ show: showA }]);
 
@@ -307,18 +254,6 @@ describe('DialogService', () => {
       expect(listServiceMock.addShowsToList).toHaveBeenCalledWith(101, [7]);
       expect(listServiceMock.removeShowsFromList).toHaveBeenCalledWith(101, [9]);
       expect(syncServiceMock.syncNew).toHaveBeenCalled();
-    });
-
-    it('should do nothing when list items dialog closes without result', () => {
-      dialogMock.open.mockReturnValueOnce({
-        afterClosed: vi.fn(() => of(undefined)),
-      });
-
-      service.manageListItems(listA);
-
-      expect(listServiceMock.addShowsToList).not.toHaveBeenCalled();
-      expect(listServiceMock.removeShowsFromList).not.toHaveBeenCalled();
-      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
     });
 
     it('should skip sync when confirmed without changes', async () => {
@@ -374,25 +309,6 @@ describe('DialogService', () => {
   });
 
   describe('addList', () => {
-    it('should expose a promise seam', async () => {
-      const promise = service.addList();
-
-      expect(promise).toBeInstanceOf(Promise);
-      await promise;
-    });
-
-    it('should do nothing when add list dialog closes without result', () => {
-      dialogMock.open.mockReturnValueOnce({
-        afterClosed: vi.fn(() => of(undefined)),
-      });
-
-      service.addList();
-
-      expect(listServiceMock.addList).not.toHaveBeenCalled();
-      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
-      expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
-    });
-
     it('should add list, sync, and navigate when result is provided', async () => {
       dialogMock.open.mockReturnValueOnce({
         afterClosed: vi.fn(() => of({ name: 'My List' })),

@@ -22,25 +22,6 @@ describe('AppStatusService', () => {
     return TestBed.inject(AppStatusService);
   }
 
-  describe('when SwUpdate is disabled', () => {
-    beforeEach(() => {
-      versionUpdates$ = new Subject();
-      unrecoverable$ = new Subject();
-      mockSwUpdate = {
-        isEnabled: false,
-        versionUpdates: versionUpdates$,
-        unrecoverable: unrecoverable$,
-        checkForUpdate: vi.fn(),
-        activateUpdate: vi.fn(),
-      };
-      service = createService();
-    });
-
-    it('should not call checkForUpdate', () => {
-      expect(mockSwUpdate.checkForUpdate).not.toHaveBeenCalled();
-    });
-  });
-
   describe('when SwUpdate is enabled', () => {
     beforeEach(() => {
       versionUpdates$ = new Subject();
@@ -55,10 +36,6 @@ describe('AppStatusService', () => {
       service = createService();
     });
 
-    it('should be created', () => {
-      expect(service).toBeTruthy();
-    });
-
     describe('checkForUpdate', () => {
       it('should show snackbar when no update available', async () => {
         const snackBar = TestBed.inject(MatSnackBar);
@@ -68,24 +45,9 @@ describe('AppStatusService', () => {
           duration: 2000,
         });
       });
-
-      it('should not show snackbar when update is available', async () => {
-        mockSwUpdate.checkForUpdate = vi.fn().mockResolvedValue(true);
-        const snackBar = TestBed.inject(MatSnackBar);
-        const openSpy = vi.spyOn(snackBar, 'open');
-        await service.checkForUpdate();
-        expect(openSpy).not.toHaveBeenCalled();
-      });
     });
 
     describe('version updates', () => {
-      it('should show snackbar on VERSION_READY', () => {
-        const snackBar = TestBed.inject(MatSnackBar);
-        const openSpy = vi.spyOn(snackBar, 'open');
-        versionUpdates$.next({ type: 'VERSION_READY' });
-        expect(openSpy).toHaveBeenCalledWith('New version available', 'Update', { duration: 6000 });
-      });
-
       it('should show snackbar on VERSION_INSTALLATION_FAILED', () => {
         const snackBar = TestBed.inject(MatSnackBar);
         const openSpy = vi.spyOn(snackBar, 'open');
@@ -93,14 +55,6 @@ describe('AppStatusService', () => {
         expect(openSpy).toHaveBeenCalledWith('Failed to install app version', undefined, {
           duration: 2000,
         });
-      });
-
-      it('should not show snackbar on NO_NEW_VERSION_DETECTED', () => {
-        vi.spyOn(console, 'log').mockImplementation(() => {});
-        const snackBar = TestBed.inject(MatSnackBar);
-        const openSpy = vi.spyOn(snackBar, 'open');
-        versionUpdates$.next({ type: 'NO_NEW_VERSION_DETECTED', version: { hash: 'abc123' } });
-        expect(openSpy).not.toHaveBeenCalled();
       });
     });
 

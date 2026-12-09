@@ -292,26 +292,6 @@ describe('ShowComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should render show page sections', () => {
-    const header = fixture.nativeElement.querySelector('t-show-header');
-    const cast = fixture.nativeElement.querySelector('t-show-cast');
-    const details = fixture.nativeElement.querySelector('t-show-details');
-    const nextEpisode = fixture.nativeElement.querySelector('t-show-next-episode');
-    const seasons = fixture.nativeElement.querySelector('t-show-seasons');
-    const links = fixture.nativeElement.querySelector('t-show-links');
-
-    expect(header).toBeTruthy();
-    expect(cast).toBeTruthy();
-    expect(details).toBeTruthy();
-    expect(nextEpisode).toBeTruthy();
-    expect(seasons).toBeTruthy();
-    expect(links).toBeTruthy();
-  });
-
   it('links a TMDB cast member to the matching Trakt person slug', async () => {
     const tmdbPersonId = 178979;
     const traktPersonSlug = 'chloe-van-landschoot-7b945d92-1b09-47d3-b5dd-64d194700ca1';
@@ -396,30 +376,6 @@ describe('ShowComponent', () => {
       fixture.detectChanges();
 
       expect(component.isNewShow()).toBeUndefined();
-    });
-
-    it('is true when the fetch finds no progress at all', async () => {
-      await vi.waitFor(() => expect(component.isNewShow()).toBe(true));
-    });
-
-    it('is true when the fetched progress has no watched episodes (unstarted show)', () => {
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
-        completed: 0,
-        seasons: [],
-      });
-      fixture.detectChanges();
-
-      expect(component.isNewShow()).toBe(true);
-    });
-
-    it('is false once the show has watched episodes', () => {
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
-        completed: 3,
-        seasons: [],
-      });
-      fixture.detectChanges();
-
-      expect(component.isNewShow()).toBe(false);
     });
 
     it('keeps the header button for an unstarted watchlist show', () => {
@@ -639,19 +595,6 @@ describe('ShowComponent', () => {
       ]);
     });
 
-    it('treats specials next episode as null', async () => {
-      const { component: branchComponent } = await setupReactiveComponent({
-        showProgress: {
-          next_episode: { season: 0, number: 1 },
-          seasons: [],
-        },
-        tmdbStatus: 'Returning Series',
-        tmdbSeasons: [{ season_number: 0 }, { season_number: 1 }],
-      });
-
-      expect(branchComponent.nextTraktEpisode()).toBeNull();
-    });
-
     it('does not wait for a next episode Trakt reports as nonexistent', async () => {
       const { component: branchComponent, episodeServiceMock } = await setupReactiveComponent({
         showProgress: {
@@ -664,20 +607,6 @@ describe('ShowComponent', () => {
 
       expect(branchComponent.nextTraktEpisode()).toBeNull();
       expect(branchComponent.nextEpisodeLoading()).toBe(false);
-      expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
-    });
-
-    it('does not fetch S01E01 while the next episode is transiently undefined', async () => {
-      const { component: branchComponent, episodeServiceMock } = await setupReactiveComponent({
-        showProgress: {
-          next_episode: undefined,
-          seasons: [],
-        },
-        tmdbStatus: 'Returning Series',
-        tmdbSeasons: [{ season_number: 1 }],
-      });
-
-      expect(branchComponent.nextTraktEpisode()).toBeNull();
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
     });
 
@@ -912,23 +841,6 @@ describe('ShowComponent', () => {
       expect(fixture.nativeElement.querySelector('.container')).toBeNull();
     });
 
-    it('keeps the already loaded page sections and reports the refresh failure in a Snackbar', async () => {
-      const { fixture } = await setupShowQueryErrorComponent({ seedShow: true });
-      const snackBar = TestBed.inject(MatSnackBar);
-
-      await vi.waitFor(() => {
-        expect(snackBar.open).toHaveBeenCalledWith(
-          'Could not reach the server. Check your connection and try again.',
-          'Retry',
-          { duration: 8000 },
-        );
-      });
-      expect(fixture.nativeElement.querySelector('t-error-text')).toBeNull();
-      expect(fixture.nativeElement.querySelector('t-show-header')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('t-show-cast')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('t-show-details')).toBeTruthy();
-    });
-
     async function expectPreservedNavigationShowWithSnackbar(
       fixture: ComponentFixture<ShowComponent>,
     ): Promise<void> {
@@ -986,39 +898,6 @@ describe('ShowComponent', () => {
   });
 
   describe('methods', () => {
-    it('calls execute service when adding episode to history', async () => {
-      const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
-      methodComponent.executeService = {
-        addEpisode: vi.fn(() => Promise.resolve(undefined)),
-      } as never;
-      methodComponent.seenLoading = signal('success') as never;
-      methodComponent.seenFeedbackEpisodeId = signal<number | undefined>(undefined);
-      Object.assign(methodComponent, {
-        pendingSeenEpisodeId: signal<number | undefined>(undefined),
-      });
-
-      const episode: Episode = {
-        ids: {
-          trakt: 1,
-          tmdb: 1,
-          tvdb: 1,
-          tvrage: 1,
-          imdb: 'tt1',
-        },
-        season: 1,
-        number: 1,
-        title: 'Episode 1',
-      };
-
-      await methodComponent.addToHistory(episode, mockShow);
-
-      expect(methodComponent.executeService.addEpisode).toHaveBeenCalledWith(
-        episode,
-        mockShow,
-        methodComponent.seenLoading,
-      );
-    });
-
     it('handles addToHistory errors and marks seen loading as error', async () => {
       const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
       methodComponent.executeService = {

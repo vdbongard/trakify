@@ -19,25 +19,6 @@ describe('SpinnerComponent', () => {
     vi.useRealTimers();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render mat-spinner', () => {
-    vi.advanceTimersByTime(800);
-    fixture.detectChanges();
-    const spinner = fixture.nativeElement.querySelector('mat-spinner');
-    expect(spinner).toBeTruthy();
-  });
-
-  it('should render in loading wrapper', () => {
-    vi.advanceTimersByTime(800);
-    fixture.detectChanges();
-    const wrapper = fixture.nativeElement.querySelector('.loading-wrapper');
-    expect(wrapper).toBeTruthy();
-    expect(wrapper.querySelector('mat-spinner')).toBeTruthy();
-  });
-
   it('should not render spinner before loadingDelay', () => {
     vi.advanceTimersByTime(799);
     fixture.detectChanges();

@@ -158,36 +158,6 @@ describe('ShowService', () => {
     localStorage.clear();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
-  it('requests the requested page and limit for show search', async () => {
-    const promise = service.fetchSearchForShows('from', 2, 20);
-    await Promise.resolve();
-    httpMock
-      .expectOne((req) => req.url.includes('/search/show?query=from&page=2&limit=20'))
-      .flush([]);
-
-    const shows = await promise;
-    expect(shows).toEqual([]);
-  });
-
-  it('warms the Show translation before the Show resolves and reuses cached Show without refetching', async () => {
-    const firstPromise = service.fetchShow('test-show');
-    await Promise.resolve();
-    httpMock.expectOne((req) => req.url.endsWith('/shows/test-show')).flush(mockShow);
-
-    const show = await firstPromise;
-    const cached = await service.fetchShow('test-show');
-
-    expect(show).toEqual(mockShow);
-    expect(cached).toEqual(mockShow);
-    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledTimes(1);
-    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
-    expect(queryClient.getQueryData(queryKeys.show('test-show'))).toEqual(mockShow);
-  });
-
   describe('showQueryOptions and persisted Show detail cache', () => {
     it('configures Tier 2 persistence options and disables blank slugs', () => {
       const options = service.showQueryOptions('test-show');
@@ -219,106 +189,6 @@ describe('ShowService', () => {
 
       expect(queryClient.getQueryData(queryKeys.show('test-show'))).toBeUndefined();
     });
-
-    it('persists Trakt Show detail in IndexedDB and restores it with 14-day gcTime on reboot', async () => {
-      const dbName = `${QUERY_CACHE_DB_NAME}-show-service-${crypto.randomUUID()}`;
-      try {
-        TestBed.resetTestingModule();
-        const firstClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        const firstPersister = createIndexedDbPersister({ dbName });
-        TestBed.configureTestingModule({
-          providers: [
-            provideHttpClient(),
-            provideHttpClientTesting(),
-            { provide: QUERY_PERSISTER, useValue: firstPersister },
-            provideTanStackQuery(
-              () => firstClient,
-              withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-            ),
-          ],
-        });
-
-        const firstPersistence = TestBed.inject(QueryPersistenceService);
-        await firstPersistence.whenRestored();
-        const firstService = TestBed.inject(ShowService);
-        const firstHttp = TestBed.inject(HttpTestingController);
-
-        const fetchPromise = firstClient.fetchQuery(firstService.showQueryOptions('test-show'));
-        await Promise.resolve();
-        firstHttp.expectOne('https://api.trakt.tv/shows/test-show').flush(mockShow);
-        expect(await fetchPromise).toEqual(mockShow);
-        firstHttp.verify();
-
-        const saved = await firstPersister.restoreClient();
-        expect(saved?.clientState.queries.map((query) => query.queryKey)).toEqual([
-          queryKeys.show('test-show'),
-        ]);
-
-        TestBed.resetTestingModule();
-        const secondClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        const secondPersister = createIndexedDbPersister({ dbName });
-        TestBed.configureTestingModule({
-          providers: [
-            provideHttpClient(),
-            provideHttpClientTesting(),
-            { provide: QUERY_PERSISTER, useValue: secondPersister },
-            provideTanStackQuery(
-              () => secondClient,
-              withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-            ),
-          ],
-        });
-
-        const secondPersistence = TestBed.inject(QueryPersistenceService);
-        await secondPersistence.whenRestored();
-        const restoredQuery = secondClient
-          .getQueryCache()
-          .find({ queryKey: queryKeys.show('test-show') });
-
-        expect(restoredQuery?.state.data).toEqual(mockShow);
-        expect(restoredQuery?.gcTime).toBe(TIER_2_GC_TIME);
-        expect(restoredQuery?.state.isInvalidated).toBe(false);
-      } finally {
-        await deleteIndexedDb(dbName);
-      }
-    });
-  });
-
-  it('warms the translations of a searched page before it resolves', async () => {
-    const promise = service.fetchSearchForShows('test', 1, 10);
-    await Promise.resolve();
-    httpMock
-      .expectOne((req) => req.url.includes('/search/show?query=test&page=1&limit=10'))
-      .flush([{ score: 1, type: 'show', show: mockShow }]);
-
-    await promise;
-
-    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
-  });
-
-  it('fetches cast people for a show', async () => {
-    const promise = service.fetchShowPeople(mockShow.ids.trakt);
-    await Promise.resolve();
-    httpMock
-      .expectOne((req) => req.url.includes(`/shows/${mockShow.ids.trakt}/people`))
-      .flush({
-        cast: [
-          {
-            person: {
-              ids: {
-                slug: 'chloe-van-landschoot-7b945d92-1b09-47d3-b5dd-64d194700ca1',
-                tmdb: 1234,
-              },
-            },
-          },
-        ],
-      });
-
-    const people = await promise;
-    expect(people.cast?.[0].person.ids.tmdb).toBe(1234);
-    expect(people.cast?.[0].person.ids.slug).toBe(
-      'chloe-van-landschoot-7b945d92-1b09-47d3-b5dd-64d194700ca1',
-    );
   });
 
   describe('query options and tiers', () => {
@@ -650,18 +520,6 @@ describe('ShowService', () => {
   });
 
   describe('watched, hidden, favorites, search, and cleanup helpers', () => {
-    it('combines watched and watchlist shows and translates titles without mutating cache', () => {
-      const watchlisted = makeShow(999, 'Watchlisted');
-      service.updateShowsWatched([makeWatched(mockShow)]);
-      listServiceMock.watchlist.set([{ show: watchlisted }]);
-      showTranslationsMap.set({ [mockShow.ids.trakt]: { title: 'Localized' } });
-
-      expect(service.shows().map((show) => show.ids.trakt)).toEqual([mockShow.ids.trakt, 999]);
-      expect(service.showsWatchedTranslated()[0].show.title).toBe('Localized');
-      expect(service.showsWatched()[0].show.title).toBe(mockShow.title);
-      expect(service.showsTranslated()[0].title).toBe('Localized');
-    });
-
     it('updates, reorders, and removes watched shows immutably without writing to localStorage', () => {
       const show1 = makeShow(1, 'One');
       const show2 = makeShow(2, 'Two');

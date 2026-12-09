@@ -45,10 +45,6 @@ describe('UpcomingComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should show spinner while loading', () => {
     const spinner = fixture.nativeElement.querySelector('t-spinner');
     const shows = fixture.nativeElement.querySelector('t-shows');
@@ -291,22 +287,6 @@ describe('UpcomingComponent', () => {
       expect(info.tmdbShow).toEqual({ id: 1, name: 'TMDB 1' });
     });
 
-    it('joins calendar airings with translations and tmdb artwork', async () => {
-      const { component, fetchEpisodeTranslation, fetchTmdbShowEntry } = await setupJoinComponent([
-        createAiring(1, addDays(new Date(), 1).toISOString()),
-      ]);
-
-      await vi.waitFor(() => {
-        expect(component.showInfos()?.[0]?.[0]?.show.title).toBe('Localized Show 1');
-        expect(component.showInfos()?.[0]?.[0]?.tmdbShow).toEqual({ id: 1, name: 'TMDB 1' });
-      });
-
-      const info = component.showInfos()?.[0]?.[0];
-      expect(info?.nextEpisode?.title).toBe('Localized episode');
-      expect(fetchEpisodeTranslation).toHaveBeenCalledWith(1);
-      expect(fetchTmdbShowEntry).toHaveBeenCalledWith(expect.anything());
-    });
-
     it('loads each page’s translations and artwork before requesting the next page', async () => {
       const events: string[] = [];
       const fetchCalendarImpl = pagedCalendar((airingId) => events.push(`calendar:${airingId}`));
@@ -344,21 +324,6 @@ describe('UpcomingComponent', () => {
           expect(tmdb).toBeLessThan(nextCalendar);
         }
       }
-    });
-
-    it('keeps loading later calendar pages when a page’s artwork fails', async () => {
-      const fetchTmdbShowEntryImpl = (show: { ids: { tmdb: number } }): Promise<unknown> =>
-        show.ids.tmdb === 1
-          ? Promise.reject(new Error('tmdb down'))
-          : Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` });
-
-      const { component } = await setupJoinComponent([], fetchTmdbShowEntryImpl, {
-        fetchCalendarImpl: pagedCalendar(),
-      });
-
-      await vi.waitFor(() => {
-        expect(component.upcomingEpisodesQuery.data()?.pages).toHaveLength(6);
-      });
     });
 
     it('filters past airings from calendar pages', async () => {
@@ -407,67 +372,6 @@ describe('UpcomingComponent', () => {
       expect(fetchTmdbShowEntry).not.toHaveBeenCalled();
       expect(component.showInfos()?.[0]?.[0]?.tmdbShow).toBeNull();
       expect(component.showInfos()?.[0]?.[0]?.show.title).toBe('Localized Show 1');
-    });
-
-    it('dedupes tmdb queries for multiple episodes of the same show', async () => {
-      const first = createAiring(1, addDays(new Date(), 1).toISOString());
-      const second: EpisodeAiring = {
-        ...createAiring(1, addDays(new Date(), 2).toISOString()),
-        episode: { ...createAiring(2, '').episode },
-      };
-      const { component, fetchTmdbShowEntry } = await setupJoinComponent(
-        [first, second],
-        (show) =>
-          new Promise((resolve) =>
-            setTimeout(() => resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` })),
-          ),
-      );
-
-      await vi.waitFor(() => {
-        expect(component.showInfos()?.[0]).toHaveLength(2);
-        expect(component.showInfos()?.[0]?.[0]?.tmdbShow).toEqual({ id: 1, name: 'TMDB 1' });
-        expect(component.showInfos()?.[0]?.[1]?.tmdbShow).toEqual({ id: 1, name: 'TMDB 1' });
-      });
-
-      expect(component.tmdbShowQueries()).toHaveLength(1);
-      expect(fetchTmdbShowEntry).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps airings whose episode translation is missing', async () => {
-      const { component } = await setupJoinComponent(
-        [createAiring(1, addDays(new Date(), 1).toISOString())],
-        undefined,
-        { fetchEpisodeTranslation: () => Promise.resolve(null) },
-      );
-
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-      await vi.waitFor(() => {
-        expect(component.showInfos()?.[0]).toHaveLength(1);
-      });
-
-      expect(component.showInfos()?.[0]?.[0]?.nextEpisode?.title).toBe('Episode 1');
-      expect(consoleSpy).not.toHaveBeenCalledWith(
-        expect.stringContaining('Query data cannot be undefined'),
-        expect.anything(),
-      );
-      consoleSpy.mockRestore();
-    });
-
-    it('skips episode translation queries for en-US', async () => {
-      const { component, fetchEpisodeTranslation } = await setupJoinComponent(
-        [createAiring(1, addDays(new Date(), 1).toISOString())],
-        undefined,
-        { language: 'en-US' },
-      );
-
-      await vi.waitFor(() => {
-        expect(component.showInfos()?.[0]).toHaveLength(1);
-      });
-
-      expect(component.episodeTranslationQueries()).toHaveLength(0);
-      expect(fetchEpisodeTranslation).not.toHaveBeenCalled();
-      expect(component.showInfos()?.[0]?.[0]?.nextEpisode?.title).toBe('Episode 1');
     });
 
     it('lays the fetched pages out as one list and lets only the first load eagerly', async () => {

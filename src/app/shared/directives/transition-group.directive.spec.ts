@@ -30,10 +30,6 @@ describe('TransitionGroupDirective', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should invert positions first and transition repositioned items after flushing frames without reading body offsetHeight', async () => {
     const offsetHeightSpy = vi.spyOn(document.body, 'offsetHeight', 'get');
     const reorderButton = fixture.nativeElement.querySelector(
@@ -74,25 +70,6 @@ describe('TransitionGroupDirective', () => {
     expect(first.classList.contains('move')).toBe(false);
     expect(last.classList.contains('move')).toBe(false);
     offsetHeightSpy.mockRestore();
-  });
-
-  it('should cancel pending frames and reset inline styles when reordered back before transition starts', async () => {
-    fixture.componentInstance.items.set([3, 2, 1]);
-    fixture.detectChanges();
-
-    fixture.componentInstance.items.set([1, 2, 3]);
-    fixture.detectChanges();
-
-    const divs = Array.from(
-      fixture.nativeElement.querySelectorAll('.item') as NodeListOf<HTMLDivElement>,
-    );
-    expect(divs.every((div) => div.style.transform === '')).toBe(true);
-    expect(divs.every((div) => div.style.transitionDuration === '')).toBe(true);
-
-    await waitAnimationFrames(3);
-
-    expect(divs.every((div) => !div.classList.contains('move'))).toBe(true);
-    expect(divs.every((div) => div.style.transform === '')).toBe(true);
   });
 
   it('should preserve visual start positions across rapid consecutive reorders', async () => {

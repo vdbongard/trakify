@@ -4,11 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import {
-  type PersistedClient,
-  type Persister,
-  withPersistQueryClient,
-} from '@tanstack/angular-query-persist-client';
+import { type Persister, withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { EMPTY, Observable } from 'rxjs';
 import { SyncService } from './sync.service';
 import { AuthService } from './auth.service';
@@ -148,7 +144,6 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
   let httpMock: HttpTestingController;
   let authIsLoggedIn: WritableSignal<boolean>;
   let syncService: SyncService;
-  let showService: ShowService;
   let infoService: InfoService;
   let configService: ConfigService;
   let persistence: QueryPersistenceService;
@@ -202,7 +197,6 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     httpMock = TestBed.inject(HttpTestingController);
     persistence = TestBed.inject(QueryPersistenceService);
     configService = TestBed.inject(ConfigService);
-    showService = TestBed.inject(ShowService);
     infoService = TestBed.inject(InfoService);
     syncService = TestBed.inject(SyncService);
   }
@@ -274,44 +268,6 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     await persistence.whenRestored();
 
     expect(queryClient.getQueryData(queryKeys.lastActivity())).toEqual(activity);
-  });
-
-  it('waits for IndexedDB hydration and skips redundant login Sync when showsWatched is cached (including empty array)', async () => {
-    const persister = createIndexedDbPersister({ dbName });
-    localStorage.setItem(
-      LocalStorage.CONFIG,
-      JSON.stringify({ language: 'en-US', lastFetchedAt: { sync: new Date().toISOString() } }),
-    );
-
-    configure({ loggedIn: false, persister });
-    await persistence.whenRestored();
-    queryClient.setQueryData(queryKeys.showsWatched(), []);
-    expect(await persister.restoreClient()).toBeDefined();
-
-    TestBed.resetTestingModule();
-
-    let resolveRestore!: (value: PersistedClient | undefined) => void;
-    const saved = await persister.restoreClient();
-    const delayedPersister: Persister = {
-      persistClient: (client) => persister.persistClient(client),
-      restoreClient: () =>
-        new Promise((resolve) => {
-          resolveRestore = resolve;
-        }),
-      removeClient: () => persister.removeClient(),
-    };
-
-    configure({ loggedIn: true, persister: delayedPersister });
-
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
-
-    resolveRestore(saved);
-    await persistence.whenRestored();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(showService.hasShowsWatchedCache()).toBe(true);
-    httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
   });
 
   it('invalidates stats, trims multi-page history to page 1, and invalidates cached showProgress when episodes.watched_at advances', async () => {

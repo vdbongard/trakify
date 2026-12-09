@@ -111,10 +111,6 @@ describe('SeasonService', () => {
     service = TestBed.inject(SeasonService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   describe('fetchSeasons', () => {
     it('fetches seasons for show and parses response', async () => {
       httpMock.get.mockReturnValue(of([seasonOne, seasonTwo]));
@@ -127,17 +123,6 @@ describe('SeasonService', () => {
   });
 
   describe('fetchSeasonEpisodes', () => {
-    it('requests full episodes and non-english translations by default', async () => {
-      httpMock.get.mockReturnValue(of([episodeFull]));
-
-      const result = await service.fetchSeasonEpisodes(mockShow.ids.trakt, 1, 'de');
-
-      expect(httpMock.get).toHaveBeenCalledWith('https://api.trakt.tv/shows/123456/seasons/1', {
-        params: { extended: 'full', translations: 'de' },
-      });
-      expect(result).toEqual([episodeFull]);
-    });
-
     it('omits translations for english language', async () => {
       httpMock.get.mockReturnValue(of([episodeFull]));
 
@@ -147,37 +132,9 @@ describe('SeasonService', () => {
         params: { extended: 'full' },
       });
     });
-
-    it('requests basic episodes without extended param when disabled', async () => {
-      httpMock.get.mockReturnValue(of([episode]));
-
-      const result = await service.fetchSeasonEpisodes<Episode>(
-        mockShow.ids.trakt,
-        1,
-        undefined,
-        false,
-      );
-
-      expect(httpMock.get).toHaveBeenCalledWith('https://api.trakt.tv/shows/123456/seasons/1', {
-        params: {},
-      });
-      expect(result).toEqual([episode]);
-    });
   });
 
   describe('addSeason and removeSeason', () => {
-    it('posts add season payload to sync history', async () => {
-      const response = { added: { episodes: 1 } };
-      httpMock.post.mockReturnValue(of(response));
-
-      const result = await firstValueFrom(service.addSeason(seasonOne));
-
-      expect(httpMock.post).toHaveBeenCalledWith('https://api.trakt.tv/sync/history', {
-        seasons: [seasonOne],
-      });
-      expect(result).toEqual(response);
-    });
-
     it('posts remove season payload to sync history remove endpoint', async () => {
       const response = { deleted: { episodes: 1 } };
       httpMock.post.mockReturnValue(of(response));

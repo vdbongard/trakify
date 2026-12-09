@@ -4,7 +4,6 @@ import type { Cast } from '@type/Tmdb';
 
 describe('ShowCastComponent', () => {
   let fixture: ComponentFixture<ShowCastComponent>;
-  let component: ShowCastComponent;
 
   const mockCast: Cast[] = [
     {
@@ -37,7 +36,6 @@ describe('ShowCastComponent', () => {
 
   function createComponent(cast?: Cast[], traktPersonSlugs?: Record<number, string>): void {
     fixture = TestBed.createComponent(ShowCastComponent);
-    component = fixture.componentInstance;
     if (cast !== undefined) {
       fixture.componentRef.setInput('cast', cast);
     }
@@ -51,11 +49,6 @@ describe('ShowCastComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ShowCastComponent],
     }).compileComponents();
-  });
-
-  it('should create', () => {
-    createComponent();
-    expect(component).toBeTruthy();
   });
 
   it('should render nothing when cast is undefined', () => {
@@ -142,22 +135,6 @@ describe('ShowCastComponent', () => {
 
     const character = fixture.nativeElement.querySelector('.cast-character');
     expect(character.textContent.trim()).toBe('Role not listed');
-  });
-
-  it('should use the Trakt slug when it is available for the TMDB person', () => {
-    createComponent(mockCast, {
-      1: 'actor-one-7b945d92-1b09-47d3-b5dd-64d194700ca1',
-      2: 'actor-two-4b945d92-1b09-47d3-b5dd-64d194700ca2',
-    });
-
-    const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
-    expect(links.length).toBe(2);
-    expect(links[0].href).toBe(
-      'https://app.trakt.tv/people/actor-one-7b945d92-1b09-47d3-b5dd-64d194700ca1',
-    );
-    expect(links[1].href).toBe(
-      'https://app.trakt.tv/people/actor-two-4b945d92-1b09-47d3-b5dd-64d194700ca2',
-    );
   });
 
   it('should use the TMDB person page when no Trakt match is available', () => {

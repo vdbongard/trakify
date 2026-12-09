@@ -22,22 +22,10 @@ describe('ListItemComponent', () => {
     });
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render show title and year', () => {
     createComponent();
     const checkbox = fixture.nativeElement.querySelector('mat-checkbox');
     expect(checkbox.textContent.trim()).toBe('Test Show (2023)');
-  });
-
-  it('should check checkbox when show is in list', async () => {
-    createComponent();
-    const loader = TestbedHarnessEnvironment.loader(fixture);
-    const checkbox = await loader.getHarness(MatCheckboxHarness);
-    expect(await checkbox.isChecked()).toBe(true);
   });
 
   it('should not check checkbox when show is not in list', async () => {

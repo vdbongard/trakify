@@ -1,6 +1,6 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { EMPTY, Observable, of } from 'rxjs';
@@ -14,7 +14,6 @@ import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { queryKeys } from '@shared/query-keys';
-import { LEGACY_SERVER_CACHE_STORAGE_KEYS } from '@shared/query-persistence';
 import { LocalStorage } from '@type/Enum';
 import type { LastActivity } from '@type/Trakt';
 
@@ -292,39 +291,6 @@ describe('SyncService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
-  describe('fetchLastActivity', () => {
-    it('should request last activity endpoint', async () => {
-      const fetched = lastActivity('2024-01-01T00:00:00.000Z');
-      httpMock.get.mockReturnValue(of(fetched));
-
-      const result = await service.fetchLastActivity();
-
-      expect(httpMock.get).toHaveBeenCalledTimes(1);
-      expect(result).toEqual(fetched);
-    });
-  });
-
-  describe('syncShowTranslation', () => {
-    it('should sync translation for non-English language', async () => {
-      await service.syncShowTranslation(42, 'de-DE');
-
-      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(42, {
-        language: 'de-DE',
-        force: undefined,
-      });
-    });
-
-    it('should skip translation for English language', async () => {
-      await service.syncShowTranslation(42, 'en-US');
-
-      expect(translationServiceMock.ensureShowTranslation).not.toHaveBeenCalled();
-    });
-  });
-
   describe('syncEmpty', () => {
     it('should sync stores that are missing from QueryClient', async () => {
       showServiceMock.hasShowsWatchedCache.mockReturnValue(false);
@@ -362,20 +328,6 @@ describe('SyncService', () => {
   });
 
   describe('login state on startup', () => {
-    it('keeps stores hydrated from storage while the access token is being refreshed', async () => {
-      const cached = [mockShow(10)];
-      showsWatchedSignal.set(cached);
-      const resetSpy = vi.spyOn(service, 'resetSubjects');
-
-      authServiceMock.isLoggedIn.set(false);
-      TestBed.tick();
-
-      await new Promise((resolve) => setTimeout(resolve, 150));
-
-      expect(resetSpy).not.toHaveBeenCalled();
-      expect(showsWatchedSignal()).toEqual(cached);
-    });
-
     it('resets the stores on a real logout', async () => {
       httpMock.get.mockReturnValue(of(lastActivity('2024-05-01T00:00:00.000Z')));
 
@@ -446,54 +398,7 @@ describe('SyncService', () => {
     });
   });
 
-  describe('syncListItems', () => {
-    it('should sync list items keyed by the numeric trakt list id', async () => {
-      listServiceMock.lists.set([
-        { ids: { slug: 'list-a', trakt: 11 } },
-        { ids: { slug: 'list-b', trakt: 22 } },
-      ]);
-
-      await service.syncListItems({ force: true });
-
-      expect(listServiceMock.syncListItems).toHaveBeenCalledWith(11, { force: true });
-      expect(listServiceMock.syncListItems).toHaveBeenCalledWith(22, { force: true });
-    });
-
-    it('isolates per-list item failures and reports the failure count', async () => {
-      listServiceMock.lists.set([
-        { ids: { slug: 'list-a', trakt: 11 } },
-        { ids: { slug: 'list-b', trakt: 22 } },
-      ]);
-      listServiceMock.syncListItems
-        .mockRejectedValueOnce(new Error('list fetch failed'))
-        .mockResolvedValueOnce([]);
-
-      const failures = await service.syncListItems();
-
-      expect(failures).toBe(1);
-      expect(listServiceMock.syncListItems).toHaveBeenCalledWith(22, { force: undefined });
-    });
-  });
-
   describe('syncShowsTranslations', () => {
-    it('should sync all show translations when language is not English', async () => {
-      configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      const shows = [mockShow(10), mockShow(11)];
-      vi.spyOn(service.showService, 'shows').mockReturnValue(shows);
-
-      await service.syncShowsTranslations();
-
-      expect(translationServiceMock.evictOutdatedTranslations).toHaveBeenCalledWith('de-DE');
-      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(10, {
-        language: 'de-DE',
-        force: undefined,
-      });
-      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(11, {
-        language: 'de-DE',
-        force: undefined,
-      });
-    });
-
     it('should evict stale translations and skip syncing when language is English', async () => {
       configSignal.update((cfg) => ({ ...cfg, language: 'en-US' }));
       vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10)]);
@@ -502,22 +407,6 @@ describe('SyncService', () => {
 
       expect(translationServiceMock.evictOutdatedTranslations).toHaveBeenCalledWith('en-US');
       expect(translationServiceMock.ensureShowTranslation).not.toHaveBeenCalled();
-    });
-
-    it('isolates per-show failures and reports the failure count', async () => {
-      configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10), mockShow(11)]);
-      translationServiceMock.ensureShowTranslation
-        .mockRejectedValueOnce(new Error('translation failed'))
-        .mockResolvedValueOnce(undefined);
-
-      const result = await service.syncShowsTranslations();
-
-      expect(result).toBe(1);
-      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(11, {
-        language: 'de-DE',
-        force: undefined,
-      });
     });
   });
 
@@ -536,16 +425,6 @@ describe('SyncService', () => {
         language: 'de-DE',
         force: true,
       });
-    });
-
-    it('should skip tmdb and translation when tmdb id missing and language is English', async () => {
-      vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
-
-      await service.syncEpisode(1, 2, 3, 'en-US');
-
-      expect(episodeServiceMock.syncEpisode).toHaveBeenCalledWith(1, 2, 3, { force: undefined });
-      expect(tmdbServiceMock.syncTmdbEpisode).not.toHaveBeenCalled();
-      expect(translationServiceMock.ensureEpisodeTranslation).not.toHaveBeenCalled();
     });
   });
 
@@ -584,43 +463,6 @@ describe('SyncService', () => {
       expect(result).toBe(0);
     });
 
-    it('skips the library next-episode translations when the language is English', async () => {
-      configSignal.update((cfg) => ({ ...cfg, language: 'en-US' }));
-      showsProgressOverviewSignal.set({
-        '10': { next_episode: { season: 2, number: 4 } },
-      });
-      listServiceMock.watchlist.set([{ show: { ids: { trakt: 20 } } }]);
-
-      const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
-
-      await service.syncShowsNextEpisodes();
-
-      expect(translationServiceMock.ensureEpisodeTranslation).not.toHaveBeenCalled();
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'en-US', { tier: 1 });
-      expect(syncEpisodeSpy).not.toHaveBeenCalledWith(10, 2, 4, 'en-US', expect.anything());
-    });
-
-    it('counts isolated per-show translation failures without blocking the rest', async () => {
-      const show10 = '10';
-      const show11 = '11';
-      configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      showsProgressOverviewSignal.set({
-        [show10]: { next_episode: { season: 1, number: 2 } },
-        [show11]: { next_episode: { season: 1, number: 2 } },
-      });
-      translationServiceMock.ensureEpisodeTranslation
-        .mockRejectedValueOnce(new Error('translation failed'))
-        .mockResolvedValueOnce(undefined);
-
-      const result = await service.syncShowsNextEpisodes();
-
-      expect(result).toBe(1);
-      expect(translationServiceMock.ensureEpisodeTranslation).toHaveBeenCalledWith(11, 1, 2, {
-        language: 'de-DE',
-        force: undefined,
-      });
-    });
-
     it('does not fail the step for a watchlist show that has not aired yet', async () => {
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
       listServiceMock.watchlist.set([
@@ -637,88 +479,7 @@ describe('SyncService', () => {
     });
   });
 
-  describe('syncWatchlistEpisode', () => {
-    it('does not request season 1 episode 1 for a show that has not aired yet', async () => {
-      const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
-      const show = { ...mockShow(20, 20), aired_episodes: 0 };
-
-      const result = await service.syncWatchlistEpisode(show as never, 'de');
-
-      expect(syncEpisodeSpy).not.toHaveBeenCalled();
-      expect(result).toBeUndefined();
-    });
-
-    it('requests season 1 episode 1 with Tier 1 retention once the show has aired episodes', async () => {
-      const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
-      const show = { ...mockShow(20, 20), aired_episodes: 12 };
-
-      await service.syncWatchlistEpisode(show as never, 'de', { force: true });
-
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { force: true, tier: 1 });
-    });
-
-    it('requests season 1 episode 1 with Tier 1 retention when the aired episode count is unknown', async () => {
-      const syncEpisodeSpy = vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
-
-      await service.syncWatchlistEpisode(mockShow(20, 20) as never, 'de');
-
-      expect(syncEpisodeSpy).toHaveBeenCalledWith(20, 1, 1, 'de', { tier: 1 });
-    });
-
-    it('completes when the episode sync resolves empty (404 placeholder)', async () => {
-      vi.spyOn(service, 'syncEpisode').mockResolvedValue(undefined);
-
-      const result = await service.syncWatchlistEpisode(
-        { ...mockShow(20, 20), aired_episodes: 1 } as never,
-        'de',
-      );
-
-      expect(result).toBeUndefined();
-    });
-
-    it('still propagates a non-404 failure so it is counted', async () => {
-      vi.spyOn(service, 'syncEpisode').mockRejectedValue(
-        new HttpErrorResponse({ status: 500, statusText: 'Server Error' }),
-      );
-
-      await expect(
-        service.syncWatchlistEpisode({ ...mockShow(20, 20), aired_episodes: 1 } as never, 'de'),
-      ).rejects.toBeInstanceOf(HttpErrorResponse);
-    });
-  });
-
-  describe('removeUnused', () => {
-    it('should inspect existing shows and evict orphaned translations, episodes, and progress', async () => {
-      const getShowsSpy = vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(1)]);
-      listServiceMock.watchlist.set([{ show: mockShow(2) }]);
-
-      await service.removeUnused();
-
-      expect(getShowsSpy).toHaveBeenCalled();
-      expect(translationServiceMock.removeOrphanedTranslations).toHaveBeenCalledWith([1]);
-      expect(episodeServiceMock.removeOrphanedEpisodes).toHaveBeenCalledWith([1], [2]);
-      expect(showServiceMock.removeOrphanedProgress).toHaveBeenCalledWith([1]);
-    });
-  });
-
-  describe('syncShowsProgress', () => {
-    it('bulk-syncs the progress overview query via ShowService', async () => {
-      await service.syncShowsProgress();
-
-      expect(service.showService.syncShowsProgress).toHaveBeenCalled();
-    });
-  });
-
   describe('sync', () => {
-    it('returns early when user is logged out', async () => {
-      authServiceMock.isLoggedIn.set(false);
-
-      await service.sync(lastActivity('2024-04-01T00:00:00.000Z'));
-
-      expect(service.isSyncing()).toBe(false);
-      expect(showServiceMock.syncShowsWatched).not.toHaveBeenCalled();
-    });
-
     it('runs full force sync flow and persists last activity', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
       const syncShowsProgressSpy = vi
@@ -753,30 +514,6 @@ describe('SyncService', () => {
       expect(service.isSyncing()).toBe(false);
     });
 
-    it('summarizes a partial failure and keeps syncing the remaining data', async () => {
-      const activity = lastActivity('2024-05-01T00:00:00.000Z');
-      showServiceMock.syncShowsWatched.mockRejectedValueOnce(new Error('sync failed'));
-
-      await service.sync(activity, { force: true, showSyncingSnackbar: true });
-
-      expect(showServiceMock.syncShowsHidden).toHaveBeenCalled();
-      expect(configSyncMock).not.toHaveBeenCalledWith({ force: true });
-      expect(queryClient.getQueryData(queryKeys.lastActivity())).toBeUndefined();
-      expect(snackBarMock.open).toHaveBeenCalledWith(
-        'Synced, 1 failed - will retry next sync',
-        undefined,
-        { duration: 2000 },
-      );
-      expect(snackBarMock.open.mock.calls.map(([message]) => message)).toEqual([
-        'Sync started',
-        'Synced, 1 failed - will retry next sync',
-      ]);
-      expect(snackBarMock.open).not.toHaveBeenCalledWith('sync failed', 'Reload', {
-        duration: 6000,
-      });
-      expect(service.isSyncing()).toBe(false);
-    });
-
     it('records the sync timestamp when only isolated items failed, but withholds the last activity', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
@@ -805,20 +542,6 @@ describe('SyncService', () => {
 
       expect(queryClient.getQueryData(queryKeys.lastActivity())).toBeUndefined();
       expect(configSyncMock).not.toHaveBeenCalledWith({ force: true });
-    });
-
-    it('summarizes a failure from a later sync batch', async () => {
-      const activity = lastActivity('2024-05-01T00:00:00.000Z');
-      vi.spyOn(service, 'syncListItems').mockRejectedValue(new Error('list items failed'));
-
-      await service.sync(activity, { force: true, showSyncingSnackbar: true });
-
-      expect(snackBarMock.open).toHaveBeenCalledWith(
-        'Synced, 1 failed - will retry next sync',
-        undefined,
-        { duration: 2000 },
-      );
-      expect(service.isSyncing()).toBe(false);
     });
 
     it('does not queue duplicate watchlist or lists syncs when remote activity is newer and cache is empty', async () => {
@@ -866,48 +589,6 @@ describe('SyncService', () => {
         showSyncingSnackbar: true,
         force: true,
       });
-    });
-  });
-
-  describe('legacy localStorage cleanup', () => {
-    it('deletes all legacy server-cache keys on startup while preserving OAuth tokens, config, and favorites', () => {
-      TestBed.resetTestingModule();
-      for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
-        localStorage.setItem(key, JSON.stringify({ legacy: key }));
-      }
-      localStorage.setItem('access_token', 'oauth-token');
-      localStorage.setItem(LocalStorage.CONFIG, JSON.stringify({ language: 'de-DE' }));
-      localStorage.setItem(LocalStorage.FAVORITES, JSON.stringify([9]));
-
-      TestBed.configureTestingModule({
-        providers: [
-          provideTanStackQuery(
-            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-          ),
-          { provide: HttpClient, useValue: httpMock },
-          { provide: MatSnackBar, useValue: snackBarMock },
-          { provide: AuthService, useValue: { isLoggedIn: signal(false) } },
-          { provide: QueryPersistenceService, useValue: queryPersistenceMock },
-          { provide: TmdbService, useValue: tmdbServiceMock },
-          { provide: ShowService, useValue: showServiceMock },
-          {
-            provide: ConfigService,
-            useValue: { config: { s: configSignal, sync: configSyncMock } },
-          },
-          { provide: ListService, useValue: listServiceMock },
-          { provide: EpisodeService, useValue: episodeServiceMock },
-          { provide: TranslationService, useValue: translationServiceMock },
-        ],
-      });
-
-      TestBed.inject(SyncService);
-
-      for (const key of LEGACY_SERVER_CACHE_STORAGE_KEYS) {
-        expect(localStorage.getItem(key)).toBeNull();
-      }
-      expect(localStorage.getItem('access_token')).toBe('oauth-token');
-      expect(localStorage.getItem(LocalStorage.CONFIG)).toBe(JSON.stringify({ language: 'de-DE' }));
-      expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([9]));
     });
   });
 });

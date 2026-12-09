@@ -14,10 +14,6 @@ describe('AboutComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render heading', () => {
     const heading = fixture.nativeElement.querySelector('h1');
     expect(heading.textContent.trim()).toBe('About');

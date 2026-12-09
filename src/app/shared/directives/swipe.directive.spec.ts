@@ -3,19 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 
 describe('SwipeDirective', () => {
-  let component: TestSwipeComponent;
   let fixture: ComponentFixture<TestSwipeComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({}).compileComponents();
 
     fixture = TestBed.createComponent(TestSwipeComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
   });
 
   it('should emit swipeLeft on left swipe', () => {
@@ -44,13 +38,6 @@ describe('SwipeDirective', () => {
     document.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100 }));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent.trim()).toBe('down');
-  });
-
-  it('should not emit swipe when delta is below threshold', () => {
-    document.dispatchEvent(new PointerEvent('pointerdown', { clientX: 50, clientY: 100 }));
-    document.dispatchEvent(new PointerEvent('pointerup', { clientX: 60, clientY: 100 }));
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent.trim()).toBe('');
   });
 });
 

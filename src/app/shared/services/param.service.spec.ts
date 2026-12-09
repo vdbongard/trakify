@@ -14,10 +14,6 @@ describe('ParamService', () => {
     service = TestBed.inject(ParamService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   describe('params$', () => {
     it('should emit parsed params when valid', () => {
       vi.spyOn(console, 'debug').mockImplementation(() => {});

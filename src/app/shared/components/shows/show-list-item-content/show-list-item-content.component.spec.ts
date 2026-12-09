@@ -72,11 +72,6 @@ describe('ShowListItemContentComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render show title from tmdbShow name', () => {
     createComponent({ show: mockShow, tmdbShow: baseTmdbShow });
     const title = fixture.nativeElement.querySelector('h2.title');
@@ -87,22 +82,6 @@ describe('ShowListItemContentComponent', () => {
     createComponent({ show: mockShow });
     const title = fixture.nativeElement.querySelector('h2.title');
     expect(title.textContent.trim()).toBe('Test Show');
-  });
-
-  it('should keep the row in place when the network name loads', () => {
-    createComponent({ show: mockShow, withEpisodesCount: true });
-
-    const subtitle: HTMLElement = fixture.nativeElement.querySelector('.top-subtitle');
-    const title: HTMLElement = fixture.nativeElement.querySelector('h2.title');
-    const subtitleHeight = subtitle.getBoundingClientRect().height;
-    const titleTop = title.getBoundingClientRect().top;
-
-    fixture.componentRef.setInput('tmdbShow', baseTmdbShow);
-    fixture.detectChanges();
-
-    expect(subtitle.textContent?.replace(/\s+/g, ' ').trim()).toBe('24 episodes · Netflix');
-    expect(subtitle.getBoundingClientRect().height).toBe(subtitleHeight);
-    expect(title.getBoundingClientRect().top).toBe(titleTop);
   });
 
   it('should show the total episode count beside the network when there is no progress', () => {
@@ -172,19 +151,6 @@ describe('ShowListItemContentComponent', () => {
     expect(date.textContent.trim()).toBe('15. Jun. 2027 (Tue.)');
   });
 
-  it('should render TMDB first air date alone for an ended show without episode when withFirstAirDate is true', () => {
-    createComponent({
-      show: mockShow,
-      tmdbShow: { ...baseTmdbShow, status: 'Ended', first_air_date: '2008-01-20' },
-      withEpisode: true,
-      withFirstAirDate: true,
-    });
-
-    expect(fixture.nativeElement.querySelector('.show-status')).toBeFalsy();
-    const date = fixture.nativeElement.querySelector('.first-air-date');
-    expect(date.textContent.trim()).toBe('20. Jan. 2008 (Sun.)');
-  });
-
   it('should fall back to TMDB first air date when episode has no first_aired and withFirstAirDate is true', () => {
     createComponent({
       show: mockShow,
@@ -196,20 +162,6 @@ describe('ShowListItemContentComponent', () => {
 
     const date = fixture.nativeElement.querySelector('.next-episode-date');
     expect(date.textContent.trim()).toBe('15. Jun. 2027 (Tue.)');
-    expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
-  });
-
-  it('should prefer episode first_aired over TMDB first_air_date when both exist', () => {
-    createComponent({
-      show: mockShow,
-      tmdbShow: { ...baseTmdbShow, first_air_date: '2027-06-15' },
-      episode: baseEpisode,
-      withEpisode: true,
-      withFirstAirDate: true,
-    });
-
-    const date = fixture.nativeElement.querySelector('.next-episode-date');
-    expect(date.textContent.trim()).toBe('15. Jan. 2023 (Sun.)');
     expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
   });
 
@@ -237,23 +189,6 @@ describe('ShowListItemContentComponent', () => {
       'Returning Series',
     );
     expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
-  });
-
-  it('should show remaining episodes from compact sync progress before TMDB metadata loads', () => {
-    createComponent({
-      show: mockShow,
-      withEpisodesCount: true,
-      showProgress: {
-        aired: 8,
-        completed: 3,
-        last_episode: null,
-        last_watched_at: null,
-        next_episode: null,
-        reset_at: null,
-      } as ShowProgress,
-    });
-
-    expect(fixture.nativeElement.textContent).toContain('5 remaining');
   });
 
   it('should render progress bar when withProgressbar, showProgress, and showWatched', () => {

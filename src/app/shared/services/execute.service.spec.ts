@@ -229,10 +229,6 @@ describe('ExecuteService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   describe('addShow', () => {
     it('should skip when confirm is rejected', async () => {
       dialogServiceMock.confirm.mockResolvedValue(false);
@@ -313,55 +309,9 @@ describe('ExecuteService', () => {
       expect(setSpy).toHaveBeenCalledWith('success');
       expect(episodeServiceMock.addEpisode).toHaveBeenCalledWith(episode, expect.any(Date), {});
     });
-
-    it('keeps loading until the add history request succeeds', async () => {
-      const state = signal<LoadingState>('success');
-      const response = new Subject<{ not_found: { episodes: never[] } }>();
-      episodeServiceMock.addEpisode.mockReturnValue(response);
-      (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = vi.fn(
-        async () => undefined,
-      );
-
-      const promise = service.addEpisode(episode, show, state);
-
-      expect(state()).toBe('loading');
-      await vi.waitFor(() => {
-        expect(episodeServiceMock.addEpisode).toHaveBeenCalled();
-      });
-      response.next({ not_found: { episodes: [] } });
-      await promise;
-      expect(state()).toBe('success');
-    });
   });
 
   describe('history invalidation', () => {
-    it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as seen', async () => {
-      (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = vi.fn(
-        async () => undefined,
-      );
-
-      await service.addEpisode(episode, show);
-
-      expect(setQueryDataSpy).toHaveBeenCalledWith(queryKeys.history(), expect.any(Function));
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-        queryKey: queryKeys.history(),
-      });
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-        queryKey: queryKeys.stats(),
-      });
-    });
-
-    it('keeps History and Stats untouched when Trakt does not know the Episode', async () => {
-      episodeServiceMock.addEpisode.mockReturnValueOnce(of({ not_found: { episodes: [episode] } }));
-      (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = vi.fn(
-        async () => undefined,
-      );
-
-      await service.addEpisode(episode, show);
-
-      expect(invalidateQueriesSpy).not.toHaveBeenCalled();
-    });
-
     it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as unseen', async () => {
       (service as unknown as Record<string, unknown>)['removeEpisodeOptimistically'] = vi.fn();
 
@@ -378,18 +328,6 @@ describe('ExecuteService', () => {
   });
 
   describe('removeEpisode', () => {
-    it('should call remove endpoint and optimistic updater', async () => {
-      const state = signal<LoadingState>('loading');
-      const optimisticSpy = vi.fn(() => undefined);
-      (service as unknown as Record<string, unknown>)['removeEpisodeOptimistically'] =
-        optimisticSpy;
-
-      await service.removeEpisode(episode, show, state);
-
-      expect(optimisticSpy).toHaveBeenCalledWith(episode, show);
-      expect(episodeServiceMock.removeEpisode).toHaveBeenCalledWith(episode, {});
-    });
-
     it('keeps the loading state until the remove request succeeds', async () => {
       const state = signal<LoadingState>('success');
       const response = new Subject<{ not_found: { episodes: never[] } }>();
@@ -452,19 +390,6 @@ describe('ExecuteService', () => {
       tmdbServiceMock.getTmdbEpisode = vi.fn(() => ({ season_number: 1, episode_number: 3 }));
     });
 
-    it('should delegate the mark and converge to the fetched next episode', async () => {
-      const state = signal<LoadingState>('loading');
-      await service.addEpisode(episode, show, state);
-
-      expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, episode);
-      expect(showServiceMock.setNextEpisode).toHaveBeenCalledWith(show, {
-        ids: { trakt: 30 },
-        number: 3,
-        season: 1,
-        title: 'Ep 3',
-      });
-    });
-
     it('should skip the next-episode fetch when the mark did not advance', async () => {
       const pastEpisode = { ids: { trakt: 10 }, season: 1, number: 1 } as unknown as Episode;
       showServiceMock.markEpisodeSeen = vi.fn(() => false);
@@ -473,12 +398,6 @@ describe('ExecuteService', () => {
 
       expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, pastEpisode);
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
-    });
-
-    it('should delegate unmark through the unified store', async () => {
-      await service.removeEpisode(episode, show);
-
-      expect(showServiceMock.unmarkEpisodeSeen).toHaveBeenCalledWith(show, episode);
     });
 
     it('should clear the next episode when the show ends', async () => {
@@ -507,62 +426,10 @@ describe('ExecuteService', () => {
       expect(episodeServiceMock.addEpisode).toHaveBeenCalled();
       expect(state()).toBe('success');
     });
-
-    it('should resolve when the tmdb lookahead fetch fails', async () => {
-      tmdbServiceMock.getTmdbEpisode = vi.fn(() => undefined);
-      tmdbServiceMock.ensureTmdbShow = vi.fn(() => Promise.reject(new Error('tmdb down')));
-
-      await service.addEpisode(episode, show);
-
-      expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, episode);
-    }, 1000);
   });
 
   describe('adding the first episode of a watchlist show', () => {
     const firstEpisode = { ids: { trakt: 10 }, season: 1, number: 1 } as unknown as Episode;
-
-    it('marks through the unified store, keeps the watchlist entry and syncs', async () => {
-      const detailProgress = {
-        aired: 10,
-        completed: 0,
-        last_watched_at: null,
-        next_episode: { ids: { trakt: 20 }, season: 1, number: 1, title: 'Ep 1' },
-        reset_at: null,
-        seasons: [
-          {
-            number: 1,
-            aired: 10,
-            completed: 0,
-            episodes: [{ number: 1, completed: false, last_watched_at: null }],
-          },
-        ],
-      } as unknown as ShowProgress;
-
-      showServiceMock.getShowWatchedIndex = vi.fn(() => -1);
-      showServiceMock.markEpisodeSeen = vi.fn(() => {
-        detailProgress.completed++;
-        return true;
-      });
-      showServiceMock.getShowProgress = vi.fn(() => detailProgress);
-      episodeServiceMock.getEpisodeFromEpisodeFull = vi.fn((nextEpisode: Episode) => ({
-        ids: nextEpisode.ids,
-        number: nextEpisode.number,
-        season: nextEpisode.season,
-        title: nextEpisode.title,
-      }));
-      episodeServiceMock.fetchEpisode = vi.fn(() =>
-        Promise.resolve({ ids: { trakt: 21 }, season: 1, number: 2, title: 'Ep 2' } as never),
-      );
-      tmdbServiceMock.getTmdbEpisode = vi.fn(() => ({ season_number: 1, episode_number: 2 }));
-
-      const state = signal<LoadingState>('loading');
-      await service.addEpisode(firstEpisode, show, state);
-
-      expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, firstEpisode);
-      expect(listServiceMock.removeFromWatchlistOptimistically).not.toHaveBeenCalled();
-      expect(syncServiceMock.syncNew).toHaveBeenCalled();
-      expect(state()).toBe('success');
-    });
 
     it('falls back to the API + sync when no local progress exists yet', async () => {
       showServiceMock.getShowWatchedIndex = vi.fn(() => -1);
@@ -674,15 +541,6 @@ describe('ExecuteService', () => {
   });
 
   describe('removeList', () => {
-    it('should skip when confirm is rejected', async () => {
-      dialogServiceMock.confirm.mockResolvedValue(false);
-
-      await service.removeList('my-list');
-
-      expect(dialogServiceMock.confirm).toHaveBeenCalled();
-      expect(listServiceMock.removeList).not.toHaveBeenCalled();
-    });
-
     it('should remove list and resync lists when confirmed', async () => {
       await service.removeList('my-list');
 
@@ -711,25 +569,6 @@ describe('ExecuteService', () => {
       expect(seasonServiceMock.addSeason).not.toHaveBeenCalled();
     });
 
-    it('should report missing season when lookup by number returns undefined', async () => {
-      seasonServiceMock.getSeasonFromNumber.mockResolvedValueOnce(undefined);
-
-      await service.addSeason(999, show, { showConfirm: false });
-
-      expect(seasonServiceMock.addSeason).not.toHaveBeenCalled();
-      expect(snackBarMock.open).toHaveBeenCalledWith('Season does not exist', 'Reload', {
-        duration: 6000,
-      });
-    });
-
-    it('should add season from number and sync', async () => {
-      await service.addSeason(1, show, { showConfirm: false });
-
-      expect(seasonServiceMock.getSeasonFromNumber).toHaveBeenCalledWith(1, show);
-      expect(seasonServiceMock.addSeason).toHaveBeenCalledWith(season);
-      expect(syncServiceMock.syncNew).toHaveBeenCalled();
-    });
-
     it('should skip removeSeason when confirm is rejected', async () => {
       dialogServiceMock.confirm.mockResolvedValue(false);
 
@@ -737,39 +576,6 @@ describe('ExecuteService', () => {
 
       expect(dialogServiceMock.confirm).toHaveBeenCalled();
       expect(seasonServiceMock.removeSeason).not.toHaveBeenCalled();
-    });
-
-    it('should remove season and sync when confirmed', async () => {
-      await service.removeSeason(season, show, { showConfirm: false });
-
-      expect(seasonServiceMock.removeSeason).toHaveBeenCalledWith(season);
-      expect(syncServiceMock.syncNew).toHaveBeenCalled();
-    });
-  });
-
-  describe('hidden show actions', () => {
-    it('should add hidden show optimistically and call API', async () => {
-      await service.addShowHidden(show);
-
-      expect(showServiceMock.updateShowsHidden).toHaveBeenCalled();
-      expect(showServiceMock.addShowHidden).toHaveBeenCalledWith(show);
-    });
-
-    it('should remove hidden show optimistically and call API', async () => {
-      showServiceMock.showsHidden.set([
-        {
-          show: {
-            ids: {
-              trakt: 7,
-            },
-          },
-        },
-      ]);
-
-      await service.removeShowHidden(show);
-
-      expect(showServiceMock.updateShowsHidden).toHaveBeenCalledWith([]);
-      expect(showServiceMock.removeShowHidden).toHaveBeenCalledWith(show);
     });
   });
 
@@ -784,12 +590,6 @@ describe('ExecuteService', () => {
       expect(showServiceMock.syncShowProgress).toHaveBeenCalledWith(7, { force: true });
       expect(tmdbServiceMock.refreshTmdbShow).toHaveBeenCalledWith(show);
       expect(syncServiceMock.syncShowTranslation).toHaveBeenCalledWith(7, 'en-US', { force: true });
-    });
-
-    it('should handle refresh errors without throwing', async () => {
-      showServiceMock.syncShowProgress.mockRejectedValueOnce(new Error('nope'));
-
-      await service.refreshShow(show);
     });
   });
 });

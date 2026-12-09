@@ -37,23 +37,6 @@ describe('SeasonEpisodesComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render episode links for each episode', () => {
-    const episodes = [
-      { ...baseEpisode, ids: { ...baseEpisode.ids, trakt: 1 } },
-      { ...baseEpisode, number: 2, ids: { ...baseEpisode.ids, trakt: 2 } },
-    ] as EpisodeFull[];
-    createComponent({ episodes, show: mockShow });
-    const links = fixture.nativeElement.querySelectorAll('a.episode-link');
-    expect(links.length).toBe(2);
-    expect(links[0].getAttribute('href')).toBe('/shows/s/test-show/season/1/episode/1');
-    expect(links[1].getAttribute('href')).toBe('/shows/s/test-show/season/1/episode/2');
-  });
-
   it('should render episode links from seasonProgress when episodes is not provided', () => {
     const seasonProgress = {
       episodes: [

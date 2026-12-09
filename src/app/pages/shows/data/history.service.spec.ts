@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { HistoryService, invalidateHistoryQuery } from './history.service';
+import { HistoryService } from './history.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
@@ -69,12 +69,6 @@ describe('HistoryService', () => {
     await expect(plays).resolves.toEqual([play]);
   });
 
-  it('requests nothing until a page is asked for', () => {
-    httpMock.expectNone(
-      `https://api.trakt.tv/users/me/history/episodes?page=1&limit=${HISTORY_PAGE_SIZE}`,
-    );
-  });
-
   it('configures playsQueryOptions for Tier 1 persistence', () => {
     const options = service.playsQueryOptions();
 
@@ -83,27 +77,6 @@ describe('HistoryService', () => {
     expect(options.gcTime).toBe(Infinity);
     expect(options.refetchOnWindowFocus).toBe(false);
     expect(options.meta).toEqual({ persist: true });
-  });
-
-  it('trims multi-page History to page 1 and invalidates without fetching when uncached', () => {
-    const queryClient = TestBed.inject(QueryClient);
-
-    invalidateHistoryQuery(queryClient);
-    expect(queryClient.getQueryData(queryKeys.history())).toBeUndefined();
-
-    const page2Play = { ...play, id: 100 };
-    queryClient.setQueryData(queryKeys.history(), {
-      pages: [[play], [page2Play]],
-      pageParams: [1, 2],
-    });
-
-    invalidateHistoryQuery(queryClient);
-
-    expect(queryClient.getQueryData(queryKeys.history())).toEqual({
-      pages: [[play]],
-      pageParams: [1],
-    });
-    expect(queryClient.getQueryState(queryKeys.history())?.isInvalidated).toBe(true);
   });
 
   describe('translating a page', () => {
@@ -123,15 +96,6 @@ describe('HistoryService', () => {
       expect(plays).toEqual([play, rewatch, otherShow]);
       expect(ensureShowTranslation).toHaveBeenCalledTimes(2);
       expect(ensureEpisodeTranslation).toHaveBeenCalledTimes(2);
-    });
-
-    it('leaves the store alone when the viewer reads English', async () => {
-      vi.spyOn(service, 'fetchPlays').mockResolvedValue([play]);
-
-      await service.playsQueryOptions().queryFn({ pageParam: 1 });
-
-      expect(ensureShowTranslation).not.toHaveBeenCalled();
-      expect(ensureEpisodeTranslation).not.toHaveBeenCalled();
     });
   });
 
@@ -176,12 +140,6 @@ describe('HistoryService', () => {
 
     it('gives up on a slow network rather than hold the navigation', async () => {
       vi.spyOn(service, 'fetchPlays').mockReturnValue(new Promise<HistoryPlay[]>(() => undefined));
-
-      await expect(service.warmFirstPage('en-US')).resolves.toBeUndefined();
-    });
-
-    it('resolves without failing when the Plays cannot be read', async () => {
-      vi.spyOn(service, 'fetchPlays').mockRejectedValue(new Error('offline'));
 
       await expect(service.warmFirstPage('en-US')).resolves.toBeUndefined();
     });

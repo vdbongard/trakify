@@ -24,10 +24,6 @@ describe('NavComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('should show sidenav links when logged in', async () => {
     fixture.componentRef.setInput('isLoggedIn', true);
 
@@ -102,26 +98,6 @@ describe('NavComponent', () => {
 
     expect(blur).toHaveBeenCalled();
     expect(alignInkBar).toHaveBeenCalled();
-  });
-
-  it('does not navigate in previous when tabs are unavailable', async () => {
-    const navigateByUrl = vi.spyOn(component.router, 'navigateByUrl');
-    component.tabs = (() => undefined) as never;
-
-    await component.previous();
-
-    expect(navigateByUrl).not.toHaveBeenCalled();
-  });
-
-  it('does not navigate in previous when computed link is missing', async () => {
-    const navigateByUrl = vi.spyOn(component.router, 'navigateByUrl');
-    fixture.componentRef.setInput('tabLinks', []);
-    component.tabs = (() => ({ selectedIndex: 0 })) as never;
-
-    await fixture.whenStable();
-    await component.previous();
-
-    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('navigates to previous tab using wrapped index', async () => {

@@ -216,10 +216,6 @@ describe('EpisodeComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('should render episode page sections', () => {
     const episodeHeader = fixture.nativeElement.querySelector('t-episode-header');
     const episode = fixture.nativeElement.querySelector('t-episode');

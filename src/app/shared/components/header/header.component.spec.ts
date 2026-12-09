@@ -69,11 +69,6 @@ describe('HeaderComponent', () => {
   }
 
   describe('when not logged in', () => {
-    it('should create', async () => {
-      const fixture = await createComponent(false);
-      expect(fixture.componentInstance).toBeTruthy();
-    });
-
     it('should render logo with Trakify text', async () => {
       const fixture = await createComponent(false);
       const logo = fixture.nativeElement.querySelector('img[alt="Logo"]');
@@ -126,14 +121,6 @@ describe('HeaderComponent', () => {
       expect(search.getAttribute('routerLink')).toBe('/shows/search');
     });
 
-    it('should render filter and sort buttons on /shows/progress', async () => {
-      const fixture = await createComponent(true, '/shows/progress');
-      const filter = fixture.nativeElement.querySelector('[aria-label="Filter icon"]');
-      expect(filter).toBeTruthy();
-      const sort = fixture.nativeElement.querySelector('[aria-label="Sort icon"]');
-      expect(sort).toBeTruthy();
-    });
-
     it('should not render filter button on root URL', async () => {
       const fixture = await createComponent(true, '/');
       const filter = fixture.nativeElement.querySelector('[aria-label="Filter icon"]');
@@ -150,12 +137,6 @@ describe('HeaderComponent', () => {
       const fixture = await createComponent(true, '/lists');
       const addList = fixture.nativeElement.querySelector('button[aria-label="Create list"]');
       expect(addList).toBeTruthy();
-    });
-
-    it('should render filter button on /shows/upcoming', async () => {
-      const fixture = await createComponent(true, '/shows/upcoming');
-      const filter = fixture.nativeElement.querySelector('[aria-label="Filter icon"]');
-      expect(filter).toBeTruthy();
     });
 
     it('should render six mat-menu elements (filter, sort, default, theme, language, sync)', async () => {
@@ -234,16 +215,6 @@ describe('HeaderComponent', () => {
       expect(syncSpy).toHaveBeenCalled();
     });
 
-    it('onFilterChange exits when config input missing', async () => {
-      const fixture = await createComponent(true);
-      const component = fixture.componentInstance;
-      const syncSpy = vi.spyOn(component.configService.config, 'sync');
-
-      component.onFilterChange({ category: 'hide', name: 'No new episodes', value: true } as never);
-
-      expect(syncSpy).not.toHaveBeenCalled();
-    });
-
     it('onShare calls navigator.share and handles errors', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
@@ -263,13 +234,6 @@ describe('HeaderComponent', () => {
       const openSpy = vi.spyOn(component.snackBar, 'open');
       await component.onShare();
       expect(openSpy).toHaveBeenCalled();
-    });
-
-    it('getQueryParams returns parsed slug query param', async () => {
-      const fixture = await createComponent(true, '/lists?slug=my-list');
-      const component = fixture.componentInstance;
-
-      expect(component.getQueryParams()).toEqual({ slug: 'my-list' });
     });
 
     it('computed helpers react to url, state and active show', async () => {

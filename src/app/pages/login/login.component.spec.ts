@@ -18,10 +18,6 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render login button', () => {
     const button = fixture.nativeElement.querySelector('button');
     expect(button).toBeTruthy();

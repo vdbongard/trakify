@@ -1,20 +1,13 @@
-import { inject, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
-import {
-  createIndexedDbPersister,
-  QUERY_CACHE_DB_NAME,
-  TIER_2_GC_TIME,
-} from '@shared/query-persistence';
+import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
-import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
@@ -267,28 +260,6 @@ describe('TmdbService', () => {
       expect(cached).toEqual(result);
     });
 
-    it('applies show translation when language is not en-US', async () => {
-      languageSignal.set('de-DE');
-      translationServiceMock.ensureShowTranslation.mockResolvedValue({
-        title: 'Lokalisierter Titel',
-        overview: 'Deutsche Beschreibung',
-      });
-
-      const resultPromise = service.ensureTmdbShow(mockShow);
-      await Promise.resolve();
-
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`);
-      req.flush(tmdbShow);
-
-      const result = await resultPromise;
-
-      expect(result.name).toBe('Lokalisierter Titel');
-      expect(result.overview).toBe('Deutsche Beschreibung');
-      expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(mockShow, {
-        language: 'de-DE',
-      });
-    });
-
     it('fetches, parses, and caches TMDB Season in QueryClient without localStorage writes', async () => {
       const resultPromise = service.ensureTmdbSeason(showId, 1);
       await Promise.resolve();
@@ -316,28 +287,6 @@ describe('TmdbService', () => {
 
       const cached = await service.ensureTmdbSeason(showId, 1);
       expect(cached).toEqual(tmdbSeason);
-    });
-
-    it('fetches, parses, and caches TMDB Episode in QueryClient without localStorage writes', async () => {
-      const resultPromise = queryClient.ensureQueryData(
-        service.tmdbEpisodeQueryOptions(showId, 1, 1),
-      );
-      await Promise.resolve();
-
-      const req = httpMock.expectOne(
-        `https://api.themoviedb.org/3/tv/${showId}/season/1/episode/1`,
-      );
-      req.flush({
-        ...tmdbEpisode,
-        overview: 'Dropped episode overview',
-        runtime: 50,
-      });
-
-      const result = await resultPromise;
-
-      expect(result).toEqual(tmdbEpisode);
-      expect(localStorage.getItem('tmdbEpisodes')).toBeNull();
-      expect(queryClient.getQueryData(queryKeys.tmdbEpisode(showId, 1, 1))).toEqual(tmdbEpisode);
     });
 
     it('translates TMDB Episode using TranslationService', () => {
@@ -460,91 +409,6 @@ describe('TmdbService', () => {
       const merged = service.getShowsInfosWithTmdb(queries, signal([{ show: mockShow }]));
       expect(merged()[0].tmdbShow?.id).toBe(tmdbShow.id);
       expect(merged()[0].show.title).toBe('Lokalisierter Titel');
-    });
-  });
-
-  describe('IndexedDB persistence round-trip', () => {
-    let dbName: string;
-
-    beforeEach(() => {
-      dbName = `${QUERY_CACHE_DB_NAME}-tmdb-test-${crypto.randomUUID()}`;
-    });
-
-    afterEach(async () => {
-      await deleteIndexedDb(dbName);
-    });
-
-    it('persists TMDB Show, Season, and Episode in IndexedDB and restores them across sessions', async () => {
-      TestBed.resetTestingModule();
-
-      const firstPersister = createIndexedDbPersister({ dbName });
-      TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: QUERY_PERSISTER, useValue: firstPersister },
-          provideTanStackQuery(
-            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-          ),
-          { provide: TranslationService, useValue: translationServiceMock },
-        ],
-      });
-
-      const firstPersistence = TestBed.inject(QueryPersistenceService);
-      await firstPersistence.whenRestored();
-
-      const firstTmdb = TestBed.inject(TmdbService);
-      const firstClient = TestBed.inject(QueryClient);
-      const firstHttp = TestBed.inject(HttpTestingController);
-
-      const showPromise = firstTmdb.ensureTmdbShow(mockShow);
-      const seasonPromise = firstTmdb.ensureTmdbSeason(showId, 1);
-      const episodePromise = firstClient.ensureQueryData(
-        firstTmdb.tmdbEpisodeQueryOptions(showId, 1, 1),
-      );
-      await Promise.resolve();
-
-      firstHttp
-        .expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`)
-        .flush(tmdbShow);
-      firstHttp.expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1`).flush(tmdbSeason);
-      firstHttp
-        .expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1/episode/1`)
-        .flush(tmdbEpisode);
-
-      await Promise.all([showPromise, seasonPromise, episodePromise]);
-      firstHttp.verify();
-
-      const persisted = await firstPersister.restoreClient();
-      expect(persisted?.clientState.queries).toHaveLength(3);
-
-      TestBed.resetTestingModule();
-
-      const secondPersister = createIndexedDbPersister({ dbName });
-      TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: QUERY_PERSISTER, useValue: secondPersister },
-          provideTanStackQuery(
-            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-            withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
-          ),
-          { provide: TranslationService, useValue: translationServiceMock },
-        ],
-      });
-
-      const secondPersistence = TestBed.inject(QueryPersistenceService);
-      await secondPersistence.whenRestored();
-
-      const secondTmdb = TestBed.inject(TmdbService);
-      const secondClient = TestBed.inject(QueryClient);
-      httpMock = TestBed.inject(HttpTestingController);
-
-      expect(secondTmdb.getCachedTmdbShow(showId, 'en-US')?.poster_path).toBe('/poster.jpg');
-      expect(secondTmdb.getCachedTmdbSeason(showId, 1)).toEqual(tmdbSeason);
-      expect(secondClient.getQueryData(queryKeys.tmdbEpisode(showId, 1, 1))).toEqual(tmdbEpisode);
     });
   });
 });

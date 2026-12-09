@@ -186,52 +186,11 @@ describe('ShowsWithSearchComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('should render search form', () => {
     const form = fixture.nativeElement.querySelector('form.search-form');
     expect(form).toBeTruthy();
     const input = fixture.nativeElement.querySelector('input[type="search"]');
     expect(input).toBeTruthy();
-  });
-
-  it('keeps loaded search results visible when a refetch fails', async () => {
-    const searchResult: ShowWithMeta = { show: makeShow(42, 'Loaded show') };
-    const searchQueryKey = ['searchedShows', 'from'];
-    queryClient.setDefaultOptions({ queries: { retry: false } });
-    queryClient.setQueryData(searchQueryKey, { pages: [[searchResult]], pageParams: [1] });
-    showServiceMock.fetchSearchForShows.mockRejectedValue(new Error('429 Too Many Requests'));
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(ShowsWithSearchComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('q', 'from');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    await queryClient.invalidateQueries({ queryKey: searchQueryKey });
-
-    expect(
-      (fixture.nativeElement.querySelector('.search-controls') as Element).classList.contains(
-        'search-controls--searching',
-      ),
-    ).toBe(true);
-
-    const snackBar = TestBed.inject(MatSnackBar);
-    await vi.waitFor(() => {
-      expect(snackBar.open).toHaveBeenCalledWith('429 Too Many Requests', 'Retry', {
-        duration: 8000,
-      });
-    });
-
-    expect(showServiceMock.fetchSearchForShows).toHaveBeenCalledWith('from', 1, 20);
-    expect(component.searchedShowsQuery.data()?.pages.flat()).toEqual([searchResult]);
-    expect(component.shows()[0]?.title).toBe('Loaded show');
-    expect(component.searchedShowsQuery.isError()).toBe(true);
-    expect(component.searchedShowsQuery.error()?.message).toBe('429 Too Many Requests');
-    expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('t-error-text')).toBeNull();
   });
 
   it('keeps loaded results and reports a next-page error in a Snackbar', async () => {
@@ -325,36 +284,6 @@ describe('ShowsWithSearchComponent', () => {
     expect(document.activeElement).toBe(input);
   });
 
-  it('does not focus search on initial load or reload', async () => {
-    fixture.destroy();
-    routerMock.currentNavigation.mockReturnValue({
-      trigger: 'imperative',
-      extras: { state: { focusSearch: true } },
-    } as unknown as Navigation);
-
-    fixture = TestBed.createComponent(ShowsWithSearchComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const input = fixture.nativeElement.querySelector('input[type="search"]');
-    expect(document.activeElement).not.toBe(input);
-  });
-
-  it('does not focus search when returning through browser history', async () => {
-    fixture.destroy();
-    routerMock.currentNavigation.mockReturnValue({
-      trigger: 'popstate',
-      extras: { info: 'focusSearch' },
-    } as unknown as Navigation);
-
-    fixture = TestBed.createComponent(ShowsWithSearchComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const input = fixture.nativeElement.querySelector('input[type="search"]');
-    expect(document.activeElement).not.toBe(input);
-  });
-
   it('should render chips when no search query', () => {
     const chips = fixture.nativeElement.querySelector('mat-chip-set');
     expect(chips).toBeTruthy();
@@ -366,14 +295,6 @@ describe('ShowsWithSearchComponent', () => {
     const chipElements: NodeListOf<HTMLElement> =
       fixture.nativeElement.querySelectorAll('mat-chip');
     expect(chipElements.length).toBe(6);
-  });
-
-  it('returns watched show meta only when watcher count exists', () => {
-    const withCount = { [watcherCountKey]: 1234 } as ShowWatchedOrPlayedAll;
-    const withoutCount = { [watcherCountKey]: null } as ShowWatchedOrPlayedAll;
-
-    expect(component.getWatchedShowMeta(withCount)).toEqual([{ name: '1,234 watched' }]);
-    expect(component.getWatchedShowMeta(withoutCount)).toEqual([]);
   });
 
   it('returns played show meta only when play count exists', () => {

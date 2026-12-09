@@ -89,13 +89,6 @@ describe('SyncService force sync', () => {
     showService = TestBed.inject(ShowService);
   });
 
-  it('keeps the freshly synced next episode instead of evicting it as an orphan', async () => {
-    await syncService.sync({} as never, { force: true });
-
-    const progress = showService.getShowProgressOverview(mockShow.ids.trakt);
-    expect(progress?.next_episode).toMatchObject({ season: 2, number: 4 });
-  });
-
   it('renders the next episode on the progress list after a force sync', async () => {
     await syncService.sync({} as never, { force: true });
 

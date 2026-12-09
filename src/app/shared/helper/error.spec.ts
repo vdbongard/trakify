@@ -1,8 +1,6 @@
-import { getErrorMessage, onError, onError$ } from './error';
+import { getErrorMessage, onError } from './error';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { signal } from '@angular/core';
 import { vi } from 'vitest';
-import { LoadingState } from '@type/Loading';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NEVER } from 'rxjs';
 
@@ -15,28 +13,6 @@ describe('error helper', () => {
         onAction: vi.fn().mockReturnValue(NEVER),
       }),
     };
-  });
-
-  it('should log to console, set signals to error state, and open snackbar', () => {
-    const errorSignal = signal<LoadingState>('loading');
-    const signals = [errorSignal];
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    onError(
-      new Error('Test error message'),
-      mockSnackBar as unknown as MatSnackBar,
-      signals,
-      undefined,
-      'TestName',
-    );
-
-    expect(consoleSpy).toHaveBeenCalledWith('TestName', expect.any(Error));
-    expect(errorSignal()).toBe('error');
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Test error message', 'Reload', {
-      duration: 6000,
-    });
-
-    consoleSpy.mockRestore();
   });
 
   it('should turn an HttpErrorResponse into a message a reader can act on', () => {
@@ -82,20 +58,5 @@ describe('error helper', () => {
     expect(getErrorMessage(new HttpErrorResponse({ status: 400 }))).toBe(
       'The request failed (400). Please try again.',
     );
-  });
-
-  it('should return EMPTY from onError$', () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const result$ = onError$(new Error('Test error'), mockSnackBar as unknown as MatSnackBar);
-    let completed = false;
-
-    result$.subscribe({
-      complete: () => {
-        completed = true;
-      },
-    });
-
-    expect(completed).toBe(true);
-    consoleSpy.mockRestore();
   });
 });

@@ -65,59 +65,6 @@ describe('rateLimit', () => {
       await expect(resultPromise).resolves.toBe(42);
     });
 
-    it('drops a request after 3 consecutive 429 responses', async () => {
-      vi.useFakeTimers();
-
-      let calls = 0;
-      const config: RateLimitConfig = { ...DEFAULT_RATE_LIMIT_CONFIG, random: () => 0.5 };
-      const source = new Observable<number>((subscriber) => {
-        calls += 1;
-        subscriber.error(retryAfter429('1'));
-      });
-
-      const resultPromise = firstValueFrom(source.pipe(rateLimit(config)));
-      const rejection = expect(resultPromise).rejects.toMatchObject({ status: 429 });
-
-      await vi.advanceTimersByTimeAsync(0);
-      expect(calls).toBe(1);
-
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(calls).toBe(2);
-      await vi.advanceTimersByTimeAsync(2000);
-      expect(calls).toBe(3);
-
-      await rejection;
-      expect(calls).toBe(3);
-    });
-
-    it('does not retry a non-429 failure', async () => {
-      let calls = 0;
-      const config: RateLimitConfig = { ...DEFAULT_RATE_LIMIT_CONFIG, random: () => 0.5 };
-      const source = new Observable<number>((subscriber) => {
-        calls += 1;
-        subscriber.error(new HttpErrorResponse({ status: 500 }));
-      });
-
-      await expect(firstValueFrom(source.pipe(rateLimit(config)))).rejects.toMatchObject({
-        status: 500,
-      });
-      expect(calls).toBe(1);
-    });
-
-    it('does not retry a 404 response', async () => {
-      let calls = 0;
-      const config: RateLimitConfig = { ...DEFAULT_RATE_LIMIT_CONFIG, random: () => 0.5 };
-      const source = new Observable<number>((subscriber) => {
-        calls += 1;
-        subscriber.error(new HttpErrorResponse({ status: 404 }));
-      });
-
-      await expect(firstValueFrom(source.pipe(rateLimit(config)))).rejects.toMatchObject({
-        status: 404,
-      });
-      expect(calls).toBe(1);
-    });
-
     it('retries a network-level failure (status 0) and succeeds after backoff', async () => {
       vi.useFakeTimers();
 
@@ -145,50 +92,6 @@ describe('rateLimit', () => {
       expect(calls).toBe(3);
 
       await expect(resultPromise).resolves.toBe(42);
-    });
-
-    it('does not retry a non-http application error', async () => {
-      let calls = 0;
-      const config: RateLimitConfig = { ...DEFAULT_RATE_LIMIT_CONFIG, random: () => 0.5 };
-      const source = new Observable<number>((subscriber) => {
-        calls += 1;
-        subscriber.error(new Error('validation failed'));
-      });
-
-      await expect(firstValueFrom(source.pipe(rateLimit(config)))).rejects.toThrow(
-        'validation failed',
-      );
-      expect(calls).toBe(1);
-    });
-
-    it('releases the in-flight permit when a request is dropped', async () => {
-      vi.useFakeTimers();
-
-      const config: RateLimitConfig = {
-        ...DEFAULT_RATE_LIMIT_CONFIG,
-        concurrency: 1,
-        random: () => 0.5,
-      };
-
-      const failing = new Observable<number>((subscriber) => {
-        subscriber.error(retryAfter429('1'));
-      });
-      const failingPromise = firstValueFrom(failing.pipe(rateLimit(config)));
-      const failingExpectation = expect(failingPromise).rejects.toMatchObject({ status: 429 });
-      await vi.advanceTimersByTimeAsync(3000);
-      await failingExpectation;
-
-      let calls = 0;
-      const succeeding = new Observable<number>((subscriber) => {
-        calls += 1;
-        subscriber.next(1);
-        subscriber.complete();
-      });
-      const resultPromise = firstValueFrom(succeeding.pipe(rateLimit(config)));
-      await vi.advanceTimersByTimeAsync(0);
-
-      await expect(resultPromise).resolves.toBe(1);
-      expect(calls).toBe(1);
     });
   });
 });

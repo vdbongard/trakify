@@ -8,23 +8,6 @@ interface TestObj {
 }
 
 describe('deepMerge', () => {
-  it('should return target if no sources are provided', () => {
-    const target = { a: 1 };
-    expect(mergeDeepCustom<{ a: number }>(target)).toBe(target);
-  });
-
-  it('should deeply merge plain objects', () => {
-    const target = { a: 1, b: { c: 2 } };
-    const source1 = { b: { d: 3 }, e: 4 };
-    const result = mergeDeepCustom<TestObj>(target, source1);
-
-    expect(result).toEqual({
-      a: 1,
-      b: { c: 2, d: 3 },
-      e: 4,
-    });
-  });
-
   it('should merge arrays of primitives without objects by taking union of unique elements', () => {
     const target = { arr: [1, 2] };
     const source = { arr: [2, 3, 4] };

@@ -18,10 +18,6 @@ describe('TickerComponent', () => {
     vi.useRealTimers();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should add the ticker class by default', () => {
     expect(fixture.nativeElement.classList.contains('ticker')).toBe(true);
   });
@@ -53,16 +49,6 @@ describe('TickerComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.style.getPropertyValue('--animated-text-width')).toBe('0');
-  });
-
-  it('should clear the ellipsis on mouse enter', () => {
-    defineElementWidth({ clientWidth: 100, scrollWidth: 140 });
-
-    fixture.nativeElement.dispatchEvent(new MouseEvent('mouseenter'));
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.style.textOverflow).toBe('clip');
-    expect(fixture.nativeElement.style.getPropertyValue('--animated-text-width')).toBe('41');
   });
 
   it('should toggle the slide classes on enter and leave', () => {

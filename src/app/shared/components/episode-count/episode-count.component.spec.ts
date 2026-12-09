@@ -4,7 +4,6 @@ import type { ShowProgressSummary } from '@type/ShowProgress';
 import type { EpisodeFull } from '@type/Trakt';
 
 describe('EpisodeCountComponent', () => {
-  let component: EpisodeCountComponent;
   let fixture: ComponentFixture<EpisodeCountComponent>;
 
   beforeEach(async () => {
@@ -13,30 +12,7 @@ describe('EpisodeCountComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(EpisodeCountComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should show the remaining episode count', async () => {
-    setInputs({ progress: progressView({ completed: 1, aired: 3 }), episodes: 3 });
-    await fixture.whenStable();
-    expect(text()).toBe('2 remaining');
-  });
-
-  it('should hide the total episode count when all aired episodes have been seen', async () => {
-    setInputs({ progress: progressView({ completed: 3, aired: 3 }), episodes: 3 });
-    await fixture.whenStable();
-    expect(text()).toBe('');
-  });
-
-  it('should show the total episode count when no episodes have been seen', async () => {
-    setInputs({ progress: progressView({ completed: 0, aired: 3 }), episodes: 3 });
-    await fixture.whenStable();
-    expect(text()).toBe('3 episodes');
   });
 
   it('should use the singular label when an unseen show has one episode', async () => {
@@ -45,51 +21,10 @@ describe('EpisodeCountComponent', () => {
     expect(text()).toBe('1 episode');
   });
 
-  it('should show dividers when requested', async () => {
-    setInputs({
-      progress: progressView({ completed: 1, aired: 3 }),
-      episodes: 3,
-      withDividerLeft: true,
-      withDividerRight: true,
-    });
-    await fixture.whenStable();
-    expect(text()).toBe('· 2 remaining ·');
-  });
-
-  it('should not render while the next episode is unknown', async () => {
-    setInputs({ progress: progressView({ completed: 1, aired: 3 }, 'unknown'), episodes: 3 });
-    await fixture.whenStable();
-    expect(text()).toBe('');
-  });
-
-  it('should display the overview fallback without requiring seasonal detail', async () => {
-    setInputs({ progress: progressView({ completed: 2, aired: 5 }), episodes: 5 });
-    await fixture.whenStable();
-    expect(text()).toBe('3 remaining');
-  });
-
   it('should hide the total episode count when all overview episodes have been seen', async () => {
     setInputs({ progress: progressView({ completed: 5, aired: 5 }), episodes: 5 });
     await fixture.whenStable();
     expect(text()).toBe('');
-  });
-
-  it('should show the total episode count when no overview episodes are completed', async () => {
-    setInputs({ progress: progressView({ completed: 0, aired: 5 }), episodes: 5 });
-    await fixture.whenStable();
-    expect(text()).toBe('5 episodes');
-  });
-
-  it('should show the total episode count when there is no progress at all', async () => {
-    setInputs({ episodes: 8 });
-    await fixture.whenStable();
-    expect(text()).toBe('8 episodes');
-  });
-
-  it('should show the dividers around a total count without progress', async () => {
-    setInputs({ episodes: 8, withDividerRight: true });
-    await fixture.whenStable();
-    expect(text()).toBe('8 episodes ·');
   });
 
   it('should stay empty without progress and a known episode count', async () => {

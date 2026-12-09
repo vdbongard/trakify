@@ -53,11 +53,6 @@ describe('ShowLinksComponent', () => {
     }).compileComponents();
   });
 
-  it('should create', () => {
-    createComponent();
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should show no links when no inputs provided', () => {
     createComponent();
     expect(fixture.nativeElement.querySelectorAll('a').length).toBe(0);

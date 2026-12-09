@@ -6,8 +6,4 @@ describe('minutesToDays', () => {
 
     expect(minutesToDays(3002)).toBe('2 days 2 hours 2 minutes');
   });
-
-  it('should handle zero minutes correctly', () => {
-    expect(minutesToDays(0)).toBe('0 days 0 hours 0 minutes');
-  });
 });

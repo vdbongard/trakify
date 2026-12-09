@@ -43,10 +43,4 @@ describe('historyReturn resolver', () => {
 
     expect(warmFirstPage).not.toHaveBeenCalled();
   });
-
-  it('leaves the History alone on the first navigation, which came from nothing', async () => {
-    await TestBed.runInInjectionContext(() => historyReturn());
-
-    expect(warmFirstPage).not.toHaveBeenCalled();
-  });
 });

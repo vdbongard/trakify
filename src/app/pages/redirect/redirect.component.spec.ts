@@ -40,10 +40,6 @@ describe('RedirectComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should run login flow on valid token', async () => {
     await vi.waitFor(() => {
       expect(tryLoginCodeFlowMock).toHaveBeenCalled();

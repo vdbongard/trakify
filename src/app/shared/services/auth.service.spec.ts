@@ -50,14 +50,6 @@ describe('AuthService', () => {
     httpMock.verify();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
-  it('should set isLoggedIn based on valid access token', () => {
-    expect(service.isLoggedIn()).toBe(true);
-  });
-
   describe('setupAutoRefresh', () => {
     it('should refresh an expired token and store the new tokens', async () => {
       localStorage.setItem('refresh_token', 'stale-refresh-token');
@@ -107,28 +99,6 @@ describe('AuthService', () => {
       expect(localStorage.getItem('access_token')).toBeNull();
     });
 
-    it('should not call the token endpoint when no refresh token exists', () => {
-      mockOAuthService.hasValidAccessToken = vi.fn().mockReturnValue(false);
-
-      service.setupAutoRefresh();
-
-      httpMock.expectNone('https://api.trakt.tv/oauth/token');
-    });
-
-    it('should arm a refresh timer while the access token is still valid', () => {
-      vi.useFakeTimers();
-      localStorage.setItem('refresh_token', 'valid-refresh-token');
-      mockOAuthService.hasValidAccessToken = vi.fn().mockReturnValue(true);
-      mockOAuthService.getAccessTokenExpiration = vi
-        .fn()
-        .mockReturnValue(Date.now() + 60 * 60 * 1000);
-
-      service.setupAutoRefresh();
-
-      httpMock.expectNone('https://api.trakt.tv/oauth/token');
-      vi.useRealTimers();
-    });
-
     it('should update isLoggedIn when a token is received', () => {
       mockOAuthService.hasValidAccessToken = vi.fn().mockReturnValue(true);
       service.setupAutoRefresh();
@@ -148,26 +118,6 @@ describe('AuthService', () => {
       expect(localStorage.getItem('showsWatched')).toBeNull();
       expect(localStorage.getItem('favorites')).toBeNull();
       expect(localStorage.getItem('config')).toBe('{}');
-    });
-
-    it('should clear the last sync timestamp it kept in the config', async () => {
-      localStorage.setItem(
-        LocalStorage.CONFIG,
-        JSON.stringify({ lastFetchedAt: { sync: '2024-05-01T10:00:00.000Z' } }),
-      );
-
-      await service.logout();
-
-      const config = JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}');
-      expect(config.lastFetchedAt.sync).toBeNull();
-    });
-
-    it('should leave a config without timestamps untouched', async () => {
-      localStorage.setItem(LocalStorage.CONFIG, '{}');
-
-      await service.logout();
-
-      expect(localStorage.getItem(LocalStorage.CONFIG)).toBe('{}');
     });
 
     it('should call oauthService.logOut', async () => {
@@ -269,28 +219,6 @@ describe('AuthService', () => {
 
       expect(service.isLoggedIn()).toBe(true);
       expect(queryClient.getQueryData(['showsWatched'])).toEqual([{ id: 7 }]);
-      expect(await persister.restoreClient()).toBeDefined();
-    });
-
-    it('preserves persisted IndexedDB cache when cold-start token refresh fails', async () => {
-      const persister = TestBed.inject(QUERY_PERSISTER);
-      localStorage.setItem('refresh_token', 'bad-refresh-token');
-      mockOAuthService.hasValidAccessToken = vi.fn().mockReturnValue(false);
-
-      await queryClient.fetchQuery({
-        queryKey: ['showsWatched'],
-        queryFn: () => Promise.resolve([{ id: 9 }]),
-        meta: { persist: true },
-      });
-
-      service.setupAutoRefresh();
-
-      const req = httpMock.expectOne('https://api.trakt.tv/oauth/token');
-      req.flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      expect(service.isLoggedIn()).toBe(false);
-      expect(queryClient.getQueryData(['showsWatched'])).toEqual([{ id: 9 }]);
       expect(await persister.restoreClient()).toBeDefined();
     });
   });

@@ -23,10 +23,6 @@ describe('VideoDialogComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render iframe with trailer title', () => {
     const iframe = fixture.nativeElement.querySelector('iframe');
     expect(iframe).toBeTruthy();

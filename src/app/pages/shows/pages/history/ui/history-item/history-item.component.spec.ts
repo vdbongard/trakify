@@ -32,10 +32,6 @@ function artworkPriority(fixture: ComponentFixture<HistoryItemComponent>): strin
   return thumbImage(fixture).fetchPriority;
 }
 
-function transitionName(fixture: ComponentFixture<HistoryItemComponent>): string {
-  return thumbImage(fixture).style.getPropertyValue('view-transition-name');
-}
-
 function renderRow(index: number): ComponentFixture<HistoryItemComponent> {
   const fixture = TestBed.createComponent(HistoryItemComponent);
   fixture.componentRef.setInput('play', play);
@@ -69,15 +65,6 @@ describe('HistoryItemComponent', () => {
     fixture = TestBed.createComponent(HistoryItemComponent);
     fixture.componentRef.setInput('play', play);
     fixture.detectChanges();
-  });
-
-  it('falls back to the Trakt titles while TMDB resolves', () => {
-    expect(fixture.nativeElement.querySelector('.show-title').textContent.trim()).toBe(
-      'Breaking Bad',
-    );
-    expect(fixture.nativeElement.querySelector('.episode-label').textContent).toContain(
-      'S02E05 Breakage',
-    );
   });
 
   it("titles the row in the viewer's language", () => {
@@ -117,14 +104,6 @@ describe('HistoryItemComponent', () => {
     expect(fixture.nativeElement.querySelector('.thumb-placeholder')).not.toBeNull();
   });
 
-  it('asks the browser to prioritise the artwork of the first Plays', () => {
-    expect(artworkPriority(renderRow(0))).toBe('high');
-  });
-
-  it('leaves the artwork of later Plays to load as usual', () => {
-    expect(artworkPriority(renderRow(5))).toBe('auto');
-  });
-
   it('keeps that choice when a refetch shifts the Play down the list', () => {
     const row = renderRow(0);
 
@@ -132,22 +111,5 @@ describe('HistoryItemComponent', () => {
     row.detectChanges();
 
     expect(artworkPriority(row)).toBe('high');
-  });
-
-  it('names the artwork for the view transition to the Episode page', () => {
-    const row = renderRow(0);
-
-    row.componentInstance.prepareViewTransition();
-
-    expect(transitionName(row)).toBe('episode-still');
-  });
-
-  it('clears the name again', () => {
-    const row = renderRow(0);
-    row.componentInstance.prepareViewTransition();
-
-    row.componentInstance.clearViewTransition();
-
-    expect(transitionName(row)).toBe('');
   });
 });

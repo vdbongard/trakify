@@ -28,11 +28,6 @@ describe('ShowItemMenuComponent', () => {
     return fixture;
   }
 
-  it('should create', async () => {
-    const fixture = await setup(false, false);
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should show Mark as seen and Remove show', async () => {
     const fixture = await setup(false, false);
     const buttons: NodeListOf<HTMLButtonElement> =

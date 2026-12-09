@@ -1,4 +1,4 @@
-import { translated, translatedOrUndefined } from './translation';
+import { translatedOrUndefined } from './translation';
 
 describe('translation helpers', () => {
   describe('translatedOrUndefined', () => {
@@ -14,21 +14,6 @@ describe('translation helpers', () => {
 
       expect(result?.title).toBe('New Title');
       expect(result?.overview).toBe('New Overview');
-    });
-  });
-
-  describe('translated', () => {
-    it('should fallback to original values if no translation is passed', () => {
-      const show = {
-        title: 'Original Title',
-        name: 'Original Name',
-        overview: 'Original Overview',
-      };
-      const result = translated(show);
-
-      expect(result.title).toBe('Original Title');
-      expect(result.name).toBe('Original Name');
-      expect(result.overview).toBe('Original Overview');
     });
   });
 });

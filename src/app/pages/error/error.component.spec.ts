@@ -13,10 +13,6 @@ describe('ErrorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
   it('should render heading', () => {
     const h1 = fixture.nativeElement.querySelector('h1');
     expect(h1.textContent.trim()).toBe('Oops!');

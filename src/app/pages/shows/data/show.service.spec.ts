@@ -243,7 +243,7 @@ describe('ShowService', () => {
         const firstService = TestBed.inject(ShowService);
         const firstHttp = TestBed.inject(HttpTestingController);
 
-        const fetchPromise = firstClient.fetchQuery(firstService.showQueryOptions('test-show'));
+        const fetchPromise = firstClient.query(firstService.showQueryOptions('test-show'));
         await Promise.resolve();
         firstHttp.expectOne('https://api.trakt.tv/shows/test-show').flush(mockShow);
         expect(await fetchPromise).toEqual(mockShow);

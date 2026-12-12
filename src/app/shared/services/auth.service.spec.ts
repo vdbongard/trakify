@@ -227,7 +227,7 @@ describe('AuthService', () => {
         JSON.stringify({ theme: 'dark', lastFetchedAt: { sync: '2024-05-01T10:00:00.000Z' } }),
       );
 
-      await queryClient.fetchQuery({
+      await queryClient.query({
         queryKey: ['showsWatched'],
         queryFn: () => Promise.resolve([{ id: 1 }]),
         meta: { persist: true },
@@ -249,7 +249,7 @@ describe('AuthService', () => {
       localStorage.setItem('refresh_token', 'stale-refresh-token');
       mockOAuthService.hasValidAccessToken = vi.fn().mockReturnValue(false);
 
-      await queryClient.fetchQuery({
+      await queryClient.query({
         queryKey: ['showsWatched'],
         queryFn: () => Promise.resolve([{ id: 7 }]),
         meta: { persist: true },
@@ -277,7 +277,7 @@ describe('AuthService', () => {
       localStorage.setItem('refresh_token', 'bad-refresh-token');
       mockOAuthService.hasValidAccessToken = vi.fn().mockReturnValue(false);
 
-      await queryClient.fetchQuery({
+      await queryClient.query({
         queryKey: ['showsWatched'],
         queryFn: () => Promise.resolve([{ id: 9 }]),
         meta: { persist: true },

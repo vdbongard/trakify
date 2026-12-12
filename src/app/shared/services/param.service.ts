@@ -1,7 +1,7 @@
 import { inject, Injectable, WritableSignal } from '@angular/core';
 import { distinctUntilChanged, map, Observable } from 'rxjs';
 import { catchErrorAndReplay } from '@operator/catchErrorAndReplay';
-import { ZodSchema } from 'zod';
+import { ZodType } from 'zod';
 import { LoadingState } from '@type/Loading';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Params } from '@angular/router';
@@ -14,7 +14,7 @@ export class ParamService {
 
   params$<T>(
     params: Observable<Params>,
-    paramSchema: ZodSchema<T>,
+    paramSchema: ZodType<T>,
     pageStates: WritableSignal<LoadingState>[],
   ): Observable<T> {
     return params.pipe(

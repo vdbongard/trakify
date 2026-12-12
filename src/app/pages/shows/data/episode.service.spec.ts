@@ -102,7 +102,7 @@ describe('EpisodeService', () => {
       expect(options.refetchOnWindowFocus).toBe(false);
       expect(options.meta).toEqual({ persist: true });
 
-      const promise = queryClient.fetchQuery(options);
+      const promise = queryClient.query(options);
       await Promise.resolve();
       const req = httpTesting.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2?extended=full`,
@@ -149,7 +149,7 @@ describe('EpisodeService', () => {
     it('warms Episode translation during queryFn while storing raw untranslated Episode data', async () => {
       configService.setLanguage(LanguageShort.DE_DE);
 
-      const promise = queryClient.fetchQuery(service.episodeQueryOptions(showId, 1, 2));
+      const promise = queryClient.query(service.episodeQueryOptions(showId, 1, 2));
       await Promise.resolve();
       const episodeReq = httpTesting.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2?extended=full`,
@@ -206,7 +206,7 @@ describe('EpisodeService', () => {
     });
 
     it('promotes an already-cached Tier 2 S1E1 Episode to Tier 1 without refetching', async () => {
-      const visitedFetch = queryClient.fetchQuery(service.episodeQueryOptions(showId, 1, 1));
+      const visitedFetch = queryClient.query(service.episodeQueryOptions(showId, 1, 1));
       await Promise.resolve();
       httpTesting
         .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
@@ -459,7 +459,7 @@ describe('EpisodeService', () => {
       const firstHttp = TestBed.inject(HttpTestingController);
 
       const syncPilot = firstService.syncEpisode(showId, 1, 1, { tier: 1 });
-      const fetchVisited = firstClient.fetchQuery(firstService.episodeQueryOptions(showId, 1, 2));
+      const fetchVisited = firstClient.query(firstService.episodeQueryOptions(showId, 1, 2));
       await Promise.resolve();
       firstHttp
         .expectOne(`https://api.trakt.tv/shows/${showId}/seasons/1/episodes/1?extended=full`)
@@ -533,7 +533,7 @@ describe('EpisodeService', () => {
       };
 
       const first = await bootWithPersistedDb();
-      const visitedFetch = first.client.fetchQuery(
+      const visitedFetch = first.client.query(
         first.episodeService.episodeQueryOptions(showId, 1, 1),
       );
       await Promise.resolve();

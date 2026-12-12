@@ -101,13 +101,14 @@ export class HistoryService {
       ),
       ...uniqueEpisodePlays(plays).map((play) =>
         this.queryClient
-          .ensureQueryData(
-            this.tmdbService.tmdbEpisodeQueryOptions(
+          .query({
+            ...this.tmdbService.tmdbEpisodeQueryOptions(
               play.show.ids.tmdb,
               play.episode.season,
               play.episode.number,
             ),
-          )
+            staleTime: 'static',
+          })
           .catch(() => undefined),
       ),
     ]);
@@ -120,7 +121,10 @@ export class HistoryService {
   }
 
   private async loadFirstPage(language: string): Promise<void> {
-    const plays = await this.queryClient.ensureInfiniteQueryData(this.playsQueryOptions());
+    const plays = await this.queryClient.infiniteQuery({
+      ...this.playsQueryOptions(),
+      staleTime: 'static',
+    });
     await this.warmPlaysMetadata(plays.pages[0] ?? [], language);
   }
 }

@@ -139,7 +139,7 @@ describe('InfoService', () => {
       },
     });
     queryClient.setQueryData(queryKeys.episode(show.ids.trakt, 2, 1), episodeFull);
-    TestBed.flushEffects();
+    TestBed.tick();
 
     const showInfos = service.getShowsFilteredAndSorted()();
     expect(showInfos[0]?.nextEpisode?.first_aired).toBe('2026-01-01T00:00:00.000Z');
@@ -179,7 +179,7 @@ describe('InfoService', () => {
         },
       },
     });
-    TestBed.flushEffects();
+    TestBed.tick();
 
     const showInfos = service.getShowsFilteredAndSorted()();
     expect(showInfos.map((info) => info.show.ids.trakt)).toEqual([2, 1]);
@@ -205,7 +205,7 @@ describe('InfoService', () => {
         },
       },
     });
-    TestBed.flushEffects();
+    TestBed.tick();
 
     const showInfos = service.getShowsFilteredAndSorted()();
     expect(showInfos[0]?.nextEpisode?.first_aired).toBe('2026-06-26T20:00:00.000Z');

@@ -494,7 +494,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     configure({ loggedIn: false, persister });
     await persistence.whenRestored();
     queryClient.setQueryData(queryKeys.showsWatched(), [makeWatched(makeShow(999, 'Stale Show'))]);
-    await queryClient.fetchQuery({
+    await queryClient.query({
       queryKey: queryKeys.stats(),
       queryFn: () => Promise.resolve({ episodes: { minutes: 999 } }),
       staleTime: Infinity,
@@ -667,7 +667,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     queryClient.setQueryData(queryKeys.episodeTranslation(orphanShowId, 1, 1, 'de-DE'), {
       title: 'Orphan Ep DE',
     });
-    await queryClient.fetchQuery({
+    await queryClient.query({
       queryKey: queryKeys.episode(orphanShowId, 1, 1),
       queryFn: () =>
         Promise.resolve({

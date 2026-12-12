@@ -157,7 +157,7 @@ export class ListService {
       await this.forceFetch(queryOpts);
       return;
     }
-    await this.queryClient.ensureQueryData(queryOpts);
+    await this.queryClient.query({ ...queryOpts, staleTime: 'static' });
   }
 
   private forceFetch<TKey extends readonly unknown[], TData>(
@@ -168,7 +168,7 @@ export class ListService {
       exact: true,
       refetchType: 'none',
     });
-    return this.queryClient.fetchQuery(queryOpts);
+    return this.queryClient.query(queryOpts);
   }
 
   hasCachedWatchlist(): boolean {

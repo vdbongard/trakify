@@ -175,25 +175,25 @@ describe('shouldDehydrateQuery', () => {
       defaultOptions: { queries: { retry: false } },
     });
 
-    await queryClient.fetchQuery({
+    await queryClient.query({
       queryKey: ['persisted'],
       queryFn: () => Promise.resolve('keep-me'),
       meta: { persist: true },
     });
 
-    await queryClient.fetchQuery({
+    await queryClient.query({
       queryKey: ['ephemeral-no-meta'],
       queryFn: () => Promise.resolve('drop-me'),
     });
 
-    await queryClient.fetchQuery({
+    await queryClient.query({
       queryKey: ['ephemeral-false'],
       queryFn: () => Promise.resolve('drop-me-too'),
       meta: { persist: false },
     });
 
     await queryClient
-      .fetchQuery({
+      .query({
         queryKey: ['persisted-error'],
         queryFn: () => Promise.reject(new Error('boom')),
         meta: { persist: true },
@@ -201,7 +201,7 @@ describe('shouldDehydrateQuery', () => {
       .catch(() => undefined);
 
     const pendingPromise = new Promise<string>(() => undefined);
-    void queryClient.fetchQuery({
+    void queryClient.query({
       queryKey: ['persisted-pending'],
       queryFn: () => pendingPromise,
       meta: { persist: true },

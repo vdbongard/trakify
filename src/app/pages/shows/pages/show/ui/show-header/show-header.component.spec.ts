@@ -179,6 +179,229 @@ describe('ShowHeaderComponent', () => {
     expect(component.isMoreOverviewShown()).toBe(true);
   });
 
+  function renderOverview(options?: {
+    overview?: string;
+    width?: string;
+    isSmall?: boolean;
+    transitionDuration?: string;
+  }): { wrapper: HTMLElement; overview: HTMLElement } {
+    const tmdbShow = createTmdbShow();
+    if (options?.overview !== undefined) {
+      tmdbShow['overview'] = options.overview;
+    }
+
+    fixture.nativeElement.style.display = 'block';
+    fixture.nativeElement.style.width = options?.width ?? '380px';
+    fixture.componentRef.setInput('show', createShow());
+    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
+    if (options?.isSmall !== undefined) {
+      fixture.componentRef.setInput('isSmall', options.isSmall);
+    }
+    fixture.detectChanges();
+
+    const wrapper = fixture.nativeElement.querySelector('.overview-wrapper') as HTMLElement;
+    const overview = fixture.nativeElement.querySelector('.overview') as HTMLElement;
+    wrapper.style.fontSize = '14px';
+    wrapper.style.lineHeight = '20px';
+    overview.style.textWrap = 'pretty';
+    if (options?.transitionDuration) {
+      wrapper.style.setProperty('--transition-duration', options.transitionDuration);
+      wrapper.style.setProperty('--ease-out', 'ease-out');
+    }
+    return { wrapper, overview };
+  }
+
+  it('keeps visible overview word positions unchanged when expanding and collapsing', async () => {
+    const overviewText =
+      'Walter White is an overqualified high school chemistry teacher struggling with a recent diagnosis of stage-three lung cancer. ' +
+      'Turning to a life of crime, he partners with a former student named Jesse Pinkman to produce and distribute crystal meth ' +
+      'to secure his family financial future before he dies, while navigating the dangers of the criminal underworld across Albuquerque ' +
+      'and facing escalating consequences from rival cartels, federal investigators, and his own growing ambition as Heisenberg. ' +
+      'Every decision pulls him deeper into a double life that threatens everyone he claims to protect.';
+    const { wrapper, overview } = renderOverview({ overview: overviewText, isSmall: true });
+
+    const moreButton = page.getByRole('button', { name: 'more' });
+    await expect.element(moreButton).toBeVisible();
+    await expect.element(moreButton).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(moreButton).toHaveAttribute('aria-controls', component.overviewId);
+    expect(wrapper.classList.contains('faded')).toBe(true);
+
+    const measureWordRects = (): { word: string; left: number; top: number }[] => {
+      const textNode = [...overview.childNodes].find(
+        (node): node is Text =>
+          node.nodeType === Node.TEXT_NODE && (node.textContent?.trim().length ?? 0) > 0,
+      );
+      if (!textNode) throw new Error('Expected overview text node');
+      const content = textNode.textContent ?? '';
+      const sampleWords = [
+        'Walter',
+        'chemistry',
+        'struggling',
+        'diagnosis',
+        'cancer',
+        'partners',
+        'former',
+        'student',
+      ];
+      return sampleWords.map((word) => {
+        const start = content.indexOf(word);
+        expect(start).toBeGreaterThanOrEqual(0);
+        const range = document.createRange();
+        range.setStart(textNode, start);
+        range.setEnd(textNode, start + word.length);
+        const rect = range.getBoundingClientRect();
+        return {
+          word,
+          left: Math.round(rect.left),
+          top: Math.round(rect.top),
+        };
+      });
+    };
+
+    const collapsedHeight = wrapper.getBoundingClientRect().height;
+    const beforeExpand = measureWordRects();
+
+    await moreButton.click();
+    fixture.detectChanges();
+    const lessButton = page.getByRole('button', { name: 'less' });
+    await expect.element(lessButton).toBeVisible();
+    await expect.element(lessButton).toHaveAttribute('aria-expanded', 'true');
+    expect(wrapper.classList.contains('faded')).toBe(false);
+
+    const afterExpand = measureWordRects();
+    expect(afterExpand).toEqual(beforeExpand);
+    await vi.waitFor(() => {
+      expect(wrapper.getBoundingClientRect().height).toBeGreaterThan(collapsedHeight);
+    });
+
+    await lessButton.click();
+    fixture.detectChanges();
+    await expect.element(moreButton).toBeVisible();
+    await expect.element(moreButton).toHaveAttribute('aria-expanded', 'false');
+    expect(wrapper.classList.contains('faded')).toBe(true);
+
+    const afterCollapse = measureWordRects();
+    expect(afterCollapse).toEqual(beforeExpand);
+    await vi.waitFor(() => {
+      expect(Math.round(wrapper.getBoundingClientRect().height)).toBe(Math.round(collapsedHeight));
+    });
+  });
+
+  it('hides the more button and fade mask when the overview fits in six lines', async () => {
+    const { wrapper } = renderOverview({ overview: 'A concise two-line overview.' });
+
+    await expect.element(page.getByRole('button', { name: 'more' })).not.toBeInTheDocument();
+    expect(wrapper.classList.contains('faded')).toBe(false);
+  });
+
+  it('animates overview height smoothly and clears inline styles after transitionend', async () => {
+    const { wrapper } = renderOverview({ transitionDuration: '60ms' });
+
+    await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+    const collapsedHeight = wrapper.getBoundingClientRect().height;
+
+    await page.getByRole('button', { name: 'more' }).click();
+    expect(wrapper.style.height).not.toBe('');
+    expect(wrapper.style.maxBlockSize).toBe('none');
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      expect(wrapper.style.height).toBe('');
+      expect(wrapper.style.maxBlockSize).toBe('');
+      expect(wrapper.getBoundingClientRect().height).toBeGreaterThan(collapsedHeight);
+    });
+
+    await page.getByRole('button', { name: 'less' }).click();
+    expect(wrapper.style.height).not.toBe('');
+    expect(wrapper.style.maxBlockSize).toBe('none');
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      expect(wrapper.style.height).toBe('');
+      expect(wrapper.style.maxBlockSize).toBe('');
+      expect(Math.round(wrapper.getBoundingClientRect().height)).toBe(Math.round(collapsedHeight));
+    });
+  });
+
+  it('retargets mid-animation when toggled quickly and leaves no stuck inline styles', async () => {
+    const { wrapper } = renderOverview({ transitionDuration: '120ms' });
+
+    await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+    const collapsedHeight = wrapper.getBoundingClientRect().height;
+
+    component.toggleOverview();
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    component.toggleOverview();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      expect(wrapper.style.height).toBe('');
+      expect(wrapper.style.maxBlockSize).toBe('');
+      expect(Math.round(wrapper.getBoundingClientRect().height)).toBe(Math.round(collapsedHeight));
+    });
+  });
+
+  it('toggles immediately without writing inline styles under reduced motion', async () => {
+    const { wrapper } = renderOverview({ transitionDuration: '60ms' });
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+
+    try {
+      await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+      const collapsedHeight = wrapper.getBoundingClientRect().height;
+
+      component.toggleOverview();
+      fixture.detectChanges();
+
+      expect(wrapper.style.height).toBe('');
+      expect(wrapper.style.maxBlockSize).toBe('');
+      expect(wrapper.getBoundingClientRect().height).toBeGreaterThan(collapsedHeight);
+
+      component.toggleOverview();
+      fixture.detectChanges();
+
+      expect(wrapper.style.height).toBe('');
+      expect(wrapper.style.maxBlockSize).toBe('');
+      expect(Math.round(wrapper.getBoundingClientRect().height)).toBe(Math.round(collapsedHeight));
+    } finally {
+      matchMediaSpy.mockRestore();
+    }
+  });
+
+  it('updates overview overflow visibility when container width changes', async () => {
+    const mediumOverview =
+      'A medium length description that fits comfortably in six lines on a wider column ' +
+      'but wraps beyond six lines when the header narrows on a compact viewport. ' +
+      'Additional details about the premise fill out the remaining lines cleanly.';
+    renderOverview({ overview: mediumOverview });
+
+    await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+
+    fixture.nativeElement.style.width = '900px';
+    await expect.element(page.getByRole('button', { name: 'more' })).not.toBeInTheDocument();
+  });
+
+  it('resets overview expansion when the overview changes and keeps it when unchanged', async () => {
+    renderOverview();
+
+    await page.getByRole('button', { name: 'more' }).click();
+    fixture.detectChanges();
+    expect(component.isMoreOverviewShown()).toBe(true);
+
+    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    fixture.detectChanges();
+    expect(component.isMoreOverviewShown()).toBe(true);
+
+    const otherShow = createTmdbShow();
+    otherShow['overview'] = 'A completely different show overview. '.repeat(25);
+    fixture.componentRef.setInput('tmdbShow', otherShow as never);
+    fixture.detectChanges();
+    expect(component.isMoreOverviewShown()).toBe(false);
+  });
+
   it('emits favorite and watchlist actions', async () => {
     const show = createShow();
 

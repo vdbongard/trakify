@@ -24,9 +24,6 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
 
 ## Comments
 
-Comments are banned by a local `no-comments/no-comments` rule, defined in
-`eslint-rules/no-comments.js`. The only exceptions are machine
-directives (`eslint-disable*`, `@ts-expect-error`, `@ts-check`, `oxfmt-ignore`, IDE inspections),
-which the toolchain consumes. Rationale that used to live in comments belongs in `docs/adr/`.
-Vendored CSS under `src/app/shared/styles/manual/` keeps its upstream `@docs` metadata and is not
-linted.
+Comments are allowed. Short, concise comments are fine to explain non-obvious behavior for specific
+lines. Broader architectural decisions and cross-cutting rationale belong in `docs/adr/`. Vendored
+CSS under `src/app/shared/styles/manual/` keeps its upstream `@docs` metadata and is not linted.

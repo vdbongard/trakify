@@ -12,5 +12,5 @@ export const ImagePrefixOriginal = 'https://image.tmdb.org/t/p/original';
 export const snackBarMinDurationMs = 2000;
 export const EPISODE_STILL_TRANSITION_NAME = 'episode-still';
 export const TRAKT_PAGE_SIZE = 250;
-export const SHOW_SEARCH_PAGE_SIZE = 20;
+export const SHOWS_PAGE_SIZE = 20;
 export const HISTORY_PAGE_SIZE = 20;

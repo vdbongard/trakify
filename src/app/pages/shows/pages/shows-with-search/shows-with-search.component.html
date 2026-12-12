@@ -52,22 +52,22 @@
     (remove)="executeService.removeFromWatchlist($event)"
   />
 
-  @if (q()) {
-    <div class="search-pagination">
-      @if (searchedShowsQuery.isFetchingNextPage()) {
+  @if (showsQuery().isFetchingNextPage() || showsQuery().hasNextPage()) {
+    <div class="shows-pagination">
+      @if (showsQuery().isFetchingNextPage()) {
         <t-spinner />
       }
 
-      @if (searchedShowsQuery.hasNextPage()) {
+      @if (showsQuery().hasNextPage()) {
         <button
           matButton="outlined"
           type="button"
-          [disabled]="searchedShowsQuery.isFetching()"
-          (click)="loadNextSearchPage()"
+          [disabled]="showsQuery().isFetching()"
+          (click)="loadNextPage()"
         >
           Load more shows
         </button>
-        <div #searchPageSentinel class="search-page-sentinel" aria-hidden="true"></div>
+        <div #pageSentinel class="shows-page-sentinel" aria-hidden="true"></div>
       }
     </div>
   }

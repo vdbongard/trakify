@@ -781,6 +781,63 @@ describe('ShowService', () => {
       expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
     });
 
+    it('requests page and limit for discovery show endpoints and warms translations', async () => {
+      const watchedPromise = service.fetchWatchedShows('weekly', 2, 20);
+      await Promise.resolve();
+      httpMock.expectOne('https://api.trakt.tv/shows/watched/weekly?page=2&limit=20').flush([
+        {
+          watcher_count: 100,
+          play_count: 200,
+          collected_count: 0,
+          collector_count: 0,
+          show: mockShow,
+        },
+      ]);
+      expect(await watchedPromise).toHaveLength(1);
+
+      const anticipatedPromise = service.fetchAnticipatedShows(3, 20);
+      await Promise.resolve();
+      httpMock
+        .expectOne('https://api.trakt.tv/shows/anticipated?page=3&limit=20&extended=full')
+        .flush([{ list_count: 50, show: mockShow }]);
+      expect(await anticipatedPromise).toHaveLength(1);
+
+      const trendingPromise = service.fetchTrendingShows(2, 20);
+      await Promise.resolve();
+      httpMock
+        .expectOne('https://api.trakt.tv/shows/trending?page=2&limit=20')
+        .flush([{ watchers: 25, show: mockShow }]);
+      expect(await trendingPromise).toHaveLength(1);
+
+      const popularPromise = service.fetchPopularShows(4, 20);
+      await Promise.resolve();
+      httpMock.expectOne('https://api.trakt.tv/shows/popular?page=4&limit=20').flush([mockShow]);
+      expect(await popularPromise).toHaveLength(1);
+
+      const recommendedPromise = service.fetchRecommendedShows(2, 20);
+      await Promise.resolve();
+      httpMock
+        .expectOne('https://api.trakt.tv/shows/recommended?page=2&limit=20')
+        .flush([{ user_count: 12, show: mockShow }]);
+      expect(await recommendedPromise).toHaveLength(1);
+
+      const playedPromise = service.fetchPlayedShows('weekly', 5, 20);
+      await Promise.resolve();
+      httpMock.expectOne('https://api.trakt.tv/shows/played/weekly?page=5&limit=20').flush([
+        {
+          watcher_count: 10,
+          play_count: 90,
+          collected_count: 0,
+          collector_count: 0,
+          show: mockShow,
+        },
+      ]);
+      expect(await playedPromise).toHaveLength(1);
+
+      expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledTimes(6);
+      expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
+    });
+
     it('warms show translation before fetchShow resolves', async () => {
       const promise = service.fetchShow('test-show');
       await Promise.resolve();

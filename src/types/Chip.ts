@@ -1,11 +1,11 @@
 import { TmdbShow } from './Tmdb';
 import { Show } from './Trakt';
-import type { CreateQueryResult } from '@tanstack/angular-query';
+import type { CreateInfiniteQueryResult, InfiniteData } from '@tanstack/angular-query';
 
 export interface Chip {
   name: string;
   slug: string;
-  query: CreateQueryResult<ShowWithMeta[]>;
+  query: CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>>;
 }
 
 export interface ShowWithMeta {

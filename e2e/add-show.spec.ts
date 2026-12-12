@@ -13,6 +13,7 @@ import { seedApp } from './helpers/seed';
 import {
   breakingBad,
   defaultConfig,
+  makeShow,
   makeTmdbShow,
   makeWatchlistItem,
   theWire,
@@ -23,10 +24,10 @@ function searchResult(show: Show): { score: number; type: 'show'; show: Show } {
   return { score: 0.5, type: 'show', show };
 }
 
-function mockShows(page: Page, shows: Show[]): void {
-  for (const show of shows) {
-    void mockTmdb(page, pathEquals(`/3/tv/${show.ids.tmdb}`), makeTmdbShow(show));
-  }
+async function mockShows(page: Page, shows: Show[]): Promise<void> {
+  await Promise.all(
+    shows.map((show) => mockTmdb(page, pathEquals(`/3/tv/${show.ids.tmdb}`), makeTmdbShow(show))),
+  );
 }
 
 function mockSearch(page: Page, shows: Show[]): void {
@@ -62,6 +63,134 @@ test.describe('Add show', () => {
 
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'The Wire' })).toBeVisible();
+  });
+
+  test('loads weekly shows in pages of 20 and paginates across chip switches', async ({ page }) => {
+    const weeklyPage1: Show[] = Array.from({ length: 20 }, (_, index) =>
+      makeShow({
+        trakt: 1000 + index + 1,
+        slug: `weekly-show-${index + 1}`,
+        title: `Weekly Show ${index + 1}`,
+        year: 2024,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      }),
+    );
+    const weeklyPage2: Show[] = [
+      makeShow({
+        trakt: 1021,
+        slug: 'weekly-show-21',
+        title: 'Weekly Show 21',
+        year: 2025,
+        tmdb: 2021,
+        tvdb: 3021,
+      }),
+    ];
+    const trendingPage1: Show[] = Array.from({ length: 20 }, (_, index) =>
+      makeShow({
+        trakt: 4000 + index + 1,
+        slug: `trending-show-${index + 1}`,
+        title: `Trending Show ${index + 1}`,
+        year: 2024,
+        tmdb: 5000 + index + 1,
+        tvdb: 6000 + index + 1,
+      }),
+    );
+    const trendingPage2: Show[] = [
+      makeShow({
+        trakt: 4021,
+        slug: 'trending-show-21',
+        title: 'Trending Show 21',
+        year: 2025,
+        tmdb: 5021,
+        tvdb: 6021,
+      }),
+    ];
+    const weeklyRequests: string[] = [];
+    const trendingRequests: string[] = [];
+
+    await page.route(
+      (url) => url.pathname === '/shows/watched/weekly',
+      async (route) => {
+        const url = new URL(route.request().url());
+        weeklyRequests.push(`${url.searchParams.get('page')}:${url.searchParams.get('limit')}`);
+        const shows = url.searchParams.get('page') === '1' ? weeklyPage1 : weeklyPage2;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            shows.map((show, index) => ({
+              watcher_count: 1000 - index,
+              play_count: 1200 - index,
+              collected_count: 0,
+              collector_count: 0,
+              show,
+            })),
+          ),
+        });
+      },
+    );
+    await page.route(
+      (url) => url.pathname === '/shows/trending',
+      async (route) => {
+        const url = new URL(route.request().url());
+        trendingRequests.push(`${url.searchParams.get('page')}:${url.searchParams.get('limit')}`);
+        const shows = url.searchParams.get('page') === '1' ? trendingPage1 : trendingPage2;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            shows.map((show, index) => ({
+              watchers: 500 - index,
+              show,
+            })),
+          ),
+        });
+      },
+    );
+    await mockShows(page, [...weeklyPage1, ...weeklyPage2, ...trendingPage1, ...trendingPage2]);
+
+    await page.goto('/shows/add-show');
+
+    await expect(
+      page.getByRole('heading', { name: 'Weekly Show 1 (2024)', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Weekly Show 20 (2024)', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Weekly Show 21 (2025)', exact: true }),
+    ).toHaveCount(0);
+    expect(weeklyRequests).toEqual(['1:20']);
+
+    const loadMoreButton = page.getByRole('button', { name: 'Load more shows' });
+    await expect(loadMoreButton).toBeVisible();
+    await loadMoreButton.scrollIntoViewIfNeeded();
+
+    await expect(
+      page.getByRole('heading', { name: 'Weekly Show 21 (2025)', exact: true }),
+    ).toBeVisible();
+    await expect(loadMoreButton).toHaveCount(0);
+    expect(weeklyRequests).toEqual(['1:20', '2:20']);
+
+    await page.getByText('Trending').click();
+    await expect(page).toHaveURL(/slug=trending/);
+    await expect(
+      page.getByRole('heading', { name: 'Trending Show 1 (2024)', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Trending Show 21 (2025)', exact: true }),
+    ).toHaveCount(0);
+    expect(trendingRequests).toEqual(['1:20']);
+
+    await expect(loadMoreButton).toBeVisible();
+    await loadMoreButton.scrollIntoViewIfNeeded();
+
+    await expect(
+      page.getByRole('heading', { name: 'Trending Show 21 (2025)', exact: true }),
+    ).toBeVisible();
+    await expect(loadMoreButton).toHaveCount(0);
+    expect(trendingRequests).toEqual(['1:20', '2:20']);
   });
 
   test('keeps the list in place when the network name loads', async ({ page }) => {

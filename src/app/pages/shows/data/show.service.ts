@@ -10,6 +10,7 @@ import { TIER_1_QUERY_DEFAULTS, TIER_2_GC_TIME } from '@shared/query-persistence
 import type { StageSyncOptions } from '@type/Sync';
 import { createNon404Retry } from '@helper/queryRetry';
 import { TRAKT_PAGE_SIZE } from '@constants';
+import type { ZodType } from 'zod';
 import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
 import { isNextEpisodeOrLater } from '@helper/shows';
 import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
@@ -471,64 +472,68 @@ export class ShowService {
     );
   }
 
-  async fetchSearchForShows(query: string, page: number, limit: number): Promise<ShowSearch[]> {
-    const shows = await fetchParsed(
-      this.http.get<ShowSearch[]>(toUrl(API.showSearch, [query, page, limit])),
+  private async fetchWrappedShowsPage<T extends { show: Show }>(
+    url: string,
+    schema: ZodType<T[]>,
+  ): Promise<T[]> {
+    const shows = await fetchParsed(this.http.get<T[]>(url), schema);
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
+    return shows;
+  }
+
+  fetchSearchForShows(query: string, page: number, limit: number): Promise<ShowSearch[]> {
+    return this.fetchWrappedShowsPage(
+      toUrl(API.showSearch, [query, page, limit]),
       showSearchSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
   }
 
-  async fetchTrendingShows(): Promise<TrendingShow[]> {
-    const shows = await fetchParsed(
-      this.http.get<TrendingShow[]>(API.showsTrending),
+  fetchTrendingShows(page: number, limit: number): Promise<TrendingShow[]> {
+    return this.fetchWrappedShowsPage(
+      toUrl(API.showsTrending, [page, limit]),
       trendingShowSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
   }
 
-  async fetchPopularShows(): Promise<Show[]> {
-    const shows = await fetchParsed(this.http.get<Show[]>(API.showsPopular), showSchema.array());
+  async fetchPopularShows(page: number, limit: number): Promise<Show[]> {
+    const shows = await fetchParsed(
+      this.http.get<Show[]>(toUrl(API.showsPopular, [page, limit])),
+      showSchema.array(),
+    );
     await this.translationService.ensureShowsTranslations(shows);
     return shows;
   }
 
-  async fetchRecommendedShows(): Promise<RecommendedShow[]> {
-    const shows = await fetchParsed(
-      this.http.get<RecommendedShow[]>(API.showsRecommended),
+  fetchRecommendedShows(page: number, limit: number): Promise<RecommendedShow[]> {
+    return this.fetchWrappedShowsPage(
+      toUrl(API.showsRecommended, [page, limit]),
       recommendedShowSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
   }
 
-  async fetchAnticipatedShows(): Promise<AnticipatedShow[]> {
-    const shows = await fetchParsed(
-      this.http.get<AnticipatedShow[]>(API.showsAnticipated),
+  fetchAnticipatedShows(page: number, limit: number): Promise<AnticipatedShow[]> {
+    return this.fetchWrappedShowsPage(
+      toUrl(API.showsAnticipated, [page, limit]),
       anticipatedShowSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
   }
 
-  async fetchWatchedShows(period: Period): Promise<ShowWatchedOrPlayedAll[]> {
-    const shows = await fetchParsed(
-      this.http.get<ShowWatchedOrPlayedAll[]>(toUrl(API.showsWatched, [period])),
+  fetchWatchedShows(
+    period: Period,
+    page: number,
+    limit: number,
+  ): Promise<ShowWatchedOrPlayedAll[]> {
+    return this.fetchWrappedShowsPage(
+      toUrl(API.showsWatched, [period, page, limit]),
       showWatchedOrPlayedAllSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
   }
 
-  async fetchPlayedShows(period: Period): Promise<ShowWatchedOrPlayedAll[]> {
-    const shows = await fetchParsed(
-      this.http.get<ShowWatchedOrPlayedAll[]>(toUrl(API.showsPlayed, [period])),
+  fetchPlayedShows(period: Period, page: number, limit: number): Promise<ShowWatchedOrPlayedAll[]> {
+    return this.fetchWrappedShowsPage(
+      toUrl(API.showsPlayed, [period, page, limit]),
       showWatchedOrPlayedAllSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
   }
 
   addShowAsSeen(show: Show): Observable<AddToHistoryResponse> {

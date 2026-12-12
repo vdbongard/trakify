@@ -4,7 +4,7 @@ import { dedupeByKey } from '@helper/dedupeByKey';
 import { episodeUrlTarget } from '@helper/episodeUrl';
 import { getShowSlug } from '@helper/getShowSlug';
 import { toEpisodeId } from '@helper/toShowId';
-import type { HistoryPlay } from '@type/Trakt';
+import type { HistoryPlay, Show } from '@type/Trakt';
 
 export interface HistoryDayGroup {
   label: string;
@@ -46,6 +46,13 @@ export function playForEpisodeUrl(plays: HistoryPlay[], url: string): HistoryPla
 
 export function playKey(play: HistoryPlay): string {
   return toEpisodeId(play.show.ids.trakt, play.episode.season, play.episode.number);
+}
+
+export function uniqueShowsWithTmdb(plays: HistoryPlay[]): Show[] {
+  return dedupeByKey(
+    plays.map((play) => play.show).filter((show) => show.ids.tmdb != null),
+    (show) => show.ids.trakt,
+  );
 }
 
 export function uniqueEpisodePlays(plays: HistoryPlay[]): HistoryPlay[] {

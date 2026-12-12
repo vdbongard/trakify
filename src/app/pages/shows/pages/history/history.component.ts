@@ -19,12 +19,18 @@ import { isDefaultLanguage, TranslationService } from '../../data/translation.se
 import { ConfigService } from '@services/config.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { HistoryItemComponent } from './ui/history-item/history-item.component';
 import { getShowSlug } from '@helper/getShowSlug';
-import { groupHistoryByDay, playForEpisodeUrl, playKey, uniqueEpisodePlays } from '@helper/history';
+import {
+  groupHistoryByDay,
+  playForEpisodeUrl,
+  playKey,
+  uniqueShowsWithTmdb,
+} from '@helper/history';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import type { HistoryPlay } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
@@ -52,6 +58,7 @@ export default class HistoryComponent {
   router = inject(Router);
   viewTransition = inject(ViewTransitionService);
   queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
   pageSentinel = viewChild<ElementRef<HTMLElement>>('pageSentinel');
 
@@ -59,7 +66,6 @@ export default class HistoryComponent {
 
   plays = computed<HistoryPlay[]>(() => this.playsQuery.data()?.pages.flat() ?? []);
   groups = computed(() => groupHistoryByDay(this.plays()));
-  isPending = computed(() => this.playsQuery.isPending());
 
   private readonly refreshErrorNotice = effect(() => {
     if (!this.playsQuery.data()) return;
@@ -88,38 +94,101 @@ export default class HistoryComponent {
 
   private uniqueShows = computed(() =>
     dedupeByKey(
-      this.plays()
-        .map((play) => play.show)
-        .filter((show) => show.ids.tmdb != null),
+      this.plays().map((play) => play.show),
       (show) => show.ids.trakt,
     ),
   );
 
-  private uniqueEpisodes = computed(() => uniqueEpisodePlays(this.plays()));
+  private uniqueShowsWithTmdb = computed(() => uniqueShowsWithTmdb(this.plays()));
+
+  private uniqueEpisodes = computed(() => dedupeByKey(this.plays(), (play) => playKey(play)));
+
+  private uniqueEpisodesWithTmdb = computed(() =>
+    this.uniqueEpisodes().filter((play) => play.show.ids.tmdb != null),
+  );
 
   private showQueries = injectQueries(() => ({
-    queries: this.uniqueShows().map((show) =>
+    queries: this.uniqueShowsWithTmdb().map((show) =>
       this.tmdbService.tmdbShowQueryOptions(show, this.language()),
     ),
   }));
 
   private episodeQueries = injectQueries(() => ({
-    queries: this.uniqueEpisodes().map((play) =>
-      this.historyService.episodeQueryOptions(play, this.language()),
-    ),
+    queries: this.uniqueEpisodesWithTmdb().map((play) => ({
+      ...this.tmdbService.tmdbEpisodeQueryOptions(
+        play.show.ids.tmdb,
+        play.episode.season,
+        play.episode.number,
+      ),
+      refetchOnMount: false,
+    })),
   }));
+
+  private showTranslationQueries = injectQueries(() => {
+    const language = this.language();
+    return {
+      queries: isDefaultLanguage(language)
+        ? []
+        : this.uniqueShows().map((show) => ({
+            ...this.translationService.showTranslationQueryOptions(show.ids.trakt, language),
+            refetchOnMount: false,
+          })),
+    };
+  });
+
+  private episodeTranslationQueries = injectQueries(() => {
+    const language = this.language();
+    return {
+      queries: isDefaultLanguage(language)
+        ? []
+        : this.uniqueEpisodes().map((play) => ({
+            ...this.translationService.episodeTranslationQueryOptions(
+              play.show.ids.trakt,
+              play.episode.season,
+              play.episode.number,
+              language,
+            ),
+            refetchOnMount: false,
+          })),
+    };
+  });
+
+  private isQueryLoadingWithoutData(query: {
+    isPending: () => boolean;
+    data: () => unknown;
+    isFetching: () => boolean;
+  }): boolean {
+    return query.isPending() || (query.data() === undefined && query.isFetching());
+  }
+
+  private hasPendingPlayMetadata = computed(
+    () =>
+      this.showQueries().some((query) => this.isQueryLoadingWithoutData(query)) ||
+      this.episodeQueries().some((query) => this.isQueryLoadingWithoutData(query)) ||
+      this.showTranslationQueries().some((query) => this.isQueryLoadingWithoutData(query)) ||
+      this.episodeTranslationQueries().some((query) => this.isQueryLoadingWithoutData(query)),
+  );
+
+  isPending = computed(
+    () =>
+      (this.queryPersistence?.isRestoring() ?? false) ||
+      this.playsQuery.isPending() ||
+      this.hasPendingPlayMetadata(),
+  );
 
   private tmdbShowsByTraktId = computed(() => {
     const results = this.showQueries();
     return new Map(
-      this.uniqueShows().map((show, index) => [show.ids.trakt, results[index]?.data()] as const),
+      this.uniqueShowsWithTmdb().map(
+        (show, index) => [show.ids.trakt, results[index]?.data()] as const,
+      ),
     );
   });
 
   private tmdbEpisodesByKey = computed(() => {
     const results = this.episodeQueries();
     return new Map(
-      this.uniqueEpisodes().map(
+      this.uniqueEpisodesWithTmdb().map(
         (play, index) =>
           [
             playKey(play),
@@ -131,20 +200,6 @@ export default class HistoryComponent {
             ),
           ] as const,
       ),
-    );
-  });
-
-  readonly ensureEpisodeTranslations = effect(() => {
-    const language = this.language();
-    const episodes = this.uniqueEpisodes();
-    if (isDefaultLanguage(language) || episodes.length === 0) return;
-    void this.translationService.ensureEpisodesTranslations(
-      episodes.map((play) => ({
-        show: play.show,
-        season: play.episode.season,
-        episode: play.episode.number,
-      })),
-      { language },
     );
   });
 

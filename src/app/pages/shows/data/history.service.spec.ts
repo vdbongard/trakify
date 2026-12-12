@@ -3,14 +3,42 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { HistoryService, invalidateHistoryQuery } from './history.service';
-import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
 import { HISTORY_PAGE_SIZE } from '@constants';
 import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
-import type { TmdbEpisode } from '@type/Tmdb';
+import { TmdbService } from './tmdb.service';
+import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import type { HistoryPlay } from '@type/Trakt';
+
+const tmdbShow: TmdbShow = {
+  id: 1399,
+  name: 'Breaking Bad',
+  overview: 'Overview',
+  created_by: [],
+  episode_run_time: [45],
+  first_air_date: '2008-01-20',
+  genres: [],
+  homepage: 'https://example.com',
+  networks: [],
+  number_of_episodes: 62,
+  poster_path: '/poster.jpg',
+  seasons: [],
+  status: 'Ended',
+  type: 'Scripted',
+  vote_average: 9,
+  vote_count: 1000,
+};
+
+const tmdbEpisode: TmdbEpisode = {
+  id: 10,
+  name: 'Breakage',
+  season_number: 2,
+  episode_number: 5,
+  air_date: '2026-10-15',
+  still_path: '/ep5.jpg',
+};
 
 const play: HistoryPlay = {
   action: 'watch',
@@ -28,8 +56,6 @@ const play: HistoryPlay = {
 describe('HistoryService', () => {
   let service: HistoryService;
   let httpMock: HttpTestingController;
-  let ensureShowTranslation: ReturnType<typeof vi.fn>;
-  let ensureEpisodeTranslation: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     resetRateLimit();
@@ -45,13 +71,6 @@ describe('HistoryService', () => {
 
     service = TestBed.inject(HistoryService);
     httpMock = TestBed.inject(HttpTestingController);
-
-    ensureShowTranslation = vi
-      .spyOn(TestBed.inject(TranslationService), 'ensureShowTranslation')
-      .mockResolvedValue(undefined);
-    ensureEpisodeTranslation = vi
-      .spyOn(TestBed.inject(TranslationService), 'ensureEpisodeTranslation')
-      .mockResolvedValue(undefined);
   });
 
   afterEach(() => httpMock.verify());
@@ -106,37 +125,104 @@ describe('HistoryService', () => {
     expect(queryClient.getQueryState(queryKeys.history())?.isInvalidated).toBe(true);
   });
 
-  describe('translating a page', () => {
-    it("warms the store for the page's Shows and Episodes, one request each", async () => {
+  describe('warming a page', () => {
+    it("warms translations and TMDB metadata for the page's Shows and Episodes once each before resolving", async () => {
       TestBed.inject(ConfigService).config.s().language = LanguageShort.DE_DE;
 
       const rewatch = { ...play, id: 100 };
       const otherShow: HistoryPlay = {
         ...play,
         id: 101,
-        show: { ...play.show, ids: { ...play.show.ids, trakt: 2, slug: 'the-wire' } },
+        show: {
+          ...play.show,
+          ids: { ...play.show.ids, trakt: 2, slug: 'the-wire', tmdb: 1438 },
+        },
       };
       vi.spyOn(service, 'fetchPlays').mockResolvedValue([play, rewatch, otherShow]);
 
-      const plays = await service.playsQueryOptions().queryFn({ pageParam: 1 });
+      const playsPromise = service.playsQueryOptions().queryFn({ pageParam: 1 });
+
+      await vi.waitFor(() => {
+        httpMock
+          .expectOne('https://api.trakt.tv/shows/1/translations/de')
+          .flush([{ title: 'Breaking Bad (DE)' }]);
+        httpMock
+          .expectOne('https://api.trakt.tv/shows/2/translations/de')
+          .flush([{ title: 'The Wire (DE)' }]);
+        httpMock
+          .expectOne('https://api.trakt.tv/shows/1/seasons/2/episodes/5/translations/de')
+          .flush([{ title: 'Bruch (DE)' }]);
+        httpMock
+          .expectOne('https://api.trakt.tv/shows/2/seasons/2/episodes/5/translations/de')
+          .flush([{ title: 'Folge 5 (DE)' }]);
+        httpMock
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .flush(tmdbShow);
+        httpMock
+          .expectOne(`https://api.themoviedb.org/3/tv/1438${TmdbService.tmdbShowExtendedString}`)
+          .flush({ ...tmdbShow, id: 1438, name: 'The Wire' });
+        httpMock
+          .expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5')
+          .flush(tmdbEpisode);
+        httpMock
+          .expectOne('https://api.themoviedb.org/3/tv/1438/season/2/episode/5')
+          .flush({ ...tmdbEpisode, id: 20, still_path: '/wire.jpg' });
+      });
+
+      const plays = await playsPromise;
 
       expect(plays).toEqual([play, rewatch, otherShow]);
-      expect(ensureShowTranslation).toHaveBeenCalledTimes(2);
-      expect(ensureEpisodeTranslation).toHaveBeenCalledTimes(2);
+
+      const queryClient = TestBed.inject(QueryClient);
+      expect(queryClient.getQueryData(queryKeys.showTranslation(1, LanguageShort.DE_DE))).toEqual({
+        title: 'Breaking Bad (DE)',
+      });
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(1, 2, 5, LanguageShort.DE_DE)),
+      ).toEqual({ title: 'Bruch (DE)' });
+      expect(queryClient.getQueryData(queryKeys.tmdbShow(1399, LanguageShort.DE_DE))).toMatchObject(
+        { name: 'Breaking Bad (DE)' },
+      );
+      expect(queryClient.getQueryData(queryKeys.tmdbEpisode(1399, 2, 5))).toEqual(tmdbEpisode);
     });
 
-    it('leaves the store alone when the viewer reads English', async () => {
+    it('leaves translations alone when the viewer reads English and still warms TMDB metadata', async () => {
       vi.spyOn(service, 'fetchPlays').mockResolvedValue([play]);
 
-      await service.playsQueryOptions().queryFn({ pageParam: 1 });
+      const playsPromise = service.playsQueryOptions().queryFn({ pageParam: 1 });
 
-      expect(ensureShowTranslation).not.toHaveBeenCalled();
-      expect(ensureEpisodeTranslation).not.toHaveBeenCalled();
+      await vi.waitFor(() => {
+        httpMock
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .flush(tmdbShow);
+        httpMock
+          .expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5')
+          .flush(tmdbEpisode);
+      });
+
+      await playsPromise;
+    });
+
+    it('resolves the page even when TMDB lookups fail with 404', async () => {
+      vi.spyOn(service, 'fetchPlays').mockResolvedValue([play]);
+
+      const playsPromise = service.playsQueryOptions().queryFn({ pageParam: 1 });
+
+      await vi.waitFor(() => {
+        httpMock
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .flush({}, { status: 404, statusText: 'Not Found' });
+        httpMock
+          .expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5')
+          .flush({}, { status: 404, statusText: 'Not Found' });
+      });
+
+      await expect(playsPromise).resolves.toEqual([play]);
     });
   });
 
   describe('warmFirstPage', () => {
-    it('reads the first page of Plays and the artwork for each Episode on it', async () => {
+    it('reads the first page of Plays and warms Show and Episode artwork for each Play', async () => {
       const rewatch = { ...play, id: 100 };
       const nextEpisode: HistoryPlay = {
         ...play,
@@ -148,16 +234,12 @@ describe('HistoryService', () => {
       const warmPromise = service.warmFirstPage('en-US');
 
       await vi.waitFor(() => {
+        httpMock
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .flush(tmdbShow);
         const ep5 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5');
         const ep6 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/6');
-        ep5.flush({
-          id: 10,
-          name: 'Breakage',
-          season_number: 2,
-          episode_number: 5,
-          air_date: '2026-10-15',
-          still_path: '/ep5.jpg',
-        } satisfies TmdbEpisode);
+        ep5.flush(tmdbEpisode);
         ep6.flush({
           id: 11,
           name: 'Buyout',

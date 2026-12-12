@@ -267,6 +267,7 @@ export class TranslationService {
       queryKey: queryKeys.episodeTranslationsByShowId(showIdTrakt),
       predicate: (query) => {
         const [, , season, episode, queryLanguage] = query.queryKey;
+        if (queryLanguage === language && query.getObserversCount() > 0) return false;
         return season !== keepSeason || episode !== keepEpisode || queryLanguage !== language;
       },
     });

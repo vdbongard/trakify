@@ -256,9 +256,10 @@ export class EpisodeService {
         this.requestEpisode(showIdTrakt, seasonNumber, episodeNumber, { warmTranslation: false }),
     };
 
-    return options?.force
-      ? this.queryClient.fetchQuery({ ...requestOptions, staleTime: 0 })
-      : this.queryClient.ensureQueryData(requestOptions);
+    return this.queryClient.query({
+      ...requestOptions,
+      staleTime: options?.force ? 0 : 'static',
+    });
   }
 
   async syncEpisode(

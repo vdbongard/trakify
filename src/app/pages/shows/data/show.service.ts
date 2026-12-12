@@ -294,7 +294,7 @@ export class ShowService {
       return showsWatched;
     }
 
-    return this.queryClient.fetchQuery({
+    return this.queryClient.query({
       ...this.showsWatchedQueryOptions(),
       staleTime: 0,
     });
@@ -309,7 +309,7 @@ export class ShowService {
       return showsHidden;
     }
 
-    return this.queryClient.fetchQuery({
+    return this.queryClient.query({
       ...this.showsHiddenQueryOptions(),
       staleTime: 0,
     });
@@ -325,7 +325,7 @@ export class ShowService {
       return overview;
     }
 
-    const overview = await this.queryClient.fetchQuery({
+    const overview = await this.queryClient.query({
       ...this.showsProgressOverviewQueryOptions(),
       staleTime: 0,
     });
@@ -338,9 +338,10 @@ export class ShowService {
     options?: { force?: boolean },
   ): Promise<ShowProgress> {
     const queryOpts = this.showProgressQueryOptions(showIdTrakt);
-    const progress = options?.force
-      ? await this.queryClient.fetchQuery({ ...queryOpts, staleTime: 0 })
-      : await this.queryClient.ensureQueryData(queryOpts);
+    const progress = await this.queryClient.query({
+      ...queryOpts,
+      staleTime: options?.force ? 0 : 'static',
+    });
 
     if (options?.force) {
       this.syncOverviewEntryFromDetail(showIdTrakt, progress);
@@ -456,7 +457,10 @@ export class ShowService {
   }
 
   fetchShow(showId: number | string): Promise<Show> {
-    return this.queryClient.ensureQueryData(this.showQueryOptions(String(showId)));
+    return this.queryClient.query({
+      ...this.showQueryOptions(String(showId)),
+      staleTime: 'static',
+    });
   }
 
   clearShowDetailCache(): void {

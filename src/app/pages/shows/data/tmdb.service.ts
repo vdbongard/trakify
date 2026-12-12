@@ -203,12 +203,15 @@ export class TmdbService {
 
   ensureTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
-    return this.queryClient.ensureQueryData(this.tmdbShowQueryOptions(show, language));
+    return this.queryClient.query({
+      ...this.tmdbShowQueryOptions(show, language),
+      staleTime: 'static',
+    });
   }
 
   refreshTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
-    return this.queryClient.fetchQuery({
+    return this.queryClient.query({
       ...this.tmdbShowQueryOptions(show, language),
       queryFn: (): Promise<TmdbShow> =>
         this.requestTmdbShow(show, language, { forceTranslation: true }),
@@ -217,7 +220,10 @@ export class TmdbService {
   }
 
   ensureTmdbSeason(tmdbId: number, seasonNumber: number): Promise<TmdbSeason> {
-    return this.queryClient.ensureQueryData(this.tmdbSeasonQueryOptions(tmdbId, seasonNumber));
+    return this.queryClient.query({
+      ...this.tmdbSeasonQueryOptions(tmdbId, seasonNumber),
+      staleTime: 'static',
+    });
   }
 
   async syncTmdbEpisode(
@@ -228,11 +234,10 @@ export class TmdbService {
   ): Promise<void> {
     const queryOpts = this.tmdbEpisodeQueryOptions(tmdbId, seasonNumber, episodeNumber);
     try {
-      if (options?.force) {
-        await this.queryClient.fetchQuery({ ...queryOpts, staleTime: 0 });
-      } else {
-        await this.queryClient.ensureQueryData(queryOpts);
-      }
+      await this.queryClient.query({
+        ...queryOpts,
+        staleTime: options?.force ? 0 : 'static',
+      });
     } catch (error) {
       if (isHttpNotFound(error)) return;
       throw error;

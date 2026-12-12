@@ -636,14 +636,14 @@ describe('TranslationService', () => {
       TestBed.resetTestingModule();
 
       const sourceClient = new QueryClient();
-      await sourceClient.fetchQuery({
+      await sourceClient.query({
         queryKey: queryKeys.showTranslation(showId, 'de-DE'),
         queryFn: (): Promise<Translation> => Promise.resolve({ title: 'Stale Show (DE)' }),
         staleTime: Infinity,
         gcTime: Infinity,
         meta: { persist: true },
       });
-      await sourceClient.fetchQuery({
+      await sourceClient.query({
         queryKey: queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'),
         queryFn: (): Promise<Translation> => Promise.resolve({ title: 'Stale Episode (DE)' }),
         staleTime: Infinity,

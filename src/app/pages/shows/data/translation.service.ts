@@ -200,9 +200,10 @@ export class TranslationService {
     force?: boolean,
   ): Promise<Translation | undefined> {
     try {
-      const result = force
-        ? await this.queryClient.fetchQuery({ ...queryOpts, staleTime: 0 })
-        : await this.queryClient.ensureQueryData(queryOpts);
+      const result = await this.queryClient.query({
+        ...queryOpts,
+        staleTime: force ? 0 : 'static',
+      });
       return result ?? undefined;
     } catch (error) {
       if (isNotFound(error)) return undefined;

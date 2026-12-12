@@ -319,9 +319,10 @@ describe('TmdbService', () => {
     });
 
     it('fetches, parses, and caches TMDB Episode in QueryClient without localStorage writes', async () => {
-      const resultPromise = queryClient.ensureQueryData(
-        service.tmdbEpisodeQueryOptions(showId, 1, 1),
-      );
+      const resultPromise = queryClient.query({
+        ...service.tmdbEpisodeQueryOptions(showId, 1, 1),
+        staleTime: 'static',
+      });
       await Promise.resolve();
 
       const req = httpMock.expectOne(
@@ -500,9 +501,10 @@ describe('TmdbService', () => {
 
       const showPromise = firstTmdb.ensureTmdbShow(mockShow);
       const seasonPromise = firstTmdb.ensureTmdbSeason(showId, 1);
-      const episodePromise = firstClient.ensureQueryData(
-        firstTmdb.tmdbEpisodeQueryOptions(showId, 1, 1),
-      );
+      const episodePromise = firstClient.query({
+        ...firstTmdb.tmdbEpisodeQueryOptions(showId, 1, 1),
+        staleTime: 'static',
+      });
       await Promise.resolve();
 
       firstHttp

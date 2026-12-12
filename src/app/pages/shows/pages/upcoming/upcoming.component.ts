@@ -213,12 +213,16 @@ export default class UpcomingComponent {
 
     await Promise.allSettled([
       ...translations.map((airing) =>
-        this.queryClient.ensureQueryData(this.episodeTranslationOptions(airing, language)),
+        this.queryClient.query({
+          ...this.episodeTranslationOptions(airing, language),
+          staleTime: 'static',
+        }),
       ),
       ...tmdbShows.map((airing) =>
-        this.queryClient.ensureQueryData(
-          this.tmdbService.tmdbShowQueryOptions(airing.show, language),
-        ),
+        this.queryClient.query({
+          ...this.tmdbService.tmdbShowQueryOptions(airing.show, language),
+          staleTime: 'static',
+        }),
       ),
     ]);
   }

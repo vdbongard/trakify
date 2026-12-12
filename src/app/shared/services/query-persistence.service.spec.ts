@@ -64,7 +64,7 @@ describe('QueryPersistenceService', () => {
 
   it('hydrates non-blockingly and exposes restoring status until settled', async () => {
     const sourceClient = new QueryClient();
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: ['showsWatched'],
       queryFn: () => Promise.resolve([{ id: 1 }]),
       meta: { persist: true },
@@ -114,17 +114,17 @@ describe('QueryPersistenceService', () => {
       setupPersistence(firstPersister);
     await firstPersistence.whenRestored();
 
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: ['persistedShow'],
       queryFn: () => Promise.resolve({ title: 'Breaking Bad' }),
       meta: { persist: true },
     });
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: ['ephemeralSearch'],
       queryFn: () => Promise.resolve(['search-result']),
     });
     await firstClient
-      .fetchQuery({
+      .query({
         queryKey: ['failedPersisted'],
         queryFn: () => Promise.reject(new Error('network error')),
         meta: { persist: true },
@@ -150,7 +150,7 @@ describe('QueryPersistenceService', () => {
   it('restores snapshots regardless of age and keeps hydrated queries from premature 5-minute GC', async () => {
     const persister = createIndexedDbPersister({ dbName });
     const sourceClient = new QueryClient();
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: ['showsWatched'],
       queryFn: () => Promise.resolve(['ancient-show']),
       meta: { persist: true },
@@ -175,7 +175,7 @@ describe('QueryPersistenceService', () => {
   it('invalidates and discards persisted cache when buster does not match', async () => {
     const persister = createIndexedDbPersister({ dbName });
     const sourceClient = new QueryClient();
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: ['showsWatched'],
       queryFn: () => Promise.resolve(['stale-format-show']),
       meta: { persist: true },
@@ -202,7 +202,7 @@ describe('QueryPersistenceService', () => {
     expect(persistence.isRestoring()).toBe(false);
     expect(persistence.status()).toBe('restored');
 
-    const data = await queryClient.fetchQuery({
+    const data = await queryClient.query({
       queryKey: ['inMemoryShow'],
       queryFn: () => Promise.resolve({ id: 42 }),
       meta: { persist: true },
@@ -240,7 +240,7 @@ describe('QueryPersistenceService', () => {
     const { queryClient, persistence } = setupPersistence(persister);
     await persistence.whenRestored();
 
-    await queryClient.fetchQuery({
+    await queryClient.query({
       queryKey: ['showsWatched'],
       queryFn: () => Promise.resolve(['show-a']),
       meta: { persist: true },
@@ -255,7 +255,7 @@ describe('QueryPersistenceService', () => {
 
   it('waits for in-flight restoration before clearCache wipes QueryClient and IndexedDB', async () => {
     const sourceClient = new QueryClient();
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: ['showsWatched'],
       queryFn: () => Promise.resolve(['leaked-show']),
       meta: { persist: true },
@@ -297,21 +297,21 @@ describe('QueryPersistenceService', () => {
       setupPersistence(firstPersister);
     await firstPersistence.whenRestored();
 
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: queryKeys.tmdbShow(1399, 'en-US'),
       queryFn: () => Promise.resolve({ id: 1399, poster_path: '/old-poster.jpg' }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: queryKeys.tmdbSeason(1399, 1),
       queryFn: () => Promise.resolve({ id: 10, name: 'Season 1', episodes: [] }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: queryKeys.tmdbEpisode(1399, 1, 1),
       queryFn: () => Promise.resolve({ id: 20, name: 'Pilot', still_path: '/still.jpg' }),
       staleTime: Infinity,
@@ -344,7 +344,7 @@ describe('QueryPersistenceService', () => {
     expect(restoredEpisodeQuery?.state.isInvalidated).toBe(false);
 
     const fetchShow = vi.fn().mockResolvedValue({ id: 1399, poster_path: '/new-poster.jpg' });
-    const revalidated = await secondClient.fetchQuery({
+    const revalidated = await secondClient.query({
       queryKey: queryKeys.tmdbShow(1399, 'en-US'),
       queryFn: fetchShow,
       staleTime: Infinity,
@@ -356,7 +356,7 @@ describe('QueryPersistenceService', () => {
     expect(revalidated).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
     expect(restoredShowQuery?.state.isInvalidated).toBe(false);
 
-    const cachedInSession = await secondClient.fetchQuery({
+    const cachedInSession = await secondClient.query({
       queryKey: queryKeys.tmdbShow(1399, 'en-US'),
       queryFn: fetchShow,
       staleTime: Infinity,
@@ -372,53 +372,53 @@ describe('QueryPersistenceService', () => {
     const persister = createIndexedDbPersister({ dbName });
     const sourceClient = new QueryClient();
 
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: ['showsWatched'],
       queryFn: () => Promise.resolve(['tier-1-show']),
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.showTranslation(101, 'de-DE'),
       queryFn: () => Promise.resolve({ title: 'Lokalisierter Titel' }),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.episodeTranslation(101, 1, 2, 'de-DE'),
       queryFn: () => Promise.resolve({ title: 'Lokalisierte Folge' }),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.watchlist(),
       queryFn: () => Promise.resolve([{ id: 1 }]),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.lists(),
       queryFn: () => Promise.resolve([{ ids: { trakt: 11, slug: 'favorites' } }]),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.listItems(11),
       queryFn: () => Promise.resolve([{ id: 2 }]),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.tmdbSeason(1399, 1),
       queryFn: () => Promise.resolve({ id: 1, name: 'Fresh Season', episodes: [] }),
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.tmdbEpisode(1399, 1, 1),
       queryFn: () => Promise.resolve({ id: 2, name: 'Expired Episode', still_path: '/old.jpg' }),
       gcTime: TIER_2_GC_TIME,
@@ -498,7 +498,7 @@ describe('QueryPersistenceService', () => {
     const persister = createIndexedDbPersister({ dbName });
     const sourceClient = new QueryClient();
 
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.show('fresh-show'),
       queryFn: () =>
         Promise.resolve({ title: 'Fresh Show', year: 2024, ids: { trakt: 1, slug: 'fresh-show' } }),
@@ -506,7 +506,7 @@ describe('QueryPersistenceService', () => {
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.show('expired-show'),
       queryFn: () =>
         Promise.resolve({
@@ -518,21 +518,21 @@ describe('QueryPersistenceService', () => {
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.episode(1, 2, 5),
       queryFn: () => Promise.resolve({ season: 2, number: 5, title: 'Fresh Visited Episode' }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.episode(2, 1, 3),
       queryFn: () => Promise.resolve({ season: 1, number: 3, title: 'Expired Visited Episode' }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.episode(20, 1, 1),
       queryFn: () => Promise.resolve({ season: 1, number: 1, title: 'Watchlist Pilot' }),
       staleTime: Infinity,
@@ -592,35 +592,35 @@ describe('QueryPersistenceService', () => {
     const persister = createIndexedDbPersister({ dbName });
     const sourceClient = new QueryClient();
 
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.showsWatched(),
       queryFn: () => Promise.resolve([{ show: { ids: { trakt: 1 } } }]),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.showsHidden(),
       queryFn: () => Promise.resolve([{ show: { ids: { trakt: 2 } } }]),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.showsProgressOverview(),
       queryFn: () => Promise.resolve({ '1': { aired: 10, completed: 4 } }),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.showProgress(1),
       queryFn: () => Promise.resolve({ aired: 10, completed: 4, seasons: [] }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
-    await sourceClient.fetchQuery({
+    await sourceClient.query({
       queryKey: queryKeys.showProgress(2),
       queryFn: () => Promise.resolve({ aired: 5, completed: 1, seasons: [] }),
       staleTime: Infinity,
@@ -688,7 +688,7 @@ describe('QueryPersistenceService', () => {
       setupPersistence(firstPersister);
     await firstPersistence.whenRestored();
 
-    await firstClient.fetchInfiniteQuery({
+    await firstClient.infiniteQuery({
       queryKey: queryKeys.history(),
       queryFn: ({ pageParam }) => Promise.resolve([{ id: pageParam }]),
       initialPageParam: 1,
@@ -698,14 +698,14 @@ describe('QueryPersistenceService', () => {
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: queryKeys.stats(),
       queryFn: () => Promise.resolve({ episodes: { minutes: 120 } }),
       staleTime: Infinity,
       gcTime: Infinity,
       meta: { persist: true },
     });
-    await firstClient.fetchQuery({
+    await firstClient.query({
       queryKey: queryKeys.lastActivity(),
       queryFn: () => Promise.resolve({ all: '2026-01-01T00:00:00.000Z' }),
       staleTime: Infinity,

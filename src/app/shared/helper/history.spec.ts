@@ -3,6 +3,7 @@ import {
   historyDayLabel,
   playForEpisodeUrl,
   uniqueEpisodePlays,
+  uniqueShowsWithTmdb,
 } from './history';
 import type { HistoryPlay } from '@type/Trakt';
 
@@ -115,5 +116,19 @@ describe('uniqueEpisodePlays', () => {
     const orphan = { ...play, show: { ...play.show, ids: { ...play.show.ids, tmdb: null } } };
 
     expect(uniqueEpisodePlays([orphan])).toEqual([]);
+  });
+});
+
+describe('uniqueShowsWithTmdb', () => {
+  it('dedupes Shows by Trakt id and excludes Shows without a TMDB id', () => {
+    const play = makePlay(3, '2026-10-15T21:00:00');
+    const rewatch = makePlay(2, '2026-10-15T20:00:00');
+    const orphan = {
+      ...play,
+      id: 4,
+      show: { ...play.show, ids: { trakt: 9, slug: 'orphan', tmdb: null } },
+    };
+
+    expect(uniqueShowsWithTmdb([play, rewatch, orphan]).map((show) => show.ids.trakt)).toEqual([1]);
   });
 });

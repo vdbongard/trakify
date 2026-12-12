@@ -437,6 +437,18 @@ describe('TranslationService', () => {
       ).toEqual({ title: 'Other Show Ep' });
     });
 
+    it('keeps active episode translations in the current language while observed by a view', () => {
+      configSignal.set({ language: 'de-DE' });
+      const activeKey = queryKeys.episodeTranslation(showId, 1, 1, 'de-DE');
+      queryClient.setQueryData(activeKey, { title: 'Watched Ep (DE)' });
+      const activeQuery = queryClient.getQueryCache().find({ queryKey: activeKey })!;
+      vi.spyOn(activeQuery, 'getObserversCount').mockReturnValue(1);
+
+      service.evictStaleEpisodeTranslations(showId, 1, 2, 'de-DE');
+
+      expect(queryClient.getQueryData(activeKey)).toEqual({ title: 'Watched Ep (DE)' });
+    });
+
     it('removes orphaned show and episode translations for deleted shows', () => {
       queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), { title: 'Keep' });
       queryClient.setQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'), { title: 'Drop' });

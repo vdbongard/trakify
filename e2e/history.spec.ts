@@ -1,12 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { queryKeys } from '../src/app/shared/query-keys';
 import {
   blockExternalTraffic,
+  createResponseGate,
   mockEpisodeHistoryActions,
   mockShowPageApi,
   mockTmdb,
   mockTmdbImageSize,
   mockTrakt,
   pathEquals,
+  tmdbBaseUrl,
+  traktBaseUrl,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
@@ -40,6 +44,49 @@ function watchedAt(hours: number, minutes: number, daysAgo = 0): string {
   date.setDate(date.getDate() - daysAgo);
   date.setHours(hours, minutes, 0, 0);
   return date.toISOString();
+}
+
+async function mockGatedGermanEpisode(page: Page): Promise<{
+  translationGate: ReturnType<typeof createResponseGate>;
+  stillGate: ReturnType<typeof createResponseGate>;
+}> {
+  const translationGate = createResponseGate();
+  const stillGate = createResponseGate();
+
+  await mockTmdbImageSize(page, 'w300', 300, 169);
+  await mockTmdb(page, pathEquals('/3/tv/1399'), makeTmdbShow(breakingBad));
+  await page.route(
+    `${traktBaseUrl}/shows/1/seasons/2/episodes/5/translations/de`,
+    async (route) => {
+      await translationGate.wait;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ title: 'Bruch (DE)' }]),
+      });
+    },
+  );
+  await page.route(`${tmdbBaseUrl}/tv/1399/season/2/episode/5`, async (route) => {
+    await stillGate.wait;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(makeTmdbEpisode(breakingBad, 2, 5, 'Breakage', '/still.jpg')),
+    });
+  });
+
+  return { translationGate, stillGate };
+}
+
+async function expectReadyGermanRow(page: Page): Promise<void> {
+  const row = page.getByRole('link', { name: /S02E05/ });
+  await expect(row).toContainText('Breaking Bad (DE)');
+  await expect(row).toContainText('Bruch (DE)');
+  await expect(page.getByRole('img', { name: 'Bruch (DE)' })).toHaveAttribute(
+    'src',
+    /\/t\/p\/w300\/still\.jpg$/,
+  );
+  await expect(page.locator('t-spinner')).toHaveCount(0);
 }
 
 async function mockFollowedRewatch(page: Page, stillOnItsWay?: Promise<void>): Promise<void> {
@@ -178,6 +225,61 @@ test.describe('History', () => {
     const row = page.getByRole('link', { name: /S02E05/ });
     await expect(row).toContainText('Breaking Bad (DE)');
     await expect(row).toContainText('Bruch (DE)');
+  });
+
+  test('withholds entries until the German translation and Episode still are ready', async ({
+    page,
+  }) => {
+    await seedApp(page, { config: { ...defaultConfig(), language: 'de-DE' } });
+    await mockTrakt(page, pathEquals('/users/me/history/episodes'), [todayPlay]);
+    await mockTrakt(page, pathEquals('/shows/1/translations/de'), [{ title: 'Breaking Bad (DE)' }]);
+    const { translationGate, stillGate } = await mockGatedGermanEpisode(page);
+
+    await page.goto('/shows/history');
+
+    await expect(page.locator('t-spinner')).toBeVisible();
+    await expect(page.locator('t-history-item')).toHaveCount(0);
+
+    translationGate.release();
+    await expect(page.locator('t-spinner')).toBeVisible();
+    await expect(page.locator('t-history-item')).toHaveCount(0);
+
+    stillGate.release();
+    await expectReadyGermanRow(page);
+  });
+
+  test('withholds cached Plays behind a spinner until evicted German translations and stills arrive', async ({
+    page,
+  }) => {
+    await seedApp(page, {
+      config: { ...defaultConfig(), language: 'de-DE' },
+      queryCache: [
+        {
+          queryKey: queryKeys.history(),
+          data: { pages: [[todayPlay]], pageParams: [1] },
+        },
+        {
+          queryKey: queryKeys.showTranslation(breakingBad.ids.trakt, 'de-DE'),
+          data: { title: 'Breaking Bad (DE)' },
+        },
+        {
+          queryKey: queryKeys.tmdbShow(breakingBad.ids.tmdb, 'de-DE'),
+          data: { ...makeTmdbShow(breakingBad), name: 'Breaking Bad (DE)' },
+        },
+      ],
+    });
+    const { translationGate, stillGate } = await mockGatedGermanEpisode(page);
+
+    await page.goto('/shows/history');
+
+    await expect(page.locator('t-spinner')).toBeVisible();
+    await expect(page.locator('t-history-item')).toHaveCount(0);
+    await expect(page.getByText('Breakage')).toHaveCount(0);
+
+    translationGate.release();
+    stillGate.release();
+
+    await expectReadyGermanRow(page);
   });
 
   test('shows the empty state for an account with no Plays', async ({ page }) => {

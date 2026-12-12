@@ -1,16 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClient } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { signal, WritableSignal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { of } from 'rxjs';
+import { Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import HistoryComponent from './history.component';
 import { HistoryService } from '../../data/history.service';
-import { TranslationService } from '../../data/translation.service';
 import { ConfigService } from '@services/config.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { resetRateLimit } from '@operator/rateLimit';
-import type { HistoryPlay } from '@type/Trakt';
+import { queryKeys } from '@shared/query-keys';
+import { HISTORY_PAGE_SIZE } from '@constants';
+import type { HistoryPlay, Translation } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 
@@ -51,9 +53,32 @@ function playOfShow(
   };
 }
 
+function seedHistoryCache(plays: HistoryPlay[]): (queryClient: QueryClient) => void {
+  return (queryClient) => {
+    queryClient.setQueryData(queryKeys.history(), {
+      pages: [plays],
+      pageParams: [1],
+    });
+  };
+}
+
+interface SetupOptions {
+  language?: string;
+  isRestoring?: WritableSignal<boolean>;
+  seedCache?: (queryClient: QueryClient) => void;
+  tmdbShow$?: (url: string) => Observable<TmdbShow>;
+  tmdbEpisode$?: (url: string) => Observable<TmdbEpisode>;
+  showTranslation$?: (url: string) => Observable<Translation[]>;
+  episodeTranslation$?: (url: string) => Observable<Translation[]>;
+}
+
 describe('HistoryComponent', () => {
-  async function setup(fetchPlaysImpl: (page: number) => Promise<HistoryPlay[]>): Promise<{
+  async function setup(
+    fetchPlaysImpl: (page: number) => Promise<HistoryPlay[]>,
+    options: SetupOptions = {},
+  ): Promise<{
     fixture: ComponentFixture<HistoryComponent>;
+    queryClient: QueryClient;
     fetchTmdbShowEntry: ReturnType<typeof vi.fn>;
     fetchTmdbEpisode: ReturnType<typeof vi.fn>;
   }> {
@@ -61,6 +86,8 @@ describe('HistoryComponent', () => {
     resetRateLimit();
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    options.seedCache?.(queryClient);
+
     const tmdbShowResponse: TmdbShow = {
       id: 1399,
       name: 'Breaking Bad',
@@ -87,12 +114,21 @@ describe('HistoryComponent', () => {
       air_date: '2009-04-05',
       still_path: '/still.jpg',
     };
-    const fetchTmdbShowEntry = vi.fn(() => of(tmdbShowResponse));
-    const fetchTmdbEpisode = vi.fn(() => of(tmdbEpisodeResponse));
-    const httpGet = vi.fn((url: string) =>
-      url.includes('/episode/') ? fetchTmdbEpisode() : fetchTmdbShowEntry(),
+    const fetchTmdbShowEntry = vi.fn((url: string) =>
+      options.tmdbShow$ ? options.tmdbShow$(url) : of(tmdbShowResponse),
     );
-    const ensureEpisodeTranslation = vi.fn(() => Promise.resolve(undefined));
+    const fetchTmdbEpisode = vi.fn((url: string) =>
+      options.tmdbEpisode$ ? options.tmdbEpisode$(url) : of(tmdbEpisodeResponse),
+    );
+    const httpGet = vi.fn((url: string): Observable<unknown> => {
+      if (url.includes('/episodes/') && url.includes('/translations/')) {
+        return options.episodeTranslation$ ? options.episodeTranslation$(url) : of([]);
+      }
+      if (url.includes('/translations/')) {
+        return options.showTranslation$ ? options.showTranslation$(url) : of([]);
+      }
+      return url.includes('/episode/') ? fetchTmdbEpisode(url) : fetchTmdbShowEntry(url);
+    });
 
     await TestBed.configureTestingModule({
       providers: [
@@ -100,20 +136,12 @@ describe('HistoryComponent', () => {
         provideTanStackQuery(() => queryClient),
         { provide: HttpClient, useValue: { get: httpGet } },
         {
-          provide: TranslationService,
-          useValue: {
-            ensureEpisodeTranslation,
-            ensureShowTranslation: (): Promise<undefined> => Promise.resolve(undefined),
-            ensureShowsTranslations: (): Promise<void> => Promise.resolve(),
-            ensureEpisodesTranslations: (): Promise<void> => Promise.resolve(),
-            getShowTranslation: (): undefined => undefined,
-            getEpisodeTranslation: (): undefined => undefined,
-          },
-        },
-        {
           provide: ConfigService,
-          useValue: { config: { s: signal({ language: 'en-US' }) } },
+          useValue: { config: { s: signal({ language: options.language ?? 'en-US' }) } },
         },
+        ...(options.isRestoring
+          ? [{ provide: QueryPersistenceService, useValue: { isRestoring: options.isRestoring } }]
+          : []),
         mockSnackBarProvider,
       ],
     }).compileComponents();
@@ -124,7 +152,7 @@ describe('HistoryComponent', () => {
     const fixture = TestBed.createComponent(HistoryComponent);
     fixture.detectChanges();
 
-    return { fixture, fetchTmdbShowEntry, fetchTmdbEpisode };
+    return { fixture, queryClient, fetchTmdbShowEntry, fetchTmdbEpisode };
   }
 
   it('shows a spinner while the history loads', async () => {
@@ -274,5 +302,231 @@ describe('HistoryComponent', () => {
 
     expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(50);
     expect(fixture.nativeElement.querySelector('t-error-text')).toBeNull();
+  });
+
+  it('keeps cached Plays behind a spinner until German translations resolve', async () => {
+    const cachedPlay = makePlay(10, earlierToday, 5);
+    const showTranslationSubject = new Subject<Translation[]>();
+    const episodeTranslationSubject = new Subject<Translation[]>();
+
+    const { fixture } = await setup(() => Promise.resolve([cachedPlay]), {
+      language: 'de-DE',
+      seedCache: seedHistoryCache([cachedPlay]),
+      showTranslation$: () => showTranslationSubject.asObservable(),
+      episodeTranslation$: () => episodeTranslationSubject.asObservable(),
+    });
+
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(0);
+    expect(fixture.nativeElement.textContent).not.toContain('Breakage');
+
+    showTranslationSubject.next([{ title: 'Breaking Bad (DE)' }]);
+    showTranslationSubject.complete();
+    episodeTranslationSubject.next([{ title: 'Bruch (DE)' }]);
+    episodeTranslationSubject.complete();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    });
+
+    const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
+    expect(row.querySelector('.show-title')!.textContent!.trim()).toBe('Breaking Bad (DE)');
+    expect(row.querySelector('.episode-label')!.textContent).toContain('S02E05 Bruch (DE)');
+    expect(row.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still.jpg');
+  });
+
+  it('keeps cached Plays behind a spinner until Episode still metadata resolves', async () => {
+    const cachedPlay = makePlay(10, earlierToday, 5);
+    const tmdbEpisodeSubject = new Subject<TmdbEpisode>();
+
+    const { fixture } = await setup(() => Promise.resolve([cachedPlay]), {
+      seedCache: seedHistoryCache([cachedPlay]),
+      tmdbEpisode$: () => tmdbEpisodeSubject.asObservable(),
+    });
+
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(0);
+
+    tmdbEpisodeSubject.next({
+      id: 42,
+      name: 'Breakage',
+      season_number: 2,
+      episode_number: 5,
+      air_date: '2009-04-05',
+      still_path: '/still.jpg',
+    });
+    tmdbEpisodeSubject.complete();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    });
+
+    const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
+    expect(row.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still.jpg');
+    expect(row.querySelector('.thumb-placeholder')).toBeNull();
+  });
+
+  it('shows a spinner while persisted cache is restoring', async () => {
+    const isRestoring = signal(true);
+    const cachedPlay = makePlay(10, earlierToday, 5);
+
+    const { fixture } = await setup(() => Promise.resolve([cachedPlay]), {
+      isRestoring,
+      seedCache: seedHistoryCache([cachedPlay]),
+    });
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(0);
+
+    isRestoring.set(false);
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    });
+  });
+
+  it('waits for German translations even for Shows without a TMDB id', async () => {
+    const orphanPlay = playOfShow(90, 'orphan-one', 'Orphan One', earlierToday, 3);
+    const showTranslationSubject = new Subject<Translation[]>();
+    const episodeTranslationSubject = new Subject<Translation[]>();
+
+    const { fixture, fetchTmdbShowEntry, fetchTmdbEpisode } = await setup(
+      () => Promise.resolve([orphanPlay]),
+      {
+        language: 'de-DE',
+        seedCache: seedHistoryCache([orphanPlay]),
+        showTranslation$: () => showTranslationSubject.asObservable(),
+        episodeTranslation$: () => episodeTranslationSubject.asObservable(),
+      },
+    );
+
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(0);
+
+    showTranslationSubject.next([{ title: 'Orphan Eins' }]);
+    showTranslationSubject.complete();
+    episodeTranslationSubject.next([{ title: 'Folge Drei' }]);
+    episodeTranslationSubject.complete();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    });
+
+    const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
+    expect(row.querySelector('.show-title')!.textContent!.trim()).toBe('Orphan Eins');
+    expect(row.querySelector('.episode-label')!.textContent).toContain('S02E03 Folge Drei');
+    expect(fetchTmdbShowEntry).not.toHaveBeenCalled();
+    expect(fetchTmdbEpisode).not.toHaveBeenCalled();
+  });
+
+  it('renders fallback title and placeholder when translations are empty and TMDB returns 404', async () => {
+    const cachedPlay = makePlay(10, earlierToday, 5);
+    const notFound = (): Observable<never> =>
+      throwError(() => new HttpErrorResponse({ status: 404 }));
+
+    const { fixture } = await setup(() => Promise.resolve([cachedPlay]), {
+      language: 'de-DE',
+      tmdbShow$: notFound,
+      tmdbEpisode$: notFound,
+      showTranslation$: () => of([]),
+      episodeTranslation$: () => of([]),
+    });
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    });
+
+    const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
+    expect(row.querySelector('.show-title')!.textContent!.trim()).toBe('Breaking Bad');
+    expect(row.querySelector('.episode-label')!.textContent).toContain('S02E05 Breakage');
+    expect(row.querySelector('.thumb-placeholder')).toBeTruthy();
+  });
+
+  it('keeps page 1 visible while page 2 warms translations and stills before rendering', async () => {
+    const page1 = Array.from({ length: HISTORY_PAGE_SIZE }, (_unused, index) =>
+      makePlay(100 + index, earlierToday, index + 1),
+    );
+    const page2Play = makePlay(200, yesterday, 99);
+    const page2EpisodeStill = new ReplaySubject<TmdbEpisode>(1);
+    const page2EpisodeTranslation = new ReplaySubject<Translation[]>(1);
+
+    const { fixture } = await setup((page) => Promise.resolve(page === 1 ? page1 : [page2Play]), {
+      language: 'de-DE',
+      showTranslation$: () => of([{ title: 'Breaking Bad (DE)' }]),
+      episodeTranslation$: (url) =>
+        url.includes('/episodes/99/')
+          ? page2EpisodeTranslation.asObservable()
+          : of([{ title: 'Folge (DE)' }]),
+      tmdbEpisode$: (url) =>
+        url.includes('/episode/99')
+          ? page2EpisodeStill.asObservable()
+          : of({
+              id: 42,
+              name: 'Breakage',
+              season_number: 2,
+              episode_number: 1,
+              air_date: '2009-04-05',
+              still_path: '/still.jpg',
+            }),
+    });
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(
+        HISTORY_PAGE_SIZE,
+      );
+    });
+
+    const nextPagePromise = fixture.componentInstance.loadNextPage();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(
+      HISTORY_PAGE_SIZE,
+    );
+
+    page2EpisodeTranslation.next([{ title: 'Neunundneunzig (DE)' }]);
+    page2EpisodeTranslation.complete();
+    page2EpisodeStill.next({
+      id: 99,
+      name: 'Ninety Nine',
+      season_number: 2,
+      episode_number: 99,
+      air_date: '2009-05-01',
+      still_path: '/still99.jpg',
+    });
+    page2EpisodeStill.complete();
+
+    await nextPagePromise;
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll(
+      't-history-item',
+    ) as NodeListOf<HTMLElement>;
+    expect(rows).toHaveLength(HISTORY_PAGE_SIZE + 1);
+    const lastRow = rows[HISTORY_PAGE_SIZE];
+    expect(lastRow.querySelector('.episode-label')!.textContent).toContain(
+      'S02E99 Neunundneunzig (DE)',
+    );
+    expect(lastRow.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still99.jpg');
   });
 });

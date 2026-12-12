@@ -44,9 +44,10 @@ artwork to ask for and the queries of two Shows would collide. `dedupeByKey` kee
 each key while preserving order, which is how a list collapses to the items that need their own
 fetch.
 
-The Episode title translation rides along with the still. The page's own warm-up usually fetched it
-already, so it is generally a cache hit, but it keeps the row translated when a page arrives without
-that warm-up.
+The History page warms Show translations, Episode translations, TMDB Shows, and TMDB Episodes per
+page before each page resolves, and gates rendering on those queries settling (plus cache
+restoration) so entries appear with translated titles and stills on their first paint even when
+cached Plays have evicted translations or missing artwork.
 
 ## History presentation follows the server's order
 

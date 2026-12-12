@@ -308,7 +308,7 @@ describe('EpisodeComponent', () => {
     expect(button?.disabled).toBe(false);
     button?.click();
 
-    expect(removeEpisodeMock).toHaveBeenCalledWith(mockEpisode, mockShow, component.seenState);
+    expect(removeEpisodeMock).toHaveBeenCalledWith(mockEpisode, mockShow);
 
     queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), {
       ...mockShowProgress,
@@ -328,7 +328,7 @@ describe('EpisodeComponent', () => {
     expect(button?.textContent).toContain('Mark as seen');
     button?.click();
 
-    expect(addEpisodeMock).toHaveBeenCalledWith(mockEpisode, mockShow, component.seenState);
+    expect(addEpisodeMock).toHaveBeenCalledWith(mockEpisode, mockShow);
   });
 
   it('keeps navigation-state episode page content and shows a Snackbar when the show query fails', async () => {

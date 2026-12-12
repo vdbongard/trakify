@@ -362,13 +362,7 @@ describe('ShowComponent', () => {
   });
 
   it('records the seen episode once the add request succeeds', async () => {
-    vi.spyOn(component.executeService, 'addEpisode').mockImplementation(
-      async (_episode, _show, state) => {
-        state?.set('loading');
-        await Promise.resolve();
-        state?.set('success');
-      },
-    );
+    vi.spyOn(component.executeService, 'addEpisode').mockResolvedValue(true);
 
     await component.addToHistory(
       {
@@ -989,13 +983,9 @@ describe('ShowComponent', () => {
     it('calls execute service when adding episode to history', async () => {
       const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
       methodComponent.executeService = {
-        addEpisode: vi.fn(() => Promise.resolve(undefined)),
+        addEpisode: vi.fn(() => Promise.resolve(true)),
       } as never;
-      methodComponent.seenLoading = signal('success') as never;
       methodComponent.seenFeedbackEpisodeId = signal<number | undefined>(undefined);
-      Object.assign(methodComponent, {
-        pendingSeenEpisodeId: signal<number | undefined>(undefined),
-      });
 
       const episode: Episode = {
         ids: {
@@ -1012,23 +1002,16 @@ describe('ShowComponent', () => {
 
       await methodComponent.addToHistory(episode, mockShow);
 
-      expect(methodComponent.executeService.addEpisode).toHaveBeenCalledWith(
-        episode,
-        mockShow,
-        methodComponent.seenLoading,
-      );
+      expect(methodComponent.executeService.addEpisode).toHaveBeenCalledWith(episode, mockShow);
+      expect(methodComponent.seenFeedbackEpisodeId()).toBe(1);
     });
 
-    it('handles addToHistory errors and marks seen loading as error', async () => {
+    it('handles addToHistory errors and leaves seen feedback unset', async () => {
       const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
       methodComponent.executeService = {
         addEpisode: vi.fn(() => Promise.reject(new Error('failed to add'))),
       } as never;
-      methodComponent.seenLoading = signal<'success' | 'error'>('success') as never;
       methodComponent.seenFeedbackEpisodeId = signal<number | undefined>(undefined);
-      Object.assign(methodComponent, {
-        pendingSeenEpisodeId: signal<number | undefined>(undefined),
-      });
       methodComponent.snackBar = {
         open: vi.fn(() => ({
           onAction: (): typeof EMPTY => EMPTY,
@@ -1050,7 +1033,7 @@ describe('ShowComponent', () => {
 
       await methodComponent.addToHistory(episode, mockShow);
 
-      expect(methodComponent.seenLoading()).toBe('error');
+      expect(methodComponent.seenFeedbackEpisodeId()).toBeUndefined();
       expect(methodComponent.snackBar.open).toHaveBeenCalled();
     });
 

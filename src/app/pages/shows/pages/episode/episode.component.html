@@ -31,11 +31,11 @@
       [episodeProgress]="episodeProgress() ?? undefined"
       [isNewShow]="seasonProgress() === undefined"
       [tmdbEpisode]="tmdbEpisode()"
-      [isSeenLoading]="seenState() === 'loading' || showProgressQuery.isPending()"
+      [isSeenLoading]="isSeenLoading() || showProgressQuery.isPending()"
       [transitionName]="episodeStillTransitionName()"
       [transitionTarget]="isStillTransitionTarget()"
-      (addEpisode)="executeService.addEpisode($event.episode, $event.show, seenState)"
-      (removeEpisode)="executeService.removeEpisode($event.episode, $event.show, seenState)"
+      (addEpisode)="executeService.addEpisode($event.episode, $event.show)"
+      (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"
     />
   }
 }

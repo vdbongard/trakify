@@ -3,7 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { EMPTY, of } from 'rxjs';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
+import { queryKeys } from '@shared/query-keys';
+import type { List, ListItem } from '@type/TraktList';
 import { DialogService } from './dialog.service';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
@@ -16,6 +19,7 @@ import { VideoDialogComponent } from '../components/video-dialog/video-dialog.co
 
 describe('DialogService', () => {
   let service: DialogService;
+  let queryClient: QueryClient;
 
   let dialogMock: {
     open: ReturnType<typeof vi.fn>;
@@ -125,8 +129,16 @@ describe('DialogService', () => {
       syncNew: vi.fn(async () => undefined),
     };
 
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
     TestBed.configureTestingModule({
       providers: [
+        provideTanStackQuery(() => queryClient),
         { provide: MatDialog, useValue: dialogMock },
         { provide: Router, useValue: routerMock },
         { provide: MatSnackBar, useValue: snackBarMock },
@@ -140,6 +152,7 @@ describe('DialogService', () => {
   });
 
   afterEach(() => {
+    queryClient.clear();
     vi.restoreAllMocks();
   });
 
@@ -191,6 +204,48 @@ describe('DialogService', () => {
       expect(listServiceMock.addShowsToList).toHaveBeenCalledWith(101, [7]);
       expect(listServiceMock.removeShowsFromList).toHaveBeenCalledWith(202, [7]);
       expect(syncServiceMock.syncNew).toHaveBeenCalled();
+    });
+
+    it('updates listItems optimistically while in flight and rolls back on error', async () => {
+      const addResponse$ = new Subject<unknown>();
+      listServiceMock.addShowsToList.mockReturnValueOnce(addResponse$);
+      queryClient.setQueryData<ListItem[]>(queryKeys.listItems(101), []);
+      queryClient.setQueryData<ListItem[]>(queryKeys.listItems(202), [
+        {
+          id: 7,
+          listed_at: '2026-01-01T00:00:00.000Z',
+          notes: null,
+          rank: 1,
+          show: showA,
+          type: 'show',
+        },
+      ]);
+      dialogMock.open.mockReturnValueOnce({
+        afterClosed: vi.fn(() => of({ added: [101], removed: [202] })),
+      });
+
+      const promise = service.manageLists(7);
+
+      await vi.waitFor(() => {
+        expect(listServiceMock.addShowsToList).toHaveBeenCalled();
+      });
+      expect(
+        queryClient
+          .getQueryData<ListItem[]>(queryKeys.listItems(101))
+          ?.map((i) => i.show.ids.trakt),
+      ).toEqual([7]);
+      expect(queryClient.getQueryData<ListItem[]>(queryKeys.listItems(202))).toEqual([]);
+
+      addResponse$.error(new Error('list update failed'));
+      await promise;
+
+      expect(queryClient.getQueryData<ListItem[]>(queryKeys.listItems(101))).toEqual([]);
+      expect(
+        queryClient
+          .getQueryData<ListItem[]>(queryKeys.listItems(202))
+          ?.map((i) => i.show.ids.trakt),
+      ).toEqual([7]);
+      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
     });
 
     it('should do nothing when dialog closes without result', () => {
@@ -309,6 +364,42 @@ describe('DialogService', () => {
       expect(syncServiceMock.syncNew).toHaveBeenCalled();
     });
 
+    it('updates listItems optimistically in manageListItems and rolls back on error', async () => {
+      const addResponse$ = new Subject<unknown>();
+      listServiceMock.addShowsToList.mockReturnValueOnce(addResponse$);
+      const initialItems: ListItem[] = [
+        {
+          id: 9,
+          listed_at: '2026-01-01T00:00:00.000Z',
+          notes: null,
+          rank: 1,
+          show: showB,
+          type: 'show',
+        },
+      ];
+      queryClient.setQueryData<ListItem[]>(queryKeys.listItems(101), initialItems);
+      dialogMock.open.mockReturnValueOnce({
+        afterClosed: vi.fn(() => of({ added: [7], removed: [9] })),
+      });
+
+      const promise = service.manageListItems(listA);
+
+      await vi.waitFor(() => {
+        expect(listServiceMock.addShowsToList).toHaveBeenCalled();
+      });
+      expect(
+        queryClient
+          .getQueryData<ListItem[]>(queryKeys.listItems(101))
+          ?.map((i) => i.show.ids.trakt),
+      ).toEqual([7]);
+
+      addResponse$.error(new Error('failed'));
+      await promise;
+
+      expect(queryClient.getQueryData<ListItem[]>(queryKeys.listItems(101))).toEqual(initialItems);
+      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
+    });
+
     it('should do nothing when list items dialog closes without result', () => {
       dialogMock.open.mockReturnValueOnce({
         afterClosed: vi.fn(() => of(undefined)),
@@ -406,6 +497,43 @@ describe('DialogService', () => {
       expect(dialogMock.open).toHaveBeenCalledWith(AddListDialogComponent);
       expect(listServiceMock.addList).toHaveBeenCalledWith({ name: 'My List' });
       expect(syncServiceMock.syncNew).toHaveBeenCalled();
+    });
+
+    it('adds list optimistically while in flight and rolls back on error', async () => {
+      const addList$ = new Subject<List>();
+      listServiceMock.addList.mockReturnValueOnce(addList$);
+      queryClient.setQueryData<List[]>(queryKeys.lists(), [listA]);
+      dialogMock.open.mockReturnValueOnce({
+        afterClosed: vi.fn(() => of({ name: 'Weekend Binge' })),
+      });
+
+      const promise = service.addList();
+
+      await vi.waitFor(() => {
+        expect(listServiceMock.addList).toHaveBeenCalled();
+      });
+      expect(queryClient.getQueryData<List[]>(queryKeys.lists())?.map((l) => l.name)).toEqual([
+        'Favorites',
+        'Weekend Binge',
+      ]);
+
+      addList$.error(new Error('create failed'));
+      await promise;
+
+      expect(queryClient.getQueryData<List[]>(queryKeys.lists())).toEqual([listA]);
+      expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('skips syncNew when list add fails with server error', async () => {
+      listServiceMock.addList.mockReturnValueOnce(throwError(() => new Error('server down')));
+      dialogMock.open.mockReturnValueOnce({
+        afterClosed: vi.fn(() => of({ name: 'Broken List' })),
+      });
+
+      await service.addList();
+
+      expect(syncServiceMock.syncNew).not.toHaveBeenCalled();
+      expect(snackBarMock.open).toHaveBeenCalledWith('server down', 'Reload', { duration: 6000 });
     });
   });
 

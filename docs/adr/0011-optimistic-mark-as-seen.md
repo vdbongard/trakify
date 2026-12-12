@@ -29,13 +29,25 @@ The synthetic episode uses a sentinel Trakt id (`0`). It is a network-free appro
 real Trakt entry, so its id can never match a real episode; consumers must fall back to
 season/number when matching.
 
-## Automatic rollback on API failure
+## Automatic rollback and concurrency via TanStack Query
 
-Every optimistic mutation in `ExecuteService` (marking/unmarking an Episode, Season, or Show,
-toggling Watchlist, and hiding/unhiding a Show) captures the prior `QueryClient` snapshots before
-patching cache entries. If the Trakt request fails, the mutation's `onError` handler restores those
-snapshots (leaving unaffected keys untouched) and surfaces an error toast, so failed writes never
-leave the UI stuck out of sync with Trakt until the next Sync.
+Every server mutation across `ExecuteService` (marking/unmarking an Episode, Season, or Show,
+toggling Watchlist, hiding/unhiding a Show, removing a List) and `DialogService` (creating a List,
+managing List memberships, and editing List items) runs through a TanStack Angular Query
+`injectMutation` with scoped `mutationKeys` (`src/app/shared/query-keys.ts`).
+
+- `onMutate` cancels affected queries via `context.client.cancelQueries`, snapshots only the
+  affected `QueryClient` entry/item slice, and applies the immutable optimistic update.
+- `onError` restores that slice directly when no other mutation for the same scope is still in
+  flight (`context.client.isMutating(...) === 1`), or marks overlapping show progress queries stale
+  (`refetchType: 'none'`) so in-flight mutations are never clobbered.
+- `onSettled` / `onSuccess` gate post-mutation syncs and invalidations on
+  `context.client.isMutating(...) === 1` (TkDodo's concurrent optimistic updates pattern), avoiding
+  windows of inconsistency when multiple mutations overlap.
+- Rapid Season episode clicks coalesce into a single TanStack mutation per 1-second batch window so
+  a failed batch rolls back every clicked episode atomically in one `onError` handler.
+- UI pending states (`ShowComponent`, `EpisodeComponent`) derive directly from `injectIsMutating`
+  instead of passing mutable `WritableSignal<LoadingState>` flags into `ExecuteService`.
 
 ## Un-marking restores the real episode
 

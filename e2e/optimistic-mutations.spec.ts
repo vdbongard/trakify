@@ -15,10 +15,14 @@ import {
   makeEpisode,
   makeEpisodeFull,
   makeHistoryPlay,
+  makeList,
+  makeListItem,
   makeShowProgress,
+  makeShowWatched,
   makeTmdbShow,
   makeWatchlistItem,
   makeWatchedShowsSeed,
+  theWire,
   type Stats,
 } from './helpers/fixtures';
 
@@ -278,5 +282,131 @@ test.describe('Optimistic mutations and rollback', () => {
 
     await page.goto('/statistics');
     await expect.poll(() => statsRequests).toBe(1);
+  });
+
+  test('rolls back optimistic show removal when Trakt returns HTTP 500', async ({ page }) => {
+    const removeGate = createResponseGate();
+    await seedApp(page, makeWatchedShowsSeed([{ show: breakingBad }]));
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), makeTmdbShow(breakingBad));
+    await page.route(`${traktBaseUrl}/sync/history/remove`, async (route) => {
+      await removeGate.wait;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'remove show failed' }),
+      });
+    });
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Remove show' }).click();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toHaveCount(0);
+
+    removeGate.release();
+
+    await expect(
+      page.getByText('The server is having problems. Please try again in a moment.').first(),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+  });
+
+  test('rolls back optimistic list creation when Trakt returns HTTP 500', async ({ page }) => {
+    const createGate = createResponseGate();
+    await seedApp(page, {
+      lists: [
+        {
+          ...makeList(breakingBad),
+          name: 'Keep watching',
+          ids: { slug: 'keep-watching', trakt: 11 },
+        },
+      ],
+      listItems: {
+        '11': [makeListItem(breakingBad, 1)],
+      },
+      tmdbShows: {
+        [breakingBad.ids.tmdb!]: makeTmdbShow(breakingBad),
+      },
+    });
+    await page.route(`${traktBaseUrl}/users/me/lists`, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await createGate.wait;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'create list failed' }),
+      });
+    });
+
+    await page.goto('/lists');
+    await expect(page.getByRole('tab', { name: 'Keep watching' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Create list' }).click();
+    await page.getByLabel('List name').fill('Weekend Binge');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+    await expect(page.getByRole('tab', { name: 'Weekend Binge' })).toBeVisible();
+
+    createGate.release();
+
+    await expect(
+      page.getByText('The server is having problems. Please try again in a moment.').first(),
+    ).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Weekend Binge' })).toHaveCount(0);
+  });
+
+  test('rolls back optimistic list item edits when Trakt returns HTTP 500', async ({ page }) => {
+    const updateGate = createResponseGate();
+    await seedApp(page, {
+      showsWatched: [makeShowWatched(breakingBad), makeShowWatched(theWire)],
+      lists: [
+        {
+          ...makeList(breakingBad),
+          name: 'Keep watching',
+          ids: { slug: 'keep-watching', trakt: 11 },
+        },
+      ],
+      listItems: {
+        '11': [makeListItem(breakingBad, 1)],
+      },
+      tmdbShows: {
+        [breakingBad.ids.tmdb!]: makeTmdbShow(breakingBad),
+        [theWire.ids.tmdb!]: makeTmdbShow(theWire),
+      },
+    });
+    await page.route(`${traktBaseUrl}/users/me/lists/11/items**`, async (route) => {
+      await updateGate.wait;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'list items update failed' }),
+      });
+    });
+
+    await page.goto('/lists');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add list items' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: /The Wire/ }).check();
+    await dialog.getByRole('checkbox', { name: /Breaking Bad/ }).uncheck();
+    await dialog.getByRole('button', { name: 'Ok' }).click();
+
+    await expect(page.getByRole('heading', { name: 'The Wire' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toHaveCount(0);
+
+    updateGate.release();
+
+    await expect(
+      page.getByText('The server is having problems. Please try again in a moment.').first(),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The Wire' })).toHaveCount(0);
   });
 });

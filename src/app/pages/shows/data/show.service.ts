@@ -11,7 +11,11 @@ import type { StageSyncOptions } from '@type/Sync';
 import { createNon404Retry } from '@helper/queryRetry';
 import { TRAKT_PAGE_SIZE } from '@constants';
 import type { ZodType } from 'zod';
-import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
+import {
+  markEpisodeWatched,
+  SYNTHETIC_EPISODE_TRAKT_ID,
+  unmarkEpisodeWatched,
+} from '@helper/episodes';
 import { isNextEpisodeOrLater } from '@helper/shows';
 import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
 import { sum } from '@helper/sum';
@@ -819,6 +823,198 @@ export class ShowService {
 
   clearNextEpisode(show: Show): void {
     this.setNextEpisode(show, null);
+  }
+
+  markShowWatched(show: Show): void {
+    const current = this.queryClient.getQueryData<ShowWatched[]>(queryKeys.showsWatched());
+    if (!current) return;
+    const now = new Date().toISOString();
+    const index = current.findIndex((item) => item.show.ids.trakt === show.ids.trakt);
+    if (index !== -1) {
+      const existing = current[index];
+      const next = [...current];
+      next.splice(index, 1);
+      next.unshift({ ...existing, last_watched_at: now, last_updated_at: now });
+      this.updateShowsWatched(next);
+      return;
+    }
+    this.updateShowsWatched([
+      {
+        show,
+        last_watched_at: now,
+        last_updated_at: now,
+        plays: 1,
+        reset_at: null,
+        seasons: [],
+      },
+      ...current,
+    ]);
+  }
+
+  markShowSeen(show: Show): void {
+    const showId = show.ids.trakt;
+    const now = new Date().toISOString();
+    const overview = this.queryClient.getQueryData<ShowsProgressOverviewMap>(
+      queryKeys.showsProgressOverview(),
+    )?.[String(showId)];
+    if (overview) {
+      this.setShowProgressOverviewEntry(showId, {
+        ...overview,
+        completed: overview.aired,
+        next_episode: null,
+        last_watched_at: now,
+      });
+    }
+
+    const detail = this.queryClient.getQueryData<ShowProgress>(queryKeys.showProgress(showId));
+    if (detail) {
+      const nextDetail: ShowProgress = {
+        ...detail,
+        completed: detail.aired,
+        next_episode: null,
+        last_watched_at: now,
+        ...(detail.seasons
+          ? {
+              seasons: detail.seasons.map((season) =>
+                season.number === 0 ? season : this.completeSeasonProgress(season, now),
+              ),
+            }
+          : {}),
+      };
+      this.queryClient.setQueryData<ShowProgress>(queryKeys.showProgress(showId), nextDetail);
+    }
+  }
+
+  markSeasonSeen(show: Show, seasonNumber: number): void {
+    const showId = show.ids.trakt;
+    const now = new Date().toISOString();
+    const detail = this.queryClient.getQueryData<ShowProgress>(queryKeys.showProgress(showId));
+    const overview = this.queryClient.getQueryData<ShowsProgressOverviewMap>(
+      queryKeys.showsProgressOverview(),
+    )?.[String(showId)];
+
+    if (!detail?.seasons) return;
+    const targetSeason = detail.seasons.find((s) => s.number === seasonNumber);
+    if (!targetSeason) return;
+
+    const delta = seasonNumber === 0 ? 0 : Math.max(targetSeason.aired - targetSeason.completed, 0);
+    const nextSeasons = detail.seasons.map((season) =>
+      season.number !== seasonNumber ? season : this.completeSeasonProgress(season, now),
+    );
+
+    const nextCompleted =
+      seasonNumber === 0 ? detail.completed : Math.min(detail.aired, detail.completed + delta);
+
+    let nextEpisode = detail.next_episode ?? null;
+    if (nextEpisode?.season === seasonNumber) {
+      nextEpisode = this.findNextUnwatchedEpisode(nextSeasons, seasonNumber);
+    }
+
+    const nextDetail: ShowProgress = {
+      ...detail,
+      completed: nextCompleted,
+      next_episode: nextEpisode,
+      last_watched_at: now,
+      seasons: nextSeasons,
+    };
+    this.queryClient.setQueryData<ShowProgress>(queryKeys.showProgress(showId), nextDetail);
+
+    if (overview) {
+      this.setShowProgressOverviewEntry(showId, {
+        ...overview,
+        completed: nextCompleted,
+        next_episode: nextEpisode,
+        last_watched_at: now,
+      });
+    }
+  }
+
+  unmarkSeasonSeen(show: Show, seasonNumber: number): void {
+    const showId = show.ids.trakt;
+    const detail = this.queryClient.getQueryData<ShowProgress>(queryKeys.showProgress(showId));
+    const overview = this.queryClient.getQueryData<ShowsProgressOverviewMap>(
+      queryKeys.showsProgressOverview(),
+    )?.[String(showId)];
+
+    if (!detail?.seasons) return;
+    const targetSeason = detail.seasons.find((s) => s.number === seasonNumber);
+    if (!targetSeason) return;
+
+    const delta = seasonNumber === 0 ? 0 : targetSeason.completed;
+    const nextSeasons = detail.seasons.map((season) => {
+      if (season.number !== seasonNumber) return season;
+      return {
+        ...season,
+        completed: 0,
+        episodes: season.episodes.map((ep) => ({
+          ...ep,
+          completed: false,
+          last_watched_at: null,
+        })),
+      };
+    });
+
+    const nextCompleted = Math.max(detail.completed - delta, 0);
+    let nextEpisode = detail.next_episode ?? null;
+    if (
+      seasonNumber !== 0 &&
+      targetSeason.episodes.length > 0 &&
+      (!nextEpisode || seasonNumber < nextEpisode.season)
+    ) {
+      nextEpisode = {
+        ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
+        season: seasonNumber,
+        number: targetSeason.episodes[0].number,
+        title: null,
+      };
+    }
+
+    const nextDetail: ShowProgress = {
+      ...detail,
+      completed: nextCompleted,
+      next_episode: nextEpisode,
+      seasons: nextSeasons,
+    };
+    this.queryClient.setQueryData<ShowProgress>(queryKeys.showProgress(showId), nextDetail);
+
+    if (overview) {
+      this.setShowProgressOverviewEntry(showId, {
+        ...overview,
+        completed: nextCompleted,
+        next_episode: nextEpisode,
+      });
+    }
+  }
+
+  private completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
+    return {
+      ...season,
+      completed: Math.max(season.aired, season.episodes.length),
+      episodes: season.episodes.map((ep) => ({
+        ...ep,
+        completed: true,
+        last_watched_at: ep.last_watched_at ?? now,
+      })),
+    };
+  }
+
+  private findNextUnwatchedEpisode(
+    seasons: SeasonProgress[],
+    afterSeasonNumber: number,
+  ): Episode | null {
+    for (const season of seasons) {
+      if (season.number === 0 || season.number <= afterSeasonNumber) continue;
+      const unwatched = season.episodes.find((ep) => !ep.completed);
+      if (unwatched) {
+        return {
+          ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
+          season: season.number,
+          number: unwatched.number,
+          title: null,
+        };
+      }
+    }
+    return null;
   }
 
   reconcileAiredEntries(showsEpisodes: Record<string, EpisodeFull | undefined>): void {

@@ -11,15 +11,15 @@ import {
   signal,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { injectQuery } from '@tanstack/angular-query';
-import { queryKeys } from '@shared/query-keys';
+import { injectIsMutating, injectQuery } from '@tanstack/angular-query';
+import { mutationKeys, queryKeys } from '@shared/query-keys';
 import { TmdbService } from '../../data/tmdb.service';
 import { ShowService } from '../../data/show.service';
 import { EpisodeService } from '../../data/episode.service';
 import { TranslationService } from '../../data/translation.service';
 import { ExecuteService } from '@services/execute.service';
 import { SeasonService } from '../../data/season.service';
-import { LoadingState } from '@type/Loading';
+import { getMutationShowId } from '@helper/mutationScope';
 import { BreadcrumbPart } from '@type/Breadcrumb';
 import { AuthService } from '@services/auth.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
@@ -90,7 +90,12 @@ export default class EpisodeComponent implements OnDestroy {
     this.tmdbEpisodeQuery.data()?.still_path ? EPISODE_STILL_TRANSITION_NAME : undefined,
   );
 
-  seenState = signal<LoadingState>('success');
+  private readonly episodeMutationsPending = injectIsMutating(() => ({
+    mutationKey: mutationKeys.progress(),
+    predicate: (mutation): boolean =>
+      getMutationShowId(mutation.state.variables) === this.untranslatedShow()?.ids.trakt,
+  }));
+  isSeenLoading = computed(() => this.episodeMutationsPending() > 0);
   breadcrumbParts = signal<BreadcrumbPart[]>([]);
   lightbox?: ArtworkLightbox;
 

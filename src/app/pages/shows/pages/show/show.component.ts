@@ -14,8 +14,8 @@ import { Router } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { map } from 'rxjs';
-import { injectQuery, keepPreviousData } from '@tanstack/angular-query';
-import { queryKeys } from '@shared/query-keys';
+import { injectIsMutating, injectQuery, keepPreviousData } from '@tanstack/angular-query';
+import { mutationKeys, queryKeys } from '@shared/query-keys';
 import { ConfigService } from '@services/config.service';
 import { TmdbService } from '../../data/tmdb.service';
 import { ShowService } from '../../data/show.service';
@@ -26,7 +26,7 @@ import { onError } from '@helper/error';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { ExecuteService } from '@services/execute.service';
 import { SM } from '@constants';
-import { LoadingState } from '@type/Loading';
+import { getMutationShowId } from '@helper/mutationScope';
 import { Episode, EpisodeFull, Show, ShowPeople, ShowProgress } from '@type/Trakt';
 import { ListService } from '../../../lists/data/list.service';
 import { AuthService } from '@services/auth.service';
@@ -84,9 +84,13 @@ export default class ShowComponent implements OnDestroy {
 
   show = input<string>('');
 
-  seenLoading = signal<LoadingState>('success');
+  private readonly showMutationsPending = injectIsMutating(() => ({
+    mutationKey: mutationKeys.progress(),
+    predicate: (mutation): boolean =>
+      getMutationShowId(mutation.state.variables) === this.showData()?.ids.trakt,
+  }));
+  isSeenLoading = computed(() => this.showMutationsPending() > 0);
   seenFeedbackEpisodeId = signal<number | undefined>(undefined);
-  private pendingSeenEpisodeId = signal<number | undefined>(undefined);
   private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
   back = history.state?.back;
   lightbox?: ArtworkLightbox;
@@ -428,19 +432,6 @@ export default class ShowComponent implements OnDestroy {
     }
   });
 
-  readonly updateSeenFeedback = effect(() => {
-    const loadingState = this.seenLoading();
-    const episodeId = this.pendingSeenEpisodeId();
-    if (episodeId === undefined || loadingState === 'loading') return;
-
-    this.pendingSeenEpisodeId.set(undefined);
-    if (loadingState === 'error') return;
-
-    this.seenFeedbackEpisodeId.set(episodeId);
-    clearTimeout(this.seenFeedbackTimer);
-    this.seenFeedbackTimer = setTimeout(() => this.seenFeedbackEpisodeId.set(undefined), 2200);
-  });
-
   ngOnDestroy(): void {
     this.lightbox?.destroy();
     this.showService.activeShow.set(undefined);
@@ -448,14 +439,15 @@ export default class ShowComponent implements OnDestroy {
   }
 
   async addToHistory(episode: Episode, show: Show): Promise<void> {
-    this.pendingSeenEpisodeId.set(episode.ids.trakt);
     this.seenFeedbackEpisodeId.set(undefined);
     clearTimeout(this.seenFeedbackTimer);
     try {
-      await this.executeService.addEpisode(episode, show, this.seenLoading);
+      const succeeded = await this.executeService.addEpisode(episode, show);
+      if (!succeeded) return;
+      this.seenFeedbackEpisodeId.set(episode.ids.trakt);
+      this.seenFeedbackTimer = setTimeout(() => this.seenFeedbackEpisodeId.set(undefined), 2200);
     } catch (error) {
-      this.pendingSeenEpisodeId.set(undefined);
-      onError(error, this.snackBar, [this.seenLoading]);
+      onError(error, this.snackBar);
     }
   }
 }

@@ -4,12 +4,6 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
-const noComments = {
-  rules: {
-    'no-comments': require('./eslint-rules/no-comments'),
-  },
-};
-
 module.exports = defineConfig([
   {
     files: ['**/*.ts'],
@@ -20,11 +14,7 @@ module.exports = defineConfig([
       angular.configs.tsRecommended,
     ],
     processor: angular.processInlineTemplates,
-    plugins: {
-      'no-comments': noComments,
-    },
     rules: {
-      'no-comments/no-comments': 'error',
       '@angular-eslint/directive-selector': [
         'error',
         {
@@ -130,12 +120,7 @@ module.exports = defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    plugins: {
-      'no-comments': noComments,
-    },
-    rules: {
-      'no-comments/no-comments': 'error',
-    },
+    rules: {},
   },
   {
     ignores: ['dist/', '.angular/', '.vscode/', '.github/'],

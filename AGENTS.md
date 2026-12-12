@@ -5,7 +5,7 @@ Single-page Angular 22 app for tracking TV shows via Trakt + TMDB APIs. Deploy b
 ## References
 
 - **Coding standards** (TypeScript, Angular 22, naming, state, HTTP, forms, styling, testing; read before writing code and during code review): `CODING_STANDARDS.md`.
-- **Lint & formatting rationale** (custom `no-comments` rule, `naming-convention` Trakt/TMDB field allowlist): `docs/adr/0014-lint-and-formatting-policy.md`.
+- **Lint & formatting rationale** (comment policy, `naming-convention` Trakt/TMDB field allowlist): `docs/adr/0014-lint-and-formatting-policy.md`.
 - **Domain language & ADRs** (exact terms — Show, Season, Episode, Watchlist, History, Play, Favorite, Hidden, Show Progress, Sync, Trakt, TMDB — plus architecture decisions): `GLOSSARY.md`, `docs/adr/`, and `docs/agents/domain.md`.
 - **Sync flow** (hydration wait, gate, bookkeeping, cache buster, traps): `docs/agents/sync-flow.md`.
 - **Trakt OAuth** (auth code flow, custom refresh timer): `docs/agents/trakt-oauth.md`.

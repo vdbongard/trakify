@@ -52,3 +52,24 @@ export const queryKeys = {
   stats: () => ['stats'] as const,
   lastActivity: () => ['lastActivity'] as const,
 };
+
+export const mutationKeys = {
+  progress: () => ['mutations', 'progress'] as const,
+  addEpisode: () => ['mutations', 'progress', 'addEpisode'] as const,
+  removeEpisode: () => ['mutations', 'progress', 'removeEpisode'] as const,
+  addShow: () => ['mutations', 'progress', 'addShow'] as const,
+  removeShow: () => ['mutations', 'progress', 'removeShow'] as const,
+  addSeason: () => ['mutations', 'progress', 'addSeason'] as const,
+  removeSeason: () => ['mutations', 'progress', 'removeSeason'] as const,
+  watchlist: () => ['mutations', 'watchlist'] as const,
+  addToWatchlist: () => ['mutations', 'watchlist', 'add'] as const,
+  removeFromWatchlist: () => ['mutations', 'watchlist', 'remove'] as const,
+  hidden: () => ['mutations', 'hidden'] as const,
+  addShowHidden: () => ['mutations', 'hidden', 'add'] as const,
+  removeShowHidden: () => ['mutations', 'hidden', 'remove'] as const,
+  lists: () => ['mutations', 'lists'] as const,
+  addList: () => ['mutations', 'lists', 'add'] as const,
+  removeList: () => ['mutations', 'lists', 'remove'] as const,
+  manageLists: () => ['mutations', 'lists', 'manageShow'] as const,
+  manageListItems: () => ['mutations', 'lists', 'manageItems'] as const,
+};

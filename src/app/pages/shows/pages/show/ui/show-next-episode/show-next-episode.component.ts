@@ -1,7 +1,6 @@
 import { afterNextRender, Component, computed, inject, input, output, signal } from '@angular/core';
 import { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
 import { TmdbSeason, TmdbShow } from '@type/Tmdb';
-import { LoadingState } from '@type/Loading';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
 import { isEpisodeUrl } from '@helper/episodeUrl';
@@ -28,7 +27,7 @@ export class ShowNextEpisodeComponent {
   tmdbSeason = input<TmdbSeason>();
   show = input<Show>();
   showWatched = input<ShowWatched>();
-  seenLoading = input<LoadingState>();
+  isSeenLoading = input(false);
   seenFeedbackEpisodeId = input<number>();
   isLoggedIn = input<boolean>();
   isLoading = input<boolean>();

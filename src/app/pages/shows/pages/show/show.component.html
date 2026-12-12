@@ -40,7 +40,7 @@
       [tmdbSeason]="tmdbSeason()"
       [show]="showData()"
       [showWatched]="showWatched()"
-      [seenLoading]="seenLoading()"
+      [isSeenLoading]="isSeenLoading()"
       [seenFeedbackEpisodeId]="seenFeedbackEpisodeId()"
       (addEpisode)="addToHistory($event.episode, $event.show)"
       (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"

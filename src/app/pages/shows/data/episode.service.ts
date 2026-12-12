@@ -15,6 +15,7 @@ import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import { API } from '@shared/api';
+import { episodeBatchWindowMs } from '@constants';
 import { queryKeys } from '@shared/query-keys';
 import { type PersistenceTier, TIER_2_GC_TIME } from '@shared/query-persistence';
 import { createNon404Retry, isHttpNotFound } from '@helper/queryRetry';
@@ -33,7 +34,6 @@ import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/Trak
 import { TmdbShow } from '@type/Tmdb';
 import { CustomEpisode } from '@type/Episode';
 
-const episodeBatchWindowMs = 1000;
 const EPISODE_KEY_PREFIX = queryKeys.episodeDetails()[0];
 
 function parseEpisode(episode: EpisodeFull): EpisodeFull {
@@ -280,19 +280,30 @@ export class EpisodeService {
   }
 
   private readonly episodeBatch = new EpisodeBatchQueue<AddToHistoryResponse>((episodes) => {
-    const watchedAt = episodes[episodes.length - 1].watchedAt?.toISOString();
+    const watchedAt = episodes[episodes.length - 1].watchedAt;
     if (!watchedAt) return throwError(() => new Error('watchedAt is undefined'));
-    return this.http.post<AddToHistoryResponse>(API.syncHistory, {
-      episodes: episodes.map((episode: CustomEpisode) => ({ ids: episode.episode.ids })),
-      watched_at: watchedAt,
-    });
+    return this.addEpisodes(
+      episodes.map((entry) => entry.episode),
+      watchedAt,
+    );
   });
 
   private readonly removeBatch = new EpisodeBatchQueue<RemoveFromHistoryResponse>((episodes) =>
-    this.http.post<RemoveFromHistoryResponse>(API.syncHistoryRemove, {
-      episodes: episodes.map((episode: CustomEpisode) => ({ ids: episode.episode.ids })),
-    }),
+    this.removeEpisodes(episodes.map((entry) => entry.episode)),
   );
+
+  addEpisodes(episodes: Episode[], watchedAt = new Date()): Observable<AddToHistoryResponse> {
+    return this.http.post<AddToHistoryResponse>(API.syncHistory, {
+      episodes: episodes.map((episode) => ({ ids: episode.ids })),
+      watched_at: watchedAt.toISOString(),
+    });
+  }
+
+  removeEpisodes(episodes: Episode[]): Observable<RemoveFromHistoryResponse> {
+    return this.http.post<RemoveFromHistoryResponse>(API.syncHistoryRemove, {
+      episodes: episodes.map((episode) => ({ ids: episode.ids })),
+    });
+  }
 
   addEpisode(
     episode: Episode,
@@ -300,10 +311,7 @@ export class EpisodeService {
     options: { batch?: boolean } = {},
   ): Observable<AddToHistoryResponse> {
     if (!options.batch) {
-      return this.http.post<AddToHistoryResponse>(API.syncHistory, {
-        episodes: [{ ids: episode.ids }],
-        watched_at: watchedAt.toISOString(),
-      });
+      return this.addEpisodes([episode], watchedAt);
     }
 
     return this.episodeBatch.add({ episode, watchedAt });
@@ -314,9 +322,7 @@ export class EpisodeService {
     options: { batch?: boolean } = {},
   ): Observable<RemoveFromHistoryResponse> {
     if (!options.batch) {
-      return this.http.post<RemoveFromHistoryResponse>(API.syncHistoryRemove, {
-        episodes: [{ ids: episode.ids }],
-      });
+      return this.removeEpisodes([episode]);
     }
 
     return this.removeBatch.add({ episode });

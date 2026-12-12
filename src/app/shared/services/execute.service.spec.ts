@@ -14,7 +14,6 @@ import { SyncService } from './sync.service';
 import { SeasonService } from '../../pages/shows/data/season.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
-import type { LoadingState } from '@type/Loading';
 import type { Episode, ShowProgress } from '@type/Trakt';
 
 describe('ExecuteService', () => {
@@ -36,6 +35,12 @@ describe('ExecuteService', () => {
     removeShowWatched: ReturnType<typeof vi.fn>;
     removeShowProgress: ReturnType<typeof vi.fn>;
     removeFavorite: ReturnType<typeof vi.fn>;
+    addFavorite: ReturnType<typeof vi.fn>;
+    isFavorite: ReturnType<typeof vi.fn>;
+    markShowSeen: ReturnType<typeof vi.fn>;
+    markShowWatched: ReturnType<typeof vi.fn>;
+    markSeasonSeen: ReturnType<typeof vi.fn>;
+    unmarkSeasonSeen: ReturnType<typeof vi.fn>;
     updateShowsHidden: ReturnType<typeof vi.fn>;
     getShowWatchedIndex: ReturnType<typeof vi.fn>;
     getShowProgress: ReturnType<typeof vi.fn>;
@@ -128,6 +133,12 @@ describe('ExecuteService', () => {
       removeShowWatched: vi.fn(),
       removeShowProgress: vi.fn(),
       removeFavorite: vi.fn(),
+      addFavorite: vi.fn(),
+      isFavorite: vi.fn(() => false),
+      markShowSeen: vi.fn(),
+      markShowWatched: vi.fn(),
+      markSeasonSeen: vi.fn(),
+      unmarkSeasonSeen: vi.fn(),
       updateShowsHidden: vi.fn(),
       getShowWatchedIndex: vi.fn(() => -1),
       getShowProgress: vi.fn(() => undefined),
@@ -285,14 +296,14 @@ describe('ExecuteService', () => {
       expect(showServiceMock.removeFavorite).toHaveBeenCalledWith(show);
     });
 
-    it('should report not found and skip local removals when trakt remove returns missing shows', async () => {
+    it('should report not found and skip TMDB/translation cleanup while restoring favorite when trakt remove returns missing shows', async () => {
+      showServiceMock.isFavorite.mockReturnValueOnce(true);
       showServiceMock.removeShowAsSeen.mockReturnValueOnce(of({ not_found: { shows: [show] } }));
 
       await service.removeShow(show, { showConfirm: false });
 
-      expect(showServiceMock.removeShowWatched).not.toHaveBeenCalled();
       expect(tmdbServiceMock.removeShow).not.toHaveBeenCalled();
-      expect(showServiceMock.removeFavorite).not.toHaveBeenCalled();
+      expect(showServiceMock.addFavorite).toHaveBeenCalledWith(show);
       expect(snackBarMock.open).toHaveBeenCalledWith('Show(s) not found', 'Reload', {
         duration: 6000,
       });
@@ -300,37 +311,34 @@ describe('ExecuteService', () => {
   });
 
   describe('addEpisode', () => {
-    it('should set loading and success states when add succeeds', async () => {
-      const state = signal<LoadingState>('loading');
-      const setSpy = vi.spyOn(state, 'set');
+    it('should return true when add succeeds', async () => {
       const optimisticSpy = vi.fn(async () => undefined);
       (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = optimisticSpy;
 
-      await service.addEpisode(episode, show, state);
+      const result = await service.addEpisode(episode, show);
 
+      expect(result).toBe(true);
       expect(optimisticSpy).toHaveBeenCalled();
-      expect(setSpy).toHaveBeenCalledWith('loading');
-      expect(setSpy).toHaveBeenCalledWith('success');
       expect(episodeServiceMock.addEpisode).toHaveBeenCalledWith(episode, expect.any(Date), {});
     });
 
-    it('keeps loading until the add history request succeeds', async () => {
-      const state = signal<LoadingState>('success');
+    it('tracks pending mutation in QueryClient until the add history request succeeds', async () => {
       const response = new Subject<{ not_found: { episodes: never[] } }>();
       episodeServiceMock.addEpisode.mockReturnValue(response);
       (service as unknown as Record<string, unknown>)['addEpisodeOptimistically'] = vi.fn(
         async () => undefined,
       );
 
-      const promise = service.addEpisode(episode, show, state);
+      const promise = service.addEpisode(episode, show);
 
-      expect(state()).toBe('loading');
       await vi.waitFor(() => {
         expect(episodeServiceMock.addEpisode).toHaveBeenCalled();
       });
+      expect(queryClient.isMutating()).toBe(1);
       response.next({ not_found: { episodes: [] } });
-      await promise;
-      expect(state()).toBe('success');
+      const result = await promise;
+      expect(result).toBe(true);
+      expect(queryClient.isMutating()).toBe(0);
     });
   });
 
@@ -379,31 +387,31 @@ describe('ExecuteService', () => {
 
   describe('removeEpisode', () => {
     it('should call remove endpoint and optimistic updater', async () => {
-      const state = signal<LoadingState>('loading');
       const optimisticSpy = vi.fn(() => undefined);
       (service as unknown as Record<string, unknown>)['removeEpisodeOptimistically'] =
         optimisticSpy;
 
-      await service.removeEpisode(episode, show, state);
+      const result = await service.removeEpisode(episode, show);
 
+      expect(result).toBe(true);
       expect(optimisticSpy).toHaveBeenCalledWith(episode, show);
       expect(episodeServiceMock.removeEpisode).toHaveBeenCalledWith(episode, {});
     });
 
-    it('keeps the loading state until the remove request succeeds', async () => {
-      const state = signal<LoadingState>('success');
+    it('tracks pending mutation in QueryClient until the remove request succeeds', async () => {
       const response = new Subject<{ not_found: { episodes: never[] } }>();
       episodeServiceMock.removeEpisode.mockReturnValue(response);
 
-      const promise = service.removeEpisode(episode, show, state);
+      const promise = service.removeEpisode(episode, show);
 
-      expect(state()).toBe('loading');
       await vi.waitFor(() => {
         expect(episodeServiceMock.removeEpisode).toHaveBeenCalled();
       });
+      expect(queryClient.isMutating()).toBe(1);
       response.next({ not_found: { episodes: [] } });
-      await promise;
-      expect(state()).toBe('success');
+      const result = await promise;
+      expect(result).toBe(true);
+      expect(queryClient.isMutating()).toBe(0);
     });
   });
 
@@ -453,8 +461,7 @@ describe('ExecuteService', () => {
     });
 
     it('should delegate the mark and converge to the fetched next episode', async () => {
-      const state = signal<LoadingState>('loading');
-      await service.addEpisode(episode, show, state);
+      await service.addEpisode(episode, show);
 
       expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, episode);
       expect(showServiceMock.setNextEpisode).toHaveBeenCalledWith(show, {
@@ -468,8 +475,7 @@ describe('ExecuteService', () => {
     it('should skip the next-episode fetch when the mark did not advance', async () => {
       const pastEpisode = { ids: { trakt: 10 }, season: 1, number: 1 } as unknown as Episode;
       showServiceMock.markEpisodeSeen = vi.fn(() => false);
-      const state = signal<LoadingState>('loading');
-      await service.addEpisode(pastEpisode, show, state);
+      await service.addEpisode(pastEpisode, show);
 
       expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, pastEpisode);
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
@@ -500,12 +506,11 @@ describe('ExecuteService', () => {
       tmdbServiceMock.ensureTmdbShow = vi.fn(() => {
         throw Error('Tmdb id is empty');
       });
-      const state = signal<LoadingState>('loading');
 
-      await service.addEpisode(episode, showWithoutTmdb, state);
+      const result = await service.addEpisode(episode, showWithoutTmdb);
 
       expect(episodeServiceMock.addEpisode).toHaveBeenCalled();
-      expect(state()).toBe('success');
+      expect(result).toBe(true);
     });
 
     it('should resolve when the tmdb lookahead fetch fails', async () => {
@@ -555,13 +560,12 @@ describe('ExecuteService', () => {
       );
       tmdbServiceMock.getTmdbEpisode = vi.fn(() => ({ season_number: 1, episode_number: 2 }));
 
-      const state = signal<LoadingState>('loading');
-      await service.addEpisode(firstEpisode, show, state);
+      const result = await service.addEpisode(firstEpisode, show);
 
       expect(showServiceMock.markEpisodeSeen).toHaveBeenCalledWith(show, firstEpisode);
       expect(listServiceMock.removeFromWatchlistOptimistically).not.toHaveBeenCalled();
       expect(syncServiceMock.syncNew).toHaveBeenCalled();
-      expect(state()).toBe('success');
+      expect(result).toBe(true);
     });
 
     it('falls back to the API + sync when no local progress exists yet', async () => {

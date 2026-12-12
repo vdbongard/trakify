@@ -5,7 +5,6 @@ import { mockShow } from '@shared/mocks/mockShow';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { ViewTransitionService } from '@services/view-transition.service';
 import type { NextEpisode } from '@type/Episode';
-import type { LoadingState } from '@type/Loading';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import type { ShowProgress, ShowWatched } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
@@ -40,7 +39,7 @@ describe('ShowNextEpisodeComponent', () => {
     showWatched?: ShowWatched;
     showProgress?: ShowProgress;
     progressView?: ShowProgressSummary;
-    seenLoading?: LoadingState;
+    isSeenLoading?: boolean;
     seenFeedbackEpisodeId?: number;
     previousUrl?: string;
   }): void {
@@ -58,8 +57,8 @@ describe('ShowNextEpisodeComponent', () => {
       fixture.componentRef.setInput('showProgress', overrides.showProgress);
     if (overrides?.progressView !== undefined)
       fixture.componentRef.setInput('progressView', overrides.progressView);
-    if (overrides?.seenLoading !== undefined)
-      fixture.componentRef.setInput('seenLoading', overrides.seenLoading);
+    if (overrides?.isSeenLoading !== undefined)
+      fixture.componentRef.setInput('isSeenLoading', overrides.isSeenLoading);
     if (overrides?.seenFeedbackEpisodeId !== undefined)
       fixture.componentRef.setInput('seenFeedbackEpisodeId', overrides.seenFeedbackEpisodeId);
     if (overrides?.previousUrl !== undefined)
@@ -149,7 +148,7 @@ describe('ShowNextEpisodeComponent', () => {
       showWatched: {} as ShowWatched,
       showProgress: { aired: 1, completed: 1, next_episode: null } as unknown as ShowProgress,
       progressView: { nextEpisode: { state: 'none' } } as unknown as ShowProgressSummary,
-      seenLoading: 'loading',
+      isSeenLoading: true,
     });
 
     expect(fixture.nativeElement.querySelector('t-episode')).toBeFalsy();

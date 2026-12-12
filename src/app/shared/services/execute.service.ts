@@ -1,9 +1,9 @@
-import { inject, Injectable, WritableSignal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { injectMutation, QueryClient } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
-import { ShowService, type ShowsProgressOverviewMap } from '../../pages/shows/data/show.service';
+import { ShowService } from '../../pages/shows/data/show.service';
 import { ConfigService } from './config.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
@@ -12,12 +12,16 @@ import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
 import { SeasonService } from '../../pages/shows/data/season.service';
 import { invalidateHistoryQuery } from '../../pages/shows/data/history.service';
-import { LoadingState } from '@type/Loading';
 import { onError } from '@helper/error';
+import { isLastShowMutation, isLastShowProgressMutation } from '@helper/mutationScope';
 import {
-  OptimisticRollbackTracker,
-  type OptimisticRollbackTransaction,
-} from '@helper/optimisticRollback';
+  type ArrayItemSnapshot,
+  type MapEntrySnapshot,
+  restoreArrayItem,
+  restoreMapEntry,
+  snapshotArrayItem,
+  snapshotMapEntry,
+} from '@helper/queryCache';
 import type {
   Episode,
   Season,
@@ -27,11 +31,11 @@ import type {
   ShowProgressCompact,
   ShowWatched,
 } from '@type/Trakt';
-import type { List, WatchlistItem } from '@type/TraktList';
+import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import { SYNTHETIC_EPISODE_TRAKT_ID } from '@helper/episodes';
-import { queryKeys } from '@shared/query-keys';
+import { mutationKeys, queryKeys } from '@shared/query-keys';
 import { SyncOptions } from '@type/Sync';
-import { snackBarMinDurationMs } from '@constants';
+import { episodeBatchWindowMs, snackBarMinDurationMs } from '@constants';
 import { setTimeoutMin } from '@helper/setTimeoutMin';
 
 interface AddEpisodeOptimisticResult {
@@ -39,11 +43,19 @@ interface AddEpisodeOptimisticResult {
   showNewShowSnackBar: boolean;
 }
 
+interface PendingEpisodeBatch {
+  episodes: Episode[];
+  optimisticReady: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+  resolveFlush: () => void;
+  readyToSend: Promise<void>;
+  promise: Promise<boolean>;
+}
+
 interface EpisodeMutationVariables {
   episode: Episode;
   show: Show;
-  state?: WritableSignal<LoadingState>;
-  options?: { batch?: boolean };
+  batch?: PendingEpisodeBatch;
 }
 
 interface SnackBarHandle {
@@ -51,22 +63,41 @@ interface SnackBarHandle {
   timeStart: Date;
 }
 
-interface AddEpisodeContext {
-  tx: OptimisticRollbackTransaction;
+interface ShowProgressSnapshots {
+  previousOverview: MapEntrySnapshot<ShowProgressCompact>;
+  previousDetail: ShowProgress | undefined;
+  hadDetail: boolean;
+}
+
+interface AddEpisodeContext extends ShowProgressSnapshots {
+  previousWatched?: ArrayItemSnapshot<ShowWatched>;
+  previousWatchlist?: ArrayItemSnapshot<WatchlistItem>;
   optimisticResult?: AddEpisodeOptimisticResult;
   snackBar?: SnackBarHandle;
 }
 
-interface RollbackContext {
-  tx: OptimisticRollbackTransaction;
+interface AddShowContext extends ShowProgressSnapshots {
+  previousWatched: ArrayItemSnapshot<ShowWatched>;
+  previousWatchlist: ArrayItemSnapshot<WatchlistItem>;
 }
 
-interface SnackBarContext {
-  snackBar: SnackBarHandle;
+interface RemoveShowContext extends ShowProgressSnapshots {
+  previousWatched: ArrayItemSnapshot<ShowWatched>;
+  wasFavorite: boolean;
 }
 
-interface RollbackSnackBarContext extends SnackBarContext {
-  tx: OptimisticRollbackTransaction;
+interface WatchlistContext {
+  previousWatchlist: ArrayItemSnapshot<WatchlistItem>;
+}
+
+interface HiddenShowContext {
+  previousHidden: ArrayItemSnapshot<ShowHidden>;
+}
+
+interface RemoveListContext {
+  previousList: ArrayItemSnapshot<List>;
+  removedListId: number | undefined;
+  previousListItems: ListItem[] | undefined;
 }
 
 interface AddSeasonVariables {
@@ -78,21 +109,6 @@ interface RemoveSeasonVariables {
   season: Season;
   show: Show;
 }
-
-interface ItemSnapshot<T> {
-  hadCache: boolean;
-  item: T | undefined;
-  index: number;
-}
-
-const rollbackScope = {
-  overview: (showId: number): string => `overview:${showId}`,
-  detail: (showId: number): string => `detail:${showId}`,
-  showsWatched: (): string => 'showsWatched',
-  watchlist: (showId: number): string => `watchlist:${showId}`,
-  hidden: (showId: number): string => `hidden:${showId}`,
-  list: (listSlug: string): string => `list:${listSlug}`,
-};
 
 @Injectable({
   providedIn: 'root',
@@ -110,149 +126,205 @@ export class ExecuteService {
   seasonService = inject(SeasonService);
   queryClient = inject(QueryClient);
 
-  private readonly rollbackTracker = new OptimisticRollbackTracker();
+  private readonly openAddBatches = new Map<number, PendingEpisodeBatch>();
+  private readonly openRemoveBatches = new Map<number, PendingEpisodeBatch>();
 
   private readonly addEpisodeMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'addEpisode'],
-    onMutate: async ({
-      episode,
-      show,
-      state,
-      options,
-    }: EpisodeMutationVariables): Promise<AddEpisodeContext> => {
-      state?.set('loading');
+    mutationKey: mutationKeys.addEpisode(),
+    onMutate: async (
+      { episode, show, batch }: EpisodeMutationVariables,
+      context,
+    ): Promise<AddEpisodeContext> => {
       const showId = show.ids.trakt;
 
       await Promise.all([
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsWatched() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.watchlist() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsWatched() }),
+        context.client.cancelQueries({ queryKey: queryKeys.watchlist() }),
       ]);
 
-      return this.runWithRollback(async (tx): Promise<AddEpisodeContext> => {
-        const showWatchedIndex = this.showService.getShowWatchedIndex(show);
-        const showWatched = showWatchedIndex !== -1;
-
-        if (showWatchedIndex > 0) {
-          this.snapshotShowsWatched(tx);
-        }
-        this.snapshotShowProgress(tx, showId);
-        if (showWatched) {
-          this.snapshotListEntry<WatchlistItem>(
-            tx,
-            queryKeys.watchlist(),
-            rollbackScope.watchlist(showId),
-            (item) => item.show.ids.trakt === showId,
-          );
-        }
-
-        const optimisticResult = await this.addEpisodeOptimistically(episode, show, options);
-        const snackBar = optimisticResult?.showNewShowSnackBar
-          ? this.openProgressSnackBar('Adding new show...')
+      const snapshots = this.snapshotShowProgress(context.client, showId);
+      const showWatchedIndex = this.showService.getShowWatchedIndex(show);
+      const showWatched = showWatchedIndex !== -1;
+      const previousWatched =
+        showWatchedIndex > 0
+          ? snapshotArrayItem<ShowWatched>(
+              context.client,
+              queryKeys.showsWatched(),
+              (item) => item.show.ids.trakt === showId,
+            )
           : undefined;
+      const previousWatchlist = showWatched
+        ? snapshotArrayItem<WatchlistItem>(
+            context.client,
+            queryKeys.watchlist(),
+            (item) => item.show.ids.trakt === showId,
+          )
+        : undefined;
 
-        return { tx, optimisticResult, snackBar };
-      });
+      let optimisticResult: AddEpisodeOptimisticResult | undefined;
+      if (batch) {
+        for (const batchedEpisode of batch.episodes) {
+          optimisticResult = await this.addEpisodeOptimistically(batchedEpisode, show, {
+            batch: true,
+          });
+        }
+        batch.optimisticReady = true;
+      } else {
+        optimisticResult = await this.addEpisodeOptimistically(episode, show);
+      }
+
+      const snackBar = optimisticResult?.showNewShowSnackBar
+        ? this.openProgressSnackBar('Adding new show...')
+        : undefined;
+
+      return {
+        ...snapshots,
+        previousWatched,
+        previousWatchlist,
+        optimisticResult,
+        snackBar,
+      };
     },
-    mutationFn: async ({ episode, options }: EpisodeMutationVariables): Promise<void> => {
-      const res = await firstValueFrom(
-        this.episodeService.addEpisode(episode, new Date(), options ?? {}),
-      );
+    mutationFn: async ({ episode, batch }: EpisodeMutationVariables): Promise<void> => {
+      if (batch) {
+        await batch.readyToSend;
+        const res = await firstValueFrom(this.episodeService.addEpisodes(batch.episodes));
+        if (res.not_found.episodes.length > 0) {
+          throw new Error('Episode(s) not found (addEpisode)');
+        }
+        return;
+      }
+      const res = await firstValueFrom(this.episodeService.addEpisode(episode, new Date(), {}));
       if (res.not_found.episodes.length > 0) {
         throw new Error('Episode(s) not found (addEpisode)');
-      }
-    },
-    onSuccess: async (
-      _data: void,
-      variables: EpisodeMutationVariables,
-      context: AddEpisodeContext | undefined,
-    ): Promise<void> => {
-      context?.tx.commit();
-      this.invalidateHistory();
-
-      try {
-        if (context?.optimisticResult?.withSync) {
-          await this.syncService.syncNew();
-          this.dismissSnackBar(context.snackBar);
-        }
-        variables.state?.set('success');
-      } catch (error) {
-        onError(error, this.snackBar, variables.state && [variables.state]);
-      }
-    },
-    onError: (
-      error: Error,
-      variables: EpisodeMutationVariables,
-      context: AddEpisodeContext | undefined,
-    ): void => {
-      context?.tx.rollback();
-      onError(error, this.snackBar, variables.state && [variables.state]);
-    },
-  }));
-
-  private readonly removeEpisodeMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'removeEpisode'],
-    onMutate: async ({
-      episode,
-      show,
-      state,
-    }: EpisodeMutationVariables): Promise<RollbackContext> => {
-      state?.set('loading');
-      const showId = show.ids.trakt;
-
-      await Promise.all([
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
-      ]);
-
-      return this.runWithRollback((tx): RollbackContext => {
-        this.snapshotShowProgress(tx, showId);
-        this.removeEpisodeOptimistically(episode, show);
-        return { tx };
-      });
-    },
-    mutationFn: async ({ episode, options }: EpisodeMutationVariables): Promise<void> => {
-      const res = await firstValueFrom(this.episodeService.removeEpisode(episode, options ?? {}));
-      if (res.not_found.episodes.length > 0) {
-        throw new Error('Episode(s) not found (removeEpisode)');
       }
     },
     onSuccess: (
       _data: void,
       variables: EpisodeMutationVariables,
-      context: RollbackContext | undefined,
+      onMutateResult: AddEpisodeContext | undefined,
+      context,
     ): void => {
-      context?.tx.commit();
       this.invalidateHistory();
-      variables.state?.set('success');
+      if (
+        onMutateResult?.optimisticResult?.withSync &&
+        !isLastShowProgressMutation(context.client, variables.show.ids.trakt)
+      ) {
+        this.markShowProgressStale(context.client, variables.show.ids.trakt);
+      }
     },
     onError: (
       error: Error,
       variables: EpisodeMutationVariables,
-      context: RollbackContext | undefined,
+      onMutateResult: AddEpisodeContext | undefined,
+      context,
     ): void => {
-      context?.tx.rollback();
-      onError(error, this.snackBar, variables.state && [variables.state]);
+      const showId = variables.show.ids.trakt;
+      this.handleShowProgressError(context.client, showId, onMutateResult, () => {
+        restoreArrayItem<ShowWatched>(
+          context.client,
+          queryKeys.showsWatched(),
+          onMutateResult?.previousWatched,
+          (item) => item.show.ids.trakt === showId,
+        );
+        restoreArrayItem<WatchlistItem>(
+          context.client,
+          queryKeys.watchlist(),
+          onMutateResult?.previousWatchlist,
+          (item) => item.show.ids.trakt === showId,
+        );
+      });
+      onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      variables: EpisodeMutationVariables,
+      onMutateResult: AddEpisodeContext | undefined,
+      context,
+    ): Promise<void> => {
+      const showId = variables.show.ids.trakt;
+      const shouldSync = !error && Boolean(onMutateResult?.optimisticResult?.withSync);
+      await this.settleShowProgress(context.client, showId, shouldSync);
+      this.dismissSnackBar(onMutateResult?.snackBar);
+    },
+  }));
+
+  private readonly removeEpisodeMutation = injectMutation(() => ({
+    mutationKey: mutationKeys.removeEpisode(),
+    onMutate: async (
+      { episode, show, batch }: EpisodeMutationVariables,
+      context,
+    ): Promise<ShowProgressSnapshots> => {
+      const showId = show.ids.trakt;
+
+      await Promise.all([
+        context.client.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
+      ]);
+
+      const snapshots = this.snapshotShowProgress(context.client, showId);
+      if (batch) {
+        for (const batchedEpisode of batch.episodes) {
+          this.removeEpisodeOptimistically(batchedEpisode, show);
+        }
+        batch.optimisticReady = true;
+      } else {
+        this.removeEpisodeOptimistically(episode, show);
+      }
+      return snapshots;
+    },
+    mutationFn: async ({ episode, batch }: EpisodeMutationVariables): Promise<void> => {
+      if (batch) {
+        await batch.readyToSend;
+        const res = await firstValueFrom(this.episodeService.removeEpisodes(batch.episodes));
+        if (res.not_found.episodes.length > 0) {
+          throw new Error('Episode(s) not found (removeEpisode)');
+        }
+        return;
+      }
+      const res = await firstValueFrom(this.episodeService.removeEpisode(episode, {}));
+      if (res.not_found.episodes.length > 0) {
+        throw new Error('Episode(s) not found (removeEpisode)');
+      }
+    },
+    onSuccess: (): void => {
+      this.invalidateHistory();
+    },
+    onError: (
+      error: Error,
+      variables: EpisodeMutationVariables,
+      onMutateResult: ShowProgressSnapshots | undefined,
+      context,
+    ): void => {
+      this.handleShowProgressError(context.client, variables.show.ids.trakt, onMutateResult);
+      onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      _error: Error | null,
+      variables: EpisodeMutationVariables,
+      _onMutateResult: ShowProgressSnapshots | undefined,
+      context,
+    ): Promise<void> => {
+      await this.settleShowProgress(context.client, variables.show.ids.trakt, false);
     },
   }));
 
   private readonly addToWatchlistMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'addToWatchlist'],
-    onMutate: async (show: Show): Promise<RollbackSnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Adding show to the watchlist...');
-      await this.queryClient.cancelQueries({ queryKey: queryKeys.watchlist() });
+    mutationKey: mutationKeys.addToWatchlist(),
+    onMutate: async (show: Show, context): Promise<WatchlistContext> => {
+      await context.client.cancelQueries({ queryKey: queryKeys.watchlist() });
 
-      return this.runWithRollback((tx): RollbackSnackBarContext => {
-        this.snapshotListEntry<WatchlistItem>(
-          tx,
-          queryKeys.watchlist(),
-          rollbackScope.watchlist(show.ids.trakt),
-          (item) => item.show.ids.trakt === show.ids.trakt,
-        );
-        this.listService.addToWatchlistOptimistically(show);
-        return { tx, snackBar };
-      });
+      const previousWatchlist = snapshotArrayItem<WatchlistItem>(
+        context.client,
+        queryKeys.watchlist(),
+        (item) => item.show.ids.trakt === show.ids.trakt,
+      );
+      this.listService.addToWatchlistOptimistically(show);
+      return { previousWatchlist };
     },
     mutationFn: async (show: Show): Promise<void> => {
       const res = await firstValueFrom(this.listService.addToWatchlist(show));
@@ -260,48 +332,77 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: async (
-      _data: void,
-      show: Show,
-      context: RollbackSnackBarContext | undefined,
-    ): Promise<void> => {
-      context?.tx.commit();
+    onSuccess: async (_data: void, show: Show, _onMutateResult, context): Promise<void> => {
       const language = this.configService.config.s().language;
+      if (context.client.isMutating({ mutationKey: mutationKeys.watchlist() }) > 1) {
+        void context.client.invalidateQueries({
+          queryKey: queryKeys.watchlist(),
+          refetchType: 'none',
+        });
+      }
 
       try {
         await Promise.all([
-          this.listService.syncWatchlist(),
           ...(show.ids.tmdb ? [this.tmdbService.ensureTmdbShow(show)] : []),
           this.syncService.syncShowTranslation(show.ids.trakt, language),
           this.syncService.syncEpisode(show.ids.trakt, 1, 1, language, { tier: 1 }),
         ]);
-        this.dismissSnackBar(context?.snackBar);
       } catch (error) {
         onError(error, this.snackBar);
       }
     },
-    onError: (error: Error, _show: Show, context: RollbackSnackBarContext | undefined): void => {
-      context?.tx.rollback();
+    onError: (
+      error: Error,
+      show: Show,
+      onMutateResult: WatchlistContext | undefined,
+      context,
+    ): void => {
+      if (isLastShowMutation(context.client, mutationKeys.watchlist(), show.ids.trakt)) {
+        restoreArrayItem<WatchlistItem>(
+          context.client,
+          queryKeys.watchlist(),
+          onMutateResult?.previousWatchlist,
+          (item) => item.show.ids.trakt === show.ids.trakt,
+        );
+      } else {
+        void context.client.invalidateQueries({
+          queryKey: queryKeys.watchlist(),
+          refetchType: 'none',
+        });
+      }
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      _show: Show,
+      _onMutateResult: WatchlistContext | undefined,
+      context,
+    ): Promise<void> => {
+      if (context.client.isMutating({ mutationKey: mutationKeys.watchlist() }) !== 1) return;
+      const isTainted = context.client.getQueryState(queryKeys.watchlist())?.isInvalidated ?? false;
+      if (!error || isTainted) {
+        try {
+          await this.listService.syncWatchlist();
+        } catch (syncError) {
+          onError(syncError, this.snackBar);
+        }
+      }
     },
   }));
 
   private readonly removeFromWatchlistMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'removeFromWatchlist'],
-    onMutate: async (show: Show): Promise<RollbackSnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Removing show from the watchlist...');
-      await this.queryClient.cancelQueries({ queryKey: queryKeys.watchlist() });
+    mutationKey: mutationKeys.removeFromWatchlist(),
+    onMutate: async (show: Show, context): Promise<WatchlistContext> => {
+      await context.client.cancelQueries({ queryKey: queryKeys.watchlist() });
 
-      return this.runWithRollback((tx): RollbackSnackBarContext => {
-        this.snapshotListEntry<WatchlistItem>(
-          tx,
-          queryKeys.watchlist(),
-          rollbackScope.watchlist(show.ids.trakt),
-          (item) => item.show.ids.trakt === show.ids.trakt,
-        );
-        this.listService.removeFromWatchlistOptimistically(show);
-        return { tx, snackBar };
-      });
+      const previousWatchlist = snapshotArrayItem<WatchlistItem>(
+        context.client,
+        queryKeys.watchlist(),
+        (item) => item.show.ids.trakt === show.ids.trakt,
+      );
+      this.listService.removeFromWatchlistOptimistically(show);
+      return { previousWatchlist };
     },
     mutationFn: async (show: Show): Promise<void> => {
       const res = await firstValueFrom(this.listService.removeFromWatchlist(show));
@@ -309,89 +410,168 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: async (
-      _data: void,
-      show: Show,
-      context: RollbackSnackBarContext | undefined,
-    ): Promise<void> => {
-      context?.tx.commit();
+    onSuccess: (_data: void, show: Show, _onMutateResult, context): void => {
       if (show.ids.tmdb != null) this.tmdbService.removeShow(show.ids.tmdb);
       this.translationService.removeShowTranslation(show.ids.trakt);
       this.episodeService.removeShowsEpisodes(show);
       this.translationService.removeShowsEpisodesTranslation(show);
 
-      try {
-        await this.listService.syncWatchlist();
-        this.dismissSnackBar(context?.snackBar);
-      } catch (error) {
-        onError(error, this.snackBar);
-      }
-    },
-    onError: (error: Error, _show: Show, context: RollbackSnackBarContext | undefined): void => {
-      context?.tx.rollback();
-      onError(error, this.snackBar);
-    },
-  }));
-
-  private readonly removeListMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'removeList'],
-    onMutate: async (listSlug: string): Promise<RollbackSnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Removing list...');
-      await this.queryClient.cancelQueries({ queryKey: queryKeys.lists() });
-
-      return this.runWithRollback((tx): RollbackSnackBarContext => {
-        this.snapshotListEntry<List>(
-          tx,
-          queryKeys.lists(),
-          rollbackScope.list(listSlug),
-          (list) => list.ids.slug === listSlug,
-        );
-        const existingLists = this.queryClient.getQueryData<List[]>(queryKeys.lists());
-        if (existingLists) {
-          this.queryClient.setQueryData<List[]>(
-            queryKeys.lists(),
-            existingLists.filter((list) => list.ids.slug !== listSlug),
-          );
-        }
-        return { tx, snackBar };
-      });
-    },
-    mutationFn: async (listSlug: string): Promise<void> => {
-      await firstValueFrom(this.listService.removeList({ ids: { slug: listSlug } } as List));
-    },
-    onSuccess: async (
-      _data: void,
-      _listSlug: string,
-      context: RollbackSnackBarContext | undefined,
-    ): Promise<void> => {
-      context?.tx.commit();
-      try {
-        await this.listService.syncLists();
-        this.dismissSnackBar(context?.snackBar);
-      } catch (error) {
-        onError(error, this.snackBar);
+      if (context.client.isMutating({ mutationKey: mutationKeys.watchlist() }) > 1) {
+        void context.client.invalidateQueries({
+          queryKey: queryKeys.watchlist(),
+          refetchType: 'none',
+        });
       }
     },
     onError: (
       error: Error,
-      _listSlug: string,
-      context: RollbackSnackBarContext | undefined,
+      show: Show,
+      onMutateResult: WatchlistContext | undefined,
+      context,
     ): void => {
-      context?.tx.rollback();
+      if (isLastShowMutation(context.client, mutationKeys.watchlist(), show.ids.trakt)) {
+        restoreArrayItem<WatchlistItem>(
+          context.client,
+          queryKeys.watchlist(),
+          onMutateResult?.previousWatchlist,
+          (item) => item.show.ids.trakt === show.ids.trakt,
+        );
+      } else {
+        void context.client.invalidateQueries({
+          queryKey: queryKeys.watchlist(),
+          refetchType: 'none',
+        });
+      }
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      _show: Show,
+      _onMutateResult: WatchlistContext | undefined,
+      context,
+    ): Promise<void> => {
+      if (context.client.isMutating({ mutationKey: mutationKeys.watchlist() }) !== 1) return;
+      const isTainted = context.client.getQueryState(queryKeys.watchlist())?.isInvalidated ?? false;
+      if (!error || isTainted) {
+        try {
+          await this.listService.syncWatchlist();
+        } catch (syncError) {
+          onError(syncError, this.snackBar);
+        }
+      }
+    },
+  }));
+
+  private readonly removeListMutation = injectMutation(() => ({
+    mutationKey: mutationKeys.removeList(),
+    onMutate: async (listSlug: string, context): Promise<RemoveListContext> => {
+      await context.client.cancelQueries({ queryKey: queryKeys.lists() });
+
+      const previousList = snapshotArrayItem<List>(
+        context.client,
+        queryKeys.lists(),
+        (list) => list.ids.slug === listSlug,
+      );
+      const removedListId = previousList.item?.ids.trakt;
+      if (removedListId != null) {
+        await context.client.cancelQueries({ queryKey: queryKeys.listItems(removedListId) });
+      }
+      const previousListItems =
+        removedListId != null
+          ? context.client.getQueryData<ListItem[]>(queryKeys.listItems(removedListId))
+          : undefined;
+
+      const existingLists = context.client.getQueryData<List[]>(queryKeys.lists());
+      if (existingLists) {
+        context.client.setQueryData<List[]>(
+          queryKeys.lists(),
+          existingLists.filter((list) => list.ids.slug !== listSlug),
+        );
+      }
+      if (removedListId != null) {
+        context.client.removeQueries({ queryKey: queryKeys.listItems(removedListId), exact: true });
+      }
+      return { previousList, removedListId, previousListItems };
+    },
+    mutationFn: async (listSlug: string): Promise<void> => {
+      await firstValueFrom(this.listService.removeList({ ids: { slug: listSlug } } as List));
+    },
+    onSuccess: (_data: void, _listSlug: string, _onMutateResult, context): void => {
+      if (context.client.isMutating({ mutationKey: mutationKeys.lists() }) > 1) {
+        void context.client.invalidateQueries({
+          queryKey: queryKeys.lists(),
+          refetchType: 'none',
+        });
+      }
+    },
+    onError: (
+      error: Error,
+      listSlug: string,
+      onMutateResult: RemoveListContext | undefined,
+      context,
+    ): void => {
+      restoreArrayItem<List>(
+        context.client,
+        queryKeys.lists(),
+        onMutateResult?.previousList,
+        (list) => list.ids.slug === listSlug,
+      );
+      if (onMutateResult?.removedListId != null && onMutateResult.previousListItems !== undefined) {
+        context.client.setQueryData<ListItem[]>(
+          queryKeys.listItems(onMutateResult.removedListId),
+          onMutateResult.previousListItems,
+        );
+      }
+      onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      _listSlug: string,
+      _onMutateResult: RemoveListContext | undefined,
+      context,
+    ): Promise<void> => {
+      if (context.client.isMutating({ mutationKey: mutationKeys.lists() }) !== 1) return;
+      const isTainted = context.client.getQueryState(queryKeys.lists())?.isInvalidated ?? false;
+      if (!error || isTainted) {
+        try {
+          await this.listService.syncLists();
+        } catch (syncError) {
+          onError(syncError, this.snackBar);
+        }
+      }
     },
   }));
 
   private readonly addShowMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'addShow'],
-    onMutate: async (show: Show): Promise<SnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Marking show as seen...');
+    mutationKey: mutationKeys.addShow(),
+    onMutate: async (show: Show, context): Promise<AddShowContext> => {
+      const showId = show.ids.trakt;
       await Promise.all([
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showProgress(show.ids.trakt) }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsWatched() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsWatched() }),
+        context.client.cancelQueries({ queryKey: queryKeys.watchlist() }),
       ]);
-      return { snackBar };
+
+      const snapshots = this.snapshotShowProgress(context.client, showId);
+      const previousWatched = snapshotArrayItem<ShowWatched>(
+        context.client,
+        queryKeys.showsWatched(),
+        (item) => item.show.ids.trakt === showId,
+      );
+      const previousWatchlist = snapshotArrayItem<WatchlistItem>(
+        context.client,
+        queryKeys.watchlist(),
+        (item) => item.show.ids.trakt === showId,
+      );
+
+      this.showService.markShowSeen(show);
+      this.showService.markShowWatched(show);
+      this.listService.removeFromWatchlistOptimistically(show);
+
+      return { ...snapshots, previousWatched, previousWatchlist };
     },
     mutationFn: async (show: Show): Promise<void> => {
       const res = await firstValueFrom(this.showService.addShowAsSeen(show));
@@ -399,34 +579,69 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: async (
-      _data: void,
-      _show: Show,
-      context: SnackBarContext | undefined,
-    ): Promise<void> => {
+    onSuccess: (_data: void, show: Show, _onMutateResult, context): void => {
       this.invalidateHistory();
-      try {
-        await this.syncService.syncNew();
-        this.dismissSnackBar(context?.snackBar);
-      } catch (error) {
-        onError(error, this.snackBar);
+      if (!isLastShowProgressMutation(context.client, show.ids.trakt)) {
+        this.markShowProgressStale(context.client, show.ids.trakt);
       }
     },
-    onError: (error: Error): void => {
+    onError: (
+      error: Error,
+      show: Show,
+      onMutateResult: AddShowContext | undefined,
+      context,
+    ): void => {
+      const showId = show.ids.trakt;
+      this.handleShowProgressError(context.client, showId, onMutateResult, () => {
+        restoreArrayItem<ShowWatched>(
+          context.client,
+          queryKeys.showsWatched(),
+          onMutateResult?.previousWatched,
+          (item) => item.show.ids.trakt === showId,
+        );
+        restoreArrayItem<WatchlistItem>(
+          context.client,
+          queryKeys.watchlist(),
+          onMutateResult?.previousWatchlist,
+          (item) => item.show.ids.trakt === showId,
+        );
+      });
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      show: Show,
+      _onMutateResult: AddShowContext | undefined,
+      context,
+    ): Promise<void> => {
+      await this.settleShowProgress(context.client, show.ids.trakt, !error);
     },
   }));
 
   private readonly removeShowMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'removeShow'],
-    onMutate: async (show: Show): Promise<SnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Removing show...');
+    mutationKey: mutationKeys.removeShow(),
+    onMutate: async (show: Show, context): Promise<RemoveShowContext> => {
+      const showId = show.ids.trakt;
       await Promise.all([
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showProgress(show.ids.trakt) }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsWatched() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsWatched() }),
       ]);
-      return { snackBar };
+
+      const snapshots = this.snapshotShowProgress(context.client, showId);
+      const previousWatched = snapshotArrayItem<ShowWatched>(
+        context.client,
+        queryKeys.showsWatched(),
+        (item) => item.show.ids.trakt === showId,
+      );
+      const wasFavorite = this.showService.isFavorite(show);
+
+      this.showService.removeShowWatched(show);
+      this.showService.removeShowProgress(showId);
+      this.showService.removeFavorite(show);
+
+      return { ...snapshots, previousWatched, wasFavorite };
     },
     mutationFn: async (show: Show): Promise<void> => {
       const res = await firstValueFrom(this.showService.removeShowAsSeen(show));
@@ -434,49 +649,67 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: (_data: void, show: Show, context: SnackBarContext | undefined): void => {
+    onSuccess: (_data: void, show: Show): void => {
       this.invalidateHistory();
 
-      this.showService.removeShowWatched(show);
       if (show.ids.tmdb != null) this.tmdbService.removeShow(show.ids.tmdb);
       this.translationService.removeShowTranslation(show.ids.trakt);
       this.episodeService.removeShowsEpisodes(show);
       this.translationService.removeShowsEpisodesTranslation(show);
-      this.showService.removeShowProgress(show.ids.trakt);
-      this.showService.removeFavorite(show);
-
-      this.dismissSnackBar(context?.snackBar);
     },
-    onError: (error: Error): void => {
+    onError: (
+      error: Error,
+      show: Show,
+      onMutateResult: RemoveShowContext | undefined,
+      context,
+    ): void => {
+      const showId = show.ids.trakt;
+      if (onMutateResult?.wasFavorite) {
+        this.showService.addFavorite(show);
+      }
+      this.handleShowProgressError(context.client, showId, onMutateResult, () => {
+        restoreArrayItem<ShowWatched>(
+          context.client,
+          queryKeys.showsWatched(),
+          onMutateResult?.previousWatched,
+          (item) => item.show.ids.trakt === showId,
+        );
+      });
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      _error: Error | null,
+      show: Show,
+      _onMutateResult: RemoveShowContext | undefined,
+      context,
+    ): Promise<void> => {
+      await this.settleShowProgress(context.client, show.ids.trakt, false);
     },
   }));
 
   private readonly addShowHiddenMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'addShowHidden'],
-    onMutate: async (show: Show): Promise<RollbackContext> => {
-      await this.queryClient.cancelQueries({ queryKey: queryKeys.showsHidden() });
+    mutationKey: mutationKeys.addShowHidden(),
+    onMutate: async (show: Show, context): Promise<HiddenShowContext> => {
+      await context.client.cancelQueries({ queryKey: queryKeys.showsHidden() });
 
-      return this.runWithRollback((tx): RollbackContext => {
-        this.snapshotListEntry<ShowHidden>(
-          tx,
-          queryKeys.showsHidden(),
-          rollbackScope.hidden(show.ids.trakt),
-          (item) => item.show.ids.trakt === show.ids.trakt,
-        );
-        const current = this.showService.showsHidden();
-        if (!current.some((item) => item.show.ids.trakt === show.ids.trakt)) {
-          this.showService.updateShowsHidden([
-            ...current,
-            {
-              hidden_at: new Date().toISOString(),
-              show,
-              type: 'show',
-            },
-          ]);
-        }
-        return { tx };
-      });
+      const previousHidden = snapshotArrayItem<ShowHidden>(
+        context.client,
+        queryKeys.showsHidden(),
+        (item) => item.show.ids.trakt === show.ids.trakt,
+      );
+      const current = this.showService.showsHidden();
+      if (!current.some((item) => item.show.ids.trakt === show.ids.trakt)) {
+        this.showService.updateShowsHidden([
+          ...current,
+          {
+            hidden_at: new Date().toISOString(),
+            show,
+            type: 'show',
+          },
+        ]);
+      }
+      return { previousHidden };
     },
     mutationFn: async (show: Show): Promise<void> => {
       const res = await firstValueFrom(this.showService.addShowHidden(show));
@@ -484,33 +717,41 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: (_data: void, _show: Show, context: RollbackContext | undefined): void => {
-      context?.tx.commit();
-    },
-    onError: (error: Error, _show: Show, context: RollbackContext | undefined): void => {
-      context?.tx.rollback();
+    onError: (
+      error: Error,
+      show: Show,
+      onMutateResult: HiddenShowContext | undefined,
+      context,
+    ): void => {
+      this.handleHiddenShowError(context.client, show.ids.trakt, onMutateResult);
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      _error: Error | null,
+      _show: Show,
+      _onMutateResult: HiddenShowContext | undefined,
+      context,
+    ): Promise<void> => {
+      await this.reconcileHiddenShowsIfStale(context.client);
     },
   }));
 
   private readonly removeShowHiddenMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'removeShowHidden'],
-    onMutate: async (show: Show): Promise<RollbackContext> => {
-      await this.queryClient.cancelQueries({ queryKey: queryKeys.showsHidden() });
+    mutationKey: mutationKeys.removeShowHidden(),
+    onMutate: async (show: Show, context): Promise<HiddenShowContext> => {
+      await context.client.cancelQueries({ queryKey: queryKeys.showsHidden() });
 
-      return this.runWithRollback((tx): RollbackContext => {
-        this.snapshotListEntry<ShowHidden>(
-          tx,
-          queryKeys.showsHidden(),
-          rollbackScope.hidden(show.ids.trakt),
-          (item) => item.show.ids.trakt === show.ids.trakt,
-        );
-        const showsHidden = this.showService
-          .showsHidden()
-          .filter((showHidden) => showHidden.show.ids.trakt !== show.ids.trakt);
-        this.showService.updateShowsHidden(showsHidden);
-        return { tx };
-      });
+      const previousHidden = snapshotArrayItem<ShowHidden>(
+        context.client,
+        queryKeys.showsHidden(),
+        (item) => item.show.ids.trakt === show.ids.trakt,
+      );
+      const showsHidden = this.showService
+        .showsHidden()
+        .filter((showHidden) => showHidden.show.ids.trakt !== show.ids.trakt);
+      this.showService.updateShowsHidden(showsHidden);
+      return { previousHidden };
     },
     mutationFn: async (show: Show): Promise<void> => {
       const res = await firstValueFrom(this.showService.removeShowHidden(show));
@@ -518,24 +759,43 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: (_data: void, _show: Show, context: RollbackContext | undefined): void => {
-      context?.tx.commit();
-    },
-    onError: (error: Error, _show: Show, context: RollbackContext | undefined): void => {
-      context?.tx.rollback();
+    onError: (
+      error: Error,
+      show: Show,
+      onMutateResult: HiddenShowContext | undefined,
+      context,
+    ): void => {
+      this.handleHiddenShowError(context.client, show.ids.trakt, onMutateResult);
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      _error: Error | null,
+      _show: Show,
+      _onMutateResult: HiddenShowContext | undefined,
+      context,
+    ): Promise<void> => {
+      await this.reconcileHiddenShowsIfStale(context.client);
     },
   }));
 
   private readonly addSeasonMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'addSeason'],
-    onMutate: async ({ show }: AddSeasonVariables): Promise<SnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Marking season as seen...');
+    mutationKey: mutationKeys.addSeason(),
+    onMutate: async (
+      { seasonOrNumber, show }: AddSeasonVariables,
+      context,
+    ): Promise<ShowProgressSnapshots> => {
+      const showId = show.ids.trakt;
       await Promise.all([
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showProgress(show.ids.trakt) }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
       ]);
-      return { snackBar };
+
+      const snapshots = this.snapshotShowProgress(context.client, showId);
+      const seasonNumber =
+        typeof seasonOrNumber === 'number' ? seasonOrNumber : seasonOrNumber.number;
+      this.showService.markSeasonSeen(show, seasonNumber);
+      return snapshots;
     },
     mutationFn: async ({ seasonOrNumber, show }: AddSeasonVariables): Promise<void> => {
       const season =
@@ -552,29 +812,47 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: (
-      _data: void,
-      _variables: AddSeasonVariables,
-      context: SnackBarContext | undefined,
-    ): void => {
+    onSuccess: (_data: void, variables: AddSeasonVariables, _onMutateResult, context): void => {
       this.invalidateHistory();
-      void this.syncService.syncNew();
-      this.dismissSnackBar(context?.snackBar);
+      if (!isLastShowProgressMutation(context.client, variables.show.ids.trakt)) {
+        this.markShowProgressStale(context.client, variables.show.ids.trakt);
+      }
     },
-    onError: (error: Error): void => {
+    onError: (
+      error: Error,
+      variables: AddSeasonVariables,
+      onMutateResult: ShowProgressSnapshots | undefined,
+      context,
+    ): void => {
+      this.handleShowProgressError(context.client, variables.show.ids.trakt, onMutateResult);
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      variables: AddSeasonVariables,
+      _onMutateResult: ShowProgressSnapshots | undefined,
+      context,
+    ): Promise<void> => {
+      await this.settleShowProgress(context.client, variables.show.ids.trakt, !error);
     },
   }));
 
   private readonly removeSeasonMutation = injectMutation(() => ({
-    mutationKey: ['execute', 'removeSeason'],
-    onMutate: async ({ show }: RemoveSeasonVariables): Promise<SnackBarContext> => {
-      const snackBar = this.openProgressSnackBar('Marking season as unseen...');
+    mutationKey: mutationKeys.removeSeason(),
+    onMutate: async (
+      { season, show }: RemoveSeasonVariables,
+      context,
+    ): Promise<ShowProgressSnapshots> => {
+      const showId = show.ids.trakt;
       await Promise.all([
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
-        this.queryClient.cancelQueries({ queryKey: queryKeys.showProgress(show.ids.trakt) }),
+        context.client.cancelQueries({ queryKey: queryKeys.showsProgressOverview() }),
+        context.client.cancelQueries({ queryKey: queryKeys.showProgress(showId) }),
       ]);
-      return { snackBar };
+
+      const snapshots = this.snapshotShowProgress(context.client, showId);
+      this.showService.unmarkSeasonSeen(show, season.number);
+      return snapshots;
     },
     mutationFn: async ({ season }: RemoveSeasonVariables): Promise<void> => {
       const res = await firstValueFrom(this.seasonService.removeSeason(season));
@@ -582,17 +860,29 @@ export class ExecuteService {
         throw new Error('Show(s) not found');
       }
     },
-    onSuccess: (
-      _data: void,
-      _variables: RemoveSeasonVariables,
-      context: SnackBarContext | undefined,
-    ): void => {
+    onSuccess: (_data: void, variables: RemoveSeasonVariables, _onMutateResult, context): void => {
       this.invalidateHistory();
-      void this.syncService.syncNew();
-      this.dismissSnackBar(context?.snackBar);
+      if (!isLastShowProgressMutation(context.client, variables.show.ids.trakt)) {
+        this.markShowProgressStale(context.client, variables.show.ids.trakt);
+      }
     },
-    onError: (error: Error): void => {
+    onError: (
+      error: Error,
+      variables: RemoveSeasonVariables,
+      onMutateResult: ShowProgressSnapshots | undefined,
+      context,
+    ): void => {
+      this.handleShowProgressError(context.client, variables.show.ids.trakt, onMutateResult);
       onError(error, this.snackBar);
+    },
+    onSettled: async (
+      _data: void | undefined,
+      error: Error | null,
+      variables: RemoveSeasonVariables,
+      _onMutateResult: ShowProgressSnapshots | undefined,
+      context,
+    ): Promise<void> => {
+      await this.settleShowProgress(context.client, variables.show.ids.trakt, !error);
     },
   }));
 
@@ -608,135 +898,130 @@ export class ExecuteService {
     setTimeoutMin(() => handle.ref.dismiss(), handle.timeStart, snackBarMinDurationMs);
   }
 
-  private async runWithRollback<T>(
-    action: (tx: OptimisticRollbackTransaction) => T | Promise<T>,
-  ): Promise<T> {
-    const tx = this.rollbackTracker.begin();
-    try {
-      return await action(tx);
-    } catch (error) {
-      tx.rollback();
-      throw error;
-    }
-  }
-
   private invalidateHistory(): void {
     invalidateHistoryQuery(this.queryClient);
     void this.queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
   }
 
-  private snapshotShowProgress(tx: OptimisticRollbackTransaction, showId: number): void {
-    const overviewMap = this.queryClient.getQueryData<ShowsProgressOverviewMap>(
+  private snapshotShowProgress(client: QueryClient, showId: number): ShowProgressSnapshots {
+    const previousOverview = snapshotMapEntry<ShowProgressCompact>(
+      client,
       queryKeys.showsProgressOverview(),
+      String(showId),
     );
-    const key = String(showId);
-    if (overviewMap && key in overviewMap) {
-      const previousEntry: ShowProgressCompact | undefined = overviewMap[key];
-      tx.add(
-        rollbackScope.overview(showId),
-        previousEntry,
-        (snapshot) => {
-          this.queryClient.setQueryData<ShowsProgressOverviewMap>(
-            queryKeys.showsProgressOverview(),
-            (current) => {
-              if (!current) return current;
-              const next: ShowsProgressOverviewMap = { ...current };
-              if (snapshot === undefined) {
-                delete next[key];
-              } else {
-                next[key] = snapshot;
-              }
-              return next;
-            },
-          );
-        },
-        () => {
-          void this.queryClient.invalidateQueries({ queryKey: queryKeys.showsProgressOverview() });
-        },
-      );
-    }
-
-    const previousDetail = this.queryClient.getQueryData<ShowProgress>(
-      queryKeys.showProgress(showId),
-    );
-    if (previousDetail !== undefined) {
-      tx.add(
-        rollbackScope.detail(showId),
-        previousDetail,
-        (snapshot) => {
-          this.queryClient.setQueryData<ShowProgress>(queryKeys.showProgress(showId), snapshot);
-        },
-        () => {
-          void this.queryClient.invalidateQueries({ queryKey: queryKeys.showProgress(showId) });
-        },
-      );
-    }
-  }
-
-  private snapshotShowsWatched(tx: OptimisticRollbackTransaction): void {
-    const previousWatched = this.queryClient.getQueryData<ShowWatched[]>(queryKeys.showsWatched());
-    if (previousWatched === undefined) return;
-    tx.add(
-      rollbackScope.showsWatched(),
-      previousWatched,
-      (snapshot) => {
-        this.queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), snapshot);
-      },
-      () => {
-        void this.queryClient.invalidateQueries({ queryKey: queryKeys.showsWatched() });
-      },
-    );
-  }
-
-  private snapshotListEntry<T>(
-    tx: OptimisticRollbackTransaction,
-    queryKey: readonly unknown[],
-    scopeKey: string,
-    matches: (item: T) => boolean,
-  ): void {
-    const current = this.queryClient.getQueryData<T[]>(queryKey);
-    const index = current?.findIndex(matches) ?? -1;
-    const snapshot: ItemSnapshot<T> = {
-      hadCache: current !== undefined,
-      item: index !== -1 ? current![index] : undefined,
-      index,
+    const previousDetail = client.getQueryData<ShowProgress>(queryKeys.showProgress(showId));
+    return {
+      previousOverview,
+      previousDetail,
+      hadDetail: previousDetail !== undefined,
     };
-
-    tx.add(
-      scopeKey,
-      snapshot,
-      (prior) => {
-        if (!prior.hadCache) {
-          this.queryClient.removeQueries({ queryKey, exact: true });
-          return;
-        }
-        this.queryClient.setQueryData<T[]>(queryKey, (latest) => {
-          const base = latest ?? [];
-          const withoutItem = base.filter((item) => !matches(item));
-          if (!prior.item) {
-            return withoutItem;
-          }
-          const next = [...withoutItem];
-          const insertAt = Math.min(Math.max(prior.index, 0), next.length);
-          next.splice(insertAt, 0, prior.item);
-          return next;
-        });
-      },
-      () => {
-        void this.queryClient.invalidateQueries({ queryKey });
-      },
-    );
   }
 
-  async addEpisode(
-    episode: Episode,
-    show: Show,
-    state?: WritableSignal<LoadingState>,
-    options: { batch?: boolean } = {},
+  private restoreShowProgress(
+    client: QueryClient,
+    showId: number,
+    snapshots: ShowProgressSnapshots | undefined,
+  ): void {
+    if (!snapshots) return;
+    restoreMapEntry<ShowProgressCompact>(
+      client,
+      queryKeys.showsProgressOverview(),
+      String(showId),
+      snapshots.previousOverview,
+    );
+    if (snapshots.hadDetail && snapshots.previousDetail !== undefined) {
+      client.setQueryData<ShowProgress>(queryKeys.showProgress(showId), snapshots.previousDetail);
+    } else if (!snapshots.hadDetail) {
+      client.removeQueries({ queryKey: queryKeys.showProgress(showId), exact: true });
+    }
+  }
+
+  private markShowProgressStale(client: QueryClient, showId: number): void {
+    void client.invalidateQueries({
+      queryKey: queryKeys.showsProgressOverview(),
+      refetchType: 'none',
+    });
+    void client.invalidateQueries({
+      queryKey: queryKeys.showProgress(showId),
+      refetchType: 'none',
+    });
+  }
+
+  private handleShowProgressError(
+    client: QueryClient,
+    showId: number,
+    snapshots: ShowProgressSnapshots | undefined,
+    restoreExtras?: () => void,
+  ): void {
+    if (isLastShowProgressMutation(client, showId)) {
+      this.restoreShowProgress(client, showId, snapshots);
+      restoreExtras?.();
+    } else {
+      this.markShowProgressStale(client, showId);
+    }
+  }
+
+  private async settleShowProgress(
+    client: QueryClient,
+    showId: number,
+    syncRequested: boolean,
   ): Promise<void> {
-    await this.addEpisodeMutation
-      .mutateAsync({ episode, show, state, options })
-      .catch(() => undefined);
+    if (!isLastShowProgressMutation(client, showId)) return;
+    const overviewInvalidated =
+      client.getQueryState(queryKeys.showsProgressOverview())?.isInvalidated ?? false;
+    const detailInvalidated =
+      client.getQueryState(queryKeys.showProgress(showId))?.isInvalidated ?? false;
+
+    if (overviewInvalidated) {
+      void client.invalidateQueries({ queryKey: queryKeys.showsProgressOverview() });
+    }
+    if (detailInvalidated) {
+      void client.invalidateQueries({ queryKey: queryKeys.showProgress(showId) });
+    }
+    if (syncRequested || overviewInvalidated || detailInvalidated) {
+      try {
+        await this.syncService.syncNew();
+      } catch (error) {
+        onError(error, this.snackBar);
+      }
+    }
+  }
+
+  private handleHiddenShowError(
+    client: QueryClient,
+    showId: number,
+    onMutateResult: HiddenShowContext | undefined,
+  ): void {
+    if (isLastShowMutation(client, mutationKeys.hidden(), showId)) {
+      restoreArrayItem<ShowHidden>(
+        client,
+        queryKeys.showsHidden(),
+        onMutateResult?.previousHidden,
+        (item) => item.show.ids.trakt === showId,
+      );
+    } else {
+      void client.invalidateQueries({
+        queryKey: queryKeys.showsHidden(),
+        refetchType: 'none',
+      });
+    }
+  }
+
+  private async reconcileHiddenShowsIfStale(client: QueryClient): Promise<void> {
+    if (client.isMutating({ mutationKey: mutationKeys.hidden() }) !== 1) return;
+    if (!client.getQueryState(queryKeys.showsHidden())?.isInvalidated) return;
+    try {
+      await this.syncService.syncNew();
+    } catch (error) {
+      onError(error, this.snackBar);
+    }
+  }
+
+  async addEpisode(episode: Episode, show: Show): Promise<boolean> {
+    return this.addEpisodeMutation
+      .mutateAsync({ episode, show })
+      .then(() => true)
+      .catch(() => false);
   }
 
   private async addEpisodeOptimistically(
@@ -842,31 +1127,90 @@ export class ExecuteService {
     return showWatched ? undefined : { withSync: true, showNewShowSnackBar: showIsNew };
   }
 
-  addEpisodeBatched(episode: Episode, show: Show): Promise<void> {
-    return this.addEpisode(episode, show, undefined, { batch: true });
+  addEpisodeBatched(episode: Episode, show: Show): Promise<boolean> {
+    return this.enqueueEpisodeBatch(
+      this.openAddBatches,
+      episode,
+      show,
+      () => {
+        void this.addEpisodeOptimistically(episode, show, { batch: true });
+      },
+      (batch) => this.addEpisodeMutation.mutateAsync({ episode, show, batch }),
+    );
   }
 
-  async removeEpisode(
-    episode: Episode,
-    show: Show,
-    state?: WritableSignal<LoadingState>,
-    options: { batch?: boolean } = {},
-  ): Promise<void> {
-    await this.removeEpisodeMutation
-      .mutateAsync({ episode, show, state, options })
-      .catch(() => undefined);
+  async removeEpisode(episode: Episode, show: Show): Promise<boolean> {
+    return this.removeEpisodeMutation
+      .mutateAsync({ episode, show })
+      .then(() => true)
+      .catch(() => false);
   }
 
   private removeEpisodeOptimistically(episode: Episode, show: Show): void {
     this.showService.unmarkEpisodeSeen(show, episode);
   }
 
-  async addToWatchlist(show: Show): Promise<void> {
-    await this.addToWatchlistMutation.mutateAsync(show).catch(() => undefined);
+  removeEpisodeBatched(episode: Episode, show: Show): Promise<boolean> {
+    return this.enqueueEpisodeBatch(
+      this.openRemoveBatches,
+      episode,
+      show,
+      () => this.removeEpisodeOptimistically(episode, show),
+      (batch) => this.removeEpisodeMutation.mutateAsync({ episode, show, batch }),
+    );
   }
 
-  removeEpisodeBatched(episode: Episode, show: Show): Promise<void> {
-    return this.removeEpisode(episode, show, undefined, { batch: true });
+  private enqueueEpisodeBatch(
+    batches: Map<number, PendingEpisodeBatch>,
+    episode: Episode,
+    show: Show,
+    applyOptimistic: () => void,
+    startMutation: (batch: PendingEpisodeBatch) => Promise<void>,
+  ): Promise<boolean> {
+    const showId = show.ids.trakt;
+    const existing = batches.get(showId);
+    if (existing) {
+      existing.episodes.push(episode);
+      if (existing.optimisticReady) {
+        applyOptimistic();
+      }
+      this.resetBatchTimer(batches, showId, existing);
+      return existing.promise;
+    }
+
+    let resolveFlush!: () => void;
+    const readyToSend = new Promise<void>((resolve) => {
+      resolveFlush = resolve;
+    });
+    const batch: PendingEpisodeBatch = {
+      episodes: [episode],
+      optimisticReady: false,
+      resolveFlush,
+      readyToSend,
+      promise: Promise.resolve(true),
+    };
+    batches.set(showId, batch);
+    this.resetBatchTimer(batches, showId, batch);
+    batch.promise = startMutation(batch)
+      .then(() => true)
+      .catch(() => false);
+    return batch.promise;
+  }
+
+  private resetBatchTimer(
+    batches: Map<number, PendingEpisodeBatch>,
+    showId: number,
+    batch: PendingEpisodeBatch,
+  ): void {
+    clearTimeout(batch.timer);
+    batch.timer = setTimeout(() => {
+      batches.delete(showId);
+      batch.resolveFlush();
+    }, episodeBatchWindowMs);
+  }
+
+  async addToWatchlist(show: Show): Promise<void> {
+    await this.addToWatchlistMutation.mutateAsync(show).catch(() => undefined);
   }
 
   async removeFromWatchlist(show: Show): Promise<void> {

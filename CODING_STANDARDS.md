@@ -46,7 +46,7 @@
 
 - Server state & persistence: always TanStack Angular Query (`provideTanStackQuery` in `app.config.ts`) with native IndexedDB persistence (`QueryPersistenceService`, `src/app/shared/query-persistence.ts`, 3-tier policy in ADR 0015). Do not use `resource` / `httpResource`.
 - Sync: `SyncService` orchestrates Trakt `lastActivity`-driven incremental Sync over `QueryClient`.
-- Mutations: `ExecuteService` TanStack Query mutations with snapshot-based optimistic updates and automatic rollback on API failure.
+- Mutations: TanStack Query `injectMutation` across `ExecuteService` and `DialogService` with `mutationKeys`, cache-based optimistic updates (`onMutate`/`onError`/`onSettled`), `context.client.isMutating(...) === 1` concurrency gating, and `injectIsMutating` for pending UI states (ADR 0011).
 - Client-only preferences: lightweight `localStorage` signals (`src/app/shared/helper/localStorageSignal.ts`) for `ConfigService` (`config`) and `ShowService.favorites` (`favorites`).
 - Sync flow details (hydration wait, gate, bookkeeping, cache buster, traps): `docs/agents/sync-flow.md`.
 - Domain terms: see `GLOSSARY.md` (Show, Season, Episode, Watchlist, History, Favorite, Trakt, TMDB).

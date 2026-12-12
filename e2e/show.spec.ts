@@ -151,6 +151,119 @@ test.describe('Show page', () => {
     await expect(page.getByText('The Next')).toBeVisible();
   });
 
+  test('expands and collapses a long show description without changing the text layout', async ({
+    page,
+  }) => {
+    const longOverview =
+      'Walter White is an overqualified high school chemistry teacher struggling with a recent diagnosis of stage-three lung cancer. ' +
+      'Turning to a life of crime, he partners with a former student named Jesse Pinkman to produce and distribute crystal meth ' +
+      'to secure his family financial future before he dies, while navigating the dangers of the criminal underworld across Albuquerque ' +
+      'and facing escalating consequences from rival cartels, federal investigators, and his own growing ambition as Heisenberg. ' +
+      'Every decision pulls him deeper into a double life that threatens everyone he claims to protect and forces impossible choices ' +
+      'between loyalty, survival, and pride as his empire expands across the American Southwest and beyond the border.';
+
+    await seedApp(page, {
+      ...watchedSeed,
+      tmdbShows: {
+        [String(breakingBad.ids.tmdb)]: {
+          ...makeTmdbShow(breakingBad),
+          overview: longOverview,
+        },
+      },
+    });
+    await mockShowPageApi(
+      page,
+      breakingBad,
+      makeShowProgress(breakingBad, {
+        completed: 1,
+        nextEpisode: nextEpisode,
+        lastEpisodeSeason: 1,
+        lastEpisodeNumber: 1,
+      }),
+    );
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...makeTmdbShow(breakingBad),
+      overview: longOverview,
+    });
+
+    await page.goto('/shows/s/breaking-bad');
+
+    const moreButton = page.getByRole('button', { name: 'more' });
+    await expect(moreButton).toBeVisible();
+    await expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+
+    const measureOverview = (): Promise<{
+      wrapperHeight: number;
+      inlineHeight: string;
+      inlineMaxBlockSize: string;
+      words: { word: string; left: number; top: number }[];
+    }> =>
+      page.evaluate(() => {
+        const wrapper = document.querySelector('t-show-header .overview-wrapper') as HTMLElement;
+        const overview = document.querySelector('t-show-header .overview') as HTMLElement;
+        const textNode = [...overview.childNodes].find(
+          (node): node is Text =>
+            node.nodeType === Node.TEXT_NODE && (node.textContent?.trim().length ?? 0) > 0,
+        );
+        if (!textNode) throw new Error('Expected overview text node');
+        const content = textNode.textContent ?? '';
+        const sampleWords = [
+          'Walter',
+          'chemistry',
+          'diagnosis',
+          'partners',
+          'Pinkman',
+          'Albuquerque',
+          'Heisenberg',
+        ];
+        return {
+          wrapperHeight: Math.round(wrapper.getBoundingClientRect().height),
+          inlineHeight: wrapper.style.height,
+          inlineMaxBlockSize: wrapper.style.maxBlockSize,
+          words: sampleWords.map((word) => {
+            const start = content.indexOf(word);
+            const range = document.createRange();
+            range.setStart(textNode, start);
+            range.setEnd(textNode, start + word.length);
+            const rect = range.getBoundingClientRect();
+            return {
+              word,
+              left: Math.round(rect.left),
+              top: Math.round(rect.top),
+            };
+          }),
+        };
+      });
+
+    const readSettledHeight = async (): Promise<number | null> => {
+      const state = await measureOverview();
+      return state.inlineHeight === '' && state.inlineMaxBlockSize === ''
+        ? state.wrapperHeight
+        : null;
+    };
+
+    const beforeExpand = await measureOverview();
+
+    await moreButton.click();
+    const lessButton = page.getByRole('button', { name: 'less' });
+    await expect(lessButton).toBeVisible();
+    await expect(lessButton).toHaveAttribute('aria-expanded', 'true');
+
+    await expect.poll(readSettledHeight).toBeGreaterThan(beforeExpand.wrapperHeight);
+
+    const afterExpand = await measureOverview();
+    expect(afterExpand.words).toEqual(beforeExpand.words);
+
+    await lessButton.click();
+    await expect(moreButton).toBeVisible();
+    await expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+
+    await expect.poll(readSettledHeight).toBe(beforeExpand.wrapperHeight);
+
+    const afterCollapse = await measureOverview();
+    expect(afterCollapse.words).toEqual(beforeExpand.words);
+  });
+
   test('keeps the show description on screen and shows a Snackbar when the show request fails after navigating from a list', async ({
     page,
   }) => {

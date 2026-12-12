@@ -1,11 +1,12 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   ElementRef,
-  Injector,
   inject,
   input,
+  linkedSignal,
   OnDestroy,
   output,
   signal,
@@ -13,7 +14,7 @@ import {
 } from '@angular/core';
 import { TmdbShow, Video } from '@type/Tmdb';
 import { Show, ShowWatched } from '@type/Trakt';
-import { NgOptimizedImage, NgTemplateOutlet, SlicePipe } from '@angular/common';
+import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -24,17 +25,13 @@ import { getTrailer } from '@helper/getTrailer';
 import { ViewTransitionService } from '@services/view-transition.service';
 
 const STYLESHEET_REMOVAL_TIMEOUT_MS = 5000;
+const COLLAPSED_OVERVIEW_LINES = 6;
+const OVERFLOW_TOLERANCE_PX = 2;
+let nextOverviewId = 0;
 
 @Component({
   selector: 't-show-header',
-  imports: [
-    NgOptimizedImage,
-    MatIconModule,
-    MatButtonModule,
-    MatTooltipModule,
-    SlicePipe,
-    NgTemplateOutlet,
-  ],
+  imports: [NgOptimizedImage, MatIconModule, MatButtonModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './show-header.component.html',
   styleUrl: './show-header.component.scss',
 })
@@ -56,24 +53,23 @@ export class ShowHeaderComponent implements OnDestroy {
   removeFromWatchlist = output<Show>();
   showTrailer = output<Video>();
 
-  private readonly injector = inject(Injector);
   private readonly viewTransition = inject(ViewTransitionService);
+  private collapsedOverviewHeightPx: number | undefined;
 
   posterThumbnail = viewChild<ElementRef<HTMLImageElement>>('posterThumbnail');
   overviewWrapper = viewChild<ElementRef<HTMLElement>>('overviewWrapper');
+  overviewText = viewChild<ElementRef<HTMLElement>>('overviewText');
 
-  isMoreOverviewShown = signal(false);
-  maxSmallOverviewLength = 184;
-  maxLargeOverviewLength = 504;
+  private readonly overviewContent = computed(() => this.tmdbShow()?.overview);
+
+  isMoreOverviewShown = linkedSignal<string | undefined, boolean>({
+    source: this.overviewContent,
+    computation: () => false,
+  });
+  overviewOverflows = signal(false);
   styleSheet: HTMLStyleElement | undefined;
   observer = signal<IntersectionObserver | undefined>(undefined);
   posterLoaded = signal(false);
-
-  overviewLimit = computed(() =>
-    this.isSmall() ? this.maxSmallOverviewLength : this.maxLargeOverviewLength,
-  );
-
-  overviewIsLong = computed(() => (this.tmdbShow()?.overview?.length ?? 0) >= this.overviewLimit());
 
   showSubheading = computed(() => {
     const tmdbShow = this.tmdbShow();
@@ -91,6 +87,35 @@ export class ShowHeaderComponent implements OnDestroy {
 
   protected readonly ImagePrefixW185 = ImagePrefixW185;
   protected readonly ImagePrefixOriginal = ImagePrefixOriginal;
+  protected readonly CollapsedOverviewLines = COLLAPSED_OVERVIEW_LINES;
+  readonly overviewId = `show-overview-${++nextOverviewId}`;
+
+  readonly observeOverviewOverflow = afterRenderEffect({
+    write: () => {
+      this.overviewContent();
+      this.collapsedOverviewHeightPx = undefined;
+      const wrapper = this.overviewWrapper()?.nativeElement;
+      const overview = this.overviewText()?.nativeElement;
+      if (wrapper) {
+        this.clearOverviewInlineStyles(wrapper);
+      }
+      return { wrapper, overview };
+    },
+    read: (elements, onCleanup) => {
+      const { wrapper, overview } = elements();
+      if (!wrapper || !overview) {
+        this.overviewOverflows.set(false);
+        return;
+      }
+
+      this.updateOverviewOverflow(wrapper, overview);
+
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.updateOverviewOverflow(wrapper, overview));
+      observer.observe(overview);
+      onCleanup(() => observer.disconnect());
+    },
+  });
 
   constructor() {
     this.initPosterViewTransitionName();
@@ -166,37 +191,80 @@ export class ShowHeaderComponent implements OnDestroy {
 
   toggleOverview(): void {
     const wrapper = this.overviewWrapper()?.nativeElement;
+    const overview = this.overviewText()?.nativeElement;
     const expanded = !this.isMoreOverviewShown();
 
-    if (!wrapper || this.prefersReducedMotion()) {
+    if (
+      !wrapper ||
+      !overview ||
+      this.prefersReducedMotion() ||
+      !this.hasHeightTransition(wrapper)
+    ) {
+      if (wrapper) {
+        this.clearOverviewInlineStyles(wrapper);
+      }
       this.isMoreOverviewShown.set(expanded);
       return;
     }
 
-    const from = wrapper.offsetHeight;
+    const from = wrapper.getBoundingClientRect().height;
+    const fullHeight = overview.getBoundingClientRect().height;
+    const to = expanded
+      ? fullHeight
+      : Math.min(fullHeight, this.getCollapsedOverviewHeight(wrapper));
+
     this.isMoreOverviewShown.set(expanded);
 
-    afterNextRender(
-      () => {
-        const to = wrapper.scrollHeight;
-        if (Math.abs(to - from) < 1) {
-          wrapper.style.height = '';
-          return;
-        }
+    if (Math.abs(to - from) < 1) {
+      this.clearOverviewInlineStyles(wrapper);
+      return;
+    }
 
-        wrapper.style.height = `${from}px`;
-        wrapper.getBoundingClientRect();
-        wrapper.style.height = `${to}px`;
-      },
-      { injector: this.injector },
-    );
+    wrapper.style.maxBlockSize = 'none';
+    wrapper.style.height = `${from}px`;
+    wrapper.getBoundingClientRect();
+    wrapper.style.height = `${to}px`;
   }
 
   onOverviewTransitionEnd(event: TransitionEvent): void {
     if (event.propertyName !== 'height') return;
     if (event.target !== event.currentTarget) return;
 
-    (event.currentTarget as HTMLElement).style.height = '';
+    this.clearOverviewInlineStyles(event.currentTarget as HTMLElement);
+  }
+
+  private clearOverviewInlineStyles(wrapper: HTMLElement): void {
+    wrapper.style.height = '';
+    wrapper.style.maxBlockSize = '';
+  }
+
+  private updateOverviewOverflow(wrapper: HTMLElement, overview: HTMLElement): void {
+    const collapsedHeight = this.getCollapsedOverviewHeight(wrapper);
+    const fullHeight = overview.getBoundingClientRect().height;
+    this.overviewOverflows.set(fullHeight > collapsedHeight + OVERFLOW_TOLERANCE_PX);
+  }
+
+  private getCollapsedOverviewHeight(wrapper: HTMLElement): number {
+    const style = getComputedStyle(wrapper);
+    const lineHeight = Number.parseFloat(style.lineHeight);
+    if (Number.isFinite(lineHeight)) {
+      return lineHeight * COLLAPSED_OVERVIEW_LINES;
+    }
+    const maxBlockSize = Number.parseFloat(style.maxBlockSize);
+    if (Number.isFinite(maxBlockSize)) {
+      this.collapsedOverviewHeightPx = maxBlockSize;
+      return maxBlockSize;
+    }
+    if (this.collapsedOverviewHeightPx !== undefined) {
+      return this.collapsedOverviewHeightPx;
+    }
+    return Number.parseFloat(style.fontSize) * 1.2 * COLLAPSED_OVERVIEW_LINES;
+  }
+
+  private hasHeightTransition(wrapper: HTMLElement): boolean {
+    return getComputedStyle(wrapper)
+      .transitionDuration.split(',')
+      .some((duration) => Number.parseFloat(duration) > 0);
   }
 
   private prefersReducedMotion(): boolean {

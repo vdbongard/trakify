@@ -87,13 +87,23 @@
 }
 
 .overview {
-  margin-bottom: 0.25rem;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
 .overview-wrapper {
-  overflow: hidden;
+  --overview-collapsed-height: calc(var(--overview-collapsed-lines, 6) * 1lh);
+  margin-bottom: 0.25rem;
+  overflow: clip;
   transition: height var(--transition-duration) var(--ease-out);
+
+  &.collapsed {
+    max-block-size: var(--overview-collapsed-height);
+  }
+
+  &.faded {
+    mask-image: linear-gradient(to top, transparent, black 1lh);
+  }
 }
 
 .show-buttons {

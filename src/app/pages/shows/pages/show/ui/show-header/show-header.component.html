@@ -64,20 +64,24 @@
     @if (tmdbShow()?.overview; as overview) {
       <div>
         <div
-          class="overview-wrapper"
+          [id]="overviewId"
+          class="mat-body-medium overview-wrapper"
+          [style.--overview-collapsed-lines]="CollapsedOverviewLines"
+          [class.collapsed]="!isMoreOverviewShown()"
+          [class.faded]="overviewOverflows() && !isMoreOverviewShown()"
           #overviewWrapper
           (transitionend)="onOverviewTransitionEnd($event)"
         >
-          <p class="mat-body-medium overview">
-            @if (overviewIsLong() && !isMoreOverviewShown()) {
-              {{ (overview | slice: 0 : overviewLimit()) + '...' }}
-            } @else {
-              {{ overview }}
-            }
-          </p>
+          <p class="overview" #overviewText>{{ overview }}</p>
         </div>
-        @if (overviewIsLong()) {
-          <button matButton (click)="toggleOverview()">
+        @if (overviewOverflows()) {
+          <button
+            matButton
+            type="button"
+            [attr.aria-controls]="overviewId"
+            [attr.aria-expanded]="isMoreOverviewShown()"
+            (click)="toggleOverview()"
+          >
             {{ isMoreOverviewShown() ? 'less' : 'more' }}
           </button>
         }

@@ -32,12 +32,22 @@ import { MatButtonModule } from '@angular/material/button';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { ConfigService } from '@services/config.service';
-import { type CreateQueryResult, injectInfiniteQuery, injectQuery } from '@tanstack/angular-query';
+import {
+  type CreateInfiniteQueryResult,
+  type InfiniteData,
+  injectInfiniteQuery,
+} from '@tanstack/angular-query';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
-import { SHOW_SEARCH_PAGE_SIZE } from '@constants';
+import { SHOWS_PAGE_SIZE } from '@constants';
+
+const getNextShowPageParam = (
+  lastPage: ShowWithMeta[],
+  _allPages: ShowWithMeta[][],
+  lastPageParam: number,
+): number | undefined => (lastPage.length === SHOWS_PAGE_SIZE ? lastPageParam + 1 : undefined);
 
 @Component({
   selector: 't-add-show',
@@ -67,7 +77,7 @@ export default class ShowsWithSearchComponent {
   queryErrorNotice = inject(QueryErrorNoticeService);
 
   searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
-  searchPageSentinel = viewChild<ElementRef<HTMLElement>>('searchPageSentinel');
+  pageSentinel = viewChild<ElementRef<HTMLElement>>('pageSentinel');
 
   constructor() {
     const navigation = this.router.currentNavigation();
@@ -84,13 +94,15 @@ export default class ShowsWithSearchComponent {
   slug = input<string>('watched');
   q = input<string>();
 
-  readonly observeSearchSentinel = effect((onCleanup) => {
-    const sentinel = this.searchPageSentinel()?.nativeElement;
-    if (!this.q() || !sentinel || typeof IntersectionObserver === 'undefined') return;
+  readonly observePageSentinel = effect((onCleanup) => {
+    this.q();
+    this.showsQuery();
+    const sentinel = this.pageSentinel()?.nativeElement;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) this.loadNextSearchPage();
+        if (entries.some((entry) => entry.isIntersecting)) this.loadNextPage();
       },
       { rootMargin: '0px 0px 200px 0px' },
     );
@@ -131,30 +143,19 @@ export default class ShowsWithSearchComponent {
     },
   ];
 
-  showsQuery = computed(() => {
+  showsQuery = computed<CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>>>(() => {
+    if (this.q()) return this.searchedShowsQuery;
     const chip = this.chips.find((chip) => chip.slug === this.slug());
     return chip?.query ?? this.chips[0].query;
   });
 
-  showsWithMeta = computed(() => {
-    if (this.q()) return this.searchedShowsQuery.data()?.pages.flat() ?? [];
-    return this.showsQuery().data() ?? [];
-  });
+  showsWithMeta = computed(() => this.showsQuery().data()?.pages.flat() ?? []);
 
-  isShowsQueryPending = computed(() => {
-    if (this.q()) return this.searchedShowsQuery.isPending();
-    return this.showsQuery().isPending();
-  });
+  isShowsQueryPending = computed(() => this.showsQuery().isPending());
 
-  showsQueryError = computed(() => {
-    if (this.q()) return this.searchedShowsQuery.error();
-    return this.showsQuery().error();
-  });
+  showsQueryError = computed(() => this.showsQuery().error());
 
-  hasShowsQueryData = computed(() => {
-    if (this.q()) return this.searchedShowsQuery.data() !== undefined;
-    return this.showsQuery().data() !== undefined;
-  });
+  hasShowsQueryData = computed(() => this.showsQuery().data() !== undefined);
 
   private readonly refreshErrorNotice = effect(() => {
     if (!this.hasShowsQueryData()) return;
@@ -164,12 +165,11 @@ export default class ShowsWithSearchComponent {
   });
 
   retryShowsQuery(): void {
-    if (!this.q()) {
-      void this.showsQuery().refetch();
-    } else if (this.searchedShowsQuery.isFetchNextPageError()) {
-      void this.searchedShowsQuery.fetchNextPage();
+    const query = this.showsQuery();
+    if (query.isFetchNextPageError()) {
+      void query.fetchNextPage();
     } else {
-      void this.searchedShowsQuery.refetch();
+      void query.refetch();
     }
   }
 
@@ -196,29 +196,43 @@ export default class ShowsWithSearchComponent {
       queryFn: ({ pageParam }): Promise<ShowWithMeta[]> =>
         this.searchForShow(searchTerm!, pageParam),
       initialPageParam: 1,
-      getNextPageParam: (lastPage, _allPages, lastPageParam): number | undefined =>
-        lastPage.length === SHOW_SEARCH_PAGE_SIZE ? lastPageParam + 1 : undefined,
+      getNextPageParam: getNextShowPageParam,
       retry: 0,
       staleTime: 5 * 60 * 1000,
     };
   });
 
-  loadNextSearchPage(): void {
-    if (this.searchedShowsQuery.hasNextPage() && !this.searchedShowsQuery.isFetching()) {
-      void this.searchedShowsQuery.fetchNextPage();
+  loadNextPage(): void {
+    const query = this.showsQuery();
+    if (query.hasNextPage() && !query.isFetching()) {
+      void query.fetchNextPage();
     }
   }
 
-  getWatchedShowsQuery(period: Period): CreateQueryResult<ShowWithMeta[]> {
-    return injectQuery(() => ({
-      enabled: !this.q() && (this.slug() === 'watched' || !this.slug()),
-      queryKey: ['watchedShows'],
-      queryFn: (): Promise<ShowWithMeta[]> => this.fetchWatchedShows(period),
+  private createDiscoveryShowsQuery(
+    queryKey: readonly string[],
+    enabled: () => boolean,
+    fetchPage: (page: number) => Promise<ShowWithMeta[]>,
+  ): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return injectInfiniteQuery(() => ({
+      enabled: enabled(),
+      queryKey,
+      queryFn: ({ pageParam }): Promise<ShowWithMeta[]> => fetchPage(pageParam),
+      initialPageParam: 1,
+      getNextPageParam: getNextShowPageParam,
     }));
   }
 
-  async fetchWatchedShows(period: Period): Promise<ShowWithMeta[]> {
-    const shows = await this.showService.fetchWatchedShows(period);
+  getWatchedShowsQuery(period: Period): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return this.createDiscoveryShowsQuery(
+      ['watchedShows'],
+      () => !this.q() && (this.slug() === 'watched' || !this.slug()),
+      (page) => this.fetchWatchedShows(period, page),
+    );
+  }
+
+  async fetchWatchedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
+    const shows = await this.showService.fetchWatchedShows(period, page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getWatchedShowMeta(show) }));
   }
 
@@ -227,16 +241,16 @@ export default class ShowsWithSearchComponent {
     return [{ name: `${this.formatNumber(show.watcher_count)} watched` }];
   }
 
-  getAnticipatedShowsQuery(): CreateQueryResult<ShowWithMeta[]> {
-    return injectQuery(() => ({
-      enabled: !this.q() && this.slug() === 'anticipated',
-      queryKey: ['anticipatedShows'],
-      queryFn: (): Promise<ShowWithMeta[]> => this.fetchAnticipatedShows(),
-    }));
+  getAnticipatedShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return this.createDiscoveryShowsQuery(
+      ['anticipatedShows'],
+      () => !this.q() && this.slug() === 'anticipated',
+      (page) => this.fetchAnticipatedShows(page),
+    );
   }
 
-  async fetchAnticipatedShows(): Promise<ShowWithMeta[]> {
-    const shows = await this.showService.fetchAnticipatedShows();
+  async fetchAnticipatedShows(page: number): Promise<ShowWithMeta[]> {
+    const shows = await this.showService.fetchAnticipatedShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getAnticipatedShowMeta(show) }));
   }
 
@@ -246,16 +260,16 @@ export default class ShowsWithSearchComponent {
     return [{ name: `${listCount} lists • ${firstAired}` }];
   }
 
-  getTrendingShowsQuery(): CreateQueryResult<ShowWithMeta[]> {
-    return injectQuery(() => ({
-      enabled: !this.q() && this.slug() === 'trending',
-      queryKey: ['trendingShows'],
-      queryFn: (): Promise<ShowWithMeta[]> => this.fetchTrendingShows(),
-    }));
+  getTrendingShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return this.createDiscoveryShowsQuery(
+      ['trendingShows'],
+      () => !this.q() && this.slug() === 'trending',
+      (page) => this.fetchTrendingShows(page),
+    );
   }
 
-  async fetchTrendingShows(): Promise<ShowWithMeta[]> {
-    const shows = await this.showService.fetchTrendingShows();
+  async fetchTrendingShows(page: number): Promise<ShowWithMeta[]> {
+    const shows = await this.showService.fetchTrendingShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getTrendingShowMeta(show) }));
   }
 
@@ -263,29 +277,29 @@ export default class ShowsWithSearchComponent {
     return [{ name: `${this.formatNumber(show.watchers)} watchers` }];
   }
 
-  getPopularShowsQuery(): CreateQueryResult<ShowWithMeta[]> {
-    return injectQuery(() => ({
-      enabled: !this.q() && this.slug() === 'popular',
-      queryKey: ['popularShows'],
-      queryFn: (): Promise<ShowWithMeta[]> => this.fetchPopularShows(),
-    }));
+  getPopularShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return this.createDiscoveryShowsQuery(
+      ['popularShows'],
+      () => !this.q() && this.slug() === 'popular',
+      (page) => this.fetchPopularShows(page),
+    );
   }
 
-  async fetchPopularShows(): Promise<ShowWithMeta[]> {
-    const shows = await this.showService.fetchPopularShows();
+  async fetchPopularShows(page: number): Promise<ShowWithMeta[]> {
+    const shows = await this.showService.fetchPopularShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ show, meta: [] }));
   }
 
-  getRecommendedShowsQuery(): CreateQueryResult<ShowWithMeta[]> {
-    return injectQuery(() => ({
-      enabled: !this.q() && this.slug() === 'recommended',
-      queryKey: ['recommendedShows'],
-      queryFn: (): Promise<ShowWithMeta[]> => this.fetchRecommendedShows(),
-    }));
+  getRecommendedShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return this.createDiscoveryShowsQuery(
+      ['recommendedShows'],
+      () => !this.q() && this.slug() === 'recommended',
+      (page) => this.fetchRecommendedShows(page),
+    );
   }
 
-  async fetchRecommendedShows(): Promise<ShowWithMeta[]> {
-    const shows = await this.showService.fetchRecommendedShows();
+  async fetchRecommendedShows(page: number): Promise<ShowWithMeta[]> {
+    const shows = await this.showService.fetchRecommendedShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getRecommendedShowMeta(show) }));
   }
 
@@ -293,16 +307,16 @@ export default class ShowsWithSearchComponent {
     return [{ name: `Score ${show.user_count}` }];
   }
 
-  getPlayedShowsQuery(period: Period): CreateQueryResult<ShowWithMeta[]> {
-    return injectQuery(() => ({
-      enabled: !this.q() && this.slug() === 'played',
-      queryKey: ['playedShows'],
-      queryFn: (): Promise<ShowWithMeta[]> => this.fetchPlayedShows(period),
-    }));
+  getPlayedShowsQuery(period: Period): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return this.createDiscoveryShowsQuery(
+      ['playedShows'],
+      () => !this.q() && this.slug() === 'played',
+      (page) => this.fetchPlayedShows(period, page),
+    );
   }
 
-  async fetchPlayedShows(period: Period): Promise<ShowWithMeta[]> {
-    const shows = await this.showService.fetchPlayedShows(period);
+  async fetchPlayedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
+    const shows = await this.showService.fetchPlayedShows(period, page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getPlayedShowMeta(show) }));
   }
 
@@ -312,7 +326,7 @@ export default class ShowsWithSearchComponent {
   }
 
   searchForShow(searchValue: string, page = 1): Promise<ShowWithMeta[]> {
-    return this.showService.fetchSearchForShows(searchValue, page, SHOW_SEARCH_PAGE_SIZE);
+    return this.showService.fetchSearchForShows(searchValue, page, SHOWS_PAGE_SIZE);
   }
 
   getShowInfo(showWithMeta: ShowWithMeta): ShowInfo {

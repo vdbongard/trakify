@@ -18,7 +18,7 @@ import type { ShowWithMeta } from '@type/Chip';
 import type { Show, ShowWatchedOrPlayedAll } from '@type/Trakt';
 import type { WatchlistItem } from '@type/TraktList';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { EMPTY } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 
 @Component({ selector: 't-shows', template: '' })
 class ShowsStubComponent {
@@ -269,7 +269,7 @@ describe('ShowsWithSearchComponent', () => {
         { duration: 8000 },
       );
     });
-    expect(fixture.nativeElement.querySelector('.search-pagination t-error-text')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.shows-pagination t-error-text')).toBeNull();
   });
 
   it('loads search results in pages of 20 when the scroll sentinel is reached', async () => {
@@ -293,7 +293,7 @@ describe('ShowsWithSearchComponent', () => {
     });
 
     expect(showServiceMock.fetchSearchForShows).toHaveBeenCalledWith('from', 1, 20);
-    const sentinel = fixture.nativeElement.querySelector('.search-page-sentinel') as Element;
+    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
     expect(sentinel).toBeTruthy();
     expect(intersectionObserverTargets).toContain(sentinel);
 
@@ -307,6 +307,151 @@ describe('ShowsWithSearchComponent', () => {
     });
 
     expect(showServiceMock.fetchSearchForShows).toHaveBeenCalledWith('from', 2, 20);
+  });
+
+  it('loads weekly discovery shows in pages of 20 when the scroll sentinel is reached', async () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      [watcherCountKey]: 1000 - index,
+      show: makeShow(index + 500, `Weekly show ${index + 1}`),
+    }));
+    const secondPage = [{ [watcherCountKey]: 100, show: makeShow(600, 'Weekly page 2 show') }];
+    showServiceMock.fetchWatchedShows.mockImplementation((_period: string, page: number) =>
+      Promise.resolve(page === 1 ? firstPage : secondPage),
+    );
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ShowsWithSearchComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await vi.waitFor(() => {
+      expect(component.shows()).toHaveLength(20);
+    });
+
+    expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 1, 20);
+    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
+    expect(sentinel).toBeTruthy();
+    expect(intersectionObserverTargets).toContain(sentinel);
+
+    intersectionObserverCallback?.(
+      [{ isIntersecting: true, target: sentinel } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+
+    await vi.waitFor(() => {
+      expect(component.shows()).toHaveLength(21);
+    });
+
+    expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 2, 20);
+    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeNull();
+  });
+
+  it('keeps loaded discovery shows visible on background refresh error and retries via refetch', async () => {
+    const cachedShow: ShowWithMeta = {
+      show: makeShow(650, 'Cached popular show'),
+      meta: [],
+    };
+    const refreshedShow = makeShow(651, 'Refreshed popular show');
+    let calls = 0;
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    queryClient.setQueryData(['popularShows'], { pages: [[cachedShow]], pageParams: [1] });
+    showServiceMock.fetchPopularShows.mockImplementation(() => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new Error('503 Service Unavailable'))
+        : Promise.resolve([refreshedShow]);
+    });
+
+    const action$ = new Subject<void>();
+    const snackBar = TestBed.inject(MatSnackBar);
+    vi.spyOn(snackBar, 'open').mockReturnValue({
+      onAction: () => action$,
+      dismiss: vi.fn(),
+    } as never);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ShowsWithSearchComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('slug', 'popular');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await vi.waitFor(() => {
+      expect(snackBar.open).toHaveBeenCalledWith('503 Service Unavailable', 'Retry', {
+        duration: 8000,
+      });
+    });
+
+    expect(component.shows()[0]?.title).toBe('Cached popular show');
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-error-text')).toBeNull();
+
+    action$.next();
+
+    await vi.waitFor(() => {
+      expect(component.shows()[0]?.title).toBe('Refreshed popular show');
+    });
+    expect(showServiceMock.fetchPopularShows).toHaveBeenCalledTimes(2);
+    expect(showServiceMock.fetchPopularShows).toHaveBeenCalledWith(1, 20);
+  });
+
+  it('keeps loaded discovery shows and retries next page when a chip next-page request fails', async () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      watchers: 500 - index,
+      show: makeShow(index + 700, `Trending show ${index + 1}`),
+    }));
+    const secondPage = [{ watchers: 50, show: makeShow(800, 'Trending page 2 show') }];
+    let page2Calls = 0;
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    showServiceMock.fetchTrendingShows.mockImplementation((page: number) => {
+      if (page === 1) return Promise.resolve(firstPage);
+      page2Calls += 1;
+      return page2Calls === 1
+        ? Promise.reject(new Error('429 Too Many Requests'))
+        : Promise.resolve(secondPage);
+    });
+
+    const action$ = new Subject<void>();
+    const snackBar = TestBed.inject(MatSnackBar);
+    vi.spyOn(snackBar, 'open').mockReturnValue({
+      onAction: () => action$,
+      dismiss: vi.fn(),
+    } as never);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ShowsWithSearchComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('slug', 'trending');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await vi.waitFor(() => {
+      expect(component.shows()).toHaveLength(20);
+    });
+
+    fixture.nativeElement.querySelector('button')?.click();
+
+    await vi.waitFor(() => {
+      expect(component.showsQuery().isFetchNextPageError()).toBe(true);
+    });
+
+    expect(component.shows()).toHaveLength(20);
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-error-text')).toBeNull();
+    await vi.waitFor(() => {
+      expect(snackBar.open).toHaveBeenCalledWith('429 Too Many Requests', 'Retry', {
+        duration: 8000,
+      });
+    });
+
+    action$.next();
+
+    await vi.waitFor(() => {
+      expect(component.shows()).toHaveLength(21);
+    });
+    expect(showServiceMock.fetchTrendingShows).toHaveBeenCalledWith(1, 20);
+    expect(showServiceMock.fetchTrendingShows).toHaveBeenCalledWith(2, 20);
   });
 
   it('focuses search after imperative navigation requesting focus', async () => {
@@ -481,13 +626,19 @@ describe('ShowsWithSearchComponent', () => {
     showServiceMock.fetchRecommendedShows.mockResolvedValue([recommendedShow]);
     showServiceMock.fetchPlayedShows.mockResolvedValue([playedShow]);
 
-    const watched = await component.fetchWatchedShows('weekly');
-    const anticipated = await component.fetchAnticipatedShows();
-    const trending = await component.fetchTrendingShows();
-    const popular = await component.fetchPopularShows();
-    const recommended = await component.fetchRecommendedShows();
-    const played = await component.fetchPlayedShows('weekly');
+    const watched = await component.fetchWatchedShows('weekly', 2);
+    const anticipated = await component.fetchAnticipatedShows(3);
+    const trending = await component.fetchTrendingShows(4);
+    const popular = await component.fetchPopularShows(5);
+    const recommended = await component.fetchRecommendedShows(6);
+    const played = await component.fetchPlayedShows('weekly', 7);
 
+    expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 2, 20);
+    expect(showServiceMock.fetchAnticipatedShows).toHaveBeenCalledWith(3, 20);
+    expect(showServiceMock.fetchTrendingShows).toHaveBeenCalledWith(4, 20);
+    expect(showServiceMock.fetchPopularShows).toHaveBeenCalledWith(5, 20);
+    expect(showServiceMock.fetchRecommendedShows).toHaveBeenCalledWith(6, 20);
+    expect(showServiceMock.fetchPlayedShows).toHaveBeenCalledWith('weekly', 7, 20);
     expect(watched[0]?.meta?.[0]?.name).toContain('watched');
     expect(anticipated[0]?.meta?.[0]?.name).toContain('lists');
     expect(trending[0]?.meta?.[0]?.name).toContain('watchers');

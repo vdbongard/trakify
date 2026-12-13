@@ -108,13 +108,16 @@ test.describe('Add show', () => {
     ];
     const weeklyRequests: string[] = [];
     const trendingRequests: string[] = [];
+    const weeklyPage2Gate = createResponseGate();
 
     await page.route(
       (url) => url.pathname === '/shows/watched/weekly',
       async (route) => {
         const url = new URL(route.request().url());
-        weeklyRequests.push(`${url.searchParams.get('page')}:${url.searchParams.get('limit')}`);
-        const shows = url.searchParams.get('page') === '1' ? weeklyPage1 : weeklyPage2;
+        const pageParam = url.searchParams.get('page');
+        weeklyRequests.push(`${pageParam}:${url.searchParams.get('limit')}`);
+        if (pageParam === '2') await weeklyPage2Gate.wait;
+        const shows = pageParam === '1' ? weeklyPage1 : weeklyPage2;
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -164,12 +167,22 @@ test.describe('Add show', () => {
     expect(weeklyRequests).toEqual(['1:20']);
 
     const loadMoreButton = page.getByRole('button', { name: 'Load more shows' });
-    await expect(loadMoreButton).toBeVisible();
-    await loadMoreButton.scrollIntoViewIfNeeded();
+    const sentinel = page.locator('.shows-page-sentinel');
+    const paginationSpinner = page.locator('.shows-pagination t-spinner');
+    await expect(loadMoreButton).toHaveCount(0);
+    await expect(sentinel).toHaveCount(1);
+    await sentinel.scrollIntoViewIfNeeded();
+
+    await expect(paginationSpinner).toBeVisible();
+    await expect(loadMoreButton).toHaveCount(0);
+
+    weeklyPage2Gate.release();
 
     await expect(
       page.getByRole('heading', { name: 'Weekly Show 21 (2025)', exact: true }),
     ).toBeVisible();
+    await expect(paginationSpinner).toHaveCount(0);
+    await expect(sentinel).toHaveCount(0);
     await expect(loadMoreButton).toHaveCount(0);
     expect(weeklyRequests).toEqual(['1:20', '2:20']);
 
@@ -183,12 +196,14 @@ test.describe('Add show', () => {
     ).toHaveCount(0);
     expect(trendingRequests).toEqual(['1:20']);
 
-    await expect(loadMoreButton).toBeVisible();
-    await loadMoreButton.scrollIntoViewIfNeeded();
+    await expect(loadMoreButton).toHaveCount(0);
+    await expect(sentinel).toHaveCount(1);
+    await sentinel.scrollIntoViewIfNeeded();
 
     await expect(
       page.getByRole('heading', { name: 'Trending Show 21 (2025)', exact: true }),
     ).toBeVisible();
+    await expect(sentinel).toHaveCount(0);
     await expect(loadMoreButton).toHaveCount(0);
     expect(trendingRequests).toEqual(['1:20', '2:20']);
   });

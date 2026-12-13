@@ -82,11 +82,18 @@ async function mockApi(
     method = 'GET',
     status = 200,
     delayMs = 0,
-  }: { method?: 'GET' | 'POST' | 'DELETE'; status?: number; delayMs?: number } = {},
+    gate,
+  }: {
+    method?: 'GET' | 'POST' | 'DELETE';
+    status?: number;
+    delayMs?: number;
+    gate?: Promise<void>;
+  } = {},
 ): Promise<void> {
   await page.route(`${baseUrl}/**`, async (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === method && matches(url)) {
+      if (gate) await gate;
       if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
       await fulfillWithJson(route, json, status);
     } else {
@@ -99,7 +106,12 @@ export function mockTrakt(
   page: Page,
   matches: RequestMatcher,
   json: unknown,
-  options: { method?: 'GET' | 'POST' | 'DELETE'; status?: number; delayMs?: number } = {},
+  options: {
+    method?: 'GET' | 'POST' | 'DELETE';
+    status?: number;
+    delayMs?: number;
+    gate?: Promise<void>;
+  } = {},
 ): Promise<void> {
   return mockApi(page, traktBaseUrl, matches, json, options);
 }
@@ -108,7 +120,12 @@ export function mockTmdb(
   page: Page,
   matches: RequestMatcher,
   json: unknown,
-  options: { method?: 'GET' | 'POST' | 'DELETE'; status?: number; delayMs?: number } = {},
+  options: {
+    method?: 'GET' | 'POST' | 'DELETE';
+    status?: number;
+    delayMs?: number;
+    gate?: Promise<void>;
+  } = {},
 ): Promise<void> {
   return mockApi(page, tmdbBaseUrl, matches, json, options);
 }

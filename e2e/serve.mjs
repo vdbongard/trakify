@@ -1,0 +1,68 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import http from 'node:http';
+import { extname, join } from 'node:path';
+
+const root = process.cwd();
+const distDir = join(root, 'dist', 'trakify', 'browser');
+const port = Number(process.env['PORT'] || 4201);
+
+const build = spawnSync('pnpm exec ng build --configuration development --source-map=false', {
+  cwd: root,
+  stdio: 'inherit',
+  shell: true,
+});
+
+if (build.status !== 0) {
+  process.exit(build.status ?? 1);
+}
+
+const mimeTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+};
+
+const indexHtml = readFileSync(join(distDir, 'index.html'));
+const cache = new Map();
+
+const server = http.createServer((req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+  const filePath = join(distDir, urlPath === '/' ? 'index.html' : urlPath);
+
+  if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(indexHtml);
+    return;
+  }
+
+  let entry = cache.get(filePath);
+  if (!entry) {
+    entry = {
+      body: readFileSync(filePath),
+      type: mimeTypes[extname(filePath)] || 'application/octet-stream',
+    };
+    cache.set(filePath, entry);
+  }
+
+  res.writeHead(200, {
+    'Content-Type': entry.type,
+    'Cache-Control': 'public, max-age=3600',
+  });
+  res.end(entry.body);
+});
+
+server.listen(port, '127.0.0.1', () => {
+  console.log(`E2E static server listening on http://localhost:${port}`);
+});

@@ -296,4 +296,102 @@ test.describe('Sync hydration, Tier 1 stats/history persistence, and legacy loca
     await expect(page.getByText('S01E01 Page2 Winter Is Coming', { exact: true })).toHaveCount(0);
     expect(page1Requests).toBe(1);
   });
+
+  test('shows loading spinner instead of empty state on list pages while initial post-login sync is in progress', async ({
+    page,
+  }) => {
+    const timestamp = '2026-05-04T12:00:00.000Z';
+    const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'Cat in the Bag' });
+    const watchedSeed = makeWatchedShowsSeed([
+      { show: breakingBad, completed: 1, aired: 3, next: nextEpisode },
+    ]);
+
+    let releaseLastActivity!: () => void;
+    const lastActivityGate = new Promise<void>((resolve) => {
+      releaseLastActivity = resolve;
+    });
+    let releaseWatchedShows!: () => void;
+    const watchedShowsGate = new Promise<void>((resolve) => {
+      releaseWatchedShows = resolve;
+    });
+
+    await page.route(`${traktBaseUrl}/sync/last_activities`, async (route) => {
+      await lastActivityGate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeLastActivity(timestamp)),
+      });
+    });
+    await page.route(`${traktBaseUrl}/sync/watched/shows**`, async (route) => {
+      await watchedShowsGate;
+      const url = new URL(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(url.searchParams.get('page') === '1' ? watchedSeed.showsWatched : []),
+      });
+    });
+    await mockTrakt(page, pathEquals('/users/hidden/progress_watched'), []);
+    await mockTrakt(page, pathEquals('/users/me/watchlist/shows'), []);
+    await mockTrakt(page, pathEquals('/users/me/lists'), []);
+    await page.route(`${traktBaseUrl}/sync/progress/watched**`, (route) => {
+      const url = new URL(route.request().url());
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          url.searchParams.get('page') === '1'
+            ? [
+                {
+                  show: breakingBad,
+                  progress: watchedSeed.showsProgressOverview[String(breakingBad.ids.trakt)],
+                },
+              ]
+            : [],
+        ),
+      });
+    });
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), makeTmdbShow(breakingBad));
+
+    await page.addInitScript(
+      ({ auth, config }) => {
+        for (const [key, value] of Object.entries(auth)) {
+          localStorage.setItem(key, value);
+        }
+        localStorage.setItem('config', JSON.stringify(config));
+      },
+      {
+        auth: AUTH_STORAGE_KEYS,
+        config: {
+          ...defaultConfig(),
+          lastFetchedAt: {
+            ...defaultConfig().lastFetchedAt,
+            sync: null,
+          },
+        },
+      },
+    );
+
+    await page.goto('/shows/progress');
+
+    // During pre-sync delay and in-flight /sync/last_activities, show spinner instead of empty state.
+    await expect(page.locator('t-shows-page t-spinner')).toBeAttached();
+    await expect(page.getByText('No shows to display.')).toHaveCount(0);
+    await page.waitForTimeout(200);
+    await expect(page.locator('t-shows-page t-spinner')).toBeAttached();
+    await expect(page.getByText('No shows to display.')).toHaveCount(0);
+
+    releaseLastActivity();
+    await page.waitForTimeout(100);
+
+    // While /sync/watched/shows is still in-flight, keep showing the spinner.
+    await expect(page.locator('t-shows-page t-spinner')).toBeAttached();
+    await expect(page.getByText('No shows to display.')).toHaveCount(0);
+
+    releaseWatchedShows();
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByText('No shows to display.')).toHaveCount(0);
+  });
 });

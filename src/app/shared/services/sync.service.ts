@@ -1,9 +1,9 @@
-import { inject, Injectable, Injector, signal } from '@angular/core';
+import { computed, inject, Injectable, Injector, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { notifyManager, QueryClient } from '@tanstack/angular-query';
-import { delay, from, Observable, of, switchMap } from 'rxjs';
+import { catchError, delay, finalize, from, Observable, of, switchMap, tap } from 'rxjs';
 import { fetchParsed } from '@helper/fetchParsed';
 import { sum } from '@helper/sum';
 import { onError } from '@helper/error';
@@ -20,7 +20,7 @@ import { invalidateHistoryQuery } from '../../pages/shows/data/history.service';
 import type { LastActivity } from '@type/Trakt';
 import { lastActivitySchema } from '@type/Trakt';
 import type { WatchlistItem } from '@type/TraktList';
-import type { StageCommit, StageSyncOptions, SyncOptions } from '@type/Sync';
+import type { StageCommit, StageSyncOptions, SyncOptions, SyncTarget } from '@type/Sync';
 import { API } from '../api';
 import { queryKeys } from '@shared/query-keys';
 import {
@@ -29,6 +29,14 @@ import {
   TIER_1_QUERY_DEFAULTS,
 } from '@shared/query-persistence';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+
+const ALL_SYNC_TARGETS: ReadonlySet<SyncTarget> = new Set([
+  'progress',
+  'watchlist',
+  'lists',
+  'listItems',
+]);
+const EMPTY_SYNC_TARGETS: ReadonlySet<SyncTarget> = new Set();
 
 interface SyncFailures {
   blocking: number;
@@ -56,6 +64,26 @@ export class SyncService {
 
   isSyncing = signal(false);
 
+  private readonly activeTargets = signal<ReadonlySet<SyncTarget>>(EMPTY_SYNC_TARGETS);
+  private readonly loginSyncSettled = signal(false);
+
+  private readonly isLoginSyncScheduled = computed<boolean>(() => {
+    const isAuthenticated =
+      this.authService.isLoggedIn() || (this.authService.isRefreshing?.() ?? false);
+    if (!isAuthenticated) return false;
+    if (this.loginSyncSettled()) return false;
+    if (getQueryParameter('sync') === '0') return false;
+    if (this.queryPersistence?.isRestoring?.()) return true;
+    return this.shouldRunLoginSync();
+  });
+
+  readonly pendingTargets = computed<ReadonlySet<SyncTarget>>(() => {
+    const active = this.activeTargets();
+    if (active.size > 0) return active;
+    if (this.isLoginSyncScheduled()) return ALL_SYNC_TARGETS;
+    return EMPTY_SYNC_TARGETS;
+  });
+
   private previousLoggedIn: boolean | undefined;
 
   constructor() {
@@ -70,12 +98,16 @@ export class SyncService {
           this.previousLoggedIn = isLoggedIn;
 
           if (!isLoggedIn) {
+            this.loginSyncSettled.set(false);
             if (wasLoggedIn) this.resetSubjects();
             return of(undefined);
           }
 
           const withoutSync = getQueryParameter('sync') === '0';
-          if (withoutSync) return of(undefined);
+          if (withoutSync) {
+            this.loginSyncSettled.set(true);
+            return of(undefined);
+          }
 
           const restore$ = this.queryPersistence
             ? from(this.queryPersistence.whenRestored())
@@ -83,13 +115,34 @@ export class SyncService {
 
           return restore$.pipe(
             switchMap(() => {
-              const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
-              const hasCachedData = this.showService.hasShowsWatchedCache();
-              if (this.isSyncing() || !shouldSyncOnLogin(lastSyncedAt, hasCachedData)) {
+              if (this.isSyncing() || !this.shouldRunLoginSync()) {
+                this.loginSyncSettled.set(true);
                 return of(undefined);
               }
 
-              return from(this.fetchLastActivity());
+              let handedOffToSync = false;
+              this.beginSync(ALL_SYNC_TARGETS);
+              this.loginSyncSettled.set(true);
+
+              return from(this.fetchLastActivity()).pipe(
+                tap(() => {
+                  handedOffToSync = true;
+                }),
+                catchError((error) => {
+                  onError(
+                    error,
+                    this.snackBar,
+                    undefined,
+                    'An error occurred while fetching trakt',
+                  );
+                  return of(undefined);
+                }),
+                finalize(() => {
+                  if (!handedOffToSync) {
+                    this.endSync();
+                  }
+                }),
+              );
             }),
           );
         }),
@@ -102,6 +155,26 @@ export class SyncService {
         error: (error) =>
           onError(error, this.snackBar, undefined, 'An error occurred while fetching trakt'),
       });
+  }
+
+  private shouldRunLoginSync(): boolean {
+    const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
+    const hasCachedData = this.showService.hasShowsWatchedCache();
+    return shouldSyncOnLogin(lastSyncedAt, hasCachedData);
+  }
+
+  private beginSync(targets: ReadonlySet<SyncTarget>): void {
+    this.isSyncing.set(true);
+    this.activeTargets.set(targets);
+  }
+
+  private endSync(): void {
+    this.activeTargets.set(EMPTY_SYNC_TARGETS);
+    this.isSyncing.set(false);
+  }
+
+  isSyncingTarget(target: SyncTarget): boolean {
+    return this.pendingTargets().has(target);
   }
 
   fetchLastActivity(): Promise<LastActivity> {
@@ -135,6 +208,8 @@ export class SyncService {
 
       let isListLater = syncAll;
       let isShowWatchedLater = false;
+      let isShowHiddenLater = false;
+      let isWatchlistLater = false;
 
       if (syncAll) {
         tasks.push(
@@ -152,14 +227,14 @@ export class SyncService {
           tasks.push(this.showService.syncShowsWatched({ stage: stageBulk }).then(() => undefined));
         }
 
-        const isShowHiddenLater =
+        isShowHiddenLater =
           new Date(lastActivity.shows.hidden_at) > new Date(localLastActivity.shows.hidden_at);
 
         if (isShowHiddenLater) {
           tasks.push(this.showService.syncShowsHidden({ stage: stageBulk }).then(() => undefined));
         }
 
-        const isWatchlistLater =
+        isWatchlistLater =
           new Date(lastActivity.watchlist.updated_at) >
           new Date(localLastActivity.watchlist.updated_at);
 
@@ -187,8 +262,32 @@ export class SyncService {
         );
       }
 
+      const willSyncWatched =
+        Boolean(syncAll) ||
+        (Boolean(lastActivity) && (isShowWatchedLater || !this.showService.hasShowsWatchedCache()));
+      const willSyncHidden =
+        Boolean(syncAll) ||
+        (Boolean(lastActivity) && (isShowHiddenLater || !this.showService.hasShowsHiddenCache()));
+      const willSyncProgress =
+        willSyncWatched || willSyncHidden || this.showService.showsWatched().length > 0;
+      const willSyncWatchlist =
+        Boolean(syncAll) ||
+        (Boolean(lastActivity) && (isWatchlistLater || !this.listService.hasCachedWatchlist()));
+      const willSyncLists =
+        Boolean(syncAll) ||
+        (Boolean(lastActivity) && (isListLater || !this.listService.hasCachedLists()));
+      const willSyncListItems = Boolean(syncAll) || Boolean(isListLater);
+
+      const targets = new Set<SyncTarget>();
+      if (willSyncProgress) targets.add('progress');
+      if (willSyncWatchlist) targets.add('watchlist');
+      if (willSyncLists) targets.add('lists');
+      if (willSyncListItems) targets.add('listItems');
+      this.activeTargets.set(targets);
+
       this.collectFailures(failures, await this.runSyncStep(tasks, '1/5'));
       this.flushCommits(bulkCommits);
+      this.clearTargets('watchlist', 'lists');
 
       const detailCommits: (() => void)[] = [];
       const stageDetail: StageCommit = (commit) => {
@@ -207,6 +306,7 @@ export class SyncService {
         ),
       );
       this.flushCommits(detailCommits);
+      this.clearTargets('progress', 'listItems');
 
       this.collectFailures(
         failures,
@@ -231,12 +331,21 @@ export class SyncService {
         );
       }
       console.debug(failedSyncCount > 0 ? `Synced, ${failedSyncCount} failed` : 'Sync complete');
-
-      this.isSyncing.set(false);
     } catch (error) {
       onError(error, this.snackBar);
-      this.isSyncing.set(false);
+    } finally {
+      this.endSync();
     }
+  }
+
+  private clearTargets(...settled: SyncTarget[]): void {
+    const current = this.activeTargets();
+    if (!settled.some((target) => current.has(target))) return;
+    const next = new Set(current);
+    for (const target of settled) {
+      next.delete(target);
+    }
+    this.activeTargets.set(next);
   }
 
   private flushCommits(commits: (() => void)[]): void {
@@ -336,16 +445,26 @@ export class SyncService {
     return Promise.resolve();
   }
 
-  syncNew(options?: SyncOptions): Promise<void> {
-    return this.fetchLastActivity().then((lastActivity) => {
+  async syncNew(options?: SyncOptions): Promise<void> {
+    if (!this.authService.isLoggedIn()) return;
+
+    let handedOffToSync = false;
+    this.beginSync(ALL_SYNC_TARGETS);
+    try {
+      const lastActivity = await this.fetchLastActivity();
+      handedOffToSync = true;
       void this.sync(lastActivity, options);
-    });
+    } finally {
+      if (!handedOffToSync) {
+        this.endSync();
+      }
+    }
   }
 
   async syncAll(options?: SyncOptions): Promise<void> {
     if (!this.authService.isLoggedIn()) return;
 
-    this.isSyncing.set(true);
+    this.beginSync(ALL_SYNC_TARGETS);
     try {
       if (this.queryPersistence) {
         await this.queryPersistence.clearCache();
@@ -359,7 +478,7 @@ export class SyncService {
       const lastActivity = await this.fetchLastActivity();
       await this.sync(lastActivity, { ...options, force: true });
     } finally {
-      this.isSyncing.set(false);
+      this.endSync();
     }
   }
 

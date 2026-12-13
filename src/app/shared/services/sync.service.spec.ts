@@ -917,4 +917,271 @@ describe('SyncService', () => {
       expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([9]));
     });
   });
+
+  describe('pending sync targets', () => {
+    function setupPendingSyncService(options: {
+      isLoggedIn: WritableSignal<boolean>;
+      isRefreshing?: WritableSignal<boolean>;
+      showServiceOverrides?: Partial<typeof showServiceMock>;
+    }): SyncService {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideTanStackQuery(
+            () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+          ),
+          { provide: HttpClient, useValue: httpMock },
+          { provide: MatSnackBar, useValue: snackBarMock },
+          {
+            provide: AuthService,
+            useValue: {
+              isLoggedIn: options.isLoggedIn,
+              ...(options.isRefreshing ? { isRefreshing: options.isRefreshing } : {}),
+            },
+          },
+          { provide: QueryPersistenceService, useValue: queryPersistenceMock },
+          { provide: TmdbService, useValue: tmdbServiceMock },
+          {
+            provide: ShowService,
+            useValue: { ...showServiceMock, ...options.showServiceOverrides },
+          },
+          {
+            provide: ConfigService,
+            useValue: {
+              config: {
+                s: signal({ language: 'en-US', lastFetchedAt: { sync: null, showProgress: {} } }),
+                sync: configSyncMock,
+              },
+            },
+          },
+          { provide: ListService, useValue: listServiceMock },
+          { provide: EpisodeService, useValue: episodeServiceMock },
+          { provide: TranslationService, useValue: translationServiceMock },
+        ],
+      });
+      return TestBed.inject(SyncService);
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('reports targets as pending from login through each sync phase until settled', async () => {
+      vi.useFakeTimers();
+      let resolveLastActivity!: (value: LastActivity) => void;
+      let resolveBulk!: () => void;
+      let resolveProgress!: () => void;
+      let resolveNextEpisodes!: () => void;
+
+      const hasWatchedCache = signal(false);
+      const isLoggedIn = signal(false);
+      const loginSyncService = setupPendingSyncService({
+        isLoggedIn,
+        showServiceOverrides: {
+          hasShowsWatchedCache: vi.fn(() => hasWatchedCache()),
+          syncShowsWatched: vi.fn(
+            () =>
+              new Promise<unknown[]>((resolve) => {
+                resolveBulk = (): void => {
+                  hasWatchedCache.set(true);
+                  resolve([]);
+                };
+              }),
+          ),
+          syncShowsProgress: vi.fn(
+            () =>
+              new Promise<Record<string, unknown>>((resolve) => {
+                resolveProgress = (): void => resolve({});
+              }),
+          ),
+        },
+      });
+      vi.spyOn(loginSyncService, 'fetchLastActivity').mockImplementation(
+        () =>
+          new Promise<LastActivity>((resolve) => {
+            resolveLastActivity = resolve;
+          }),
+      );
+      vi.spyOn(loginSyncService, 'syncShowsNextEpisodes').mockImplementation(
+        () =>
+          new Promise<number>((resolve) => {
+            resolveNextEpisodes = (): void => resolve(0);
+          }),
+      );
+
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(false);
+
+      isLoggedIn.set(true);
+      TestBed.tick();
+
+      // Even before delay(100) fires, targets are pending because login sync is scheduled.
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('watchlist')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('lists')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('listItems')).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(120);
+
+      // While fetchLastActivity is in-flight, isSyncing and all targets remain active.
+      expect(loginSyncService.isSyncing()).toBe(true);
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('watchlist')).toBe(true);
+
+      resolveLastActivity(lastActivity('2026-05-01T10:00:00.000Z'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      // During Step 1/5 (bulk), all targets remain active.
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('watchlist')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('lists')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('listItems')).toBe(true);
+
+      resolveBulk();
+      await vi.advanceTimersByTimeAsync(0);
+
+      // After Step 1/5, watchlist and lists are settled; progress and listItems wait for Step 2/5.
+      expect(loginSyncService.isSyncingTarget('watchlist')).toBe(false);
+      expect(loginSyncService.isSyncingTarget('lists')).toBe(false);
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(true);
+      expect(loginSyncService.isSyncingTarget('listItems')).toBe(true);
+
+      resolveProgress();
+      await vi.advanceTimersByTimeAsync(0);
+
+      // After Step 2/5, all list targets are settled even while Step 3/5 is still running.
+      expect(loginSyncService.isSyncing()).toBe(true);
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(false);
+      expect(loginSyncService.isSyncingTarget('listItems')).toBe(false);
+
+      resolveNextEpisodes();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(loginSyncService.isSyncing()).toBe(false);
+    });
+
+    it('reports targets as pending during cold-start token refresh when cache is empty', () => {
+      const isLoggedIn = signal(false);
+      const isRefreshing = signal(true);
+      const refreshingSyncService = setupPendingSyncService({
+        isLoggedIn,
+        isRefreshing,
+        showServiceOverrides: {
+          hasShowsWatchedCache: vi.fn(() => false),
+        },
+      });
+
+      expect(refreshingSyncService.isSyncingTarget('progress')).toBe(true);
+
+      isRefreshing.set(false);
+      expect(refreshingSyncService.isSyncingTarget('progress')).toBe(false);
+    });
+
+    it('reports no pending targets when cache is already hydrated and sync is fresh', () => {
+      expect(service.isSyncingTarget('progress')).toBe(false);
+      expect(service.isSyncingTarget('watchlist')).toBe(false);
+      expect(service.isSyncingTarget('lists')).toBe(false);
+      expect(service.isSyncingTarget('listItems')).toBe(false);
+    });
+
+    it('only marks targets that will update during an incremental sync', async () => {
+      const previous = lastActivity('2026-05-01T10:00:00.000Z');
+      const next = {
+        ...previous,
+        episodes: {
+          ...previous.episodes,
+          watched_at: '2026-05-01T11:00:00.000Z',
+        },
+      };
+      queryClient.setQueryData(queryKeys.lastActivity(), previous);
+
+      let resolveWatched!: () => void;
+      showServiceMock.syncShowsWatched.mockImplementationOnce(
+        () =>
+          new Promise<unknown[]>((resolve) => {
+            resolveWatched = (): void => resolve([]);
+          }),
+      );
+
+      const syncPromise = service.sync(next);
+
+      expect(service.isSyncingTarget('progress')).toBe(true);
+      expect(service.isSyncingTarget('watchlist')).toBe(false);
+      expect(service.isSyncingTarget('lists')).toBe(false);
+      expect(service.isSyncingTarget('listItems')).toBe(false);
+
+      resolveWatched();
+      await syncPromise;
+
+      expect(service.isSyncingTarget('progress')).toBe(false);
+    });
+
+    it('does not mark progress as syncing during an incremental watchlist-only sync when watched shows are cached empty', async () => {
+      const previous = lastActivity('2026-05-01T10:00:00.000Z');
+      const next = {
+        ...previous,
+        watchlist: {
+          updated_at: '2026-05-01T11:00:00.000Z',
+        },
+      };
+      queryClient.setQueryData(queryKeys.lastActivity(), previous);
+
+      let resolveWatchlist!: () => void;
+      listServiceMock.syncWatchlist.mockImplementationOnce(
+        () =>
+          new Promise<unknown[]>((resolve) => {
+            resolveWatchlist = (): void => resolve([]);
+          }),
+      );
+
+      const syncPromise = service.sync(next);
+
+      expect(service.isSyncingTarget('watchlist')).toBe(true);
+      expect(service.isSyncingTarget('progress')).toBe(false);
+      expect(service.isSyncingTarget('lists')).toBe(false);
+      expect(service.isSyncingTarget('listItems')).toBe(false);
+
+      resolveWatchlist();
+      await syncPromise;
+    });
+
+    it('resolves syncNew once fetchLastActivity completes without waiting for sync to finish', async () => {
+      let resolveSync!: () => void;
+      const activity = lastActivity('2026-05-01T10:00:00.000Z');
+      vi.spyOn(service, 'fetchLastActivity').mockResolvedValue(activity);
+      vi.spyOn(service, 'sync').mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSync = resolve;
+          }),
+      );
+
+      await service.syncNew();
+
+      expect(service.isSyncing()).toBe(true);
+      resolveSync();
+    });
+
+    it('clears pending targets and isSyncing when login fetchLastActivity fails', async () => {
+      vi.useFakeTimers();
+      const loginSyncService = setupPendingSyncService({
+        isLoggedIn: signal(true),
+        showServiceOverrides: {
+          hasShowsWatchedCache: vi.fn(() => false),
+        },
+      });
+      vi.spyOn(loginSyncService, 'fetchLastActivity').mockRejectedValue(
+        new Error('network offline'),
+      );
+
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(loginSyncService.isSyncing()).toBe(false);
+      expect(loginSyncService.isSyncingTarget('progress')).toBe(false);
+      expect(loginSyncService.isSyncingTarget('watchlist')).toBe(false);
+      expect(loginSyncService.isSyncingTarget('lists')).toBe(false);
+      expect(loginSyncService.isSyncingTarget('listItems')).toBe(false);
+    });
+  });
 });

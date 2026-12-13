@@ -20,4 +20,8 @@
   </mat-form-field>
 </form>
 
-<t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+@if (isPending()) {
+  <t-spinner />
+} @else {
+  <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+}

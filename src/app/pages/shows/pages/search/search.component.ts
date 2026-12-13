@@ -18,11 +18,21 @@ import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
 import { Show } from '@type/Trakt';
 
 @Component({
   selector: 't-search',
-  imports: [MatFormFieldModule, MatInputModule, FormsModule, A11yModule, ShowsComponent],
+  imports: [
+    MatFormFieldModule,
+    MatInputModule,
+    FormsModule,
+    A11yModule,
+    ShowsComponent,
+    SpinnerComponent,
+  ],
   templateUrl: './search.component.html',
   styleUrl: './search.component.scss',
 })
@@ -30,6 +40,8 @@ export default class SearchComponent {
   showService = inject(ShowService);
   tmdbService = inject(TmdbService);
   router = inject(Router);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
+  private readonly syncService = inject(SyncService);
 
   q = input<string>();
 
@@ -41,6 +53,15 @@ export default class SearchComponent {
     const query = this.q();
     return query ? this.showService.searchForAddedShows(query) : [];
   });
+
+  isPending = computed(
+    () =>
+      Boolean(this.q()) &&
+      this.searchedShows().length === 0 &&
+      ((this.queryPersistence?.isRestoring() ?? false) ||
+        this.syncService.isSyncingTarget('progress') ||
+        this.syncService.isSyncingTarget('watchlist')),
+  );
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.searchedShows);
 

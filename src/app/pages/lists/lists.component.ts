@@ -7,6 +7,7 @@ import { ListService } from './data/list.service';
 import { DialogService } from '@services/dialog.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
 import type { ShowInfo } from '@type/Show';
 import { injectQuery } from '@tanstack/angular-query';
 import { MatTabNav, MatTabsModule } from '@angular/material/tabs';
@@ -45,6 +46,7 @@ export default class ListsComponent {
   title = inject(Title);
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
+  private readonly syncService = inject(SyncService);
 
   slug = input<string>();
 
@@ -53,6 +55,12 @@ export default class ListsComponent {
   isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
   lists = this.listService.lists;
+
+  isListsPending = computed(
+    () =>
+      this.isRestoring() ||
+      (this.lists().length === 0 && this.syncService.isSyncingTarget('lists')),
+  );
 
   validSlug = computed(() => {
     const slug = this.slug();
@@ -88,10 +96,20 @@ export default class ListsComponent {
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
-  isPending = computed(() => {
+  isTmdbPending = computed(() => {
     const queries = this.tmdbShowQueries();
     return queries.some((q) => q.status() === 'pending');
   });
+
+  isListItemsPending = computed(
+    () =>
+      this.lists().length > 0 &&
+      (this.listItemsQuery.isLoading() ||
+        this.isTmdbPending() ||
+        !this.activeList() ||
+        (this.showsInfosWithoutTmdb().length === 0 &&
+          this.syncService.isSyncingTarget('listItems'))),
+  );
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
     this.tmdbShowQueries,
@@ -108,7 +126,7 @@ export default class ListsComponent {
   });
 
   readonly redirect = effect(() => {
-    if (this.isRestoring()) return;
+    if (this.isListsPending()) return;
     const lists = this.lists();
 
     const slug = this.slug();

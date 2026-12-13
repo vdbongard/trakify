@@ -1,9 +1,14 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import SearchComponent from './search.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
+import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
+import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { ShowWatched } from '@type/Trakt';
@@ -11,8 +16,12 @@ import type { ShowWatched } from '@type/Trakt';
 describe('SearchComponent', () => {
   let fixture: ComponentFixture<SearchComponent>;
   let queryClient: QueryClient;
+  let isRestoringSignal: ReturnType<typeof signal<boolean>>;
+  let syncServiceMock: MockSyncService;
 
   beforeEach(async () => {
+    isRestoringSignal = signal(false);
+    syncServiceMock = createMockSyncService();
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await TestBed.configureTestingModule({
       providers: [
@@ -20,6 +29,13 @@ describe('SearchComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTanStackQuery(() => queryClient),
+        {
+          provide: QueryPersistenceService,
+          useValue: {
+            isRestoring: isRestoringSignal,
+          },
+        },
+        { provide: SyncService, useValue: syncServiceMock },
       ],
     }).compileComponents();
 
@@ -59,5 +75,21 @@ describe('SearchComponent', () => {
 
     expect(fixture.componentInstance.searchedShows()).toHaveLength(1);
     expect(fixture.componentInstance.searchedShows()[0].title).toBe(mockShow.title);
+  });
+
+  it('renders spinner instead of empty state for a search query while shows are restoring or syncing', () => {
+    fixture.componentRef.setInput('q', 'Test');
+    syncServiceMock.pendingTargets.set(new Set<SyncTarget>(['progress']));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
+
+    syncServiceMock.pendingTargets.set(new Set());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No shows to display.');
   });
 });

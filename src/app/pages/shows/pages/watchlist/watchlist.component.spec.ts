@@ -8,6 +8,9 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { page } from 'vitest/browser';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
+import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
+import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
 import type { EpisodeFull } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
@@ -77,9 +80,11 @@ function makeEpisode(showId: number, title: string, firstAired: string | null): 
 describe('WatchlistComponent', () => {
   let fixture: ComponentFixture<WatchlistComponent>;
   let isRestoringSignal: ReturnType<typeof signal<boolean>>;
+  let syncServiceMock: MockSyncService;
 
   beforeEach(async () => {
     isRestoringSignal = signal(false);
+    syncServiceMock = createMockSyncService();
 
     await TestBed.configureTestingModule({
       providers: [
@@ -95,6 +100,7 @@ describe('WatchlistComponent', () => {
             isRestoring: isRestoringSignal,
           },
         },
+        { provide: SyncService, useValue: syncServiceMock },
       ],
     }).compileComponents();
 
@@ -128,6 +134,21 @@ describe('WatchlistComponent', () => {
 
     expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+  });
+
+  it('renders spinner instead of empty state while watchlist sync is in progress, then settles', () => {
+    syncServiceMock.pendingTargets.set(new Set<SyncTarget>(['watchlist']));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
+
+    syncServiceMock.pendingTargets.set(new Set());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No shows to display.');
   });
 
   it('should display TMDB first air date for unaired shows and sort by air date', async () => {

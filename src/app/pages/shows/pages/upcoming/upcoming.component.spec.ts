@@ -12,7 +12,7 @@ import { UpcomingFilter } from '@type/Enum';
 import { format, formatForTraktApi } from './upcoming.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeAiring } from '@type/Trakt';
-import type { Config } from '@type/Config';
+import { type Config, FilterCategory } from '@type/Config';
 import { EpisodeService } from '../../data/episode.service';
 import { TranslationService } from '../../data/translation.service';
 import { TmdbService } from '../../data/tmdb.service';
@@ -20,6 +20,8 @@ import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { ConfigService } from '@services/config.service';
 import { ListService } from '../../../lists/data/list.service';
+import { SyncService } from '@services/sync.service';
+import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EMPTY } from 'rxjs';
 
@@ -32,6 +34,7 @@ describe('UpcomingComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTanStackQuery(() => new QueryClient()),
+        { provide: SyncService, useValue: createMockSyncService() },
         {
           provide: MatSnackBar,
           useValue: {
@@ -161,6 +164,8 @@ describe('UpcomingComponent', () => {
         Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` }),
       options?: {
         language?: string;
+        upcomingFilters?: Config['upcomingFilters'];
+        syncServiceMock?: MockSyncService;
         fetchEpisodeTranslation?: (showIdTrakt: number) => Promise<unknown>;
         fetchCalendarImpl?: (days: number, date: string) => Promise<unknown>;
       },
@@ -246,8 +251,17 @@ describe('UpcomingComponent', () => {
           {
             provide: ConfigService,
             useValue: {
-              config: { s: signal({ language: options?.language ?? 'de', upcomingFilters: [] }) },
+              config: {
+                s: signal({
+                  language: options?.language ?? 'de',
+                  upcomingFilters: options?.upcomingFilters ?? [],
+                }),
+              },
             },
+          },
+          {
+            provide: SyncService,
+            useValue: options?.syncServiceMock ?? createMockSyncService(),
           },
           {
             provide: ListService,
@@ -531,6 +545,67 @@ describe('UpcomingComponent', () => {
       listFixture.detectChanges();
 
       expect(listFixture.nativeElement.querySelectorAll('.empty-state')).toHaveLength(1);
+    });
+
+    it('renders spinner instead of empty state while subsequent initial calendar pages are still fetching', async () => {
+      let resolvePage2!: (value: unknown) => void;
+      const fetchCalendarImpl = vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolvePage2 = resolve;
+            }),
+        )
+        .mockResolvedValue([]);
+
+      const { fixture: listFixture } = await setupJoinComponent([], undefined, {
+        language: 'en-US',
+        fetchCalendarImpl,
+      });
+
+      await vi.waitFor(() => {
+        expect(fetchCalendarImpl).toHaveBeenCalledTimes(2);
+      });
+      listFixture.detectChanges();
+
+      expect(listFixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+      expect(listFixture.nativeElement.textContent).not.toContain('No shows to display.');
+
+      resolvePage2([]);
+      await vi.waitFor(() => {
+        expect(listFixture.componentInstance.upcomingEpisodesQuery.data()?.pages).toHaveLength(6);
+      });
+      listFixture.detectChanges();
+
+      expect(listFixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(listFixture.nativeElement.textContent).toContain('No shows to display.');
+    });
+
+    it('renders spinner instead of empty state while watchlist filter is active and watchlist is syncing', async () => {
+      const syncServiceMock = createMockSyncService(['watchlist']);
+      const { fixture: listFixture } = await setupJoinComponent([], undefined, {
+        language: 'en-US',
+        syncServiceMock,
+        upcomingFilters: [
+          { category: FilterCategory.SHOW, name: UpcomingFilter.WATCHLIST_ITEM, value: true },
+        ],
+      });
+
+      await vi.waitFor(() => {
+        expect(listFixture.componentInstance.upcomingEpisodesQuery.data()?.pages).toHaveLength(6);
+      });
+      listFixture.detectChanges();
+
+      expect(listFixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+      expect(listFixture.nativeElement.textContent).not.toContain('No shows to display.');
+
+      syncServiceMock.pendingTargets.set(new Set());
+      listFixture.detectChanges();
+
+      expect(listFixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(listFixture.nativeElement.textContent).toContain('No shows to display.');
     });
 
     it('keeps existing entries visible when a later calendar page fails', async () => {

@@ -5,6 +5,7 @@ import { ShowService } from '../../data/show.service';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@services/auth.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,10 +34,17 @@ export default class ShowsProgressComponent {
   router = inject(Router);
   authService = inject(AuthService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
+  private readonly syncService = inject(SyncService);
 
   isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
   showsInfosWithoutTmdb = this.infoService.getShowsFilteredAndSorted();
+
+  isPending = computed(
+    () =>
+      this.isRestoring() ||
+      (this.showsInfosWithoutTmdb().length === 0 && this.syncService.isSyncingTarget('progress')),
+  );
 
   shows = computed(() => this.showsInfosWithoutTmdb().map((showInfo) => showInfo.show));
 

@@ -1,4 +1,4 @@
-@if (isRestoring()) {
+@if (isListsPending()) {
   <div class="list">
     <t-spinner />
   </div>
@@ -31,7 +31,7 @@
   }
 
   <mat-tab-nav-panel #tabPanel class="list">
-    @if (listItemsQuery.isLoading() || isPending()) {
+    @if (isListItemsPending()) {
       <t-spinner />
     } @else if (!listItemsQuery.data() && listItemsQuery.error(); as error) {
       <t-error-text [error]="error" showRetry (retry)="listItemsQuery.refetch()" />

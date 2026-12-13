@@ -7,20 +7,30 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { provideRouter } from '@angular/router';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
+import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
+import type { SyncTarget } from '@type/Sync';
+import { queryKeys } from '@shared/query-keys';
+import { mockShow } from '@shared/mocks/mockShow';
+import type { ShowWatched } from '@type/Trakt';
 
 describe('ShowsProgressComponent', () => {
   let fixture: ComponentFixture<ShowsProgressComponent>;
+  let queryClient: QueryClient;
   let isRestoringSignal: ReturnType<typeof signal<boolean>>;
+  let syncServiceMock: MockSyncService;
 
   beforeEach(async () => {
     isRestoringSignal = signal(false);
+    syncServiceMock = createMockSyncService();
+    queryClient = new QueryClient();
 
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideTanStackQuery(() => new QueryClient()),
+        provideTanStackQuery(() => queryClient),
         provideOAuthClient(),
         {
           provide: QueryPersistenceService,
@@ -28,6 +38,7 @@ describe('ShowsProgressComponent', () => {
             isRestoring: isRestoringSignal,
           },
         },
+        { provide: SyncService, useValue: syncServiceMock },
       ],
     }).compileComponents();
 
@@ -60,6 +71,38 @@ describe('ShowsProgressComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
 
     isRestoringSignal.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
+  });
+
+  it('renders spinner instead of empty state while progress sync is in progress, then settles', () => {
+    syncServiceMock.pendingTargets.set(new Set<SyncTarget>(['progress']));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
+
+    syncServiceMock.pendingTargets.set(new Set());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No shows to display.');
+  });
+
+  it('keeps showing cached shows while background progress sync is running', () => {
+    queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [
+      {
+        plays: 1,
+        last_watched_at: '2026-05-01T10:00:00.000Z',
+        last_updated_at: '2026-05-01T10:00:00.000Z',
+        reset_at: null,
+        show: mockShow,
+      },
+    ]);
+    syncServiceMock.pendingTargets.set(new Set<SyncTarget>(['progress']));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();

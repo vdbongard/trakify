@@ -82,7 +82,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "browsers": ["chromium"]
+            "browsers": ["chromium"],
+            "runnerConfig": "vitest-base.config.mts"
           }
         },
         "deploy": {

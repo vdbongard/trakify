@@ -1,3 +1,5 @@
+export type SyncTarget = 'progress' | 'watchlist' | 'lists' | 'listItems';
+
 export type StageCommit = (commit: () => void) => void;
 
 export interface StageSyncOptions {

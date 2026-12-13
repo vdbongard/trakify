@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { injectInfiniteQuery, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { EpisodeService } from '../../data/episode.service';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
@@ -20,9 +20,11 @@ import { MatButton } from '@angular/material/button';
 import { UpcomingFilter } from '@type/Enum';
 import { ConfigService } from '@services/config.service';
 import { ListService } from '../../../lists/data/list.service';
-import { Config } from '@type/Config';
+import { Config, FilterCategory } from '@type/Config';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { queryKeys } from '@shared/query-keys';
 import { dedupeByKey } from '@helper/dedupeByKey';
@@ -43,6 +45,8 @@ export default class UpcomingComponent {
   router = inject(Router);
   queryClient = inject(QueryClient);
   queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
+  private readonly syncService = inject(SyncService);
 
   readonly PAGES_TO_FETCH = 6;
 
@@ -176,6 +180,28 @@ export default class UpcomingComponent {
 
   hasNextPage = this.upcomingEpisodesQuery.hasNextPage;
   isFetchingNextPage = this.upcomingEpisodesQuery.isFetchingNextPage;
+
+  private readonly isFetchingInitialPages = signal(false);
+
+  private readonly hasShowWatchlistFilter = computed(() =>
+    this.configService.config
+      .s()
+      .upcomingFilters.some(
+        (upcomingFilter) =>
+          upcomingFilter.category === FilterCategory.SHOW &&
+          upcomingFilter.name === UpcomingFilter.WATCHLIST_ITEM &&
+          upcomingFilter.value,
+      ),
+  );
+
+  isWaitingForEpisodes = computed(
+    () =>
+      this.isFetchingInitialPages() ||
+      (this.hasShowWatchlistFilter() &&
+        ((this.queryPersistence?.isRestoring() ?? false) ||
+          this.syncService.isSyncingTarget('watchlist'))),
+  );
+
   nextButtonDisabled = computed(() => !this.hasNextPage() || this.isFetchingNextPage());
   nextButtonText = computed(() => {
     const pageLoadCount = this.upcomingEpisodesQuery.data()?.pageParams.length;
@@ -198,9 +224,14 @@ export default class UpcomingComponent {
     const pagesToLoad = this.PAGES_TO_FETCH - cachedPages;
     if (pagesToLoad <= 0) return;
 
-    for (let page = 0; page < pagesToLoad; page++) {
-      const result = await this.upcomingEpisodesQuery.fetchNextPage();
-      if (!result.isError) await this.warmPage(result.data?.pages.at(-1) ?? []);
+    this.isFetchingInitialPages.set(true);
+    try {
+      for (let page = 0; page < pagesToLoad; page++) {
+        const result = await this.upcomingEpisodesQuery.fetchNextPage();
+        if (!result.isError) await this.warmPage(result.data?.pages.at(-1) ?? []);
+      }
+    } finally {
+      this.isFetchingInitialPages.set(false);
     }
   }
 

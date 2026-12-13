@@ -10,6 +10,9 @@ import { TmdbService } from '../shows/data/tmdb.service';
 import { TranslationService } from '../shows/data/translation.service';
 import { DialogService } from '@services/dialog.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { SyncService } from '@services/sync.service';
+import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
+import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { List, ListItem } from '@type/TraktList';
@@ -24,6 +27,7 @@ describe('ListsComponent', () => {
   let queryClient: QueryClient;
   let httpMock: HttpTestingController;
   let isRestoringSignal: ReturnType<typeof signal<boolean>>;
+  let syncServiceMock: MockSyncService;
   let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
   let routerMock: {
     navigate: ReturnType<typeof vi.fn>;
@@ -82,6 +86,7 @@ describe('ListsComponent', () => {
   beforeEach(async () => {
     resetRateLimit();
     isRestoringSignal = signal(false);
+    syncServiceMock = createMockSyncService();
     showTranslationsMap = signal<Record<number, { title?: string }>>({});
 
     routerMock = {
@@ -135,6 +140,7 @@ describe('ListsComponent', () => {
             isRestoring: isRestoringSignal,
           },
         },
+        { provide: SyncService, useValue: syncServiceMock },
         { provide: Router, useValue: routerMock },
         { provide: ActivatedRoute, useValue: { snapshot: {} } },
         { provide: Title, useValue: titleMock },
@@ -278,5 +284,53 @@ describe('ListsComponent', () => {
     expect(routerMock.navigate).not.toHaveBeenCalledWith([], {
       queryParams: { slug: undefined },
     });
+  });
+
+  it('renders spinner instead of no list added and preserves deep-linked slug while lists are syncing', async () => {
+    syncServiceMock.pendingTargets.set(new Set<SyncTarget>(['lists']));
+    fixture.componentRef.setInput('slug', 'favorites');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).not.toContain('No list added.');
+
+    syncServiceMock.pendingTargets.set(new Set());
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No list added.');
+  });
+
+  it('renders spinner instead of empty shows state while list items sync is in progress', async () => {
+    const lists = [makeList(11, 'backlog', 'Backlog')];
+    queryClient.setQueryData(queryKeys.lists(), lists);
+    queryClient.setQueryData(queryKeys.listItems(11), []);
+    syncServiceMock.pendingTargets.set(new Set<SyncTarget>(['listItems']));
+
+    fixture.componentRef.setInput('slug', 'backlog');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
+
+    syncServiceMock.pendingTargets.set(new Set());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No shows to display.');
+  });
+
+  it('renders spinner instead of empty shows state while redirecting to the first list slug', () => {
+    queryClient.setQueryData(queryKeys.lists(), [makeList(11, 'backlog', 'Backlog')]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
   });
 });

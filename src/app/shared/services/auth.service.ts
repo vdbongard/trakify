@@ -26,6 +26,7 @@ export class AuthService {
   queryPersistence = inject(QueryPersistenceService);
 
   isLoggedIn = signal(this.oauthService.hasValidAccessToken());
+  isRefreshing = signal(false);
 
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private eventsSubscription: Subscription | undefined;
@@ -71,6 +72,7 @@ export class AuthService {
       this.isLoggedIn.set(this.oauthService.hasValidAccessToken());
       return;
     }
+    this.isRefreshing.set(true);
     try {
       const response = await this.refreshToken(refreshToken);
       this.storeTokens(response);
@@ -78,6 +80,8 @@ export class AuthService {
       this.armRefreshTimer();
     } catch {
       this.isLoggedIn.set(this.oauthService.hasValidAccessToken());
+    } finally {
+      this.isRefreshing.set(false);
     }
   }
 

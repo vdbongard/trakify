@@ -9,12 +9,16 @@
       [offset]="pageOffsets()[pageIndex]"
       [withEagerImages]="pageIndex === 0"
       [back]="router.url"
-      [showEmptyState]="pageIndex === 0 && !hasVisibleEpisodes()"
+      [showEmptyState]="pageIndex === 0 && !hasVisibleEpisodes() && !isWaitingForEpisodes()"
       withEpisode
       withLinkToEpisode
       withRelativeDate
       withoutCustomProperty
     />
+  }
+
+  @if (!hasVisibleEpisodes() && isWaitingForEpisodes()) {
+    <t-spinner />
   }
 
   <button

@@ -284,6 +284,7 @@ test.describe('Show page', () => {
       route.abort('internetdisconnected'),
     );
 
+    await page.clock.install();
     await page.goto('/shows/progress');
     await page.locator('t-show-list-item-wrapper a').first().click();
 
@@ -292,10 +293,15 @@ test.describe('Show page', () => {
     await expect(page.getByText(overview)).toBeVisible();
 
     const snackbar = page.locator('mat-snack-bar-container');
-    await expect(snackbar).toContainText(
-      'Could not reach the server. Check your connection and try again.',
-      { timeout: 15000 },
-    );
+    await expect
+      .poll(
+        async () => {
+          await page.clock.fastForward(5000);
+          return (await snackbar.count()) > 0 ? snackbar.textContent() : '';
+        },
+        { timeout: 15000 },
+      )
+      .toContain('Could not reach the server. Check your connection and try again.');
     await expect(page.locator('t-error-text')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
     await expect(page.getByText(overview)).toBeVisible();
@@ -326,6 +332,7 @@ test.describe('Show page', () => {
         seasons: [makeTmdbShowSeason(2, '/season-2.jpg')],
       }),
     );
+    const seasonTwoGate = createResponseGate();
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/2`),
@@ -333,7 +340,7 @@ test.describe('Show page', () => {
         ...makeTmdbSeason(breakingBad.ids.tmdb ?? 0, { seasonNumber: 2 }),
         poster_path: '/season-2.jpg',
       },
-      { delayMs: 600 },
+      { gate: seasonTwoGate.wait },
     );
     await mockTmdbImageSize(page, 'w185', 185, 278);
 
@@ -358,11 +365,18 @@ test.describe('Show page', () => {
       });
     });
 
+    const seasonTwoResponse = page.waitForResponse((res) =>
+      res.url().includes(`/3/tv/${breakingBad.ids.tmdb}/season/2`),
+    );
     await page.locator('t-show-list-item-wrapper a').first().click();
 
     const headerPoster = page.locator('t-show-header img.poster-thumbnail');
     await expect(headerPoster).toHaveAttribute('src', /season-2\.jpg$/);
-    await page.waitForTimeout(900);
+    seasonTwoGate.release();
+    await seasonTwoResponse;
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
 
     const posterSources = await page.evaluate(
       () => (window as Window & { posterSources?: string[] }).posterSources,
@@ -375,15 +389,18 @@ test.describe('Show page', () => {
   }) => {
     await seedApp(page);
     await mockShowPageApi(page, breakingBad);
+    const tmdbGate = createResponseGate();
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
       makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
-      { delayMs: 900 },
+      { gate: tmdbGate.wait },
     );
     await mockTmdbImageSize(page, 'w185', 185, 278);
 
     await page.goto('/shows/s/breaking-bad');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    tmdbGate.release();
 
     const poster = page.locator('t-show-header a.image-link');
     await expect(poster).toBeVisible();
@@ -701,6 +718,9 @@ test.describe('Show page', () => {
     await expect(page.locator('t-episode-still .still-wrapper')).toHaveCSS(
       'view-transition-name',
       STILL_TRANSITION_NAME,
+    );
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((animation) => animation.finished)),
     );
 
     await stretchStillTransition(page);

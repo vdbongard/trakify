@@ -427,14 +427,17 @@ test.describe('Episode page', () => {
     page,
   }) => {
     await seedApp(page);
+    const tmdbGate = createResponseGate();
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1/episode/1`),
       makeTmdbEpisode(breakingBad, 1, 1, 'Pilot', '/still.jpg'),
-      { delayMs: 900 },
+      { gate: tmdbGate.wait },
     );
 
     await page.goto('/shows/s/breaking-bad/season/1/episode/1');
+    await expect(page.getByRole('heading', { name: 'Pilot', level: 1 })).toBeVisible();
+    tmdbGate.release();
 
     const still = page.locator('t-episode a.image-link');
     await expect(still).toBeVisible();

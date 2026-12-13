@@ -362,7 +362,12 @@ describe('SyncService', () => {
   });
 
   describe('login state on startup', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('keeps stores hydrated from storage while the access token is being refreshed', async () => {
+      vi.useFakeTimers();
       const cached = [mockShow(10)];
       showsWatchedSignal.set(cached);
       const resetSpy = vi.spyOn(service, 'resetSubjects');
@@ -370,26 +375,29 @@ describe('SyncService', () => {
       authServiceMock.isLoggedIn.set(false);
       TestBed.tick();
 
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await vi.advanceTimersByTimeAsync(150);
 
       expect(resetSpy).not.toHaveBeenCalled();
       expect(showsWatchedSignal()).toEqual(cached);
     });
 
     it('resets the stores on a real logout', async () => {
+      vi.useFakeTimers();
       httpMock.get.mockReturnValue(of(lastActivity('2024-05-01T00:00:00.000Z')));
 
       TestBed.tick();
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await vi.advanceTimersByTimeAsync(150);
       const resetSpy = vi.spyOn(service, 'resetSubjects');
 
       authServiceMock.isLoggedIn.set(false);
       TestBed.tick();
 
-      await vi.waitFor(() => expect(resetSpy).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(150);
+      expect(resetSpy).toHaveBeenCalled();
     });
 
     it('waits for QueryPersistenceService restoration before checking cached watched shows on login', async () => {
+      vi.useFakeTimers();
       let resolveRestored!: () => void;
       const restoredPromise = new Promise<void>((resolve) => {
         resolveRestored = resolve;
@@ -432,14 +440,13 @@ describe('SyncService', () => {
       const deferredSyncService = TestBed.inject(SyncService);
       const fetchLastActivitySpy = vi.spyOn(deferredSyncService, 'fetchLastActivity');
 
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await vi.advanceTimersByTimeAsync(150);
       expect(deferredShowServiceMock.hasShowsWatchedCache).not.toHaveBeenCalled();
       expect(fetchLastActivitySpy).not.toHaveBeenCalled();
 
       deferredShowServiceMock.hasShowsWatchedCache.mockReturnValue(true);
       resolveRestored();
-      await Promise.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await vi.advanceTimersByTimeAsync(20);
 
       expect(deferredShowServiceMock.hasShowsWatchedCache).toHaveBeenCalledTimes(1);
       expect(fetchLastActivitySpy).not.toHaveBeenCalled();

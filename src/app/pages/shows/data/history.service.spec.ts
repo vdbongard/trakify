@@ -257,9 +257,19 @@ describe('HistoryService', () => {
     });
 
     it('gives up on a slow network rather than hold the navigation', async () => {
-      vi.spyOn(service, 'fetchPlays').mockReturnValue(new Promise<HistoryPlay[]>(() => undefined));
+      vi.useFakeTimers();
+      try {
+        vi.spyOn(service, 'fetchPlays').mockReturnValue(
+          new Promise<HistoryPlay[]>(() => undefined),
+        );
 
-      await expect(service.warmFirstPage('en-US')).resolves.toBeUndefined();
+        const warmPromise = service.warmFirstPage('en-US');
+        await vi.advanceTimersByTimeAsync(500);
+
+        await expect(warmPromise).resolves.toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('resolves without failing when the Plays cannot be read', async () => {

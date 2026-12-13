@@ -301,17 +301,22 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
       removeClient: () => persister.removeClient(),
     };
 
-    configure({ loggedIn: true, persister: delayedPersister });
+    vi.useFakeTimers();
+    try {
+      configure({ loggedIn: true, persister: delayedPersister });
 
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
+      await vi.advanceTimersByTimeAsync(150);
+      httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
 
-    resolveRestore(saved);
-    await persistence.whenRestored();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+      resolveRestore(saved);
+      await persistence.whenRestored();
+      await vi.advanceTimersByTimeAsync(50);
 
-    expect(showService.hasShowsWatchedCache()).toBe(true);
-    httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
+      expect(showService.hasShowsWatchedCache()).toBe(true);
+      httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('invalidates stats, trims multi-page history to page 1, and invalidates cached showProgress when episodes.watched_at advances', async () => {
@@ -602,11 +607,13 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
   it('respects ?sync=0 on login even when cache is empty, and syncs when lastFetchedAt.sync is older than 1 hour', async () => {
     const originalUrl = window.location.href;
     window.history.replaceState({}, '', '#/?sync=0');
+    vi.useFakeTimers();
     try {
       configure({ loggedIn: true, withPersistence: false });
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await vi.advanceTimersByTimeAsync(150);
       httpMock.expectNone((r) => r.url.includes('/sync/last_activities'));
     } finally {
+      vi.useRealTimers();
       window.history.replaceState({}, '', originalUrl);
     }
 

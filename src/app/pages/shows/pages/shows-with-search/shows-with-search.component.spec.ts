@@ -77,6 +77,26 @@ describe('ShowsWithSearchComponent', () => {
     },
   });
 
+  const makeWeeklyPages = (): {
+    firstPage: { [watcherCountKey]: number; show: Show }[];
+    secondPage: { [watcherCountKey]: number; show: Show }[];
+  } => ({
+    firstPage: Array.from({ length: 20 }, (_, index) => ({
+      [watcherCountKey]: 1000 - index,
+      show: makeShow(index + 500, `Weekly show ${index + 1}`),
+    })),
+    secondPage: [{ [watcherCountKey]: 100, show: makeShow(600, 'Weekly page 2 show') }],
+  });
+
+  const triggerPageSentinel = (): Element => {
+    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
+    intersectionObserverCallback?.(
+      [{ isIntersecting: true, target: sentinel } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    return sentinel;
+  };
+
   beforeEach(async () => {
     intersectionObserverCallback = undefined;
     intersectionObserverTargets = [];
@@ -254,7 +274,7 @@ describe('ShowsWithSearchComponent', () => {
       expect(component.shows()).toHaveLength(20);
     });
 
-    fixture.nativeElement.querySelector('button')?.click();
+    triggerPageSentinel();
 
     await vi.waitFor(() => {
       expect(component.searchedShowsQuery.isFetchNextPageError()).toBe(true);
@@ -293,14 +313,9 @@ describe('ShowsWithSearchComponent', () => {
     });
 
     expect(showServiceMock.fetchSearchForShows).toHaveBeenCalledWith('from', 1, 20);
-    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
+    const sentinel = triggerPageSentinel();
     expect(sentinel).toBeTruthy();
     expect(intersectionObserverTargets).toContain(sentinel);
-
-    intersectionObserverCallback?.(
-      [{ isIntersecting: true, target: sentinel } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    );
 
     await vi.waitFor(() => {
       expect(component.shows()).toHaveLength(21);
@@ -310,11 +325,7 @@ describe('ShowsWithSearchComponent', () => {
   });
 
   it('loads weekly discovery shows in pages of 20 when the scroll sentinel is reached', async () => {
-    const firstPage = Array.from({ length: 20 }, (_, index) => ({
-      [watcherCountKey]: 1000 - index,
-      show: makeShow(index + 500, `Weekly show ${index + 1}`),
-    }));
-    const secondPage = [{ [watcherCountKey]: 100, show: makeShow(600, 'Weekly page 2 show') }];
+    const { firstPage, secondPage } = makeWeeklyPages();
     showServiceMock.fetchWatchedShows.mockImplementation((_period: string, page: number) =>
       Promise.resolve(page === 1 ? firstPage : secondPage),
     );
@@ -330,20 +341,58 @@ describe('ShowsWithSearchComponent', () => {
     });
 
     expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 1, 20);
-    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
+    const sentinel = triggerPageSentinel();
     expect(sentinel).toBeTruthy();
     expect(intersectionObserverTargets).toContain(sentinel);
-
-    intersectionObserverCallback?.(
-      [{ isIntersecting: true, target: sentinel } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    );
 
     await vi.waitFor(() => {
       expect(component.shows()).toHaveLength(21);
     });
 
     expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 2, 20);
+    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeNull();
+  });
+
+  it('shows only a loading spinner while fetching the next page and renders no load-more button', async () => {
+    const { firstPage, secondPage } = makeWeeklyPages();
+    let resolveSecondPage!: (value: typeof secondPage) => void;
+    const secondPagePromise = new Promise<typeof secondPage>((resolve) => {
+      resolveSecondPage = resolve;
+    });
+    showServiceMock.fetchWatchedShows.mockImplementation((_period: string, page: number) =>
+      page === 1 ? Promise.resolve(firstPage) : secondPagePromise,
+    );
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ShowsWithSearchComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await vi.waitFor(() => {
+      expect(component.shows()).toHaveLength(20);
+    });
+
+    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.shows-pagination button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.shows-pagination t-spinner')).toBeNull();
+
+    triggerPageSentinel();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.shows-pagination t-spinner')).toBeTruthy();
+    });
+    expect(fixture.nativeElement.querySelector('.shows-pagination button')).toBeNull();
+
+    resolveSecondPage(secondPage);
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(component.shows()).toHaveLength(21);
+    });
+    expect(fixture.nativeElement.querySelector('.shows-pagination t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.shows-pagination button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeNull();
   });
 
@@ -430,7 +479,7 @@ describe('ShowsWithSearchComponent', () => {
       expect(component.shows()).toHaveLength(20);
     });
 
-    fixture.nativeElement.querySelector('button')?.click();
+    triggerPageSentinel();
 
     await vi.waitFor(() => {
       expect(component.showsQuery().isFetchNextPageError()).toBe(true);

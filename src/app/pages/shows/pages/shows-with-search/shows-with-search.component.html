@@ -59,14 +59,6 @@
       }
 
       @if (showsQuery().hasNextPage()) {
-        <button
-          matButton="outlined"
-          type="button"
-          [disabled]="showsQuery().isFetching()"
-          (click)="loadNextPage()"
-        >
-          Load more shows
-        </button>
         <div #pageSentinel class="shows-page-sentinel" aria-hidden="true"></div>
       }
     </div>

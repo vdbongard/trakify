@@ -26,29 +26,42 @@ function click(link: HTMLAnchorElement): MouseEvent {
 describe('createArtworkLightbox', () => {
   let gallery: HTMLElement;
   let lightbox: ReturnType<typeof createArtworkLightbox> | undefined;
+  let matchMediaSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    // PhotoSwipe disables its 333ms open/close animations when reduced motion matches.
+    const originalMatchMedia = window.matchMedia.bind(window);
+    matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
+      if (query.includes('prefers-reduced-motion')) {
+        return { ...originalMatchMedia(query), matches: true } as MediaQueryList;
+      }
+      return originalMatchMedia(query);
+    });
     gallery = document.createElement('div');
     document.body.appendChild(gallery);
   });
 
   afterEach(async () => {
-    if (typeof history.state?.pswp === 'number') {
-      const popped = new Promise<void>((resolve) => {
-        window.addEventListener('popstate', () => resolve(), { once: true });
-      });
-      history.back();
-      await popped;
+    try {
+      if (typeof history.state?.pswp === 'number') {
+        const popped = new Promise<void>((resolve) => {
+          window.addEventListener('popstate', () => resolve(), { once: true });
+        });
+        history.back();
+        await popped;
+      }
+      lightbox?.destroy();
+      window.pswp?.destroy();
+      if (window.pswp) await vi.waitFor(() => expect(window.pswp).toBeFalsy(), { timeout: 5000 });
+      document.querySelector('.pswp')?.remove();
+      delete (window as { pswp?: unknown }).pswp;
+      if (location.hash) {
+        history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+      }
+      gallery.remove();
+    } finally {
+      matchMediaSpy.mockRestore();
     }
-    lightbox?.destroy();
-    window.pswp?.destroy();
-    if (window.pswp) await vi.waitFor(() => expect(window.pswp).toBeFalsy(), { timeout: 5000 });
-    document.querySelector('.pswp')?.remove();
-    delete (window as { pswp?: unknown }).pswp;
-    if (location.hash) {
-      history.replaceState(history.state, '', `${location.pathname}${location.search}`);
-    }
-    gallery.remove();
   });
 
   async function openViewer(): Promise<HTMLAnchorElement> {
@@ -105,6 +118,8 @@ describe('createArtworkLightbox', () => {
   });
 
   it('closes the viewer when back arrives while it is still opening', async () => {
+    // Needs the real opening animation so back can arrive before opening finishes.
+    matchMediaSpy.mockRestore();
     lightbox = createArtworkLightbox(gallery, STILL);
     const link = addArtworkLink(gallery);
     click(link);
@@ -150,7 +165,8 @@ describe('createArtworkLightbox', () => {
     addArtworkLink(gallery);
 
     lightbox = createArtworkLightbox(gallery, STILL);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await import('photoswipe');
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(window.pswp).toBeFalsy();
   });
@@ -160,7 +176,8 @@ describe('createArtworkLightbox', () => {
     addArtworkLink(gallery);
 
     lightbox = createArtworkLightbox(gallery, STILL);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await import('photoswipe');
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(window.pswp).toBeFalsy();
   });

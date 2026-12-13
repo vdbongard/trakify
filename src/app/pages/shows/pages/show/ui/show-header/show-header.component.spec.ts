@@ -218,7 +218,11 @@ describe('ShowHeaderComponent', () => {
       'to secure his family financial future before he dies, while navigating the dangers of the criminal underworld across Albuquerque ' +
       'and facing escalating consequences from rival cartels, federal investigators, and his own growing ambition as Heisenberg. ' +
       'Every decision pulls him deeper into a double life that threatens everyone he claims to protect.';
-    const { wrapper, overview } = renderOverview({ overview: overviewText, isSmall: true });
+    const { wrapper, overview } = renderOverview({
+      overview: overviewText,
+      isSmall: true,
+      transitionDuration: '0ms',
+    });
 
     const moreButton = page.getByRole('button', { name: 'more' });
     await expect.element(moreButton).toBeVisible();

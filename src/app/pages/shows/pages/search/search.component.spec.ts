@@ -57,6 +57,14 @@ describe('SearchComponent', () => {
     expect(shows).toBeTruthy();
   });
 
+  it('focuses the search input after initial render without focus-trap anchors', async () => {
+    await fixture.whenStable();
+
+    const searchInput = fixture.nativeElement.querySelector('input[type="search"]');
+    expect(document.activeElement).toBe(searchInput);
+    expect(fixture.nativeElement.querySelectorAll('.cdk-focus-trap-anchor')).toHaveLength(0);
+  });
+
   it('reactively updates search results when watched shows hydrate into QueryClient', () => {
     fixture.componentRef.setInput('q', 'Test');
     fixture.detectChanges();

@@ -16,7 +16,6 @@ import type { ShowInfo } from '@type/Show';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
-import { A11yModule } from '@angular/cdk/a11y';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { QueryPersistenceService } from '@services/query-persistence.service';
@@ -25,14 +24,7 @@ import { Show } from '@type/Trakt';
 
 @Component({
   selector: 't-search',
-  imports: [
-    MatFormFieldModule,
-    MatInputModule,
-    FormsModule,
-    A11yModule,
-    ShowsComponent,
-    SpinnerComponent,
-  ],
+  imports: [MatFormFieldModule, MatInputModule, FormsModule, ShowsComponent, SpinnerComponent],
   templateUrl: './search.component.html',
   styleUrl: './search.component.scss',
 })

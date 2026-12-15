@@ -9,8 +9,6 @@
       name="searchValue"
       [(ngModel)]="searchValue"
       (keyup.enter)="searchInput.blur()"
-      cdkTrapFocus
-      [cdkTrapFocusAutoCapture]="true"
       (ngModelChange)="searchByNavigating()"
       autocomplete="off"
       autocorrect="off"

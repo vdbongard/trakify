@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { blockExternalTraffic } from './helpers/api';
+import { blockExternalTraffic, mockTrakt, pathEquals } from './helpers/api';
 import { seedApp } from './helpers/seed';
 
 test.describe('Header', () => {
@@ -67,5 +67,44 @@ test.describe('Header', () => {
 
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('button', { name: 'Login to Trakt' })).toBeVisible();
+  });
+});
+
+test.describe('Header logo on high-DPI mobile', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+  });
+
+  test('renders crisp vector logo with clean Trakify link name and no console errors', async ({
+    page,
+  }) => {
+    const consoleIssues: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' || msg.type() === 'warning') {
+        consoleIssues.push(`[${msg.type()}] ${msg.text()}`);
+      }
+    });
+
+    await blockExternalTraffic(page);
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), []);
+    await page.goto('/shows');
+
+    const homeLink = page.getByRole('link', { name: 'Trakify', exact: true });
+    await expect(homeLink).toBeVisible();
+
+    const logoImage = homeLink.locator('img');
+    await expect(logoImage).toHaveAttribute('alt', '');
+    await expect(logoImage).toHaveAttribute('src', /\.svg$/);
+
+    const imageMetrics = await logoImage.evaluate((element: HTMLImageElement) => ({
+      complete: element.complete,
+      naturalWidth: element.naturalWidth,
+      naturalHeight: element.naturalHeight,
+    }));
+    expect(imageMetrics.complete).toBe(true);
+    expect(imageMetrics.naturalWidth).toBeGreaterThan(0);
+    expect(imageMetrics.naturalHeight).toBeGreaterThan(0);
+    expect(consoleIssues).toEqual([]);
   });
 });

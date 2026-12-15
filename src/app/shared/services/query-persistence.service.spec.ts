@@ -290,7 +290,7 @@ describe('QueryPersistenceService', () => {
     expect(stored).toBeUndefined();
   });
 
-  it('invalidates restored tmdbShow queries once on cold start while keeping tmdbSeason and tmdbEpisode fresh', async () => {
+  it('invalidates restored tmdbShow and tmdbShowDetail queries once on cold start while keeping tmdbSeason and tmdbEpisode fresh', async () => {
     const firstPersister = createIndexedDbPersister({ dbName });
     const { queryClient: firstClient, persistence: firstPersistence } =
       setupPersistence(firstPersister);
@@ -299,6 +299,13 @@ describe('QueryPersistenceService', () => {
     await firstClient.query({
       queryKey: queryKeys.tmdbShow(1399, 'en-US'),
       queryFn: () => Promise.resolve({ id: 1399, poster_path: '/old-poster.jpg' }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await firstClient.query({
+      queryKey: queryKeys.tmdbShowDetail(1399, 'en-US'),
+      queryFn: () => Promise.resolve({ videos: { results: [] } }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
@@ -318,7 +325,7 @@ describe('QueryPersistenceService', () => {
       meta: { persist: true },
     });
 
-    expect((await firstPersister.restoreClient())?.clientState.queries).toHaveLength(3);
+    expect((await firstPersister.restoreClient())?.clientState.queries).toHaveLength(4);
 
     TestBed.resetTestingModule();
 
@@ -330,6 +337,9 @@ describe('QueryPersistenceService', () => {
     const restoredShowQuery = secondClient
       .getQueryCache()
       .find({ queryKey: queryKeys.tmdbShow(1399, 'en-US') });
+    const restoredShowDetailQuery = secondClient
+      .getQueryCache()
+      .find({ queryKey: queryKeys.tmdbShowDetail(1399, 'en-US') });
     const restoredSeasonQuery = secondClient
       .getQueryCache()
       .find({ queryKey: queryKeys.tmdbSeason(1399, 1) });
@@ -339,6 +349,8 @@ describe('QueryPersistenceService', () => {
 
     expect(restoredShowQuery?.state.data).toEqual({ id: 1399, poster_path: '/old-poster.jpg' });
     expect(restoredShowQuery?.state.isInvalidated).toBe(true);
+    expect(restoredShowDetailQuery?.state.data).toEqual({ videos: { results: [] } });
+    expect(restoredShowDetailQuery?.state.isInvalidated).toBe(true);
     expect(restoredSeasonQuery?.state.isInvalidated).toBe(false);
     expect(restoredEpisodeQuery?.state.isInvalidated).toBe(false);
 
@@ -412,6 +424,18 @@ describe('QueryPersistenceService', () => {
       meta: { persist: true },
     });
     await sourceClient.query({
+      queryKey: queryKeys.tmdbShowDetail(1399, 'en-US'),
+      queryFn: () => Promise.resolve({ videos: { results: [] } }),
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await sourceClient.query({
+      queryKey: queryKeys.tmdbShowDetail(1438, 'en-US'),
+      queryFn: () => Promise.resolve({ videos: { results: [] } }),
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await sourceClient.query({
       queryKey: queryKeys.tmdbSeason(1399, 1),
       queryFn: () => Promise.resolve({ id: 1, name: 'Fresh Season', episodes: [] }),
       gcTime: TIER_2_GC_TIME,
@@ -434,6 +458,7 @@ describe('QueryPersistenceService', () => {
         query.queryKey[0] === 'watchlist' ||
         query.queryKey[0] === 'lists' ||
         query.queryKey[0] === 'listItems' ||
+        (query.queryKey[0] === 'tmdbShowDetail' && query.queryKey[1] === 1438) ||
         query.queryKey[0] === 'tmdbEpisode'
       ) {
         query.state.dataUpdatedAt = expiredTimestamp;
@@ -482,6 +507,14 @@ describe('QueryPersistenceService', () => {
     expect(restoredClient.getQueryCache().find({ queryKey: queryKeys.listItems(11) })?.gcTime).toBe(
       Infinity,
     );
+    expect(restoredClient.getQueryData(queryKeys.tmdbShowDetail(1399, 'en-US'))).toEqual({
+      videos: { results: [] },
+    });
+    expect(
+      restoredClient.getQueryCache().find({ queryKey: queryKeys.tmdbShowDetail(1399, 'en-US') })
+        ?.gcTime,
+    ).toBe(TIER_2_GC_TIME);
+    expect(restoredClient.getQueryData(queryKeys.tmdbShowDetail(1438, 'en-US'))).toBeUndefined();
     expect(restoredClient.getQueryData(queryKeys.tmdbSeason(1399, 1))).toEqual({
       id: 1,
       name: 'Fresh Season',

@@ -4,7 +4,7 @@ import { lastValueFrom, map } from 'rxjs';
 import { QueryClient, queryOptions } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
-import { TIER_2_GC_TIME, TMDB_SHOW_EXTENDED_STRING } from '@constants';
+import { TIER_2_QUERY_DEFAULTS, TMDB_SHOW_EXTENDED_STRING } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { createNon404Retry } from '@helper/queryRetry';
@@ -19,12 +19,13 @@ import {
   TmdbSeason,
   tmdbSeasonSchema,
   TmdbShow,
+  TmdbShowDetail,
   tmdbShowSchema,
 } from '@type/Tmdb';
 import type { Show } from '@type/Trakt';
 import {
   parseTmdbSeason,
-  parseTmdbShow,
+  parseTmdbShowDetail,
   parseTmdbShowSummary,
   pickTmdbEpisode,
 } from './tmdb.helpers';
@@ -39,15 +40,13 @@ export class TmdbApiService {
   private readonly translationService = inject(TranslationService);
 
   private readonly shouldRetry = createNon404Retry(this.queryClient);
+  private readonly tier2Defaults = {
+    ...TIER_2_QUERY_DEFAULTS,
+    retry: this.shouldRetry,
+  };
 
   constructor() {
-    this.queryClient.setQueryDefaults(queryKeys.tmdbShows(), {
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      refetchOnWindowFocus: false,
-      retry: this.shouldRetry,
-      meta: { persist: true },
-    });
+    this.queryClient.setQueryDefaults(queryKeys.tmdbShows(), this.tier2Defaults);
   }
 
   tmdbShowQueryOptions(
@@ -67,11 +66,11 @@ export class TmdbApiService {
     show: Show | undefined,
     language = this.currentLanguage(),
     options?: { forceTranslation?: boolean },
-  ): TaggedQueryOptions<TmdbShow, ReturnType<typeof queryKeys.tmdbShowDetail>> {
+  ): TaggedQueryOptions<TmdbShowDetail, ReturnType<typeof queryKeys.tmdbShowDetail>> {
     const tmdbId = show?.ids.tmdb ?? null;
     return this.createQueryOptions(
       queryKeys.tmdbShowDetail(tmdbId, language),
-      (): Promise<TmdbShow> => this.requestTmdbShowDetail(show!, language, options),
+      (): Promise<TmdbShowDetail> => this.requestTmdbShowDetail(show!, language, options),
       tmdbId != null,
     );
   }
@@ -112,11 +111,7 @@ export class TmdbApiService {
       queryKey,
       queryFn,
       enabled,
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      refetchOnWindowFocus: false,
-      retry: this.shouldRetry,
-      meta: { persist: true },
+      ...this.tier2Defaults,
     });
   }
 
@@ -134,15 +129,21 @@ export class TmdbApiService {
     show: Show,
     language: string,
     options?: { forceTranslation?: boolean },
-  ): Promise<TmdbShow> {
+  ): Promise<TmdbShowDetail> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
     const url = toUrl(API.tmdbShow, [show.ids.tmdb, TMDB_SHOW_EXTENDED_STRING]);
-    const detail = await this.fetchTranslatedTmdbShow(show, url, parseTmdbShow, language, options);
+    const parsed = await this.fetchTranslatedTmdbShow(
+      show,
+      url,
+      (raw) => ({ ...parseTmdbShowSummary(raw), ...parseTmdbShowDetail(raw) }),
+      language,
+      options,
+    );
     this.queryClient.setQueryData(
       queryKeys.tmdbShow(show.ids.tmdb, language),
-      parseTmdbShowSummary(detail),
+      parseTmdbShowSummary(parsed),
     );
-    return detail;
+    return parseTmdbShowDetail(parsed);
   }
 
   private async fetchTranslatedTmdbShow(

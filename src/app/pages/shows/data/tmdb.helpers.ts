@@ -1,5 +1,5 @@
 import { pick } from '@helper/pick';
-import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
+import type { TmdbEpisode, TmdbSeason, TmdbShow, TmdbShowDetail } from '@type/Tmdb';
 
 export function pickTmdbEpisode(tmdbEpisode: TmdbEpisode): TmdbEpisode {
   return pick(
@@ -40,24 +40,26 @@ export function parseTmdbShowSummary(tmdbShow: TmdbShow): TmdbShow {
   return tmdbShowData;
 }
 
-export function parseTmdbShow(tmdbShow: TmdbShow): TmdbShow {
-  const tmdbShowData: TmdbShow = {
-    ...parseTmdbShowSummary(tmdbShow),
-    ...pick(tmdbShow, 'aggregate_credits', 'external_ids', 'videos'),
-  };
-  if (tmdbShowData.aggregate_credits) {
-    tmdbShowData.aggregate_credits = {
-      cast: tmdbShowData.aggregate_credits.cast.slice(0, 20),
+export function parseTmdbShowDetail(tmdbShow: TmdbShow): TmdbShowDetail {
+  const tmdbShowDetail: TmdbShowDetail = pick(
+    tmdbShow,
+    'aggregate_credits',
+    'external_ids',
+    'videos',
+  );
+  if (tmdbShowDetail.aggregate_credits) {
+    tmdbShowDetail.aggregate_credits = {
+      cast: tmdbShowDetail.aggregate_credits.cast.slice(0, 20),
     };
   }
-  if (tmdbShowData.videos) {
-    tmdbShowData.videos = {
-      results: tmdbShowData.videos.results.filter((video) =>
+  if (tmdbShowDetail.videos) {
+    tmdbShowDetail.videos = {
+      results: tmdbShowDetail.videos.results.filter((video) =>
         ['Trailer', 'Teaser'].includes(video.type),
       ),
     };
   }
-  return tmdbShowData;
+  return tmdbShowDetail;
 }
 
 export function parseTmdbSeason(tmdbSeason: TmdbSeason): TmdbSeason {

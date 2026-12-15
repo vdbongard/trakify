@@ -20,7 +20,7 @@ export interface InternalConfig {
   traktBaseUrl: string;
   traktOptions: HttpOptions;
   tmdbBaseUrl: string;
-  tmdbOptions: HttpOptions;
+  tmdbApiKey: string;
 }
 
 export interface Language {

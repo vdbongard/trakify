@@ -317,11 +317,12 @@ describe('TmdbService', () => {
       expect(result.aggregate_credits?.crew).toBeUndefined();
       expect(result.videos?.results.map((v) => v.type)).toEqual(['Trailer']);
       expect(result.external_ids?.instagram_id).toBe('ig-show');
-      expect(result.backdrop_path).toBeUndefined();
+      expect(Object.keys(result).sort()).toEqual(['aggregate_credits', 'external_ids', 'videos']);
       expect(queryClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'))).toEqual(result);
 
       const seededSummary = service.getCachedTmdbShow(showId, 'en-US');
       expect(seededSummary?.poster_path).toBe('/poster.jpg');
+      expect(seededSummary?.backdrop_path).toBeUndefined();
       expect(seededSummary?.aggregate_credits).toBeUndefined();
       expect(seededSummary?.videos).toBeUndefined();
       expect(seededSummary?.external_ids).toBeUndefined();
@@ -433,9 +434,13 @@ describe('TmdbService', () => {
       await expect(serverErrorPromise).rejects.toThrow();
     });
 
-    it('forces a fresh fetch and translation refresh on refreshTmdbShow', async () => {
+    it('forces a fresh fetch and translation refresh across summary and detail caches on refreshTmdbShow', async () => {
       languageSignal.set('de-DE');
       queryClient.setQueryData(queryKeys.tmdbShow(showId, 'de-DE'), tmdbShow);
+      queryClient.setQueryData(queryKeys.tmdbShowDetail(showId, 'de-DE'), {
+        aggregate_credits: { cast: [] },
+        videos: { results: [] },
+      });
       translationServiceMock.ensureShowTranslation.mockResolvedValue({
         title: 'Aktualisierter Titel',
       });
@@ -443,12 +448,40 @@ describe('TmdbService', () => {
       const refreshPromise = service.refreshTmdbShow(mockShow);
       await Promise.resolve();
       const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`);
-      req.flush({ ...tmdbShow, poster_path: '/refreshed-poster.jpg' });
+      req.flush({
+        ...tmdbShow,
+        poster_path: '/refreshed-poster.jpg',
+        external_ids: {
+          facebook_id: null,
+          freebase_id: null,
+          freebase_mid: null,
+          imdb_id: 'tt9999999',
+          instagram_id: 'refreshed-ig',
+          tvdb_id: null,
+          tvrage_id: null,
+          twitter_id: null,
+        },
+        videos: { results: [] },
+      });
 
       const refreshed = await refreshPromise;
       expect(refreshed.poster_path).toBe('/refreshed-poster.jpg');
       expect(refreshed.name).toBe('Aktualisierter Titel');
+      expect(refreshed.external_ids?.instagram_id).toBe('refreshed-ig');
       expect(service.getCachedTmdbShow(showId, 'de-DE')?.poster_path).toBe('/refreshed-poster.jpg');
+      expect(queryClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'de-DE'))).toEqual({
+        external_ids: {
+          facebook_id: null,
+          freebase_id: null,
+          freebase_mid: null,
+          imdb_id: 'tt9999999',
+          instagram_id: 'refreshed-ig',
+          tvdb_id: null,
+          tvrage_id: null,
+          twitter_id: null,
+        },
+        videos: { results: [] },
+      });
       expect(translationServiceMock.ensureShowTranslation).toHaveBeenCalledWith(mockShow, {
         language: 'de-DE',
         force: true,
@@ -572,7 +605,10 @@ describe('TmdbService', () => {
       const firstClient = TestBed.inject(QueryClient);
       const firstHttp = TestBed.inject(HttpTestingController);
 
-      const showPromise = firstTmdb.ensureTmdbShow(mockShow);
+      const showDetailPromise = firstClient.query({
+        ...firstTmdbApi.tmdbShowDetailQueryOptions(mockShow, 'en-US'),
+        staleTime: 'static',
+      });
       const seasonPromise = firstTmdb.ensureTmdbSeason(showId, 1);
       const episodePromise = firstClient.query({
         ...firstTmdbApi.tmdbEpisodeQueryOptions(showId, 1, 1),
@@ -580,17 +616,20 @@ describe('TmdbService', () => {
       });
       await Promise.resolve();
 
-      firstHttp.expectOne(`https://api.themoviedb.org/3/tv/${showId}`).flush(tmdbShow);
+      firstHttp.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`).flush({
+        ...tmdbShow,
+        videos: { results: [] },
+      });
       firstHttp.expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1`).flush(tmdbSeason);
       firstHttp
         .expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1/episode/1`)
         .flush(tmdbEpisode);
 
-      await Promise.all([showPromise, seasonPromise, episodePromise]);
+      await Promise.all([showDetailPromise, seasonPromise, episodePromise]);
       firstHttp.verify();
 
       const persisted = await firstPersister.restoreClient();
-      expect(persisted?.clientState.queries).toHaveLength(3);
+      expect(persisted?.clientState.queries).toHaveLength(4);
 
       TestBed.resetTestingModule();
 
@@ -616,6 +655,9 @@ describe('TmdbService', () => {
       httpMock = TestBed.inject(HttpTestingController);
 
       expect(secondTmdb.getCachedTmdbShow(showId, 'en-US')?.poster_path).toBe('/poster.jpg');
+      expect(secondClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'))).toEqual({
+        videos: { results: [] },
+      });
       expect(secondTmdb.getCachedTmdbSeason(showId, 1)).toEqual(tmdbSeason);
       expect(secondClient.getQueryData(queryKeys.tmdbEpisode(showId, 1, 1))).toEqual(tmdbEpisode);
     });

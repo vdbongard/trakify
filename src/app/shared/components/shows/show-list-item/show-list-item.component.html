@@ -57,7 +57,7 @@
     @if (withAddButtons() && show()) {
       @if (progress() || showWatched()) {
         <button matIconButton aria-label="Show added" disabled>
-          <mat-icon>checkbox</mat-icon>
+          <mat-icon svgIcon="check_box" />
         </button>
       }
       @if (isWatchlist() !== undefined && !(progress() || showWatched())) {
@@ -68,7 +68,7 @@
             preventEvent($event); isWatchlist() ? removeShow.emit(show()) : addShow.emit(show())
           "
         >
-          <mat-icon>{{ isWatchlist() ? 'remove' : 'add' }}</mat-icon>
+          <mat-icon [svgIcon]="isWatchlist() ? 'remove' : 'add'" />
         </button>
       }
     }
@@ -80,7 +80,7 @@
         [matMenuTriggerFor]="menu() ?? null"
         [matMenuTriggerData]="{ show: show(), isFavorite: isFavorite(), isHidden: isHidden() }"
       >
-        <mat-icon>more_vert</mat-icon>
+        <mat-icon svgIcon="more_vert" />
       </button>
     }
   </div>

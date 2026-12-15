@@ -5,6 +5,7 @@ import { page } from 'vitest/browser';
 import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
 import type { EpisodeFull, ShowProgress } from '@type/Trakt';
 import type { ShowProgressSummary } from '@type/ShowProgress';
+import { provideAppIcons } from '@shared/app-icons';
 
 const mockTmdbShow = {
   poster_path: '/test-poster.jpg',
@@ -29,6 +30,7 @@ describe('ShowListItemComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
+      providers: [provideAppIcons()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ShowListItemComponent);

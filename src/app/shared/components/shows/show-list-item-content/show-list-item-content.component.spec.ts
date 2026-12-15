@@ -4,6 +4,7 @@ import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeFull, ShowProgress, ShowWatched } from '@type/Trakt';
 import type { TmdbShow } from '@type/Tmdb';
 import type { ShowProgressSummary } from '@type/ShowProgress';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('ShowListItemContentComponent', () => {
   let fixture: ComponentFixture<ShowListItemContentComponent>;
@@ -69,6 +70,7 @@ describe('ShowListItemContentComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ShowListItemContentComponent],
+      providers: [provideAppIcons()],
     }).compileComponents();
   });
 

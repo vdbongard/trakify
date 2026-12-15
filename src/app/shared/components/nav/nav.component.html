@@ -19,7 +19,9 @@
             <mat-list-item class="sidenav-item">
               <div class="sidenav-wrapper">
                 <div class="icon-wrapper">
-                  <mat-icon class="sidenav-icon">{{ link.icon }}</mat-icon>
+                  @if (link.icon; as icon) {
+                    <mat-icon class="sidenav-icon" [svgIcon]="icon" />
+                  }
                 </div>
                 <div class="sidenav-link-name">{{ link.name }}</div>
               </div>

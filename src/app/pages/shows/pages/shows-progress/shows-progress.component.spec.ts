@@ -11,6 +11,7 @@ import { SyncService } from '@services/sync.service';
 import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
 import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
+import { provideAppIcons } from '@shared/app-icons';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { ShowWatched } from '@type/Trakt';
 
@@ -27,6 +28,7 @@ describe('ShowsProgressComponent', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideAppIcons(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),

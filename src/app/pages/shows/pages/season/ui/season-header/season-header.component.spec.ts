@@ -5,6 +5,7 @@ import { SeasonHeaderComponent } from './season-header.component';
 import { provideRouter } from '@angular/router';
 import type { SeasonProgress, Season } from '@type/Trakt';
 import type { ShowProgressSummary } from '@type/ShowProgress';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('SeasonHeaderComponent', () => {
   let fixture: ComponentFixture<SeasonHeaderComponent>;
@@ -38,7 +39,7 @@ describe('SeasonHeaderComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideRouter([])],
+      providers: [provideAppIcons(), provideRouter([])],
     }).compileComponents();
   });
 

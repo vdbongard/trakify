@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavComponent } from './nav.component';
 import { provideRouter } from '@angular/router';
 import type { Link } from '@type/Router';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('NavComponent', () => {
   let component: NavComponent;
@@ -11,7 +12,7 @@ describe('NavComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NavComponent],
-      providers: [provideRouter([])],
+      providers: [provideAppIcons(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(NavComponent);

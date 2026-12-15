@@ -53,7 +53,7 @@ export class TmdbService {
   refreshTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
     return this.queryClient.query({
-      ...this.tmdbApi.tmdbShowQueryOptions(show, language, { forceTranslation: true }),
+      ...this.tmdbApi.tmdbShowDetailQueryOptions(show, language, { forceTranslation: true }),
       staleTime: 0,
     });
   }
@@ -130,10 +130,12 @@ export class TmdbService {
 
   removeShow(showIdTmdb: number): void {
     this.queryClient.removeQueries({ queryKey: queryKeys.tmdbShowById(showIdTmdb) });
+    this.queryClient.removeQueries({ queryKey: queryKeys.tmdbShowDetailById(showIdTmdb) });
   }
 
   clearCache(): void {
     this.queryClient.removeQueries({ queryKey: queryKeys.tmdbShows() });
+    this.queryClient.removeQueries({ queryKey: queryKeys.tmdbShowDetails() });
     this.queryClient.removeQueries({ queryKey: queryKeys.tmdbSeasons() });
     this.queryClient.removeQueries({ queryKey: queryKeys.tmdbEpisodes() });
   }

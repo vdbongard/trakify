@@ -210,8 +210,11 @@ export default class ShowComponent implements OnDestroy {
   language = computed(() => this.configService.config.s().language);
 
   tmdbShowQuery = injectQuery(() => ({
-    ...this.tmdbApi.tmdbShowQueryOptions(this.showData(), this.language()),
-    placeholderData: this.info()?.tmdbShow ?? undefined,
+    ...this.tmdbApi.tmdbShowDetailQueryOptions(this.showData(), this.language()),
+    placeholderData:
+      this.tmdbService.getCachedTmdbShow(this.showData()?.ids.tmdb, this.language()) ??
+      this.info()?.tmdbShow ??
+      undefined,
   }));
 
   private readonly refreshErrorNotice = effect(() => {

@@ -151,6 +151,101 @@ test.describe('Show page', () => {
     await expect(page.getByText('The Next')).toBeVisible();
   });
 
+  test('paints cached TMDB summary immediately and loads extended detail on demand without flashing Trailer disabled', async ({
+    page,
+  }) => {
+    await seedApp(page, watchedSeed);
+    await mockShowPageApi(
+      page,
+      breakingBad,
+      makeShowProgress(breakingBad, {
+        completed: 1,
+        nextEpisode,
+        lastEpisodeSeason: 1,
+        lastEpisodeNumber: 1,
+      }),
+    );
+
+    const detailGate = createResponseGate();
+    let detailRequested = false;
+    await page.route(`https://api.themoviedb.org/3/tv/${breakingBad.ids.tmdb}**`, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== `/3/tv/${breakingBad.ids.tmdb}`) {
+        await route.fallback();
+        return;
+      }
+
+      if (url.searchParams.get('append_to_response') === 'videos,external_ids,aggregate_credits') {
+        detailRequested = true;
+        await detailGate.wait;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ...makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+            aggregate_credits: {
+              cast: [
+                {
+                  adult: false,
+                  gender: 2,
+                  id: 17419,
+                  known_for_department: 'Acting',
+                  name: 'Bryan Cranston',
+                  original_name: 'Bryan Cranston',
+                  popularity: 50,
+                  profile_path: null,
+                  roles: [{ credit_id: 'c1', character: 'Walter White', episode_count: 62 }],
+                  total_episode_count: 62,
+                  order: 0,
+                },
+              ],
+            },
+            external_ids: {
+              facebook_id: null,
+              freebase_id: null,
+              freebase_mid: null,
+              imdb_id: 'tt0903747',
+              instagram_id: 'breakingbad',
+              tvdb_id: 81189,
+              tvrage_id: null,
+              twitter_id: null,
+            },
+            videos: { results: [] },
+          }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' })),
+      });
+    });
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    expect(detailRequested).toBe(false);
+
+    await page.locator('t-show-list-item-wrapper a').first().click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+
+    // Summary paints immediately while extended detail is still gated in flight.
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByText('Fixture TMDB overview.')).toBeVisible();
+    await expect.poll(() => detailRequested).toBe(true);
+
+    // ADR 0009: Trailer button stays enabled (not disabled) until TMDB confirms no trailer exists.
+    const trailerButton = page.getByRole('button', { name: 'Trailer' });
+    await expect(trailerButton).toBeEnabled();
+
+    detailGate.release();
+
+    await expect(page.getByText('Bryan Cranston')).toBeVisible();
+    await expect(trailerButton).toBeDisabled();
+    await expect(page.locator('a[href="https://www.instagram.com/breakingbad"]')).toBeVisible();
+  });
+
   test('expands and collapses a long show description without changing the text layout', async ({
     page,
   }) => {

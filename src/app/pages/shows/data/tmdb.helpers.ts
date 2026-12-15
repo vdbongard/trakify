@@ -13,13 +13,11 @@ export function pickTmdbEpisode(tmdbEpisode: TmdbEpisode): TmdbEpisode {
   );
 }
 
-export function parseTmdbShow(tmdbShow: TmdbShow): TmdbShow {
+export function parseTmdbShowSummary(tmdbShow: TmdbShow): TmdbShow {
   const tmdbShowData = pick(
     tmdbShow,
-    'aggregate_credits',
     'created_by',
     'episode_run_time',
-    'external_ids',
     'first_air_date',
     'genres',
     'homepage',
@@ -33,13 +31,20 @@ export function parseTmdbShow(tmdbShow: TmdbShow): TmdbShow {
     'seasons',
     'status',
     'type',
-    'videos',
     'vote_average',
     'vote_count',
   );
   if (tmdbShowData.next_episode_to_air) {
     tmdbShowData.next_episode_to_air = pickTmdbEpisode(tmdbShowData.next_episode_to_air);
   }
+  return tmdbShowData;
+}
+
+export function parseTmdbShow(tmdbShow: TmdbShow): TmdbShow {
+  const tmdbShowData: TmdbShow = {
+    ...parseTmdbShowSummary(tmdbShow),
+    ...pick(tmdbShow, 'aggregate_credits', 'external_ids', 'videos'),
+  };
   if (tmdbShowData.aggregate_credits) {
     tmdbShowData.aggregate_credits = {
       cast: tmdbShowData.aggregate_credits.cast.slice(0, 20),

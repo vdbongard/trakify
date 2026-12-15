@@ -40,6 +40,11 @@ function createTmdbServiceMock(tmdbShowData: unknown): {
     show: { ids: { tmdb?: number | null } } | undefined,
     language: string,
   ) => Record<string, unknown>;
+  tmdbShowDetailQueryOptions: (
+    show: { ids: { tmdb?: number | null } } | undefined,
+    language: string,
+  ) => Record<string, unknown>;
+  getCachedTmdbShow: ReturnType<typeof vi.fn>;
   tmdbSeasonQueryOptions: (tmdbId?: number | null, season?: number) => Record<string, unknown>;
   tmdbEpisodeQueryOptions: (
     tmdbId?: number | null,
@@ -68,6 +73,20 @@ function createTmdbServiceMock(tmdbShowData: unknown): {
       retry: (): boolean => false,
       meta: { persist: true },
     }),
+    tmdbShowDetailQueryOptions: (
+      show: { ids: { tmdb?: number | null } } | undefined,
+      language: string,
+    ): Record<string, unknown> => ({
+      queryKey: queryKeys.tmdbShowDetail(show?.ids.tmdb ?? null, language),
+      queryFn: (): Promise<unknown> => Promise.resolve(tmdbShowData),
+      enabled: show?.ids.tmdb != null,
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      retry: (): boolean => false,
+      meta: { persist: true },
+    }),
+    getCachedTmdbShow: vi.fn(() => undefined),
     tmdbSeasonQueryOptions: (tmdbId?: number | null, season?: number): Record<string, unknown> => ({
       queryKey: queryKeys.tmdbSeason(tmdbId, season),
       queryFn: (): Promise<unknown> => Promise.resolve(null),
@@ -143,7 +162,7 @@ describe('ShowComponent', () => {
       defaultOptions: { queries: { retry: false } },
     });
     queryClient.setQueryData(['show', 'test-show'], mockShow);
-    queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], {
+    queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
       id: 10,
       name: 'Test Show',
       status: 'Returning Series',
@@ -343,7 +362,7 @@ describe('ShowComponent', () => {
   it('links a TMDB cast member to the matching Trakt person slug', async () => {
     const tmdbPersonId = 178979;
     const traktPersonSlug = 'chloe-van-landschoot-7b945d92-1b09-47d3-b5dd-64d194700ca1';
-    queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], {
+    queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
       id: 10,
       name: 'Test Show',
       status: 'Returning Series',
@@ -495,7 +514,7 @@ describe('ShowComponent', () => {
       });
       queryClient.setQueryData(['show', 'test-show'], mockShow);
       queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), options.showProgress);
-      queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], {
+      queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
         id: 10,
         status: options.tmdbStatus,
         seasons: options.tmdbSeasons,
@@ -795,7 +814,10 @@ describe('ShowComponent', () => {
       });
       if (options.seedShow) {
         queryClient.setQueryData(['show', 'test-show'], mockShow);
-        queryClient.setQueryData(['tmdbShow', mockShow.ids.tmdb, 'en-US'], mockTmdbShow);
+        queryClient.setQueryData(
+          queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'),
+          mockTmdbShow,
+        );
         void queryClient.invalidateQueries({ queryKey: queryKeys.show('test-show') });
       }
 
@@ -813,9 +835,9 @@ describe('ShowComponent', () => {
 
       const tmdbServiceMock = createTmdbServiceMock(mockTmdbShow);
       if (options.failTmdbShow) {
-        const baseTmdbShowQueryOptions = tmdbServiceMock.tmdbShowQueryOptions;
-        tmdbServiceMock.tmdbShowQueryOptions = (show, language): Record<string, unknown> => ({
-          ...baseTmdbShowQueryOptions(show, language),
+        const baseTmdbShowDetailQueryOptions = tmdbServiceMock.tmdbShowDetailQueryOptions;
+        tmdbServiceMock.tmdbShowDetailQueryOptions = (show, language): Record<string, unknown> => ({
+          ...baseTmdbShowDetailQueryOptions(show, language),
           queryFn: (): Promise<unknown> =>
             Promise.reject(
               new HttpErrorResponse({

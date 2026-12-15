@@ -6,6 +6,10 @@ export const queryKeys = {
   tmdbShowById: (tmdbId: number) => ['tmdbShow', tmdbId] as const,
   tmdbShow: (tmdbId: number | null | undefined, language: string) =>
     ['tmdbShow', tmdbId ?? null, language] as const,
+  tmdbShowDetails: () => ['tmdbShowDetail'] as const,
+  tmdbShowDetailById: (tmdbId: number) => ['tmdbShowDetail', tmdbId] as const,
+  tmdbShowDetail: (tmdbId: number | null | undefined, language: string) =>
+    ['tmdbShowDetail', tmdbId ?? null, language] as const,
   episodes: (traktId?: number) => ['episodes', traktId] as const,
   seasons: (traktId?: number) => ['seasons', traktId] as const,
   seasonEpisodes: (traktId?: number, seasonNumber?: number) =>
@@ -71,6 +75,7 @@ export const queryKeyPrefixes = {
   showsProgressOverview: queryKeys.showsProgressOverview()[0],
   showProgress: queryKeys.showProgresses()[0],
   tmdbShows: queryKeys.tmdbShows()[0],
+  tmdbShowDetails: queryKeys.tmdbShowDetails()[0],
   tmdbSeasons: queryKeys.tmdbSeasons()[0],
   showTranslations: queryKeys.showTranslations()[0],
   episodeTranslations: queryKeys.episodeTranslations()[0],

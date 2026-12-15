@@ -421,4 +421,44 @@ test.describe('Shows discovery (logged out)', () => {
   }) => {
     await expectAccessibleDiscoverySearch(page, '/shows');
   });
+
+  test('requests lightweight TMDB show summaries without append_to_response on /shows', async ({
+    page,
+  }) => {
+    const tmdbUrls: string[] = [];
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      {
+        watcher_count: 1000,
+        play_count: 1200,
+        collected_count: 0,
+        collector_count: 0,
+        show: breakingBad,
+      },
+    ]);
+    await page.route(`https://api.themoviedb.org/3/tv/${breakingBad.ids.tmdb}**`, async (route) => {
+      tmdbUrls.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+          networks: [{ id: 1, logo_path: null, name: 'AMC', origin_country: 'US' }],
+        }),
+      });
+    });
+
+    await page.goto('/shows');
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByText('AMC')).toBeVisible();
+    await expect(page.locator('t-show-list-item img').first()).toHaveAttribute(
+      'src',
+      /\/bb-poster\.jpg$/,
+    );
+
+    expect(tmdbUrls).toHaveLength(1);
+    const requestUrl = new URL(tmdbUrls[0]);
+    expect(requestUrl.pathname).toBe(`/3/tv/${breakingBad.ids.tmdb}`);
+    expect(requestUrl.searchParams.get('append_to_response')).toBeNull();
+  });
 });

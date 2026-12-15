@@ -9,7 +9,6 @@ import {
   mockTmdbImageSize,
   mockTrakt,
   pathEquals,
-  tmdbBaseUrl,
   traktBaseUrl,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
@@ -66,14 +65,12 @@ async function mockGatedGermanEpisode(page: Page): Promise<{
       });
     },
   );
-  await page.route(`${tmdbBaseUrl}/tv/1399/season/2/episode/5`, async (route) => {
-    await stillGate.wait;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(makeTmdbEpisode(breakingBad, 2, 5, 'Breakage', '/still.jpg')),
-    });
-  });
+  await mockTmdb(
+    page,
+    pathEquals('/3/tv/1399/season/2/episode/5'),
+    makeTmdbEpisode(breakingBad, 2, 5, 'Breakage', '/still.jpg'),
+    { gate: stillGate.wait },
+  );
 
   return { translationGate, stillGate };
 }

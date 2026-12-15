@@ -35,11 +35,10 @@ import {
   createShowQueryOptionsStub,
 } from '@shared/mocks/mockQueryOptions';
 
-function createTmdbServiceMock(tmdbShowData: unknown): {
-  tmdbShowQueryOptions: (
-    show: { ids: { tmdb?: number | null } } | undefined,
-    language: string,
-  ) => Record<string, unknown>;
+function createTmdbServiceMock(
+  tmdbShowSummary: unknown,
+  tmdbShowDetail: unknown = { aggregate_credits: { cast: [] } },
+): {
   tmdbShowDetailQueryOptions: (
     show: { ids: { tmdb?: number | null } } | undefined,
     language: string,
@@ -60,25 +59,12 @@ function createTmdbServiceMock(tmdbShowData: unknown): {
   toTmdbSeason: ReturnType<typeof vi.fn>;
 } {
   return {
-    tmdbShowQueryOptions: (
-      show: { ids: { tmdb?: number | null } } | undefined,
-      language: string,
-    ): Record<string, unknown> => ({
-      queryKey: queryKeys.tmdbShow(show?.ids.tmdb ?? null, language),
-      queryFn: (): Promise<unknown> => Promise.resolve(tmdbShowData),
-      enabled: show?.ids.tmdb != null,
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      refetchOnWindowFocus: false,
-      retry: (): boolean => false,
-      meta: { persist: true },
-    }),
     tmdbShowDetailQueryOptions: (
       show: { ids: { tmdb?: number | null } } | undefined,
       language: string,
     ): Record<string, unknown> => ({
       queryKey: queryKeys.tmdbShowDetail(show?.ids.tmdb ?? null, language),
-      queryFn: (): Promise<unknown> => Promise.resolve(tmdbShowData),
+      queryFn: (): Promise<unknown> => Promise.resolve(tmdbShowDetail),
       enabled: show?.ids.tmdb != null,
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
@@ -86,7 +72,9 @@ function createTmdbServiceMock(tmdbShowData: unknown): {
       retry: (): boolean => false,
       meta: { persist: true },
     }),
-    getCachedTmdbShow: vi.fn(() => undefined),
+    getCachedTmdbShow: vi.fn((tmdbId?: number | null) =>
+      tmdbId != null ? tmdbShowSummary : undefined,
+    ),
     tmdbSeasonQueryOptions: (tmdbId?: number | null, season?: number): Record<string, unknown> => ({
       queryKey: queryKeys.tmdbSeason(tmdbId, season),
       queryFn: (): Promise<unknown> => Promise.resolve(null),
@@ -246,7 +234,6 @@ describe('ShowComponent', () => {
             genres: [],
             created_by: [],
             episode_run_time: [],
-            aggregate_credits: { cast: [] },
           });
           return [
             { provide: TmdbService, useValue: tmdbMock },
@@ -363,22 +350,6 @@ describe('ShowComponent', () => {
     const tmdbPersonId = 178979;
     const traktPersonSlug = 'chloe-van-landschoot-7b945d92-1b09-47d3-b5dd-64d194700ca1';
     queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
-      id: 10,
-      name: 'Test Show',
-      status: 'Returning Series',
-      seasons: [],
-      genres: [],
-      created_by: [],
-      episode_run_time: [],
-      first_air_date: '2022-01-01',
-      homepage: '',
-      networks: [],
-      number_of_episodes: 0,
-      overview: '',
-      poster_path: null,
-      type: '',
-      vote_average: 0,
-      vote_count: 0,
       aggregate_credits: {
         cast: [
           {
@@ -515,9 +486,6 @@ describe('ShowComponent', () => {
       queryClient.setQueryData(['show', 'test-show'], mockShow);
       queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), options.showProgress);
       queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
-        id: 10,
-        status: options.tmdbStatus,
-        seasons: options.tmdbSeasons,
         aggregate_credits: { cast: [] },
       });
 
@@ -546,7 +514,6 @@ describe('ShowComponent', () => {
         id: 10,
         status: options.tmdbStatus,
         seasons: options.tmdbSeasons,
-        aggregate_credits: { cast: [] },
       });
 
       const titleMock = {
@@ -803,6 +770,7 @@ describe('ShowComponent', () => {
 
     async function setupShowQueryErrorComponent(options: {
       seedShow: boolean;
+      seedTmdbSummary?: boolean;
       navigationInfo?: ShowInfo;
       failShow?: boolean;
       failTmdbShow?: boolean;
@@ -814,10 +782,9 @@ describe('ShowComponent', () => {
       });
       if (options.seedShow) {
         queryClient.setQueryData(['show', 'test-show'], mockShow);
-        queryClient.setQueryData(
-          queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'),
-          mockTmdbShow,
-        );
+        queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
+          aggregate_credits: { cast: [] },
+        });
         void queryClient.invalidateQueries({ queryKey: queryKeys.show('test-show') });
       }
 
@@ -833,7 +800,8 @@ describe('ShowComponent', () => {
           )
         : vi.fn(() => Promise.resolve(mockShow));
 
-      const tmdbServiceMock = createTmdbServiceMock(mockTmdbShow);
+      const cachedSummary = options.seedShow || options.seedTmdbSummary ? mockTmdbShow : undefined;
+      const tmdbServiceMock = createTmdbServiceMock(cachedSummary);
       if (options.failTmdbShow) {
         const baseTmdbShowDetailQueryOptions = tmdbServiceMock.tmdbShowDetailQueryOptions;
         tmdbServiceMock.tmdbShowDetailQueryOptions = (show, language): Record<string, unknown> => ({
@@ -1056,6 +1024,40 @@ describe('ShowComponent', () => {
       });
 
       await expectPreservedNavigationShowWithSnackbar(fixture);
+    });
+
+    it('keeps cached TMDB summary content on screen without navigation state when the TMDB extended detail query fails', async () => {
+      const { fixture } = await setupShowQueryErrorComponent({
+        seedShow: false,
+        seedTmdbSummary: true,
+        failShow: false,
+        failTmdbShow: true,
+      });
+
+      await expectPreservedNavigationShowWithSnackbar(fixture);
+    });
+
+    it('keeps rendered TMDB summary on screen when the show is removed from TMDB cache while staying on the page', async () => {
+      const summarySignal = signal<TmdbShow | undefined>(mockTmdbShow);
+      const { fixture, component } = await setupShowQueryErrorComponent({
+        seedShow: false,
+        seedTmdbSummary: true,
+        failShow: false,
+        failTmdbShow: false,
+      });
+      const tmdbService = TestBed.inject(TmdbService) as unknown as {
+        getCachedTmdbShow: ReturnType<typeof vi.fn>;
+      };
+      tmdbService.getCachedTmdbShow.mockImplementation(() => summarySignal());
+      fixture.detectChanges();
+
+      expect(component.tmdbShow()?.overview).toBe(mockTmdbShow.overview);
+
+      summarySignal.set(undefined);
+      fixture.detectChanges();
+
+      expect(component.tmdbShow()?.overview).toBe(mockTmdbShow.overview);
+      expect(fixture.nativeElement.textContent).toContain(mockTmdbShow.overview);
     });
 
     it('ignores navigation-state show data when the route switches to a different show that fails to load', async () => {

@@ -50,12 +50,16 @@ export class TmdbService {
     });
   }
 
-  refreshTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
+  async refreshTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
-    return this.queryClient.query({
+    const detail = await this.queryClient.query({
       ...this.tmdbApi.tmdbShowDetailQueryOptions(show, language, { forceTranslation: true }),
       staleTime: 0,
     });
+    const summary = this.queryClient.getQueryData<TmdbShow>(
+      queryKeys.tmdbShow(show.ids.tmdb, language),
+    );
+    return { ...summary!, ...detail };
   }
 
   ensureTmdbSeason(tmdbId: number, seasonNumber: number): Promise<TmdbSeason> {

@@ -233,6 +233,13 @@ export const tmdbShowSchema = z.object({
 });
 export type TmdbShow = z.infer<typeof tmdbShowSchema>;
 
+export const tmdbShowDetailSchema = tmdbShowSchema.pick({
+  aggregate_credits: true,
+  external_ids: true,
+  videos: true,
+});
+export type TmdbShowDetail = z.infer<typeof tmdbShowDetailSchema>;
+
 export const tmdbSeasonSchema = z.object({
   air_date: z.string().nullable().optional(),
   episodes: z.array(tmdbEpisodeSchema),

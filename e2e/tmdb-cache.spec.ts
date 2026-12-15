@@ -7,6 +7,7 @@ import {
   mockShowPageApi,
   mockTmdb,
   mockTmdbImageSize,
+  mockTmdbShow,
   mockTrakt,
   pathEquals,
   tmdbBaseUrl,
@@ -269,9 +270,9 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
     let tmdbEpisodeRequests = 0;
 
     await mockShowPageApi(page, breakingBad, progress);
-    await mockTmdb(
+    await mockTmdbShow(
       page,
-      pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
+      breakingBad,
       makeTmdbShow(breakingBad, {
         posterPath: '/persisted-poster.jpg',
         seasons: [makeTmdbShowSeason(1)],
@@ -316,10 +317,19 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
       .toEqual(
         expect.arrayContaining([
           JSON.stringify(queryKeys.tmdbShow(breakingBad.ids.tmdb!, 'en-US')),
+          JSON.stringify(queryKeys.tmdbShowDetail(breakingBad.ids.tmdb!, 'en-US')),
           JSON.stringify(queryKeys.tmdbSeason(breakingBad.ids.tmdb!, 1)),
           JSON.stringify(queryKeys.tmdbEpisode(breakingBad.ids.tmdb!, 1, 2)),
         ]),
       );
+
+    const persistedDetail = (await readPersistedQueryCache(page))?.clientState.queries.find(
+      (query) =>
+        JSON.stringify(query.queryKey) ===
+        JSON.stringify(queryKeys.tmdbShowDetail(breakingBad.ids.tmdb!, 'en-US')),
+    );
+    expect(persistedDetail?.state.data).not.toHaveProperty('poster_path');
+    expect(persistedDetail?.state.data).not.toHaveProperty('seasons');
 
     const legacyTmdbKeys = await page.evaluate(
       (keys) => keys.map((key) => localStorage.getItem(key)),

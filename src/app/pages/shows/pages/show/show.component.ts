@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   OnDestroy,
   signal,
 } from '@angular/core';
@@ -209,13 +210,9 @@ export default class ShowComponent implements OnDestroy {
 
   language = computed(() => this.configService.config.s().language);
 
-  tmdbShowQuery = injectQuery(() => ({
-    ...this.tmdbApi.tmdbShowDetailQueryOptions(this.showData(), this.language()),
-    placeholderData:
-      this.tmdbService.getCachedTmdbShow(this.showData()?.ids.tmdb, this.language()) ??
-      this.info()?.tmdbShow ??
-      undefined,
-  }));
+  tmdbShowQuery = injectQuery(() =>
+    this.tmdbApi.tmdbShowDetailQueryOptions(this.showData(), this.language()),
+  );
 
   private readonly refreshErrorNotice = effect(() => {
     if (!this.showData()) return;
@@ -229,9 +226,40 @@ export default class ShowComponent implements OnDestroy {
     );
   });
 
+  private readonly tmdbShowSummary = linkedSignal<
+    { showId: number | null | undefined; language: string; summary: TmdbShow | undefined },
+    TmdbShow | undefined
+  >({
+    source: () => {
+      const showId = this.showData()?.ids.tmdb;
+      const language = this.language();
+      return {
+        showId,
+        language,
+        summary:
+          this.tmdbService.getCachedTmdbShow(showId, language) ??
+          this.info()?.tmdbShow ??
+          undefined,
+      };
+    },
+    computation: (current, previous) => {
+      if (current.summary) return current.summary;
+      if (
+        previous &&
+        previous.source.showId === current.showId &&
+        previous.source.language === current.language
+      ) {
+        return previous.value;
+      }
+      return undefined;
+    },
+  });
+
   tmdbShow = computed(() => {
-    let tmdbShow = this.tmdbShowQuery.data() ?? this.info()?.tmdbShow;
-    if (!tmdbShow) return;
+    const summary = this.tmdbShowSummary();
+    if (!summary) return;
+    const detail = this.tmdbShowQuery.data();
+    let tmdbShow: TmdbShow = detail ? { ...summary, ...detail } : summary;
 
     if (this.showProgress()) {
       tmdbShow = { ...tmdbShow, seasons: [...tmdbShow.seasons].reverse() };

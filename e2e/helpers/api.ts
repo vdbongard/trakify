@@ -144,6 +144,40 @@ export async function mockFirstEpisode(page: Page, show: Show): Promise<void> {
   });
 }
 
+export async function mockTmdbShow(
+  page: Page,
+  show: Show,
+  summary: Record<string, unknown> = makeTmdbShow(show),
+  detail: Record<string, unknown> = {
+    aggregate_credits: { cast: [] },
+    external_ids: {
+      facebook_id: null,
+      freebase_id: null,
+      freebase_mid: null,
+      imdb_id: null,
+      instagram_id: null,
+      tvdb_id: null,
+      tvrage_id: null,
+      twitter_id: null,
+    },
+    videos: { results: [] },
+  },
+): Promise<void> {
+  await mockTmdb(
+    page,
+    (url) =>
+      url.pathname === `/3/tv/${show.ids.tmdb}` && !url.searchParams.has('append_to_response'),
+    summary,
+  );
+  await mockTmdb(
+    page,
+    (url) =>
+      url.pathname === `/3/tv/${show.ids.tmdb}` &&
+      url.searchParams.get('append_to_response') === 'videos,external_ids,aggregate_credits',
+    { ...summary, ...detail },
+  );
+}
+
 export async function mockShowPageApi(page: Page, show: Show, progress?: unknown): Promise<void> {
   await mockTrakt(page, pathEquals(`/shows/${show.ids.slug}`), {
     ...show,
@@ -154,7 +188,7 @@ export async function mockShowPageApi(page: Page, show: Show, progress?: unknown
     pathEquals(`/shows/${show.ids.trakt}/progress/watched`),
     progress ?? makeShowProgress(show, { completed: 0 }),
   );
-  await mockTmdb(page, pathEquals(`/3/tv/${show.ids.tmdb}`), makeTmdbShow(show));
+  await mockTmdbShow(page, show);
   await mockFirstEpisode(page, show);
 }
 

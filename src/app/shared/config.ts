@@ -1,4 +1,4 @@
-import { TMDB_TOKEN, TRAKT_CLIENT_ID } from '@constants';
+import { TMDB_API_KEY, TRAKT_CLIENT_ID } from '@constants';
 import type { InternalConfig } from '@type/Config';
 
 export const Config: InternalConfig = {
@@ -10,5 +10,5 @@ export const Config: InternalConfig = {
     },
   },
   tmdbBaseUrl: 'https://api.themoviedb.org/3',
-  tmdbOptions: { headers: { Authorization: `Bearer ${TMDB_TOKEN}` } },
+  tmdbApiKey: TMDB_API_KEY,
 };

@@ -10,10 +10,10 @@ export const apiAuthInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   if (req.url.startsWith(Config.tmdbBaseUrl)) {
-    const traktReq = req.clone({
-      setHeaders: Config.tmdbOptions.headers as Record<string, string>,
+    const tmdbReq = req.clone({
+      params: req.params.set('api_key', Config.tmdbApiKey),
     });
-    return next(traktReq);
+    return next(tmdbReq);
   }
 
   return next(req);

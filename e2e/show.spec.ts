@@ -10,6 +10,7 @@ import {
   mockWatchlistAdd,
   mockWatchlistRemove,
   pathEquals,
+  tmdbBaseUrl,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
@@ -155,6 +156,7 @@ test.describe('Show page', () => {
     page,
   }) => {
     await seedApp(page, watchedSeed);
+    await mockTmdbImageSize(page, 'w185', 185, 278);
     await mockShowPageApi(
       page,
       breakingBad,
@@ -168,7 +170,7 @@ test.describe('Show page', () => {
 
     const detailGate = createResponseGate();
     let detailRequested = false;
-    await page.route(`https://api.themoviedb.org/3/tv/${breakingBad.ids.tmdb}**`, async (route) => {
+    await page.route(`${tmdbBaseUrl}/tv/${breakingBad.ids.tmdb}**`, async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname !== `/3/tv/${breakingBad.ids.tmdb}`) {
         await route.fallback();
@@ -243,7 +245,9 @@ test.describe('Show page', () => {
 
     await expect(page.getByText('Bryan Cranston')).toBeVisible();
     await expect(trailerButton).toBeDisabled();
-    await expect(page.locator('a[href="https://www.instagram.com/breakingbad"]')).toBeVisible();
+    const instagramLink = page.getByRole('link', { name: 'Instagram' });
+    await expect(instagramLink).toBeVisible();
+    await expect(instagramLink).toHaveAttribute('href', 'https://www.instagram.com/breakingbad');
   });
 
   test('expands and collapses a long show description without changing the text layout', async ({

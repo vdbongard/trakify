@@ -8,10 +8,12 @@ import {
   createResponseGate,
   mockFirstEpisode,
   mockTmdb,
+  mockTmdbImageSize,
   mockTrakt,
   mockWatchlistAdd,
   mockWatchlistRemove,
   pathEquals,
+  tmdbBaseUrl,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
@@ -422,10 +424,11 @@ test.describe('Shows discovery (logged out)', () => {
     await expectAccessibleDiscoverySearch(page, '/shows');
   });
 
-  test('requests lightweight TMDB show summaries without append_to_response on /shows', async ({
+  test('requests lightweight TMDB show summaries without append_to_response or Authorization preflight on /shows', async ({
     page,
   }) => {
-    const tmdbUrls: string[] = [];
+    const tmdbRequests: { url: string; authorization: string | undefined }[] = [];
+    await mockTmdbImageSize(page, 'w185', 185, 278);
     await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
       {
         watcher_count: 1000,
@@ -435,8 +438,11 @@ test.describe('Shows discovery (logged out)', () => {
         show: breakingBad,
       },
     ]);
-    await page.route(`https://api.themoviedb.org/3/tv/${breakingBad.ids.tmdb}**`, async (route) => {
-      tmdbUrls.push(route.request().url());
+    await page.route(`${tmdbBaseUrl}/tv/${breakingBad.ids.tmdb}**`, async (route) => {
+      tmdbRequests.push({
+        url: route.request().url(),
+        authorization: route.request().headers()['authorization'],
+      });
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -456,9 +462,11 @@ test.describe('Shows discovery (logged out)', () => {
       /\/bb-poster\.jpg$/,
     );
 
-    expect(tmdbUrls).toHaveLength(1);
-    const requestUrl = new URL(tmdbUrls[0]);
+    expect(tmdbRequests).toHaveLength(1);
+    const requestUrl = new URL(tmdbRequests[0].url);
     expect(requestUrl.pathname).toBe(`/3/tv/${breakingBad.ids.tmdb}`);
     expect(requestUrl.searchParams.get('append_to_response')).toBeNull();
+    expect(requestUrl.searchParams.get('api_key')).toBeTruthy();
+    expect(tmdbRequests[0].authorization).toBeUndefined();
   });
 });

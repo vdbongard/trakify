@@ -75,7 +75,6 @@ export const queryKeyPrefixes = {
   showsProgressOverview: queryKeys.showsProgressOverview()[0],
   showProgress: queryKeys.showProgresses()[0],
   tmdbShows: queryKeys.tmdbShows()[0],
-  tmdbShowDetails: queryKeys.tmdbShowDetails()[0],
   tmdbSeasons: queryKeys.tmdbSeasons()[0],
   showTranslations: queryKeys.showTranslations()[0],
   episodeTranslations: queryKeys.episodeTranslations()[0],

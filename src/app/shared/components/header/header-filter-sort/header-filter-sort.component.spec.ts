@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Config } from '@type/Config';
 import { createMockConfig } from '@shared/mocks/mockConfig';
+import { provideAppIcons } from '@shared/app-icons';
 import { HeaderFilterSortComponent } from './header-filter-sort.component';
 
 describe('HeaderFilterSortComponent', () => {
@@ -9,6 +10,7 @@ describe('HeaderFilterSortComponent', () => {
   ): Promise<ComponentFixture<HeaderFilterSortComponent>> {
     await TestBed.configureTestingModule({
       imports: [HeaderFilterSortComponent],
+      providers: [provideAppIcons()],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(HeaderFilterSortComponent);

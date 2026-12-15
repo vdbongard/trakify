@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideAppIcons } from '@shared/app-icons';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
@@ -88,6 +89,7 @@ describe('WatchlistComponent', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideAppIcons(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -118,7 +120,9 @@ describe('WatchlistComponent', () => {
     const icon = fab?.querySelector('mat-icon');
 
     expect(fab).toBeTruthy();
-    expect(icon?.textContent?.trim()).toBe('add');
+    expect(icon?.getAttribute('data-mat-icon-name')).toBe('add');
+    expect(icon?.querySelector('svg')).toBeTruthy();
+    expect(icon?.textContent?.trim()).toBe('');
     expect(fab.getAttribute('aria-label')).toBe('Add show to watchlist');
     expect(fab.getAttribute('routerLink')).toBe('/shows/add-show');
   });

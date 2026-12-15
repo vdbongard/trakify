@@ -26,7 +26,7 @@
       [disabled]="episodeNumber() === '1'"
       #previousButton
     >
-      <mat-icon>navigate_before</mat-icon>
+      <mat-icon svgIcon="navigate_before" />
     </a>
     <a
       matIconButton
@@ -36,7 +36,7 @@
       [disabled]="episodeNumber() === episodes()?.length + ''"
       #nextButton
     >
-      <mat-icon>navigate_next</mat-icon>
+      <mat-icon svgIcon="navigate_next" />
     </a>
   </div>
 </div>

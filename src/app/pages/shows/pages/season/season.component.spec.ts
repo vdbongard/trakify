@@ -19,6 +19,7 @@ import { ExecuteService } from '@services/execute.service';
 import { AuthService } from '@services/auth.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
+import { provideAppIcons } from '@shared/app-icons';
 import { createShowQueryOptionsStub } from '@shared/mocks/mockQueryOptions';
 import { TIER_2_GC_TIME } from '@constants';
 import { EpisodeFull } from '@type/Trakt';
@@ -39,6 +40,7 @@ describe('SeasonComponent', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideAppIcons(),
         provideTanStackQuery(() => queryClient),
         {
           provide: ActivatedRoute,

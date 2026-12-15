@@ -1,5 +1,4 @@
 // @ts-check
-'use strict';
 
 const ANGULAR_FILE_PATTERN =
   /\.(component|service|directive|pipe|guard|interceptor|resolver|module)\.ts$/i;
@@ -153,7 +152,7 @@ function describeStatement(statement) {
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
-module.exports = {
+const singleAngularDeclaration = {
   meta: {
     type: 'suggestion',
     docs: {
@@ -213,3 +212,5 @@ module.exports = {
     };
   },
 };
+
+export default singleAngularDeclaration;

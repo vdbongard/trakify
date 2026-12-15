@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { Show } from '@type/Trakt';
 import { ViewTransitionService } from '@services/view-transition.service';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('ShowHeaderComponent', () => {
   let fixture: ComponentFixture<ShowHeaderComponent>;
@@ -71,7 +72,9 @@ describe('ShowHeaderComponent', () => {
   });
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({}).compileComponents();
+    await TestBed.configureTestingModule({
+      providers: [provideAppIcons()],
+    }).compileComponents();
 
     fixture = TestBed.createComponent(ShowHeaderComponent);
     component = fixture.componentInstance;

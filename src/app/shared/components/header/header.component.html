@@ -1,7 +1,7 @@
 <mat-toolbar class="toolbar">
   @if (state()?.['back']) {
     <button matIconButton class="back-link" aria-label="Back" (click)="goBack(state()?.['back'])">
-      <mat-icon>arrow_back</mat-icon>
+      <mat-icon svgIcon="arrow_back" />
     </button>
   }
 
@@ -29,25 +29,25 @@
     }
     @if (isList()) {
       <button matIconButton aria-label="Create list" (click)="dialogService.addList()">
-        <mat-icon>playlist_add</mat-icon>
+        <mat-icon svgIcon="playlist_add" />
       </button>
 
       @if (hasLists()) {
         @if (getQueryParams().slug; as slug) {
           <button matIconButton aria-label="Remove list" (click)="executeService.removeList(slug)">
-            <mat-icon>playlist_remove</mat-icon>
+            <mat-icon svgIcon="playlist_remove" />
           </button>
         }
       }
     }
 
     <a matIconButton aria-label="Search icon" routerLink="/shows/search">
-      <mat-icon>search</mat-icon>
+      <mat-icon svgIcon="search" />
     </a>
   }
 
   <button matIconButton aria-label="Open menu" [matMenuTriggerFor]="defaultMenu">
-    <mat-icon>more_vert</mat-icon>
+    <mat-icon svgIcon="more_vert" />
   </button>
 </mat-toolbar>
 
@@ -55,23 +55,23 @@
   <ng-template matMenuContent>
     @if (!isLoggedIn()) {
       <a mat-menu-item routerLink="/login">
-        <mat-icon>login</mat-icon>
+        <mat-icon svgIcon="login" />
         <span>Login</span>
       </a>
     }
     @if (!isLoggedIn() || !isShow()) {
       <button mat-menu-item [matMenuTriggerFor]="themeMenu">
-        <mat-icon>palette</mat-icon>
+        <mat-icon svgIcon="palette" />
         <span>Theme</span>
       </button>
 
       <button mat-menu-item [matMenuTriggerFor]="languageMenu">
-        <mat-icon>language</mat-icon>
+        <mat-icon svgIcon="language" />
         <span>Language</span>
       </button>
 
       <button mat-menu-item (click)="appStatus.checkForUpdate()">
-        <mat-icon>update</mat-icon>
+        <mat-icon svgIcon="update" />
         <span>Check for updates</span>
       </button>
     }
@@ -127,29 +127,29 @@
     }
     @if (isLoggedIn()) {
       <button mat-menu-item [matMenuTriggerFor]="syncMenu">
-        <mat-icon>sync</mat-icon>
+        <mat-icon svgIcon="sync" />
         <span>Sync</span>
       </button>
     }
 
     <button mat-menu-item (click)="onShare()">
-      <mat-icon>share</mat-icon>
+      <mat-icon svgIcon="share" />
       <span>Share</span>
     </button>
 
     <button mat-menu-item (click)="onRefresh()">
-      <mat-icon>refresh</mat-icon>
+      <mat-icon svgIcon="refresh" />
       <span>Refresh</span>
     </button>
 
     <a mat-menu-item routerLink="/about">
-      <mat-icon>info</mat-icon>
+      <mat-icon svgIcon="info" />
       <span>About</span>
     </a>
 
     @if (isLoggedIn() && !isShow()) {
       <button mat-menu-item (click)="authService.logout()">
-        <mat-icon>logout</mat-icon>
+        <mat-icon svgIcon="logout" />
         <span>Logout</span>
       </button>
     }

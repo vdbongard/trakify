@@ -6,12 +6,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
+        provideAppIcons(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),

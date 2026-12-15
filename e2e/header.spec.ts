@@ -1,5 +1,21 @@
-import { expect, test } from '@playwright/test';
-import { blockExternalTraffic, mockTrakt, pathEquals } from './helpers/api';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  blockExternalTraffic,
+  mockTmdb,
+  mockTmdbImageSize,
+  mockTmdbShow,
+  mockTrakt,
+  pathEquals,
+} from './helpers/api';
+import {
+  breakingBad,
+  makeEpisode,
+  makeLastActivity,
+  makeTmdbSeason,
+  makeTmdbShow,
+  makeWatchedShowsSeed,
+  theWire,
+} from './helpers/fixtures';
 import { seedApp } from './helpers/seed';
 
 test.describe('Header', () => {
@@ -105,6 +121,214 @@ test.describe('Header logo on high-DPI mobile', () => {
     expect(imageMetrics.complete).toBe(true);
     expect(imageMetrics.naturalWidth).toBeGreaterThan(0);
     expect(imageMetrics.naturalHeight).toBeGreaterThan(0);
+    expect(consoleIssues).toEqual([]);
+  });
+});
+
+function isMaterialIconsFontRequest(url: string): boolean {
+  return (
+    /fonts\.googleapis\.com\/icon/i.test(url) || /fonts\.gstatic\.com\/s\/materialicons/i.test(url)
+  );
+}
+
+function trackFontAndConsoleIssues(page: Page): {
+  materialFontRequests: string[];
+  consoleIssues: string[];
+} {
+  const materialFontRequests: string[] = [];
+  const consoleIssues: string[] = [];
+  page.on('request', (request) => {
+    if (isMaterialIconsFontRequest(request.url())) {
+      materialFontRequests.push(request.url());
+    }
+  });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' || msg.type() === 'warning') {
+      consoleIssues.push(`[${msg.type()}] ${msg.text()}`);
+    }
+  });
+  return { materialFontRequests, consoleIssues };
+}
+
+async function expectVisibleSvgIcons(icons: Locator, minCount: number): Promise<void> {
+  const iconMetrics = await icons.evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      })
+      .map((element) => {
+        const iconRect = element.getBoundingClientRect();
+        const svg = element.querySelector('svg');
+        const svgRect = svg?.getBoundingClientRect();
+        return {
+          name: element.getAttribute('data-mat-icon-name'),
+          ariaHidden: element.getAttribute('aria-hidden'),
+          text: element.textContent?.trim() ?? '',
+          hasSvg: Boolean(svg),
+          hasGraphic: Boolean(svg?.querySelector('path, rect')),
+          iconWidth: iconRect.width,
+          iconHeight: iconRect.height,
+          svgWidth: svgRect?.width ?? 0,
+          svgHeight: svgRect?.height ?? 0,
+        };
+      }),
+  );
+
+  expect(iconMetrics.length).toBeGreaterThanOrEqual(minCount);
+  for (const icon of iconMetrics) {
+    expect(icon.ariaHidden, `icon ${icon.name} should be aria-hidden`).toBe('true');
+    expect(icon.text, `icon ${icon.name} should not render raw ligature text`).toBe('');
+    expect(icon.hasSvg, `icon ${icon.name} should render an inline svg`).toBe(true);
+    expect(icon.hasGraphic, `icon ${icon.name} svg should contain graphic paths`).toBe(true);
+    expect(icon.svgWidth, `icon ${icon.name} svg should have non-zero width`).toBeGreaterThan(0);
+    expect(icon.svgHeight, `icon ${icon.name} svg should have non-zero height`).toBeGreaterThan(0);
+    expect(icon.svgWidth, `icon ${icon.name} svg should fit host width`).toBeLessThanOrEqual(
+      icon.iconWidth + 0.5,
+    );
+    expect(icon.svgHeight, `icon ${icon.name} svg should fit host height`).toBeLessThanOrEqual(
+      icon.iconHeight + 0.5,
+    );
+  }
+}
+
+test.describe('Local SVG icons', () => {
+  test('renders inline SVG icons on /shows with zero Material Icons font requests or console errors', async ({
+    page,
+  }) => {
+    const { materialFontRequests, consoleIssues } = trackFontAndConsoleIssues(page);
+
+    await blockExternalTraffic(page);
+    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      {
+        watcher_count: 1000,
+        play_count: 1200,
+        collected_count: 0,
+        collector_count: 0,
+        show: breakingBad,
+      },
+    ]);
+    await mockTmdbShow(page, breakingBad, makeTmdbShow(breakingBad, { posterPath: '/bb.jpg' }));
+
+    await page.goto('/shows');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expectVisibleSvgIcons(
+      page.getByRole('button', { name: 'Open menu' }).locator('mat-icon'),
+      1,
+    );
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Login' })).toBeVisible();
+    await expectVisibleSvgIcons(page.getByRole('menu').locator('mat-icon'), 7);
+
+    expect(materialFontRequests).toEqual([]);
+    expect(consoleIssues).toEqual([]);
+  });
+
+  test('renders unclipped inline SVG icons across authenticated header, menu, navigation drawer, and Show list items', async ({
+    page,
+  }) => {
+    const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'The Next' });
+    const watchedSeed = makeWatchedShowsSeed([
+      { show: breakingBad, completed: 1, aired: 2, next: nextEpisode },
+    ]);
+
+    const lastActivity = makeLastActivity();
+    await blockExternalTraffic(page);
+    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await seedApp(page, {
+      ...watchedSeed,
+      favorites: [breakingBad.ids.trakt],
+      showsHidden: [],
+      watchlist: [],
+      lists: [],
+      lastActivity,
+    });
+    await mockTrakt(page, pathEquals('/sync/last_activities'), lastActivity);
+    await mockTrakt(
+      page,
+      pathEquals('/oauth/token'),
+      {
+        access_token: 'e2e-access-token',
+        refresh_token: 'e2e-refresh-token',
+        expires_in: 7200,
+        created_at: Math.floor(Date.now() / 1000),
+        token_type: 'Bearer',
+      },
+      { method: 'POST' },
+    );
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      {
+        watcher_count: 1000,
+        play_count: 1200,
+        collected_count: 0,
+        collector_count: 0,
+        show: breakingBad,
+      },
+      {
+        watcher_count: 900,
+        play_count: 1000,
+        collected_count: 0,
+        collector_count: 0,
+        show: theWire,
+      },
+    ]);
+    await mockTmdbShow(page, breakingBad, makeTmdbShow(breakingBad, { posterPath: '/bb.jpg' }));
+    await mockTmdbShow(page, theWire, makeTmdbShow(theWire, { posterPath: '/wire.jpg' }));
+    await mockTmdb(
+      page,
+      pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1`),
+      makeTmdbSeason(breakingBad.ids.tmdb!, { seasonNumber: 1 }),
+    );
+
+    const { materialFontRequests, consoleIssues } = trackFontAndConsoleIssues(page);
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter icon' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+
+    await expectVisibleSvgIcons(page.locator('t-header mat-icon'), 4);
+    await expectVisibleSvgIcons(page.getByRole('navigation').first().locator('mat-icon'), 3);
+    await expectVisibleSvgIcons(
+      page.getByRole('button', { name: 'Favorite' }).locator('mat-icon'),
+      1,
+    );
+    await expectVisibleSvgIcons(
+      page.getByRole('button', { name: 'Menu', exact: true }).locator('mat-icon'),
+      1,
+    );
+    await expectVisibleSvgIcons(
+      page.getByRole('link', { name: 'Add show to watchlist' }).locator('mat-icon'),
+      1,
+    );
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Logout' })).toBeVisible();
+    await expectVisibleSvgIcons(page.getByRole('menu').locator('mat-icon'), 8);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('link', { name: 'Lists' }).click();
+    await expect(page).toHaveURL(/\/lists$/);
+    await expectVisibleSvgIcons(
+      page.getByRole('button', { name: 'Create list' }).locator('mat-icon'),
+      1,
+    );
+
+    await page.goto('/shows/add-show');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The Wire' })).toBeVisible();
+    await expectVisibleSvgIcons(
+      page.getByRole('button', { name: 'Show added' }).locator('mat-icon'),
+      1,
+    );
+    await expectVisibleSvgIcons(
+      page.getByRole('button', { name: 'Add show' }).locator('mat-icon'),
+      1,
+    );
+
+    expect(materialFontRequests).toEqual([]);
     expect(consoleIssues).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ import type { ShowInfo } from '@type/Show';
 import type { Show } from '@type/Trakt';
 import { mockShow } from '@shared/mocks/mockShow';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('ListsComponent', () => {
   let fixture: ComponentFixture<ListsComponent>;
@@ -104,6 +105,7 @@ describe('ListsComponent', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideAppIcons(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTanStackQuery(() => queryClient),

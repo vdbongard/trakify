@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { page } from 'vitest/browser';
 import type { EpisodeFull, Episode } from '@type/Trakt';
 import type { TmdbEpisode } from '@type/Tmdb';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('EpisodeHeaderComponent', () => {
   let fixture: ComponentFixture<EpisodeHeaderComponent>;
@@ -45,7 +46,7 @@ describe('EpisodeHeaderComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideRouter([])],
+      providers: [provideAppIcons(), provideRouter([])],
     }).compileComponents();
   });
 

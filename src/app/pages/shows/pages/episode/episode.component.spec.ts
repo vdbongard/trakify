@@ -9,6 +9,7 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { of, EMPTY } from 'rxjs';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
+import { provideAppIcons } from '@shared/app-icons';
 import { EPISODE_STILL_TRANSITION_NAME, TIER_2_GC_TIME } from '@constants';
 import {
   createEpisodeQueryOptionsStub,
@@ -102,6 +103,7 @@ describe('EpisodeComponent', () => {
             queryParamMap: of({ get: (): string | null => null }),
           },
         },
+        provideAppIcons(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideOAuthClient(),

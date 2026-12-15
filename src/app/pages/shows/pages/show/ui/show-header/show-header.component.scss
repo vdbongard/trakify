@@ -47,6 +47,7 @@
   }
 
   .favorite-button {
+    --mat-icon-button-icon-size: var(--icon-size);
     width: var(--icon-size);
     height: var(--icon-size);
     font-size: var(--icon-size);

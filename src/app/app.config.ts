@@ -21,10 +21,12 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withDevtools } from '@tanstack/angular-query-devtools';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { provideAppIcons } from '@shared/app-icons';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideAppIcons(),
     provideRouter(
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),

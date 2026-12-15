@@ -12,6 +12,7 @@ import { queryKeys } from '@shared/query-keys';
 import type { State } from '@type/State';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
 import { createMockConfig } from '@shared/mocks/mockConfig';
+import { provideAppIcons } from '@shared/app-icons';
 
 describe('HeaderComponent', () => {
   @Component({ template: '', standalone: true })
@@ -23,6 +24,7 @@ describe('HeaderComponent', () => {
   ): Promise<ComponentFixture<HeaderComponent>> {
     await TestBed.configureTestingModule({
       providers: [
+        provideAppIcons(),
         provideRouter([{ path: '**', component: DummyComponent }]),
         provideHttpClient(),
         provideHttpClientTesting(),

@@ -1,7 +1,7 @@
 import { Component, input, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { Cast } from '@type/Tmdb';
-import { ImagePrefixW185 } from '@constants';
+import { IMAGE_PREFIX_W185 } from '@constants';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { getTraktSlug } from '@helper/getTraktSlug';
 
@@ -16,7 +16,7 @@ export class ShowCastComponent {
   traktPersonSlugs = input<Record<number, string>>({});
   failedProfileImages = signal<Set<string>>(new Set());
 
-  posterPrefix = ImagePrefixW185;
+  protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
 
   hasFailedProfileImage(castMember: Cast): boolean {
     return this.failedProfileImages().has(this.profileImageKey(castMember));

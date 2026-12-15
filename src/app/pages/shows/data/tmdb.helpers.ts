@@ -1,9 +1,6 @@
 import { pick } from '@helper/pick';
 import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
 
-export const TMDB_SHOW_EXTENDED_STRING =
-  '?append_to_response=videos,external_ids,aggregate_credits';
-
 export function pickTmdbEpisode(tmdbEpisode: TmdbEpisode): TmdbEpisode {
   return pick(
     tmdbEpisode,

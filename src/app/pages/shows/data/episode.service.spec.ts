@@ -13,12 +13,8 @@ import { SeasonApiService } from './season.api.service';
 import { ListService } from '../../lists/data/list.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
-import {
-  createIndexedDbPersister,
-  QUERY_CACHE_DB_NAME,
-  QUERY_PERSISTER,
-  TIER_2_GC_TIME,
-} from '@shared/query-persistence';
+import { QUERY_CACHE_DB_NAME, TIER_2_GC_TIME } from '@constants';
+import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';

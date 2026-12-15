@@ -6,7 +6,7 @@ import {
   QUERY_CACHE_DB_VERSION,
   QUERY_CACHE_KEY,
   QUERY_CACHE_STORE_NAME,
-} from '../../src/app/shared/query-persistence';
+} from '../../src/app/shared/constants';
 import { queryKeys } from '../../src/app/shared/query-keys';
 import { LocalStorage } from '../../src/types/Enum';
 import { defaultConfig } from './fixtures';

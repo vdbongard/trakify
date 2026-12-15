@@ -1,20 +1,19 @@
 import PhotoSwipeLightbox from 'photoswipe/lightbox';
+import { ARTWORK_LINK, ARTWORK_OPEN_HASH } from '@constants';
 import type { ArtworkName } from '@type/Artwork';
 
 export interface ArtworkLightbox {
   destroy(): void;
 }
 
-const ARTWORK_LINK = '.image-link';
-
-const OPEN_HASH = '#artwork=';
-
 function routeUrl(): string {
   return `${location.pathname}${location.search}`;
 }
 
 function artworkNameFromUrl(): string | undefined {
-  const name = location.hash.startsWith(OPEN_HASH) ? location.hash.slice(OPEN_HASH.length) : '';
+  const name = location.hash.startsWith(ARTWORK_OPEN_HASH)
+    ? location.hash.slice(ARTWORK_OPEN_HASH.length)
+    : '';
   return name || undefined;
 }
 
@@ -42,7 +41,7 @@ export function createArtworkLightbox(
       history.pushState(
         { ...history.state, pswp: lightbox.options?.index ?? 0, ɵrouterUrl: routeUrl() },
         '',
-        `${routeUrl()}${OPEN_HASH}${artworkName}`,
+        `${routeUrl()}${ARTWORK_OPEN_HASH}${artworkName}`,
       );
     }
   });

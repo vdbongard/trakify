@@ -29,7 +29,7 @@ import { ExecuteService } from '@services/execute.service';
 import { TranslationService } from '../../data/translation.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import { TIER_2_GC_TIME } from '@constants';
 import {
   createEpisodeQueryOptionsStub,
   createShowQueryOptionsStub,

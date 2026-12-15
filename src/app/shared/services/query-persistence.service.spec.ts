@@ -7,13 +7,11 @@ import {
   withPersistQueryClient,
 } from '@tanstack/angular-query-persist-client';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
+import { QUERY_CACHE_BUSTER, QUERY_CACHE_DB_NAME, TIER_2_GC_TIME } from '@constants';
 import {
   createIndexedDbPersister,
-  QUERY_CACHE_BUSTER,
-  QUERY_CACHE_DB_NAME,
   QUERY_PERSISTER,
   shouldDehydrateQuery,
-  TIER_2_GC_TIME,
 } from '../query-persistence';
 import { queryKeys } from '../query-keys';
 import { QueryPersistenceService } from './query-persistence.service';

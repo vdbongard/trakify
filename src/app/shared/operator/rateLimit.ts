@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DEFAULT_RATE_LIMIT_CONFIG } from '@constants';
 import {
   finalize,
   MonoTypeOperatorFunction,
@@ -18,15 +19,6 @@ export interface RateLimitConfig {
   backoffMultiplier: number;
   random: () => number;
 }
-
-export const DEFAULT_RATE_LIMIT_CONFIG: RateLimitConfig = {
-  concurrency: 8,
-  attempts: 3,
-  retryAfterFloorMs: 1000,
-  retryAfterCapMs: 60_000,
-  backoffMultiplier: 2,
-  random: Math.random,
-};
 
 const limiters = new Map<RateLimitConfig, ConcurrencyLimiter>();
 

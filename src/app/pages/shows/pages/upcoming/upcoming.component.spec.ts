@@ -8,8 +8,9 @@ import { infiniteQueryOptions, provideTanStackQuery, QueryClient } from '@tansta
 import { signal } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { addDays, isPast } from 'date-fns';
+import { TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
 import { UpcomingFilter } from '@type/Enum';
-import { format, formatForTraktApi, UPCOMING_DAYS } from './upcoming.helpers';
+import { format, formatForTraktApi } from './upcoming.helpers';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeAiring } from '@type/Trakt';
 import { type Config, FilterCategory } from '@type/Config';
@@ -18,7 +19,6 @@ import { TranslationService } from '../../data/translation.service';
 import { TranslationApiService } from '../../data/translation.api.service';
 import { TmdbApiService } from '../../data/tmdb.api.service';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { ConfigService } from '@services/config.service';
 import { ListService } from '../../../lists/data/list.service';
 import { SyncService } from '@services/sync.service';

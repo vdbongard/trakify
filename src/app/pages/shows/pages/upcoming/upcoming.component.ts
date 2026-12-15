@@ -25,13 +25,13 @@ import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
+import { UPCOMING_DAYS, UPCOMING_PAGES_TO_FETCH } from '@constants';
 import {
   format,
   tmdbKey,
   translationKey,
   uniqueTmdbShows,
   uniqueTranslations,
-  UPCOMING_DAYS,
 } from './upcoming.helpers';
 
 @Component({
@@ -53,8 +53,6 @@ export default class UpcomingComponent {
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
-
-  readonly PAGES_TO_FETCH = 6;
 
   upcomingEpisodesQuery = injectInfiniteQuery(() => this.episodeApi.upcomingEpisodesQueryOptions());
 
@@ -216,7 +214,7 @@ export default class UpcomingComponent {
 
   async fetchPages(): Promise<void> {
     const cachedPages = this.upcomingEpisodesQuery.data()?.pages.length ?? 0;
-    const pagesToLoad = this.PAGES_TO_FETCH - cachedPages;
+    const pagesToLoad = UPCOMING_PAGES_TO_FETCH - cachedPages;
     if (pagesToLoad <= 0) return;
 
     this.isFetchingInitialPages.set(true);

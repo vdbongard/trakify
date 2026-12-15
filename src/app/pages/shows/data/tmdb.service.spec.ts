@@ -9,12 +9,8 @@ import { TmdbApiService } from './tmdb.api.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
-import {
-  createIndexedDbPersister,
-  QUERY_CACHE_DB_NAME,
-  QUERY_PERSISTER,
-  TIER_2_GC_TIME,
-} from '@shared/query-persistence';
+import { QUERY_CACHE_DB_NAME, TIER_2_GC_TIME, TMDB_SHOW_EXTENDED_STRING } from '@constants';
+import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -36,7 +32,7 @@ describe('TmdbService', () => {
   };
 
   const showId = mockShow.ids.tmdb!;
-  const extendedSuffix = TmdbService.tmdbShowExtendedString;
+  const extendedSuffix = TMDB_SHOW_EXTENDED_STRING;
 
   const tmdbShow: TmdbShow = {
     id: showId,

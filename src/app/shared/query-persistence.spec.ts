@@ -2,11 +2,13 @@ import { dehydrate, QueryClient } from '@tanstack/angular-query';
 import type { PersistedClient } from '@tanstack/angular-query-persist-client';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import {
-  cleanupLegacyServerCacheStorage,
-  createIndexedDbPersister,
   LEGACY_SERVER_CACHE_STORAGE_KEYS,
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
+} from '@constants';
+import {
+  cleanupLegacyServerCacheStorage,
+  createIndexedDbPersister,
   shouldDehydrateQuery,
   trimPersistedClient,
 } from './query-persistence';

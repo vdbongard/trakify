@@ -82,7 +82,7 @@ module.exports = defineConfig([
         {
           selector: 'classProperty',
           modifiers: ['protected', 'readonly'],
-          format: ['PascalCase'],
+          format: ['PascalCase', 'UPPER_CASE'],
         },
         {
           selector: 'property',

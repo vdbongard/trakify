@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowProgressService } from './show-progress.service';
-import { SYNTHETIC_EPISODE_TRAKT_ID } from '@helper/episodes';
+import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { TmdbService } from './tmdb.service';
 import { ConfigService } from '@services/config.service';

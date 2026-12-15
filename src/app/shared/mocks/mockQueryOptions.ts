@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import { TIER_2_GC_TIME } from '@constants';
 import type { TaggedQueryOptions } from '@type/Query';
 
 export function createShowQueryOptionsStub<TShow>(

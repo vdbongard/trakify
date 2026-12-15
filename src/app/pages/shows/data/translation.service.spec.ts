@@ -8,13 +8,11 @@ import { TranslationService } from './translation.service';
 import { TranslationApiService } from './translation.api.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { QUERY_CACHE_BUSTER, QUERY_CACHE_DB_NAME, TIER_2_GC_TIME } from '@constants';
 import {
   createIndexedDbPersister,
-  QUERY_CACHE_BUSTER,
-  QUERY_CACHE_DB_NAME,
   QUERY_PERSISTER,
   shouldDehydrateQuery,
-  TIER_2_GC_TIME,
 } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';

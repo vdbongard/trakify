@@ -1,5 +1,5 @@
 import { Observable, ReplaySubject } from 'rxjs';
-import { episodeBatchWindowMs } from '@constants';
+import { EPISODE_BATCH_WINDOW_MS } from '@constants';
 import type { CustomEpisode } from '@type/Episode';
 
 interface PendingEpisodeBatch<T> {
@@ -17,7 +17,7 @@ export class EpisodeBatchQueue<T> {
     const batch = this.pending ?? this.startBatch();
     batch.entries.push(entry);
     clearTimeout(batch.timer);
-    batch.timer = setTimeout(() => this.flush(), episodeBatchWindowMs);
+    batch.timer = setTimeout(() => this.flush(), EPISODE_BATCH_WINDOW_MS);
     return batch.result.asObservable();
   }
 

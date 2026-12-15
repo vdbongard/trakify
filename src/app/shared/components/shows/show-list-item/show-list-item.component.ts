@@ -12,7 +12,7 @@ import {
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import type { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
 import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
-import { ImagePrefixW185 } from '@constants';
+import { IMAGE_PREFIX_W185 } from '@constants';
 import { MatIconModule } from '@angular/material/icon';
 import { NgOptimizedImage } from '@angular/common';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -90,7 +90,7 @@ export class ShowListItemComponent {
     !this.isPriority() && this.withEagerImage() ? 'eager' : undefined,
   );
 
-  protected readonly ImagePrefixW185 = ImagePrefixW185;
+  protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
 
   constructor() {
     afterEveryRender(() => {

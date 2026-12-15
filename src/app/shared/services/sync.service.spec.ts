@@ -14,7 +14,7 @@ import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { queryKeys } from '@shared/query-keys';
-import { LEGACY_SERVER_CACHE_STORAGE_KEYS } from '@shared/query-persistence';
+import { LEGACY_SERVER_CACHE_STORAGE_KEYS } from '@constants';
 import { LocalStorage } from '@type/Enum';
 import type { LastActivity } from '@type/Trakt';
 

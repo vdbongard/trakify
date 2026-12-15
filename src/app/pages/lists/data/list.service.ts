@@ -4,7 +4,7 @@ import { TranslationService } from '../../shows/data/translation.service';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
-import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
+import { TIER_1_QUERY_DEFAULTS } from '@constants';
 import type { StageSyncOptions } from '@type/Sync';
 import { ListApiService } from './list.api.service';
 

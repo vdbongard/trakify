@@ -14,7 +14,7 @@ import type {
 import type { TaggedQueryOptions } from '@type/Query';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
+import { TIER_1_QUERY_DEFAULTS } from '@constants';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';

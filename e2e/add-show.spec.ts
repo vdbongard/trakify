@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  expectNoAriaHiddenFocusableElements,
+  expectNoSearchFieldFocusTrapAnchors,
+} from './helpers/a11y';
+import {
   blockExternalTraffic,
   createResponseGate,
   mockFirstEpisode,
@@ -32,6 +36,33 @@ async function mockShows(page: Page, shows: Show[]): Promise<void> {
 
 function mockSearch(page: Page, shows: Show[]): void {
   void mockTrakt(page, pathEquals('/search/show'), shows.map(searchResult));
+}
+
+async function expectAccessibleDiscoverySearch(page: Page, path: string): Promise<void> {
+  await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+    {
+      watcher_count: 1000,
+      play_count: 1200,
+      collected_count: 0,
+      collector_count: 0,
+      show: breakingBad,
+    },
+  ]);
+  await mockShows(page, [breakingBad]);
+
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+
+  const searchInput = page.getByRole('searchbox', { name: 'Search shows...' });
+  await expect(searchInput).not.toBeFocused();
+  await expectNoAriaHiddenFocusableElements(page);
+  await expectNoSearchFieldFocusTrapAnchors(page, searchInput);
+
+  await searchInput.focus();
+  await expect(searchInput).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(searchInput).not.toBeFocused();
 }
 
 test.describe('Add show', () => {
@@ -266,9 +297,11 @@ test.describe('Add show', () => {
     mockShows(page, [breakingBad]);
 
     await page.goto('/shows/add-show');
-    await page.getByLabel('Search shows...').fill('Breaking');
-    await page.getByLabel('Search shows...').press('Enter');
+    const searchInput = page.getByLabel('Search shows...');
+    await searchInput.fill('Breaking');
+    await searchInput.press('Enter');
 
+    await expect(searchInput).not.toBeFocused();
     await expect(page).toHaveURL(/q=Breaking/);
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
   });
@@ -369,5 +402,23 @@ test.describe('Add show', () => {
     await page.getByRole('heading', { name: 'Breaking Bad' }).click();
 
     await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+  });
+
+  test('renders no aria-hidden focusable elements and allows tabbing out of the search input', async ({
+    page,
+  }) => {
+    await expectAccessibleDiscoverySearch(page, '/shows/add-show');
+  });
+});
+
+test.describe('Shows discovery (logged out)', () => {
+  test.beforeEach(async ({ page }) => {
+    await blockExternalTraffic(page);
+  });
+
+  test('renders /shows without aria-hidden focusable elements and allows free keyboard navigation', async ({
+    page,
+  }) => {
+    await expectAccessibleDiscoverySearch(page, '/shows');
   });
 });

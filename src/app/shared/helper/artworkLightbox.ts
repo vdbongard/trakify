@@ -17,6 +17,30 @@ function artworkNameFromUrl(): string | undefined {
   return name || undefined;
 }
 
+let stylesheetPromise: Promise<void> | undefined;
+
+function loadPhotoSwipeStylesheet(): Promise<void> {
+  if (typeof document === 'undefined') return Promise.resolve();
+  if (stylesheetPromise) return stylesheetPromise;
+  if (document.querySelector('link[data-pswp-styles]')) return Promise.resolve();
+
+  stylesheetPromise = new Promise<void>((resolve) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/assets/photoswipe.css';
+    link.dataset['pswpStyles'] = 'true';
+    link.onload = (): void => resolve();
+    link.onerror = (): void => {
+      link.remove();
+      stylesheetPromise = undefined;
+      resolve();
+    };
+    document.head.appendChild(link);
+  });
+
+  return stylesheetPromise;
+}
+
 export function createArtworkLightbox(
   gallery: HTMLElement,
   artworkName: ArtworkName,
@@ -24,7 +48,10 @@ export function createArtworkLightbox(
   const lightbox = new PhotoSwipeLightbox({
     gallery,
     children: ARTWORK_LINK,
-    pswpModule: (): Promise<unknown> => import('photoswipe'),
+    pswpModule: async (): Promise<unknown> => {
+      const [pswp] = await Promise.all([import('photoswipe'), loadPhotoSwipeStylesheet()]);
+      return pswp;
+    },
   });
 
   let closeAfterOpening = false;

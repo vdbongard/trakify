@@ -1,0 +1,84 @@
+@if (hasFilter()) {
+  <button matIconButton aria-label="Filter icon" [matMenuTriggerFor]="menuFilter">
+    <mat-icon>filter_alt</mat-icon>
+  </button>
+}
+@if (hasSort()) {
+  <button matIconButton aria-label="Sort icon" [matMenuTriggerFor]="menuSort">
+    <mat-icon>sort</mat-icon>
+  </button>
+}
+
+<mat-menu #menuFilter="matMenu">
+  <section
+    class="section"
+    (click)="$event.stopPropagation()"
+    (keyup.enter)="$event.stopPropagation()"
+    tabindex="0"
+  >
+    @if (config()) {
+      <h4 class="list-title">Hide</h4>
+
+      <ul class="simple-list">
+        @for (filter of hideFilters(); track filter.name) {
+          <li>
+            <mat-checkbox [(ngModel)]="filter.value" (ngModelChange)="onFilterChange(filter)">
+              {{ filter.name }}
+            </mat-checkbox>
+          </li>
+        }
+      </ul>
+
+      <h4 class="list-title">Show</h4>
+
+      <ul class="simple-list">
+        @for (filter of showFilters(); track filter.name) {
+          <li>
+            <mat-checkbox [(ngModel)]="filter.value" (ngModelChange)="onFilterChange(filter)">
+              {{ filter.name }}
+            </mat-checkbox>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</mat-menu>
+
+<mat-menu #menuSort="matMenu">
+  <section
+    class="section"
+    (click)="$event.stopPropagation()"
+    (keyup.enter)="$event.stopPropagation()"
+    tabindex="0"
+  >
+    <h4 class="list-title">Sort</h4>
+
+    @if (config()) {
+      <mat-radio-group
+        class="radio-group"
+        [(ngModel)]="config()!.sort.by"
+        (ngModelChange)="configService.config.sync()"
+      >
+        @for (sortBy of config()!.sort.values; track sortBy) {
+          <mat-radio-button [value]="sortBy" class="radio-button">
+            {{ sortBy }}
+          </mat-radio-button>
+        }
+      </mat-radio-group>
+    }
+    @if (config()) {
+      <ul class="simple-list">
+        @for (sortOption of config()!.sortOptions; track sortOption.name) {
+          <li [value]="sortOption.value">
+            <mat-checkbox
+              [(ngModel)]="sortOption.value"
+              (ngModelChange)="configService.config.sync()"
+            >
+              {{ sortOption.name }}
+            </mat-checkbox>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</mat-menu>

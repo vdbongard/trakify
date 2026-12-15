@@ -334,10 +334,10 @@ describe('DialogService', () => {
       expect(dialogMock.open).not.toHaveBeenCalled();
     });
 
-    it('should open list items dialog with alphabetically sorted shows', () => {
+    it('should open list items dialog with alphabetically sorted shows', async () => {
       listServiceMock.getListItems.mockReturnValueOnce([{ show: showA }]);
 
-      service.manageListItems(listA);
+      await service.manageListItems(listA);
 
       expect(dialogMock.open).toHaveBeenCalledWith(ListItemsDialogComponent, {
         width: '500px',
@@ -604,12 +604,12 @@ describe('DialogService', () => {
   });
 
   describe('showTrailer', () => {
-    it('should open video dialog with trailer data', () => {
+    it('should open video dialog with trailer data', async () => {
       const trailer = {
         key: 'abcd',
       } as never;
 
-      service.showTrailer(trailer);
+      await service.showTrailer(trailer);
 
       expect(dialogMock.open).toHaveBeenCalledWith(VideoDialogComponent, {
         width: '65rem',

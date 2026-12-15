@@ -1,7 +1,7 @@
 import { inject, Injectable, WritableSignal } from '@angular/core';
 import { distinctUntilChanged, map, Observable } from 'rxjs';
 import { catchErrorAndReplay } from '@operator/catchErrorAndReplay';
-import { ZodType } from 'zod';
+import type { ZodType } from 'zod';
 import { LoadingState } from '@type/Loading';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Params } from '@angular/router';

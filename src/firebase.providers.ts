@@ -1,23 +1,35 @@
-import { EnvironmentProviders, Provider } from '@angular/core';
-import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
-import { getFirestore, provideFirestore } from '@angular/fire/firestore';
-import { getAuth, provideAuth } from '@angular/fire/auth';
-import { firebaseConfig } from './firebase';
 import {
-  getAnalytics,
-  provideAnalytics,
-  ScreenTrackingService,
-  UserTrackingService,
-} from '@angular/fire/analytics';
-import './firebase';
+  EnvironmentProviders,
+  inject,
+  isDevMode,
+  provideEnvironmentInitializer,
+} from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { TrackScreenView } from './firebase-analytics';
 
-const firebaseProviders: (Provider | EnvironmentProviders)[] = [
-  provideFirebaseApp(() => initializeApp(firebaseConfig)),
-  provideAnalytics(() => getAnalytics()),
-  provideAuth(() => getAuth()),
-  provideFirestore(() => getFirestore()),
-  ScreenTrackingService,
-  UserTrackingService,
+const firebaseProviders: EnvironmentProviders[] = [
+  provideEnvironmentInitializer(() => {
+    if (isDevMode()) return;
+
+    const router = inject(Router);
+    let trackerPromise: Promise<TrackScreenView | null> | undefined;
+
+    router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        trackerPromise ??= import('./firebase-analytics')
+          .then(({ createScreenViewTracker }) => createScreenViewTracker())
+          .catch(() => null);
+        void trackerPromise.then((trackScreenView) => {
+          trackScreenView?.(event.urlAfterRedirects);
+        });
+      });
+  }),
 ];
 
 export { firebaseProviders };

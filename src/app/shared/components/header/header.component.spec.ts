@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { HeaderComponent } from './header.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -74,11 +75,13 @@ describe('HeaderComponent', () => {
       expect(fixture.componentInstance).toBeTruthy();
     });
 
-    it('should render logo with Trakify text', async () => {
-      const fixture = await createComponent(false);
-      const logo = fixture.nativeElement.querySelector('img[alt="Logo"]');
-      expect(logo).toBeTruthy();
-      expect(logo?.closest('a')?.textContent?.trim()).toBe('Trakify');
+    it('should render decorative SVG logo with Trakify text', async () => {
+      await createComponent(false);
+      const homeLink = page.getByRole('link', { name: 'Trakify', exact: true });
+      await expect.element(homeLink).toBeVisible();
+      const logo = homeLink.element().querySelector('img');
+      expect(logo?.getAttribute('alt')).toBe('');
+      expect(logo?.getAttribute('src')).toBe('/logo-T.svg');
     });
 
     it('should not render back button when no state', async () => {

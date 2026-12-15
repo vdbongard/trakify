@@ -5,7 +5,7 @@
       <a [href]="getPersonUrl(castSingle.id, castSingle.name)" target="_blank" rel="noopener">
         @if (castSingle.profile_path && !hasFailedProfileImage(castSingle)) {
           <img
-            [ngSrc]="posterPrefix + castSingle.profile_path"
+            [ngSrc]="IMAGE_PREFIX_W185 + castSingle.profile_path"
             width="185"
             height="278"
             [alt]="castSingle.name"

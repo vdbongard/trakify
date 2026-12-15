@@ -1,11 +1,11 @@
 import { AuthConfig } from 'angular-oauth2-oidc';
-import { traktClientId } from './config';
+import { TRAKT_CLIENT_ID } from '@constants';
 
 export const authCodeFlowConfig: AuthConfig = {
   loginUrl: 'https://api.trakt.tv/oauth/authorize',
   tokenEndpoint: 'https://api.trakt.tv/oauth/token',
   redirectUri: document.baseURI + 'redirect',
-  clientId: traktClientId,
+  clientId: TRAKT_CLIENT_ID,
   responseType: 'code',
   scope: '',
   oidc: false,

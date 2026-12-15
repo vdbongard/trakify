@@ -4,9 +4,9 @@ import { lastValueFrom, map } from 'rxjs';
 import { QueryClient, queryOptions } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
+import { TIER_2_GC_TIME, TMDB_SHOW_EXTENDED_STRING } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { createNon404Retry } from '@helper/queryRetry';
 import { toUrl } from '@helper/toUrl';
 import { isDefaultLanguage, translated } from '@helper/translation';
@@ -22,12 +22,7 @@ import {
   tmdbShowSchema,
 } from '@type/Tmdb';
 import type { Show } from '@type/Trakt';
-import {
-  parseTmdbSeason,
-  parseTmdbShow,
-  pickTmdbEpisode,
-  TMDB_SHOW_EXTENDED_STRING,
-} from './tmdb.helpers';
+import { parseTmdbSeason, parseTmdbShow, pickTmdbEpisode } from './tmdb.helpers';
 
 @Injectable({
   providedIn: 'root',

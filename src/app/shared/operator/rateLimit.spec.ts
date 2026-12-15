@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
+import { DEFAULT_RATE_LIMIT_CONFIG } from '@constants';
 import { delayedResponse, retryAfter429 } from '@shared/mocks/mockRateLimit';
-import { DEFAULT_RATE_LIMIT_CONFIG, RateLimitConfig, rateLimit } from './rateLimit';
+import { RateLimitConfig, rateLimit } from './rateLimit';
 
 describe('rateLimit', () => {
   afterEach(() => {

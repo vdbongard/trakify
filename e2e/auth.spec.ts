@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { QUERY_CACHE_BUSTER } from '../src/app/shared/query-persistence';
+import { QUERY_CACHE_BUSTER } from '../src/app/shared/constants';
 import { LocalStorage } from '../src/types/Enum';
 import { blockExternalTraffic } from './helpers/api';
 import { breakingBad, makeWatchedShowsSeed } from './helpers/fixtures';

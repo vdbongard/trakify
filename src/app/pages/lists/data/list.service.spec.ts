@@ -9,13 +9,11 @@ import { ListService } from './list.service';
 import { ListApiService } from './list.api.service';
 import { TranslationService } from '../../shows/data/translation.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { QUERY_CACHE_BUSTER, QUERY_CACHE_DB_NAME, TIER_2_GC_TIME } from '@constants';
 import {
   createIndexedDbPersister,
-  QUERY_CACHE_BUSTER,
-  QUERY_CACHE_DB_NAME,
   QUERY_PERSISTER,
   shouldDehydrateQuery,
-  TIER_2_GC_TIME,
 } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';

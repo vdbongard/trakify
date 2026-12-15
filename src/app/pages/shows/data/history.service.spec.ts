@@ -7,10 +7,9 @@ import { HistoryApiService } from './history.api.service';
 import { invalidateHistoryQuery } from '@helper/history';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
-import { HISTORY_PAGE_SIZE } from '@constants';
+import { HISTORY_PAGE_SIZE, TMDB_SHOW_EXTENDED_STRING } from '@constants';
 import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
-import { TmdbService } from './tmdb.service';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import type { HistoryPlay } from '@type/Trakt';
 
@@ -163,10 +162,10 @@ describe('HistoryService', () => {
           .expectOne('https://api.trakt.tv/shows/2/seasons/2/episodes/5/translations/de')
           .flush([{ title: 'Folge 5 (DE)' }]);
         httpMock
-          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TMDB_SHOW_EXTENDED_STRING}`)
           .flush(tmdbShow);
         httpMock
-          .expectOne(`https://api.themoviedb.org/3/tv/1438${TmdbService.tmdbShowExtendedString}`)
+          .expectOne(`https://api.themoviedb.org/3/tv/1438${TMDB_SHOW_EXTENDED_STRING}`)
           .flush({ ...tmdbShow, id: 1438, name: 'The Wire' });
         httpMock
           .expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5')
@@ -200,7 +199,7 @@ describe('HistoryService', () => {
 
       await vi.waitFor(() => {
         httpMock
-          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TMDB_SHOW_EXTENDED_STRING}`)
           .flush(tmdbShow);
         httpMock
           .expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5')
@@ -220,7 +219,7 @@ describe('HistoryService', () => {
 
       await vi.waitFor(() => {
         httpMock
-          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TMDB_SHOW_EXTENDED_STRING}`)
           .flush({}, { status: 404, statusText: 'Not Found' });
         httpMock
           .expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5')
@@ -245,7 +244,7 @@ describe('HistoryService', () => {
 
       await vi.waitFor(() => {
         httpMock
-          .expectOne(`https://api.themoviedb.org/3/tv/1399${TmdbService.tmdbShowExtendedString}`)
+          .expectOne(`https://api.themoviedb.org/3/tv/1399${TMDB_SHOW_EXTENDED_STRING}`)
           .flush(tmdbShow);
         const ep5 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5');
         const ep6 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/6');

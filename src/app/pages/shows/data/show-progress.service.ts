@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { isPast } from 'date-fns';
-import { SYNTHETIC_EPISODE_TRAKT_ID } from '@helper/episodes';
+import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated } from '@helper/translation';
 import type {

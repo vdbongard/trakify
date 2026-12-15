@@ -7,7 +7,8 @@ import { catchError, delay, finalize, from, Observable, of, switchMap, tap } fro
 import { fetchParsed } from '@helper/fetchParsed';
 import { sum } from '@helper/sum';
 import { onError } from '@helper/error';
-import { ALL_SYNC_TARGETS, EMPTY_SYNC_TARGETS, shouldSyncOnLogin } from '@helper/sync';
+import { ALL_SYNC_TARGETS, EMPTY_SYNC_TARGETS, TIER_1_QUERY_DEFAULTS } from '@constants';
+import { shouldSyncOnLogin } from '@helper/sync';
 import { getQueryParameter } from '@helper/getQueryParameter';
 import { invalidateHistoryQuery } from '@helper/history';
 import { isDefaultLanguage } from '@helper/translation';
@@ -31,7 +32,7 @@ import type {
 } from '@type/Sync';
 import { API } from '../api';
 import { queryKeys } from '@shared/query-keys';
-import { cleanupLegacyServerCacheStorage, TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
+import { cleanupLegacyServerCacheStorage } from '@shared/query-persistence';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 
 @Injectable({

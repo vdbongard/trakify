@@ -5,15 +5,14 @@ import type {
   Persister,
   PersistQueryClientUserOptions,
 } from '@tanstack/angular-query-persist-client';
+import { QUERY_CACHE_BUSTER, TIER_2_GC_TIME } from '@constants';
 import {
   createIndexedDbPersister,
   isExpiredTier2Query,
   isTier2Query,
-  QUERY_CACHE_BUSTER,
   QUERY_PERSISTER,
   type QueryRestorationStatus,
   shouldDehydrateQuery,
-  TIER_2_GC_TIME,
   trimPersistedClient,
 } from '../query-persistence';
 import { queryKeys } from '../query-keys';

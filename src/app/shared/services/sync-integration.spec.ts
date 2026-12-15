@@ -24,12 +24,8 @@ import { InfoService } from '../../pages/shows/data/info.service';
 import { mockShow } from '@shared/mocks/mockShow';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { queryKeys } from '@shared/query-keys';
-import {
-  createIndexedDbPersister,
-  LEGACY_SERVER_CACHE_STORAGE_KEYS,
-  QUERY_CACHE_DB_NAME,
-  QUERY_PERSISTER,
-} from '@shared/query-persistence';
+import { LEGACY_SERVER_CACHE_STORAGE_KEYS, QUERY_CACHE_DB_NAME } from '@constants';
+import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persistence';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';
 import type { LastActivity, Show, ShowProgress, ShowWatched } from '@type/Trakt';

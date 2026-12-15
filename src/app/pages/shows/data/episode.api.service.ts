@@ -13,9 +13,10 @@ import { createNon404Retry } from '@helper/queryRetry';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
+import { TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
-import { type PersistenceTier, TIER_2_GC_TIME } from '@shared/query-persistence';
+import type { PersistenceTier } from '@shared/query-persistence';
 import type { TaggedInfiniteQueryOptions, TaggedQueryOptions } from '@type/Query';
 import type { TmdbShow } from '@type/Tmdb';
 import {
@@ -27,7 +28,7 @@ import {
   Show,
 } from '@type/Trakt';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
-import { formatForTraktApi, UPCOMING_DAYS } from '../pages/upcoming/upcoming.helpers';
+import { formatForTraktApi } from '../pages/upcoming/upcoming.helpers';
 
 @Injectable({
   providedIn: 'root',

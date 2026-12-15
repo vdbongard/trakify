@@ -10,14 +10,15 @@ import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
-import { SHOWS_PAGE_SIZE, TRAKT_PAGE_SIZE } from '@constants';
-import { API } from '@shared/api';
-import { queryKeys } from '@shared/query-keys';
 import {
+  SHOWS_PAGE_SIZE,
   TIER_1_QUERY_DEFAULTS,
   TIER_2_GC_TIME,
   TIER_2_QUERY_DEFAULTS,
-} from '@shared/query-persistence';
+  TRAKT_PAGE_SIZE,
+} from '@constants';
+import { API } from '@shared/api';
+import { queryKeys } from '@shared/query-keys';
 import type { ShowWithMeta } from '@type/Chip';
 import type { TaggedInfiniteQueryOptions, TaggedQueryOptions } from '@type/Query';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';

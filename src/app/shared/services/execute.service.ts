@@ -10,7 +10,7 @@ import { ExecuteApiService } from './execute.api.service';
 import { onError } from '@helper/error';
 import type { Episode, Season, Show } from '@type/Trakt';
 import { SyncOptions } from '@type/Sync';
-import { episodeBatchWindowMs } from '@constants';
+import { EPISODE_BATCH_WINDOW_MS } from '@constants';
 import type { PendingEpisodeBatch } from './execute.types';
 
 @Injectable({
@@ -152,7 +152,7 @@ export class ExecuteService {
     batch.timer = setTimeout(() => {
       batches.delete(showId);
       batch.resolveFlush();
-    }, episodeBatchWindowMs);
+    }, EPISODE_BATCH_WINDOW_MS);
   }
 
   async addToWatchlist(show: Show): Promise<void> {

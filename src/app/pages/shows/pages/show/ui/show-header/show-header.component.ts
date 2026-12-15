@@ -18,17 +18,18 @@ import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ImagePrefixOriginal, ImagePrefixW185 } from '@constants';
+import {
+  COLLAPSED_OVERVIEW_LINES,
+  IMAGE_PREFIX_ORIGINAL,
+  IMAGE_PREFIX_W185,
+  OVERFLOW_TOLERANCE_PX,
+  STYLESHEET_REMOVAL_TIMEOUT_MS,
+} from '@constants';
 import { getShowId } from '@helper/IdGetters';
 import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
 import { ViewTransitionService } from '@services/view-transition.service';
-import {
-  COLLAPSED_OVERVIEW_LINES,
-  nextShowOverviewId,
-  OVERFLOW_TOLERANCE_PX,
-  STYLESHEET_REMOVAL_TIMEOUT_MS,
-} from './show-header.helpers';
+import { nextShowOverviewId } from './show-header.helpers';
 
 @Component({
   selector: 't-show-header',
@@ -86,9 +87,9 @@ export class ShowHeaderComponent implements OnDestroy {
 
   isTrailerDisabled = computed(() => this.hasVideoData() && !this.trailer());
 
-  protected readonly ImagePrefixW185 = ImagePrefixW185;
-  protected readonly ImagePrefixOriginal = ImagePrefixOriginal;
-  protected readonly CollapsedOverviewLines = COLLAPSED_OVERVIEW_LINES;
+  protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
+  protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
+  protected readonly COLLAPSED_OVERVIEW_LINES = COLLAPSED_OVERVIEW_LINES;
   readonly overviewId = nextShowOverviewId();
 
   readonly observeOverviewOverflow = afterRenderEffect({

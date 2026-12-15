@@ -10,7 +10,6 @@ import { translated } from '@helper/translation';
 import type { ShowInfo } from '@type/Show';
 import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
 import type { Show, ShowProgress } from '@type/Trakt';
-import { TMDB_SHOW_EXTENDED_STRING } from './tmdb.helpers';
 
 @Injectable({
   providedIn: 'root',
@@ -21,8 +20,6 @@ export class TmdbService {
   private readonly tmdbApi = inject(TmdbApiService);
   private readonly destroyRef = inject(DestroyRef);
   translationService = inject(TranslationService);
-
-  static tmdbShowExtendedString = TMDB_SHOW_EXTENDED_STRING;
 
   private readonly cacheVersion = signal(0);
 

@@ -3,14 +3,14 @@ import { QueryClient } from '@tanstack/angular-query';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
 import { ShowApiService } from './show.api.service';
-import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
-import { TIER_1_QUERY_DEFAULTS, TIER_2_QUERY_DEFAULTS } from '@shared/query-persistence';
-import type { StageSyncOptions } from '@type/Sync';
 import {
-  markEpisodeWatched,
   SYNTHETIC_EPISODE_TRAKT_ID,
-  unmarkEpisodeWatched,
-} from '@helper/episodes';
+  TIER_1_QUERY_DEFAULTS,
+  TIER_2_QUERY_DEFAULTS,
+} from '@constants';
+import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
+import type { StageSyncOptions } from '@type/Sync';
+import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
 import { hasProgressSummaryChanged, isNextEpisodeOrLater } from '@helper/shows';
 import { sum } from '@helper/sum';
 import { isFuture } from 'date-fns';

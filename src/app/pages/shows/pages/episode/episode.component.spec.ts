@@ -9,7 +9,7 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { of, EMPTY } from 'rxjs';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import { EPISODE_STILL_TRANSITION_NAME, TIER_2_GC_TIME } from '@constants';
 import {
   createEpisodeQueryOptionsStub,
   createShowQueryOptionsStub,
@@ -30,7 +30,6 @@ import { Title } from '@angular/platform-browser';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EpisodeFull, ShowProgress } from '@type/Trakt';
 import { TmdbEpisode } from '@type/Tmdb';
-import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 
 const mockEpisode = {
   season: 1,

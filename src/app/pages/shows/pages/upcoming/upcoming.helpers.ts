@@ -4,8 +4,6 @@ import { isDefaultLanguage } from '@helper/translation';
 import { queryKeys } from '@shared/query-keys';
 import type { EpisodeAiring } from '@type/Trakt';
 
-export const UPCOMING_DAYS = 33;
-
 export function uniqueTranslations(airings: EpisodeAiring[], language: string): EpisodeAiring[] {
   if (isDefaultLanguage(language)) return [];
   return dedupeByKey(airings, (airing) => translationKey(airing, language));

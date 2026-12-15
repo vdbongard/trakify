@@ -1,7 +1,6 @@
+import { EPISODE_URL } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 import type { Episode, Show } from '@type/Trakt';
-
-const EPISODE_URL = /\/shows\/s\/([^/]+)\/season\/(\d+)\/episode\/(\d+)/;
 
 export interface EpisodeUrlTarget {
   showSlug: string;

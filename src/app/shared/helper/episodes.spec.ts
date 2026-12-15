@@ -1,3 +1,4 @@
+import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import {
   advanceNextEpisode,
   getAiredEpisodes,
@@ -5,7 +6,6 @@ import {
   getRemainingEpisodes,
   isDetailedProgress,
   markEpisodeWatched,
-  SYNTHETIC_EPISODE_TRAKT_ID,
   unmarkEpisodeWatched,
 } from './episodes';
 import {

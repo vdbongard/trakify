@@ -20,7 +20,7 @@ import { AuthService } from '@services/auth.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
 import { createShowQueryOptionsStub } from '@shared/mocks/mockQueryOptions';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
+import { TIER_2_GC_TIME } from '@constants';
 import { EpisodeFull } from '@type/Trakt';
 
 const mockSeasons = [

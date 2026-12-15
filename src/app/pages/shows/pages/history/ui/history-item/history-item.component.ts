@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DecimalPipe, formatDate, NgOptimizedImage } from '@angular/common';
-import { ImagePrefixW300, EPISODE_STILL_TRANSITION_NAME } from '@constants';
+import { EPISODE_STILL_TRANSITION_NAME, IMAGE_PREFIX_W300 } from '@constants';
 import { episodeTitle as toEpisodeTitle } from '@helper/episodeTitle';
 import { translated } from '@helper/translation';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
@@ -30,7 +30,7 @@ export class HistoryItemComponent {
   tmdbEpisode = input<TmdbEpisode | null>();
   i = input<number>();
 
-  protected readonly ImagePrefixW300 = ImagePrefixW300;
+  protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
     source: () => this.i(),

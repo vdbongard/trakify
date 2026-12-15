@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ImagePrefixOriginal, ImagePrefixW300 } from '@constants';
+import { IMAGE_PREFIX_ORIGINAL, IMAGE_PREFIX_W300 } from '@constants';
 import type { EpisodeInfo } from '@type/Episode';
 import type { TmdbEpisode } from '@type/Tmdb';
 import { paintedStills } from './episode-still-cache';
@@ -33,7 +33,7 @@ export class EpisodeStillComponent {
 
   stillSrc = computed(() => {
     const stillPath = this.tmdbEpisode()?.still_path;
-    return stillPath ? ImagePrefixOriginal + stillPath : undefined;
+    return stillPath ? IMAGE_PREFIX_ORIGINAL + stillPath : undefined;
   });
 
   stillWidth = signal<number | undefined>(undefined);
@@ -48,7 +48,7 @@ export class EpisodeStillComponent {
     back: this.back,
     episodeInfo: this.episodeInfo(),
   }));
-  protected readonly ImagePrefixW300 = ImagePrefixW300;
+  protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
 
   onStillImageLoad(): void {
     const src = this.stillSrc();

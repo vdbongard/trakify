@@ -23,9 +23,8 @@ import {
   snapshotArrayItem,
   snapshotMapEntry,
 } from '@helper/queryCache';
-import { SYNTHETIC_EPISODE_TRAKT_ID } from '@helper/episodes';
 import { setTimeoutMin } from '@helper/setTimeoutMin';
-import { snackBarMinDurationMs } from '@constants';
+import { SNACK_BAR_MIN_DURATION_MS, SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import { mutationKeys, queryKeys } from '@shared/query-keys';
 import type { KeyedMutationOptions } from '@type/Query';
 import type {
@@ -995,7 +994,7 @@ export class ExecuteApiService {
 
   private dismissSnackBar(handle: SnackBarHandle | undefined): void {
     if (!handle) return;
-    setTimeoutMin(() => handle.ref.dismiss(), handle.timeStart, snackBarMinDurationMs);
+    setTimeoutMin(() => handle.ref.dismiss(), handle.timeStart, SNACK_BAR_MIN_DURATION_MS);
   }
 
   private invalidateHistory(): void {

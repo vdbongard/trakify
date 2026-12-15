@@ -1,63 +1,22 @@
 import { InjectionToken } from '@angular/core';
 import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
-import { queryKeys } from './query-keys';
+import {
+  HISTORY_KEY_PREFIX,
+  LEGACY_SERVER_CACHE_STORAGE_KEYS,
+  QUERY_CACHE_DB_NAME,
+  QUERY_CACHE_DB_VERSION,
+  QUERY_CACHE_KEY,
+  QUERY_CACHE_STORE_NAME,
+  TIER_2_GC_TIME,
+  TIER_2_KEY_PREFIXES,
+} from '@constants';
 
 export type QueryRestorationStatus = 'restoring' | 'restored' | 'error';
 
 export const QUERY_PERSISTER = new InjectionToken<Persister>('QUERY_PERSISTER');
 
-export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
-export const QUERY_CACHE_DB_VERSION = 1;
-export const QUERY_CACHE_STORE_NAME = 'cache';
-export const QUERY_CACHE_KEY = 'queryClient';
-export const QUERY_CACHE_BUSTER = 'v1';
-export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
-
-export const TIER_1_QUERY_DEFAULTS = {
-  staleTime: Infinity,
-  gcTime: Infinity,
-  refetchOnWindowFocus: false,
-  meta: { persist: true as const },
-};
-
-export const TIER_2_QUERY_DEFAULTS = {
-  staleTime: Infinity,
-  gcTime: TIER_2_GC_TIME,
-  refetchOnWindowFocus: false,
-  meta: { persist: true as const },
-};
-
-export const LEGACY_SERVER_CACHE_STORAGE_KEYS: readonly string[] = [
-  'lastActivity',
-  'showsWatched',
-  'showsTranslations',
-  'showsProgress',
-  'showsProgressOverview',
-  'showHidden',
-  'showsEpisodes',
-  'showsEpisodesTranslations',
-  'tmdbShows',
-  'tmdbSeasons',
-  'tmdbEpisodes',
-  'watchlist',
-  'lists',
-  'listItems',
-  'syncStoreVersion',
-];
-
 export type PersistenceTier = 1 | 2;
-
-const HISTORY_KEY_PREFIX = queryKeys.history()[0];
-
-const TIER_2_KEY_PREFIXES = new Set<unknown>([
-  queryKeys.tmdbShows()[0],
-  queryKeys.tmdbSeasons()[0],
-  queryKeys.tmdbEpisodes()[0],
-  queryKeys.shows()[0],
-  queryKeys.episodeDetails()[0],
-  queryKeys.showProgresses()[0],
-]);
 
 export function isTier2Query(query: Query): boolean {
   if (query.meta?.['tier'] === 1) return false;

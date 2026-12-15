@@ -7,8 +7,9 @@ import { EpisodeApiService } from './episode.api.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated, translatedOrUndefined } from '@helper/translation';
+import { TIER_2_GC_TIME } from '@constants';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
-import { type PersistenceTier, TIER_2_GC_TIME } from '@shared/query-persistence';
+import type { PersistenceTier } from '@shared/query-persistence';
 import { isHttpNotFound } from '@helper/queryRetry';
 import type {
   Episode,

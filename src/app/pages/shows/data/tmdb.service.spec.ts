@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { TmdbService } from './tmdb.service';
+import { TmdbApiService } from './tmdb.api.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
@@ -23,6 +24,7 @@ import type { Show, ShowProgress } from '@type/Trakt';
 
 describe('TmdbService', () => {
   let service: TmdbService;
+  let api: TmdbApiService;
   let queryClient: QueryClient;
   let httpMock: HttpTestingController;
   let languageSignal: ReturnType<typeof signal<string>>;
@@ -119,6 +121,7 @@ describe('TmdbService', () => {
     });
 
     service = TestBed.inject(TmdbService);
+    api = TestBed.inject(TmdbApiService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -128,9 +131,9 @@ describe('TmdbService', () => {
 
   describe('unified query options', () => {
     it('configures Tier 2 persistence options for TMDB Show, Season, and Episode queries', () => {
-      const showOpts = service.tmdbShowQueryOptions(mockShow, 'en-US');
-      const seasonOpts = service.tmdbSeasonQueryOptions(showId, 1);
-      const episodeOpts = service.tmdbEpisodeQueryOptions(showId, 1, 2);
+      const showOpts = api.tmdbShowQueryOptions(mockShow, 'en-US');
+      const seasonOpts = api.tmdbSeasonQueryOptions(showId, 1);
+      const episodeOpts = api.tmdbEpisodeQueryOptions(showId, 1, 2);
 
       expect(showOpts.queryKey).toEqual(queryKeys.tmdbShow(showId, 'en-US'));
       expect(showOpts.meta).toEqual({ persist: true });
@@ -157,11 +160,11 @@ describe('TmdbService', () => {
     it('disables queries when TMDB id or season/episode numbers are missing', () => {
       const showWithoutTmdb: Show = { ...mockShow, ids: { ...mockShow.ids, tmdb: null } };
 
-      expect(service.tmdbShowQueryOptions(showWithoutTmdb).enabled).toBe(false);
-      expect(service.tmdbSeasonQueryOptions(null, 1).enabled).toBe(false);
-      expect(service.tmdbSeasonQueryOptions(showId, undefined).enabled).toBe(false);
-      expect(service.tmdbEpisodeQueryOptions(null, 1, 1).enabled).toBe(false);
-      expect(service.tmdbEpisodeQueryOptions(showId, 1, undefined).enabled).toBe(false);
+      expect(api.tmdbShowQueryOptions(showWithoutTmdb).enabled).toBe(false);
+      expect(api.tmdbSeasonQueryOptions(null, 1).enabled).toBe(false);
+      expect(api.tmdbSeasonQueryOptions(showId, undefined).enabled).toBe(false);
+      expect(api.tmdbEpisodeQueryOptions(null, 1, 1).enabled).toBe(false);
+      expect(api.tmdbEpisodeQueryOptions(showId, 1, undefined).enabled).toBe(false);
     });
   });
 
@@ -321,7 +324,7 @@ describe('TmdbService', () => {
 
     it('fetches, parses, and caches TMDB Episode in QueryClient without localStorage writes', async () => {
       const resultPromise = queryClient.query({
-        ...service.tmdbEpisodeQueryOptions(showId, 1, 1),
+        ...api.tmdbEpisodeQueryOptions(showId, 1, 1),
         staleTime: 'static',
       });
       await Promise.resolve();
@@ -497,13 +500,14 @@ describe('TmdbService', () => {
       await firstPersistence.whenRestored();
 
       const firstTmdb = TestBed.inject(TmdbService);
+      const firstTmdbApi = TestBed.inject(TmdbApiService);
       const firstClient = TestBed.inject(QueryClient);
       const firstHttp = TestBed.inject(HttpTestingController);
 
       const showPromise = firstTmdb.ensureTmdbShow(mockShow);
       const seasonPromise = firstTmdb.ensureTmdbSeason(showId, 1);
       const episodePromise = firstClient.query({
-        ...firstTmdb.tmdbEpisodeQueryOptions(showId, 1, 1),
+        ...firstTmdbApi.tmdbEpisodeQueryOptions(showId, 1, 1),
         staleTime: 'static',
       });
       await Promise.resolve();

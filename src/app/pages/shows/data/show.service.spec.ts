@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { ShowService } from './show.service';
+import { ShowApiService } from './show.api.service';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
@@ -111,6 +112,7 @@ function makeDetail(overrides: Partial<ShowProgress> = {}): ShowProgress {
 
 describe('ShowService', () => {
   let service: ShowService;
+  let api: ShowApiService;
   let httpMock: HttpTestingController;
   let queryClient: QueryClient;
   let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
@@ -152,6 +154,7 @@ describe('ShowService', () => {
     });
 
     service = TestBed.inject(ShowService);
+    api = TestBed.inject(ShowApiService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -165,7 +168,7 @@ describe('ShowService', () => {
   });
 
   it('requests the requested page and limit for show search', async () => {
-    const promise = service.fetchSearchForShows('from', 2, 20);
+    const promise = api.fetchSearchForShows('from', 2, 20);
     await Promise.resolve();
     httpMock
       .expectOne((req) => req.url.includes('/search/show?query=from&page=2&limit=20'))
@@ -192,7 +195,7 @@ describe('ShowService', () => {
 
   describe('showQueryOptions and persisted Show detail cache', () => {
     it('configures Tier 2 persistence options and disables blank slugs', () => {
-      const options = service.showQueryOptions('test-show');
+      const options = api.showQueryOptions('test-show');
 
       expect(options.queryKey).toEqual(queryKeys.show('test-show'));
       expect(options.enabled).toBe(true);
@@ -201,17 +204,14 @@ describe('ShowService', () => {
       expect(options.refetchOnWindowFocus).toBe(false);
       expect(options.meta).toEqual({ persist: true });
 
-      expect(service.showQueryOptions('').enabled).toBe(false);
-      expect(service.showQueryOptions('   ').enabled).toBe(false);
-      expect(service.showQueryOptions(undefined).enabled).toBe(false);
+      expect(api.showQueryOptions('').enabled).toBe(false);
+      expect(api.showQueryOptions('   ').enabled).toBe(false);
+      expect(api.showQueryOptions(undefined).enabled).toBe(false);
 
       queryClient.setDefaultOptions({ queries: { retry: 3 } });
-      expect(options.retry(0, new HttpErrorResponse({ status: 404 }) as unknown as Error)).toBe(
-        false,
-      );
-      expect(options.retry(0, new HttpErrorResponse({ status: 500 }) as unknown as Error)).toBe(
-        true,
-      );
+      const retry = options.retry as (failureCount: number, error: Error) => boolean;
+      expect(retry(0, new HttpErrorResponse({ status: 404 }) as unknown as Error)).toBe(false);
+      expect(retry(0, new HttpErrorResponse({ status: 500 }) as unknown as Error)).toBe(true);
     });
 
     it('clears cached Show detail entries in clearShowDetailCache', () => {
@@ -242,10 +242,10 @@ describe('ShowService', () => {
 
         const firstPersistence = TestBed.inject(QueryPersistenceService);
         await firstPersistence.whenRestored();
-        const firstService = TestBed.inject(ShowService);
+        const firstApi = TestBed.inject(ShowApiService);
         const firstHttp = TestBed.inject(HttpTestingController);
 
-        const fetchPromise = firstClient.query(firstService.showQueryOptions('test-show'));
+        const fetchPromise = firstClient.query(firstApi.showQueryOptions('test-show'));
         await Promise.resolve();
         firstHttp.expectOne('https://api.trakt.tv/shows/test-show').flush(mockShow);
         expect(await fetchPromise).toEqual(mockShow);
@@ -287,7 +287,7 @@ describe('ShowService', () => {
   });
 
   it('warms the translations of a searched page before it resolves', async () => {
-    const promise = service.fetchSearchForShows('test', 1, 10);
+    const promise = api.fetchSearchForShows('test', 1, 10);
     await Promise.resolve();
     httpMock
       .expectOne((req) => req.url.includes('/search/show?query=test&page=1&limit=10'))
@@ -299,7 +299,7 @@ describe('ShowService', () => {
   });
 
   it('fetches cast people for a show', async () => {
-    const promise = service.fetchShowPeople(mockShow.ids.trakt);
+    const promise = api.fetchShowPeople(mockShow.ids.trakt);
     await Promise.resolve();
     httpMock
       .expectOne((req) => req.url.includes(`/shows/${mockShow.ids.trakt}/people`))
@@ -326,9 +326,9 @@ describe('ShowService', () => {
   describe('query options and tiers', () => {
     it('configures Tier 1 persistence options for watched, hidden, and progress overview queries', () => {
       for (const options of [
-        service.showsWatchedQueryOptions(),
-        service.showsHiddenQueryOptions(),
-        service.showsProgressOverviewQueryOptions(),
+        api.showsWatchedQueryOptions(),
+        api.showsHiddenQueryOptions(),
+        api.showsProgressOverviewQueryOptions(),
       ]) {
         expect(options.staleTime).toBe(Infinity);
         expect(options.gcTime).toBe(Infinity);
@@ -338,7 +338,7 @@ describe('ShowService', () => {
     });
 
     it('configures Tier 2 persistence options for per-Show detail progress', () => {
-      const enabled = service.showProgressQueryOptions(mockShow.ids.trakt);
+      const enabled = api.showProgressQueryOptions(mockShow.ids.trakt);
       expect(enabled.queryKey).toEqual(queryKeys.showProgress(mockShow.ids.trakt));
       expect(enabled.enabled).toBe(true);
       expect(enabled.staleTime).toBe(Infinity);
@@ -346,7 +346,7 @@ describe('ShowService', () => {
       expect(enabled.refetchOnWindowFocus).toBe(false);
       expect(enabled.meta).toEqual({ persist: true });
 
-      const disabled = service.showProgressQueryOptions(undefined);
+      const disabled = api.showProgressQueryOptions(undefined);
       expect(disabled.enabled).toBe(false);
     });
   });
@@ -770,7 +770,7 @@ describe('ShowService', () => {
 
   describe('trakt discovery and detail requests', () => {
     it('requests search page and limit and warms translations', async () => {
-      const promise = service.fetchSearchForShows('from', 2, 20);
+      const promise = api.fetchSearchForShows('from', 2, 20);
       await Promise.resolve();
 
       const req = httpMock.expectOne((r) =>
@@ -784,7 +784,7 @@ describe('ShowService', () => {
     });
 
     it('requests page and limit for discovery show endpoints and warms translations', async () => {
-      const watchedPromise = service.fetchWatchedShows('weekly', 2, 20);
+      const watchedPromise = api.fetchWatchedShows('weekly', 2, 20);
       await Promise.resolve();
       httpMock.expectOne('https://api.trakt.tv/shows/watched/weekly?page=2&limit=20').flush([
         {
@@ -797,33 +797,33 @@ describe('ShowService', () => {
       ]);
       expect(await watchedPromise).toHaveLength(1);
 
-      const anticipatedPromise = service.fetchAnticipatedShows(3, 20);
+      const anticipatedPromise = api.fetchAnticipatedShows(3, 20);
       await Promise.resolve();
       httpMock
         .expectOne('https://api.trakt.tv/shows/anticipated?page=3&limit=20&extended=full')
         .flush([{ list_count: 50, show: mockShow }]);
       expect(await anticipatedPromise).toHaveLength(1);
 
-      const trendingPromise = service.fetchTrendingShows(2, 20);
+      const trendingPromise = api.fetchTrendingShows(2, 20);
       await Promise.resolve();
       httpMock
         .expectOne('https://api.trakt.tv/shows/trending?page=2&limit=20')
         .flush([{ watchers: 25, show: mockShow }]);
       expect(await trendingPromise).toHaveLength(1);
 
-      const popularPromise = service.fetchPopularShows(4, 20);
+      const popularPromise = api.fetchPopularShows(4, 20);
       await Promise.resolve();
       httpMock.expectOne('https://api.trakt.tv/shows/popular?page=4&limit=20').flush([mockShow]);
       expect(await popularPromise).toHaveLength(1);
 
-      const recommendedPromise = service.fetchRecommendedShows(2, 20);
+      const recommendedPromise = api.fetchRecommendedShows(2, 20);
       await Promise.resolve();
       httpMock
         .expectOne('https://api.trakt.tv/shows/recommended?page=2&limit=20')
         .flush([{ user_count: 12, show: mockShow }]);
       expect(await recommendedPromise).toHaveLength(1);
 
-      const playedPromise = service.fetchPlayedShows('weekly', 5, 20);
+      const playedPromise = api.fetchPlayedShows('weekly', 5, 20);
       await Promise.resolve();
       httpMock.expectOne('https://api.trakt.tv/shows/played/weekly?page=5&limit=20').flush([
         {
@@ -850,7 +850,7 @@ describe('ShowService', () => {
     });
 
     it('fetches cast people for a show', async () => {
-      const promise = service.fetchShowPeople(mockShow.ids.trakt);
+      const promise = api.fetchShowPeople(mockShow.ids.trakt);
       await Promise.resolve();
       httpMock
         .expectOne(`https://api.trakt.tv/shows/${mockShow.ids.trakt}/people`)

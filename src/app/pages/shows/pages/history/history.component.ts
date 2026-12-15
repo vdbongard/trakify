@@ -13,9 +13,10 @@ import { MatListModule } from '@angular/material/list';
 import { MatRippleModule } from '@angular/material/core';
 import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-scroll.directive';
 import { Router, RouterLink } from '@angular/router';
-import { HistoryService } from '../../data/history.service';
+import { HistoryApiService } from '../../data/history.api.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { TranslationService } from '../../data/translation.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
+import { TranslationApiService } from '../../data/translation.api.service';
 import { isDefaultLanguage } from '@helper/translation';
 import { ConfigService } from '@services/config.service';
 import { ViewTransitionService } from '@services/view-transition.service';
@@ -52,9 +53,10 @@ import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
   providers: [QueryErrorNoticeService],
 })
 export default class HistoryComponent {
-  historyService = inject(HistoryService);
+  historyApi = inject(HistoryApiService);
   tmdbService = inject(TmdbService);
-  translationService = inject(TranslationService);
+  tmdbApi = inject(TmdbApiService);
+  translationApi = inject(TranslationApiService);
   configService = inject(ConfigService);
   router = inject(Router);
   viewTransition = inject(ViewTransitionService);
@@ -63,7 +65,7 @@ export default class HistoryComponent {
 
   pageSentinel = viewChild<ElementRef<HTMLElement>>('pageSentinel');
 
-  playsQuery = injectInfiniteQuery(() => this.historyService.playsQueryOptions());
+  playsQuery = injectInfiniteQuery(() => this.historyApi.playsQueryOptions());
 
   plays = computed<HistoryPlay[]>(() => this.playsQuery.data()?.pages.flat() ?? []);
   groups = computed(() => groupHistoryByDay(this.plays()));
@@ -110,13 +112,13 @@ export default class HistoryComponent {
 
   private showQueries = injectQueries(() => ({
     queries: this.uniqueShowsWithTmdb().map((show) =>
-      this.tmdbService.tmdbShowQueryOptions(show, this.language()),
+      this.tmdbApi.tmdbShowQueryOptions(show, this.language()),
     ),
   }));
 
   private episodeQueries = injectQueries(() => ({
     queries: this.uniqueEpisodesWithTmdb().map((play) => ({
-      ...this.tmdbService.tmdbEpisodeQueryOptions(
+      ...this.tmdbApi.tmdbEpisodeQueryOptions(
         play.show.ids.tmdb,
         play.episode.season,
         play.episode.number,
@@ -131,7 +133,7 @@ export default class HistoryComponent {
       queries: isDefaultLanguage(language)
         ? []
         : this.uniqueShows().map((show) => ({
-            ...this.translationService.showTranslationQueryOptions(show.ids.trakt, language),
+            ...this.translationApi.showTranslationQueryOptions(show.ids.trakt, language),
             refetchOnMount: false,
           })),
     };
@@ -143,7 +145,7 @@ export default class HistoryComponent {
       queries: isDefaultLanguage(language)
         ? []
         : this.uniqueEpisodes().map((play) => ({
-            ...this.translationService.episodeTranslationQueryOptions(
+            ...this.translationApi.episodeTranslationQueryOptions(
               play.show.ids.trakt,
               play.episode.season,
               play.episode.number,

@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
 import { SeasonService } from './season.service';
+import { SeasonApiService } from './season.api.service';
 import { ShowService } from './show.service';
 import { ConfigService } from '@services/config.service';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -10,6 +11,7 @@ import type { Episode, EpisodeFull, Season, SeasonProgress, ShowProgress } from 
 
 describe('SeasonService', () => {
   let service: SeasonService;
+  let api: SeasonApiService;
   let httpMock: {
     get: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
@@ -109,6 +111,7 @@ describe('SeasonService', () => {
     });
 
     service = TestBed.inject(SeasonService);
+    api = TestBed.inject(SeasonApiService);
   });
 
   it('should be created', () => {
@@ -119,7 +122,7 @@ describe('SeasonService', () => {
     it('fetches seasons for show and parses response', async () => {
       httpMock.get.mockReturnValue(of([seasonOne, seasonTwo]));
 
-      const result = await service.fetchSeasons(mockShow);
+      const result = await api.fetchSeasons(mockShow);
 
       expect(httpMock.get).toHaveBeenCalledWith('https://api.trakt.tv/shows/123456/seasons');
       expect(result).toEqual([seasonOne, seasonTwo]);
@@ -130,7 +133,7 @@ describe('SeasonService', () => {
     it('requests full episodes and non-english translations by default', async () => {
       httpMock.get.mockReturnValue(of([episodeFull]));
 
-      const result = await service.fetchSeasonEpisodes(mockShow.ids.trakt, 1, 'de');
+      const result = await api.fetchSeasonEpisodes(mockShow.ids.trakt, 1, 'de');
 
       expect(httpMock.get).toHaveBeenCalledWith('https://api.trakt.tv/shows/123456/seasons/1', {
         params: { extended: 'full', translations: 'de' },
@@ -141,7 +144,7 @@ describe('SeasonService', () => {
     it('omits translations for english language', async () => {
       httpMock.get.mockReturnValue(of([episodeFull]));
 
-      await service.fetchSeasonEpisodes(mockShow.ids.trakt, 1, 'en');
+      await api.fetchSeasonEpisodes(mockShow.ids.trakt, 1, 'en');
 
       expect(httpMock.get).toHaveBeenCalledWith('https://api.trakt.tv/shows/123456/seasons/1', {
         params: { extended: 'full' },
@@ -151,7 +154,7 @@ describe('SeasonService', () => {
     it('requests basic episodes without extended param when disabled', async () => {
       httpMock.get.mockReturnValue(of([episode]));
 
-      const result = await service.fetchSeasonEpisodes<Episode>(
+      const result = await api.fetchSeasonEpisodes<Episode>(
         mockShow.ids.trakt,
         1,
         undefined,
@@ -170,7 +173,7 @@ describe('SeasonService', () => {
       const response = { added: { episodes: 1 } };
       httpMock.post.mockReturnValue(of(response));
 
-      const result = await firstValueFrom(service.addSeason(seasonOne));
+      const result = await firstValueFrom(api.addSeason(seasonOne));
 
       expect(httpMock.post).toHaveBeenCalledWith('https://api.trakt.tv/sync/history', {
         seasons: [seasonOne],
@@ -182,7 +185,7 @@ describe('SeasonService', () => {
       const response = { deleted: { episodes: 1 } };
       httpMock.post.mockReturnValue(of(response));
 
-      const result = await firstValueFrom(service.removeSeason(seasonOne));
+      const result = await firstValueFrom(api.removeSeason(seasonOne));
 
       expect(httpMock.post).toHaveBeenCalledWith('https://api.trakt.tv/sync/history/remove', {
         seasons: [seasonOne],
@@ -194,10 +197,10 @@ describe('SeasonService', () => {
   describe('getSeasonEpisodes', () => {
     it('fetches season episodes with configured language and applies translations', async () => {
       const fetchSpy = vi
-        .spyOn(service, 'fetchSeasonEpisodes')
+        .spyOn(api, 'fetchSeasonEpisodes')
         .mockResolvedValue([episodeFull] as EpisodeFull[]);
 
-      const result = await service.getSeasonEpisodes<EpisodeFull>(mockShow, 1);
+      const result = await api.getSeasonEpisodes<EpisodeFull>(mockShow, 1);
 
       expect(fetchSpy).toHaveBeenCalledWith(mockShow.ids.trakt, 1, 'de', true);
       expect(result[0]?.title).toBe('Localized Episode');
@@ -205,10 +208,10 @@ describe('SeasonService', () => {
 
     it('skips translation when withTranslation is false', async () => {
       const fetchSpy = vi
-        .spyOn(service, 'fetchSeasonEpisodes')
+        .spyOn(api, 'fetchSeasonEpisodes')
         .mockResolvedValue([episodeFull] as EpisodeFull[]);
 
-      const result = await service.getSeasonEpisodes<EpisodeFull>(mockShow, 1, true, false);
+      const result = await api.getSeasonEpisodes<EpisodeFull>(mockShow, 1, true, false);
 
       expect(fetchSpy).toHaveBeenCalledWith(mockShow.ids.trakt, 1, '', true);
       expect(result[0]?.title).toBe('Original Episode');
@@ -222,7 +225,7 @@ describe('SeasonService', () => {
     });
 
     it('gets season by number from fetched seasons', async () => {
-      vi.spyOn(service, 'fetchSeasons').mockResolvedValue([seasonOne, seasonTwo]);
+      vi.spyOn(api, 'fetchSeasons').mockResolvedValue([seasonOne, seasonTwo]);
 
       const result = await service.getSeasonFromNumber(2, mockShow);
 

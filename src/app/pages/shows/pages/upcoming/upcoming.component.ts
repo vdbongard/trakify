@@ -1,17 +1,20 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { injectInfiniteQuery, injectQueries, QueryClient } from '@tanstack/angular-query';
-import { EpisodeService } from '../../data/episode.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { Router } from '@angular/router';
 import { EpisodeAiring, EpisodeFull, Translation } from '@type/Trakt';
 import { ShowInfo } from '@type/Show';
-import { TmdbService } from '../../data/tmdb.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
 import { translated } from '@helper/translation';
 import { TranslationService } from '../../data/translation.service';
-import type { EpisodeTranslationQueryOptions } from '../../data/translation.types';
+import { TranslationApiService } from '../../data/translation.api.service';
+import type { TranslationEntry } from '../../data/translation.types';
+import type { TaggedQueryOptions } from '@type/Query';
+import type { queryKeys } from '@shared/query-keys';
 import { TmdbShow } from '@type/Tmdb';
-import { addDays, isPast } from 'date-fns';
+import { addDays } from 'date-fns';
 import { MatButton } from '@angular/material/button';
 import { UpcomingFilter } from '@type/Enum';
 import { ConfigService } from '@services/config.service';
@@ -24,7 +27,6 @@ import { SyncService } from '@services/sync.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import {
   format,
-  formatForTraktApi,
   tmdbKey,
   translationKey,
   uniqueTmdbShows,
@@ -40,9 +42,10 @@ import {
   providers: [QueryErrorNoticeService],
 })
 export default class UpcomingComponent {
-  episodeService = inject(EpisodeService);
-  tmdbService = inject(TmdbService);
+  episodeApi = inject(EpisodeApiService);
+  tmdbApi = inject(TmdbApiService);
   translationService = inject(TranslationService);
+  translationApi = inject(TranslationApiService);
   configService = inject(ConfigService);
   listService = inject(ListService);
   router = inject(Router);
@@ -53,18 +56,7 @@ export default class UpcomingComponent {
 
   readonly PAGES_TO_FETCH = 6;
 
-  upcomingEpisodesQuery = injectInfiniteQuery(() => ({
-    queryKey: ['upcomingEpisodes'],
-    queryFn: async ({ pageParam }): Promise<EpisodeAiring[]> => {
-      const airings = await this.episodeService.fetchCalendar(
-        UPCOMING_DAYS,
-        formatForTraktApi(addDays(new Date(), pageParam * UPCOMING_DAYS)),
-      );
-      return airings.filter((airing) => !isPast(airing.first_aired));
-    },
-    initialPageParam: 0,
-    getNextPageParam: (_lastPage, _allPages, lastPageParam): number => lastPageParam + 1,
-  }));
+  upcomingEpisodesQuery = injectInfiniteQuery(() => this.episodeApi.upcomingEpisodesQueryOptions());
 
   airings = computed(() => this.upcomingEpisodesQuery.data()?.pages.flat() ?? []);
 
@@ -104,7 +96,7 @@ export default class UpcomingComponent {
     const language = this.configService.config.s().language;
     return {
       queries: this.uniqueTmdbAirings().map((airing) =>
-        this.tmdbService.tmdbShowQueryOptions(airing.show, language),
+        this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
       ),
     };
   });
@@ -112,8 +104,8 @@ export default class UpcomingComponent {
   private episodeTranslationOptions(
     airing: EpisodeAiring,
     language: string,
-  ): EpisodeTranslationQueryOptions {
-    return this.translationService.episodeTranslationQueryOptions(
+  ): TaggedQueryOptions<TranslationEntry, ReturnType<typeof queryKeys.episodeTranslation>> {
+    return this.translationApi.episodeTranslationQueryOptions(
       airing.show.ids.trakt,
       airing.episode.season,
       airing.episode.number,
@@ -254,7 +246,7 @@ export default class UpcomingComponent {
       ),
       ...tmdbShows.map((airing) =>
         this.queryClient.query({
-          ...this.tmdbService.tmdbShowQueryOptions(airing.show, language),
+          ...this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
           staleTime: 'static',
         }),
       ),

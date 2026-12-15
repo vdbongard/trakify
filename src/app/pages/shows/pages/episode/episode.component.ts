@@ -12,13 +12,16 @@ import {
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { injectIsMutating, injectQuery } from '@tanstack/angular-query';
-import { mutationKeys, queryKeys } from '@shared/query-keys';
+import { mutationKeys } from '@shared/query-keys';
 import { TmdbService } from '../../data/tmdb.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { EpisodeService } from '../../data/episode.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
 import { TranslationService } from '../../data/translation.service';
 import { ExecuteService } from '@services/execute.service';
-import { SeasonService } from '../../data/season.service';
+import { SeasonApiService } from '../../data/season.api.service';
 import { getMutationShowId } from '@helper/mutationScope';
 import { BreadcrumbPart } from '@type/Breadcrumb';
 import { AuthService } from '@services/auth.service';
@@ -31,7 +34,7 @@ import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.co
 import { seasonTitle } from '@helper/seasonTitle';
 import { episodeTitle } from '@helper/episodeTitle';
 import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
-import { EpisodeFull, EpisodeProgress, SeasonProgress } from '@type/Trakt';
+import { EpisodeProgress, SeasonProgress } from '@type/Trakt';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
@@ -51,11 +54,14 @@ import { EpisodeStillComponent } from '@shared/components/episode-still/episode-
 })
 export default class EpisodeComponent implements OnDestroy {
   tmdbService = inject(TmdbService);
+  tmdbApi = inject(TmdbApiService);
   showService = inject(ShowService);
+  showApi = inject(ShowApiService);
   episodeService = inject(EpisodeService);
+  episodeApi = inject(EpisodeApiService);
   translationService = inject(TranslationService);
   executeService = inject(ExecuteService);
-  seasonService = inject(SeasonService);
+  seasonApi = inject(SeasonApiService);
   title = inject(Title);
   authService = inject(AuthService);
   queryErrorNotice = inject(QueryErrorNoticeService);
@@ -100,7 +106,7 @@ export default class EpisodeComponent implements OnDestroy {
   lightbox?: ArtworkLightbox;
 
   showQuery = injectQuery(() => ({
-    ...this.showService.showQueryOptions(this.show()),
+    ...this.showApi.showQueryOptions(this.show()),
     placeholderData: this.episodeInfo()?.show,
   }));
 
@@ -112,7 +118,7 @@ export default class EpisodeComponent implements OnDestroy {
   });
 
   showProgressQuery = injectQuery(() =>
-    this.showService.showProgressQueryOptions(this.untranslatedShow()?.ids.trakt),
+    this.showApi.showProgressQueryOptions(this.untranslatedShow()?.ids.trakt),
   );
 
   seasonProgress = computed<SeasonProgress | undefined>(() => {
@@ -128,15 +134,9 @@ export default class EpisodeComponent implements OnDestroy {
     return episodeProgress ? { ...episodeProgress } : undefined;
   });
 
-  seasonEpisodesQuery = injectQuery(() => ({
-    queryKey: queryKeys.seasonEpisodes(this.untranslatedShow()?.ids.trakt, parseInt(this.season())),
-    queryFn: (): Promise<EpisodeFull[]> =>
-      this.seasonService.getSeasonEpisodes<EpisodeFull>(
-        this.untranslatedShow()!,
-        parseInt(this.season()),
-      ),
-    enabled: !!this.untranslatedShow(),
-  }));
+  seasonEpisodesQuery = injectQuery(() =>
+    this.seasonApi.seasonEpisodesQueryOptions(this.untranslatedShow(), parseInt(this.season())),
+  );
 
   seasonEpisode = computed(() =>
     this.seasonEpisodesQuery
@@ -151,10 +151,10 @@ export default class EpisodeComponent implements OnDestroy {
     const show = this.untranslatedShow();
     const season = parseInt(this.season());
     const episode = parseInt(this.episode());
-    const options = this.episodeService.episodeQueryOptions(show?.ids.trakt, season, episode);
+    const options = this.episodeApi.episodeQueryOptions(show?.ids.trakt, season, episode);
     return {
       ...options,
-      enabled: options.enabled && !!show,
+      enabled: Boolean(options.enabled) && !!show,
     };
   });
 
@@ -168,10 +168,10 @@ export default class EpisodeComponent implements OnDestroy {
     const show = this.untranslatedShow();
     const season = parseInt(this.season());
     const episode = parseInt(this.episode());
-    const options = this.tmdbService.tmdbEpisodeQueryOptions(show?.ids.tmdb, season, episode);
+    const options = this.tmdbApi.tmdbEpisodeQueryOptions(show?.ids.tmdb, season, episode);
     return {
       ...options,
-      enabled: options.enabled && !!show,
+      enabled: Boolean(options.enabled) && !!show,
     };
   });
 

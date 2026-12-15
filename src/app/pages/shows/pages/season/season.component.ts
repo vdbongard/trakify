@@ -1,12 +1,13 @@
 import { Component, computed, effect, inject, input, OnDestroy, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { injectQuery } from '@tanstack/angular-query';
-import { queryKeys } from '@shared/query-keys';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { SeasonService } from '../../data/season.service';
+import { SeasonApiService } from '../../data/season.api.service';
 import { TranslationService } from '../../data/translation.service';
 import { ExecuteService } from '@services/execute.service';
-import { EpisodeFull, Season, SeasonProgress } from '@type/Trakt';
+import { SeasonProgress } from '@type/Trakt';
 import { AuthService } from '@services/auth.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
@@ -27,7 +28,9 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 })
 export default class SeasonComponent implements OnDestroy {
   showService = inject(ShowService);
+  showApi = inject(ShowApiService);
   seasonService = inject(SeasonService);
+  seasonApi = inject(SeasonApiService);
   showProgressService = inject(ShowProgressService);
   translationService = inject(TranslationService);
   executeService = inject(ExecuteService);
@@ -40,7 +43,7 @@ export default class SeasonComponent implements OnDestroy {
 
   breadcrumbParts = signal<BreadcrumbPart[]>([]);
 
-  showQuery = injectQuery(() => this.showService.showQueryOptions(this.show()));
+  showQuery = injectQuery(() => this.showApi.showQueryOptions(this.show()));
 
   showData = computed(() => {
     const show = this.showQuery.data();
@@ -48,7 +51,7 @@ export default class SeasonComponent implements OnDestroy {
   });
 
   showProgressQuery = injectQuery(() =>
-    this.showService.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
+    this.showApi.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
   );
 
   seasonProgress = computed<SeasonProgress | undefined>(() => {
@@ -62,21 +65,11 @@ export default class SeasonComponent implements OnDestroy {
     return show ? this.showProgressService.progress(show)() : undefined;
   });
 
-  seasonsQuery = injectQuery(() => ({
-    queryKey: queryKeys.seasons(this.showQuery.data()?.ids.trakt),
-    queryFn: (): Promise<Season[]> => this.seasonService.fetchSeasons(this.showQuery.data()!),
-    enabled: !!this.showQuery.data(),
-  }));
+  seasonsQuery = injectQuery(() => this.seasonApi.seasonsQueryOptions(this.showQuery.data()));
 
-  seasonEpisodesQuery = injectQuery(() => ({
-    queryKey: queryKeys.seasonEpisodes(this.showQuery.data()?.ids.trakt, parseInt(this.season())),
-    queryFn: (): Promise<EpisodeFull[]> =>
-      this.seasonService.getSeasonEpisodes<EpisodeFull>(
-        this.showQuery.data()!,
-        parseInt(this.season()),
-      ),
-    enabled: !!this.showQuery.data(),
-  }));
+  seasonEpisodesQuery = injectQuery(() =>
+    this.seasonApi.seasonEpisodesQueryOptions(this.showQuery.data(), parseInt(this.season())),
+  );
 
   private readonly refreshErrorNotice = effect(() => {
     noticeRefreshErrors(

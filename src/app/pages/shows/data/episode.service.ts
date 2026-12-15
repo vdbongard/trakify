@@ -1,49 +1,34 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, map, Observable, throwError } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 import { type Query, QueryClient } from '@tanstack/angular-query';
-import { fetchParsed } from '@helper/fetchParsed';
 import { ShowService } from './show.service';
 import { TranslationService } from './translation.service';
-import { SeasonService } from './season.service';
-import { ListService } from '../../lists/data/list.service';
+import { EpisodeApiService } from './episode.api.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated, translatedOrUndefined } from '@helper/translation';
-import { parseEpisode } from '@helper/episodes';
-import { toUrl } from '@helper/toUrl';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
-import { API } from '@shared/api';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { type PersistenceTier, TIER_2_GC_TIME } from '@shared/query-persistence';
-import { createNon404Retry, isHttpNotFound } from '@helper/queryRetry';
-import {
+import { isHttpNotFound } from '@helper/queryRetry';
+import type {
   Episode,
-  EpisodeAiring,
-  episodeAiringSchema,
   EpisodeFull,
-  episodeFullSchema,
   EpisodeProgress,
   SeasonProgress,
   Show,
   ShowProgress,
 } from '@type/Trakt';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
-import { TmdbShow } from '@type/Tmdb';
 import { EpisodeBatchQueue } from './episode-batch-queue';
-import type { EpisodeQueryOptions } from './episode.types';
 
 @Injectable({
   providedIn: 'root',
 })
 export class EpisodeService {
-  http = inject(HttpClient);
   showService = inject(ShowService);
   translationService = inject(TranslationService);
-  seasonService = inject(SeasonService);
   private readonly queryClient = inject(QueryClient);
-  private readonly listService = inject(ListService, { optional: true });
+  private readonly episodeApi = inject(EpisodeApiService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -77,32 +62,6 @@ export class EpisodeService {
     }
   }
 
-  private readonly shouldRetry = createNon404Retry(this.queryClient);
-
-  private isOnWatchlist(showIdTrakt: number): boolean {
-    return (
-      this.listService?.watchlist().some((item) => item.show.ids.trakt === showIdTrakt) ?? false
-    );
-  }
-
-  private isTier1Episode(
-    queryKey: ReturnType<typeof queryKeys.episode>,
-    showIdTrakt: number | undefined,
-    seasonNumber: number | undefined,
-    episodeNumber: number | undefined,
-    requestedTier?: PersistenceTier,
-  ): boolean {
-    if (requestedTier === 1) return true;
-    const existing = this.queryClient.getQueryCache().find({ queryKey });
-    if (existing?.meta?.['tier'] === 1) return true;
-    return (
-      showIdTrakt != null &&
-      seasonNumber === 1 &&
-      episodeNumber === 1 &&
-      this.isOnWatchlist(showIdTrakt)
-    );
-  }
-
   private setEpisodeQueryTier(query: Query, tier: PersistenceTier): void {
     const gcTime = tier === 1 ? Infinity : TIER_2_GC_TIME;
     const expectedTier = tier === 1 ? 1 : undefined;
@@ -133,65 +92,30 @@ export class EpisodeService {
     }
   }
 
-  episodeQueryOptions(
-    showIdTrakt: number | undefined,
-    seasonNumber: number | undefined,
-    episodeNumber: number | undefined,
-    options?: { tier?: PersistenceTier },
-  ): EpisodeQueryOptions {
-    const validSeason = seasonNumber != null && !Number.isNaN(seasonNumber);
-    const validEpisode = episodeNumber != null && !Number.isNaN(episodeNumber);
-    const enabled = showIdTrakt != null && validSeason && validEpisode;
-    const queryKey = queryKeys.episode(
-      showIdTrakt,
-      validSeason ? seasonNumber : undefined,
-      validEpisode ? episodeNumber : undefined,
-    );
-    const isTier1 = this.isTier1Episode(
-      queryKey,
-      showIdTrakt,
-      validSeason ? seasonNumber : undefined,
-      validEpisode ? episodeNumber : undefined,
-      options?.tier,
-    );
-
-    return {
-      queryKey,
-      queryFn: (): Promise<EpisodeFull> =>
-        this.requestEpisode(showIdTrakt!, seasonNumber!, episodeNumber!),
-      enabled,
-      staleTime: Infinity,
-      gcTime: isTier1 ? Infinity : TIER_2_GC_TIME,
-      refetchOnWindowFocus: false,
-      retry: this.shouldRetry,
-      meta: isTier1 ? { persist: true, tier: 1 } : { persist: true },
-    };
-  }
-
   private ensureRawEpisode(
     showIdTrakt: number,
     seasonNumber: number,
     episodeNumber: number,
     options?: { force?: boolean; tier?: PersistenceTier },
   ): Promise<EpisodeFull> {
-    const queryOpts = this.episodeQueryOptions(showIdTrakt, seasonNumber, episodeNumber, {
-      tier: options?.tier,
-    });
-    if (queryOpts.meta.tier === 1) {
+    const queryOpts = this.episodeApi.episodeQueryOptions(
+      showIdTrakt,
+      seasonNumber,
+      episodeNumber,
+      {
+        tier: options?.tier,
+        warmTranslation: false,
+      },
+    );
+    if (queryOpts.meta?.['tier'] === 1) {
       const existing = this.queryClient.getQueryCache().find({ queryKey: queryOpts.queryKey });
       if (existing) {
         this.setEpisodeQueryTier(existing, 1);
       }
     }
 
-    const requestOptions: EpisodeQueryOptions = {
-      ...queryOpts,
-      queryFn: (): Promise<EpisodeFull> =>
-        this.requestEpisode(showIdTrakt, seasonNumber, episodeNumber, { warmTranslation: false }),
-    };
-
     return this.queryClient.query({
-      ...requestOptions,
+      ...queryOpts,
       staleTime: options?.force ? 0 : 'static',
     });
   }
@@ -217,28 +141,15 @@ export class EpisodeService {
   private readonly episodeBatch = new EpisodeBatchQueue<AddToHistoryResponse>((episodes) => {
     const watchedAt = episodes[episodes.length - 1].watchedAt;
     if (!watchedAt) return throwError(() => new Error('watchedAt is undefined'));
-    return this.addEpisodes(
+    return this.episodeApi.addEpisodes(
       episodes.map((entry) => entry.episode),
       watchedAt,
     );
   });
 
   private readonly removeBatch = new EpisodeBatchQueue<RemoveFromHistoryResponse>((episodes) =>
-    this.removeEpisodes(episodes.map((entry) => entry.episode)),
+    this.episodeApi.removeEpisodes(episodes.map((entry) => entry.episode)),
   );
-
-  addEpisodes(episodes: Episode[], watchedAt = new Date()): Observable<AddToHistoryResponse> {
-    return this.http.post<AddToHistoryResponse>(API.syncHistory, {
-      episodes: episodes.map((episode) => ({ ids: episode.ids })),
-      watched_at: watchedAt.toISOString(),
-    });
-  }
-
-  removeEpisodes(episodes: Episode[]): Observable<RemoveFromHistoryResponse> {
-    return this.http.post<RemoveFromHistoryResponse>(API.syncHistoryRemove, {
-      episodes: episodes.map((episode) => ({ ids: episode.ids })),
-    });
-  }
 
   addEpisode(
     episode: Episode,
@@ -246,7 +157,7 @@ export class EpisodeService {
     options: { batch?: boolean } = {},
   ): Observable<AddToHistoryResponse> {
     if (!options.batch) {
-      return this.addEpisodes([episode], watchedAt);
+      return this.episodeApi.addEpisodes([episode], watchedAt);
     }
 
     return this.episodeBatch.add({ episode, watchedAt });
@@ -257,7 +168,7 @@ export class EpisodeService {
     options: { batch?: boolean } = {},
   ): Observable<RemoveFromHistoryResponse> {
     if (!options.batch) {
-      return this.removeEpisodes([episode]);
+      return this.episodeApi.removeEpisodes([episode]);
     }
 
     return this.removeBatch.add({ episode });
@@ -387,34 +298,6 @@ export class EpisodeService {
     };
   }
 
-  async fetchEpisodesFromShow(
-    tmdbShow: TmdbShow | null,
-    show: Show,
-  ): Promise<Record<string, EpisodeFull[] | undefined>> {
-    if (!tmdbShow) return {};
-    const entries = await Promise.all(
-      tmdbShow.seasons.map(async (season): Promise<[number, EpisodeFull[] | undefined]> => {
-        try {
-          const episodes = await this.seasonService.getSeasonEpisodes<EpisodeFull>(
-            show,
-            season.season_number,
-          );
-          return [season.season_number, episodes];
-        } catch {
-          return [season.season_number, []];
-        }
-      }),
-    );
-    return Object.fromEntries(entries);
-  }
-
-  fetchCalendar(days: number, date: string): Promise<EpisodeAiring[]> {
-    return fetchParsed(
-      this.http.get<EpisodeAiring[]>(toUrl(API.calendar, [date, days])),
-      episodeAiringSchema.array(),
-    );
-  }
-
   toNextEpisode(
     showProgress: ShowProgress | undefined,
     showEpisodes: Record<string, EpisodeFull | undefined> | undefined,
@@ -435,31 +318,5 @@ export class EpisodeService {
     );
     const fallback = translated(nextEpisode, translation);
     return fallback as EpisodeFull;
-  }
-
-  private async requestEpisode(
-    showIdTrakt: number,
-    seasonNumber: number,
-    episodeNumber: number,
-    options?: { warmTranslation?: boolean },
-  ): Promise<EpisodeFull> {
-    const url = toUrl(API.episode, [showIdTrakt, seasonNumber, episodeNumber]);
-    const episodePromise = lastValueFrom(
-      this.http
-        .get<EpisodeFull>(url)
-        .pipe(map(parseEpisode), parseResponse(episodeFullSchema), rateLimit()),
-    );
-
-    if (options?.warmTranslation === false) {
-      return episodePromise;
-    }
-
-    const [episode] = await Promise.all([
-      episodePromise,
-      this.translationService
-        .ensureEpisodeTranslation(showIdTrakt, seasonNumber, episodeNumber)
-        .catch(() => undefined),
-    ]);
-    return episode;
   }
 }

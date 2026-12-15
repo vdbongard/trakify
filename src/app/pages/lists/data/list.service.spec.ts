@@ -6,6 +6,7 @@ import { dehydrate, provideTanStackQuery, QueryClient } from '@tanstack/angular-
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { firstValueFrom } from 'rxjs';
 import { ListService } from './list.service';
+import { ListApiService } from './list.api.service';
 import { TranslationService } from '../../shows/data/translation.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import {
@@ -25,6 +26,7 @@ import type { Show } from '@type/Trakt';
 
 describe('ListService', () => {
   let service: ListService;
+  let api: ListApiService;
   let queryClient: QueryClient;
   let httpMock: HttpTestingController;
   let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
@@ -101,6 +103,7 @@ describe('ListService', () => {
     });
 
     service = TestBed.inject(ListService);
+    api = TestBed.inject(ListApiService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -114,9 +117,9 @@ describe('ListService', () => {
 
   describe('Tier 1 query options', () => {
     it('configures Tier 1 persistence options for watchlist, lists, and numeric-id list items', () => {
-      const watchlistOpts = service.watchlistQueryOptions();
-      const listsOpts = service.listsQueryOptions();
-      const listItemsOpts = service.listItemsQueryOptions(10);
+      const watchlistOpts = api.watchlistQueryOptions();
+      const listsOpts = api.listsQueryOptions();
+      const listItemsOpts = api.listItemsQueryOptions(10);
 
       expect(watchlistOpts.queryKey).toEqual(queryKeys.watchlist());
       expect(watchlistOpts.staleTime).toBe(Infinity);
@@ -139,7 +142,7 @@ describe('ListService', () => {
     });
 
     it('disables listItems query when numeric list id is missing', () => {
-      const opts = service.listItemsQueryOptions(undefined);
+      const opts = api.listItemsQueryOptions(undefined);
 
       expect(opts.queryKey).toEqual(queryKeys.listItems(undefined));
       expect(opts.enabled).toBe(false);
@@ -358,7 +361,7 @@ describe('ListService', () => {
 
   describe('Trakt mutation requests', () => {
     it('adds list with default user id', async () => {
-      const promise = firstValueFrom(service.addList({ name: 'Favorites' }));
+      const promise = firstValueFrom(api.addList({ name: 'Favorites' }));
       const req = httpMock.expectOne('https://api.trakt.tv/users/me/lists');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({ name: 'Favorites' });
@@ -369,7 +372,7 @@ describe('ListService', () => {
 
     it('removes list for provided user id', async () => {
       const promise = firstValueFrom(
-        service.removeList({ ids: { slug: 'watch', trakt: 5 } }, 'tester'),
+        api.removeList({ ids: { slug: 'watch', trakt: 5 } }, 'tester'),
       );
       const req = httpMock.expectOne('https://api.trakt.tv/users/tester/lists/watch');
       expect(req.request.method).toBe('DELETE');
@@ -379,14 +382,14 @@ describe('ListService', () => {
     });
 
     it('adds and removes a show from watchlist', async () => {
-      const addPromise = firstValueFrom(service.addToWatchlist(mockShow));
+      const addPromise = firstValueFrom(api.addToWatchlist(mockShow));
       const addReq = httpMock.expectOne('https://api.trakt.tv/sync/watchlist');
       expect(addReq.request.method).toBe('POST');
       expect(addReq.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
       addReq.flush({});
       await addPromise;
 
-      const removePromise = firstValueFrom(service.removeFromWatchlist(mockShow));
+      const removePromise = firstValueFrom(api.removeFromWatchlist(mockShow));
       const removeReq = httpMock.expectOne('https://api.trakt.tv/sync/watchlist/remove');
       expect(removeReq.request.method).toBe('POST');
       expect(removeReq.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
@@ -395,7 +398,7 @@ describe('ListService', () => {
     });
 
     it('adds and removes shows by numeric list id', async () => {
-      const addPromise = firstValueFrom(service.addShowsToList(11, [1, 2]));
+      const addPromise = firstValueFrom(api.addShowsToList(11, [1, 2]));
       const addReq = httpMock.expectOne('https://api.trakt.tv/users/me/lists/11/items');
       expect(addReq.request.method).toBe('POST');
       expect(addReq.request.body).toEqual({
@@ -404,7 +407,7 @@ describe('ListService', () => {
       addReq.flush({});
       await addPromise;
 
-      const removePromise = firstValueFrom(service.removeShowsFromList(11, [2], 'tester'));
+      const removePromise = firstValueFrom(api.removeShowsFromList(11, [2], 'tester'));
       const removeReq = httpMock.expectOne(
         'https://api.trakt.tv/users/tester/lists/11/items/remove',
       );

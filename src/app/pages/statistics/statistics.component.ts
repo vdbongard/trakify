@@ -4,7 +4,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { minutesToDays } from '@helper/minutesToDays';
 import { injectQuery } from '@tanstack/angular-query';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
-import { StatsApiService } from './data/stats-api.service';
+import { StatsApiService } from './data/stats.api.service';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -17,14 +17,14 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
   providers: [QueryErrorNoticeService],
 })
 export default class StatisticsComponent {
-  statsApiService = inject(StatsApiService);
+  statsApi = inject(StatsApiService);
   statsService = inject(StatsService);
   queryErrorNotice = inject(QueryErrorNoticeService);
 
   showStats = this.statsService.getShowStats();
   episodeStats = this.statsService.getEpisodeStats();
 
-  statsQuery = injectQuery(() => this.statsApiService.statsQueryOptions());
+  statsQuery = injectQuery(() => this.statsApi.statsQueryOptions());
 
   daysWatched = computed(() => minutesToDays(this.statsQuery.data()?.episodes?.minutes ?? 0));
 

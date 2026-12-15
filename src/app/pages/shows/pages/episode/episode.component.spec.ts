@@ -16,9 +16,13 @@ import {
 } from '@shared/mocks/mockQueryOptions';
 import { mockShow } from '@shared/mocks/mockShow';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { EpisodeService } from '../../data/episode.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
 import { SeasonService } from '../../data/season.service';
+import { SeasonApiService } from '../../data/season.api.service';
 import { TmdbService } from '../../data/tmdb.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
 import { TranslationService } from '../../data/translation.service';
 import { ExecuteService } from '@services/execute.service';
 import { AuthService } from '@services/auth.service';
@@ -72,6 +76,7 @@ describe('EpisodeComponent', () => {
     snackBarOpen?: ReturnType<typeof vi.fn>;
   }): Promise<void> {
     const fetchShow = options.fetchShow ?? vi.fn(() => Promise.resolve(mockShow));
+    const fetchEpisode = vi.fn(() => Promise.resolve(mockEpisode));
     const snackBarOpen =
       options.snackBarOpen ??
       vi.fn(() => ({ onAction: (): typeof EMPTY => EMPTY, dismiss: vi.fn() }));
@@ -104,8 +109,14 @@ describe('EpisodeComponent', () => {
         {
           provide: ShowService,
           useValue: {
-            showQueryOptions: createShowQueryOptionsStub(fetchShow),
             fetchShow,
+            activeShow: { set: vi.fn() },
+          },
+        },
+        {
+          provide: ShowApiService,
+          useValue: {
+            showQueryOptions: createShowQueryOptionsStub(fetchShow),
             showProgressQueryOptions: (traktId?: number): Record<string, unknown> => ({
               queryKey: queryKeys.showProgress(traktId),
               queryFn: (): Promise<ShowProgress> => fetchShowProgressMock(traktId),
@@ -115,28 +126,44 @@ describe('EpisodeComponent', () => {
               refetchOnWindowFocus: false,
               meta: { persist: true },
             }),
-            activeShow: { set: vi.fn() },
           },
         },
         {
           provide: EpisodeService,
-          useValue: ((): Record<string, unknown> => {
-            const fetchEpisode = vi.fn(() => Promise.resolve(mockEpisode));
-            return {
-              episodeQueryOptions: createEpisodeQueryOptionsStub(() => fetchEpisode()),
-              translateEpisode: (
-                _show: unknown,
-                episode: EpisodeFull | null | undefined,
-              ): EpisodeFull | undefined => episode ?? undefined,
-              fetchEpisode,
-            };
-          })(),
+          useValue: {
+            translateEpisode: (
+              _show: unknown,
+              episode: EpisodeFull | null | undefined,
+            ): EpisodeFull | undefined => episode ?? undefined,
+            fetchEpisode,
+          },
+        },
+        {
+          provide: EpisodeApiService,
+          useValue: {
+            episodeQueryOptions: createEpisodeQueryOptionsStub(() => fetchEpisode()),
+          },
         },
         {
           provide: SeasonService,
+          useValue: {},
+        },
+        {
+          provide: SeasonApiService,
           useValue: {
-            fetchSeasons: vi.fn(() => Promise.resolve(mockSeasons)),
-            getSeasonEpisodes: vi.fn(() => Promise.resolve([] as EpisodeFull[])),
+            seasonsQueryOptions: (show?: typeof mockShow): Record<string, unknown> => ({
+              queryKey: queryKeys.seasons(show?.ids.trakt),
+              queryFn: (): Promise<typeof mockSeasons> => Promise.resolve(mockSeasons),
+              enabled: !!show,
+            }),
+            seasonEpisodesQueryOptions: (
+              show?: typeof mockShow,
+              seasonNumber?: number,
+            ): Record<string, unknown> => ({
+              queryKey: queryKeys.seasonEpisodes(show?.ids.trakt, seasonNumber),
+              queryFn: (): Promise<EpisodeFull[]> => Promise.resolve([]),
+              enabled: !!show,
+            }),
           },
         },
         {
@@ -148,6 +175,17 @@ describe('EpisodeComponent', () => {
         },
         {
           provide: TmdbService,
+          useValue: {
+            translateTmdbEpisode: (
+              _show: unknown,
+              _season: unknown,
+              _episode: unknown,
+              tmdbEpisode: TmdbEpisode | null | undefined,
+            ): TmdbEpisode | undefined => tmdbEpisode ?? undefined,
+          },
+        },
+        {
+          provide: TmdbApiService,
           useValue: {
             tmdbEpisodeQueryOptions: (
               tmdbId?: number | null,
@@ -163,12 +201,6 @@ describe('EpisodeComponent', () => {
               retry: (): boolean => false,
               meta: { persist: true },
             }),
-            translateTmdbEpisode: (
-              _show: unknown,
-              _season: unknown,
-              _episode: unknown,
-              tmdbEpisode: TmdbEpisode | null | undefined,
-            ): TmdbEpisode | undefined => tmdbEpisode ?? undefined,
           },
         },
         { provide: Title, useValue: { setTitle: vi.fn() } },

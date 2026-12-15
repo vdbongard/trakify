@@ -1,12 +1,13 @@
 import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { queryOptions } from '@tanstack/angular-query';
 import { fetchParsed } from '@helper/fetchParsed';
-import { type Stats, statsSchema } from '@type/Trakt';
 import { toUrl } from '@helper/toUrl';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
-import { HttpClient } from '@angular/common/http';
-import type { StatsQueryOptions } from './stats-api.types';
+import type { TaggedQueryOptions } from '@type/Query';
+import { type Stats, statsSchema } from '@type/Trakt';
 
 @Injectable({
   providedIn: 'root',
@@ -14,12 +15,12 @@ import type { StatsQueryOptions } from './stats-api.types';
 export class StatsApiService {
   http = inject(HttpClient);
 
-  statsQueryOptions(): StatsQueryOptions {
-    return {
+  statsQueryOptions(): TaggedQueryOptions<Stats | null, ReturnType<typeof queryKeys.stats>> {
+    return queryOptions({
       queryKey: queryKeys.stats(),
       queryFn: (): Promise<Stats | null> => this.fetchStats(),
       ...TIER_1_QUERY_DEFAULTS,
-    };
+    });
   }
 
   fetchStats(userId = 'me'): Promise<Stats | null> {

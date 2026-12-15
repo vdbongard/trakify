@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TmdbService } from '../shows/data/tmdb.service';
 import { TranslationService } from '../shows/data/translation.service';
 import { ListService } from './data/list.service';
+import { ListApiService } from './data/list.api.service';
 import { DialogService } from '@services/dialog.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
@@ -40,6 +41,7 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 export default class ListsComponent {
   router = inject(Router);
   listService = inject(ListService);
+  listApi = inject(ListApiService);
   dialogService = inject(DialogService);
   tmdbService = inject(TmdbService);
   translationService = inject(TranslationService);
@@ -82,7 +84,7 @@ export default class ListsComponent {
   });
 
   listItemsQuery = injectQuery(() =>
-    this.listService.listItemsQueryOptions(this.activeList()?.ids.trakt),
+    this.listApi.listItemsQueryOptions(this.activeList()?.ids.trakt),
   );
 
   showsInfosWithoutTmdb = computed<ShowInfo[]>(() => {

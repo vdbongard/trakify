@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { dehydrate, provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { TranslationService } from './translation.service';
+import { TranslationApiService } from './translation.api.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import {
@@ -23,6 +24,7 @@ import type { Show, Translation } from '@type/Trakt';
 
 describe('TranslationService', () => {
   let service: TranslationService;
+  let api: TranslationApiService;
   let queryClient: QueryClient;
   let httpMock: HttpTestingController;
   let configSignal: ReturnType<typeof signal<{ language: string }>>;
@@ -57,6 +59,7 @@ describe('TranslationService', () => {
     });
 
     service = TestBed.inject(TranslationService);
+    api = TestBed.inject(TranslationApiService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -70,8 +73,8 @@ describe('TranslationService', () => {
 
   describe('Tier 1 query options', () => {
     it('configures Tier 1 persistence options with language in query keys', () => {
-      const showOpts = service.showTranslationQueryOptions(showId, 'de-DE');
-      const episodeOpts = service.episodeTranslationQueryOptions(showId, 1, 2, 'de-DE');
+      const showOpts = api.showTranslationQueryOptions(showId, 'de-DE');
+      const episodeOpts = api.episodeTranslationQueryOptions(showId, 1, 2, 'de-DE');
 
       expect(showOpts.queryKey).toEqual(queryKeys.showTranslation(showId, 'de-DE'));
       expect(showOpts.staleTime).toBe(Infinity);
@@ -91,16 +94,12 @@ describe('TranslationService', () => {
     });
 
     it('disables translation queries for en-US or missing identifiers', () => {
-      expect(service.showTranslationQueryOptions(showId, 'en-US').enabled).toBe(false);
-      expect(service.showTranslationQueryOptions(undefined, 'de-DE').enabled).toBe(false);
-      expect(service.episodeTranslationQueryOptions(showId, 1, 2, 'en-US').enabled).toBe(false);
-      expect(service.episodeTranslationQueryOptions(undefined, 1, 2, 'de-DE').enabled).toBe(false);
-      expect(service.episodeTranslationQueryOptions(showId, undefined, 2, 'de-DE').enabled).toBe(
-        false,
-      );
-      expect(service.episodeTranslationQueryOptions(showId, 1, undefined, 'de-DE').enabled).toBe(
-        false,
-      );
+      expect(api.showTranslationQueryOptions(showId, 'en-US').enabled).toBe(false);
+      expect(api.showTranslationQueryOptions(undefined, 'de-DE').enabled).toBe(false);
+      expect(api.episodeTranslationQueryOptions(showId, 1, 2, 'en-US').enabled).toBe(false);
+      expect(api.episodeTranslationQueryOptions(undefined, 1, 2, 'de-DE').enabled).toBe(false);
+      expect(api.episodeTranslationQueryOptions(showId, undefined, 2, 'de-DE').enabled).toBe(false);
+      expect(api.episodeTranslationQueryOptions(showId, 1, undefined, 'de-DE').enabled).toBe(false);
     });
   });
 

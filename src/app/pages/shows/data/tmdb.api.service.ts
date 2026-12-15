@@ -22,7 +22,12 @@ import {
   tmdbShowSchema,
 } from '@type/Tmdb';
 import type { Show } from '@type/Trakt';
-import { parseTmdbSeason, parseTmdbShow, pickTmdbEpisode } from './tmdb.helpers';
+import {
+  parseTmdbSeason,
+  parseTmdbShow,
+  parseTmdbShowSummary,
+  pickTmdbEpisode,
+} from './tmdb.helpers';
 
 @Injectable({
   providedIn: 'root',
@@ -35,6 +40,16 @@ export class TmdbApiService {
 
   private readonly shouldRetry = createNon404Retry(this.queryClient);
 
+  constructor() {
+    this.queryClient.setQueryDefaults(queryKeys.tmdbShows(), {
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      refetchOnWindowFocus: false,
+      retry: this.shouldRetry,
+      meta: { persist: true },
+    });
+  }
+
   tmdbShowQueryOptions(
     show: Show | undefined,
     language = this.currentLanguage(),
@@ -43,7 +58,20 @@ export class TmdbApiService {
     const tmdbId = show?.ids.tmdb ?? null;
     return this.createQueryOptions(
       queryKeys.tmdbShow(tmdbId, language),
-      (): Promise<TmdbShow> => this.requestTmdbShow(show!, language, options),
+      (): Promise<TmdbShow> => this.requestTmdbShowSummary(show!, language, options),
+      tmdbId != null,
+    );
+  }
+
+  tmdbShowDetailQueryOptions(
+    show: Show | undefined,
+    language = this.currentLanguage(),
+    options?: { forceTranslation?: boolean },
+  ): TaggedQueryOptions<TmdbShow, ReturnType<typeof queryKeys.tmdbShowDetail>> {
+    const tmdbId = show?.ids.tmdb ?? null;
+    return this.createQueryOptions(
+      queryKeys.tmdbShowDetail(tmdbId, language),
+      (): Promise<TmdbShow> => this.requestTmdbShowDetail(show!, language, options),
       tmdbId != null,
     );
   }
@@ -92,18 +120,41 @@ export class TmdbApiService {
     });
   }
 
-  private async requestTmdbShow(
+  private async requestTmdbShowSummary(
+    show: Show,
+    language: string,
+    options?: { forceTranslation?: boolean },
+  ): Promise<TmdbShow> {
+    if (show.ids.tmdb == null) throw new Error('No TMDB id');
+    const url = toUrl(API.tmdbShow, [show.ids.tmdb, '']);
+    return this.fetchTranslatedTmdbShow(show, url, parseTmdbShowSummary, language, options);
+  }
+
+  private async requestTmdbShowDetail(
     show: Show,
     language: string,
     options?: { forceTranslation?: boolean },
   ): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
     const url = toUrl(API.tmdbShow, [show.ids.tmdb, TMDB_SHOW_EXTENDED_STRING]);
+    const detail = await this.fetchTranslatedTmdbShow(show, url, parseTmdbShow, language, options);
+    this.queryClient.setQueryData(
+      queryKeys.tmdbShow(show.ids.tmdb, language),
+      parseTmdbShowSummary(detail),
+    );
+    return detail;
+  }
+
+  private async fetchTranslatedTmdbShow(
+    show: Show,
+    url: string,
+    parser: (tmdbShow: TmdbShow) => TmdbShow,
+    language: string,
+    options?: { forceTranslation?: boolean },
+  ): Promise<TmdbShow> {
     const [tmdbShow, showTranslation] = await Promise.all([
       lastValueFrom(
-        this.http
-          .get<TmdbShow>(url)
-          .pipe(map(parseTmdbShow), parseResponse(tmdbShowSchema), rateLimit()),
+        this.http.get<TmdbShow>(url).pipe(map(parser), parseResponse(tmdbShowSchema), rateLimit()),
       ),
       !isDefaultLanguage(language)
         ? this.translationService

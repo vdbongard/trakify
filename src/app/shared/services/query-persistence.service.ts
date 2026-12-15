@@ -121,6 +121,7 @@ export class QueryPersistenceService {
     }
 
     void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShows() });
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShowDetails() });
   }
 
   private markRestoreError(): void {

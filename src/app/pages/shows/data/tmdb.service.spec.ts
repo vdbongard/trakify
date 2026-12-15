@@ -126,8 +126,9 @@ describe('TmdbService', () => {
   });
 
   describe('unified query options', () => {
-    it('configures Tier 2 persistence options for TMDB Show, Season, and Episode queries', () => {
+    it('configures Tier 2 persistence options for TMDB Show summary, detail, Season, and Episode queries', () => {
       const showOpts = api.tmdbShowQueryOptions(mockShow, 'en-US');
+      const showDetailOpts = api.tmdbShowDetailQueryOptions(mockShow, 'en-US');
       const seasonOpts = api.tmdbSeasonQueryOptions(showId, 1);
       const episodeOpts = api.tmdbEpisodeQueryOptions(showId, 1, 2);
 
@@ -137,6 +138,13 @@ describe('TmdbService', () => {
       expect(showOpts.staleTime).toBe(Infinity);
       expect(showOpts.refetchOnWindowFocus).toBe(false);
       expect(showOpts.enabled).toBe(true);
+
+      expect(showDetailOpts.queryKey).toEqual(queryKeys.tmdbShowDetail(showId, 'en-US'));
+      expect(showDetailOpts.meta).toEqual({ persist: true });
+      expect(showDetailOpts.gcTime).toBe(TIER_2_GC_TIME);
+      expect(showDetailOpts.staleTime).toBe(Infinity);
+      expect(showDetailOpts.refetchOnWindowFocus).toBe(false);
+      expect(showDetailOpts.enabled).toBe(true);
 
       expect(seasonOpts.queryKey).toEqual(queryKeys.tmdbSeason(showId, 1));
       expect(seasonOpts.meta).toEqual({ persist: true });
@@ -157,6 +165,7 @@ describe('TmdbService', () => {
       const showWithoutTmdb: Show = { ...mockShow, ids: { ...mockShow.ids, tmdb: null } };
 
       expect(api.tmdbShowQueryOptions(showWithoutTmdb).enabled).toBe(false);
+      expect(api.tmdbShowDetailQueryOptions(showWithoutTmdb).enabled).toBe(false);
       expect(api.tmdbSeasonQueryOptions(null, 1).enabled).toBe(false);
       expect(api.tmdbSeasonQueryOptions(showId, undefined).enabled).toBe(false);
       expect(api.tmdbEpisodeQueryOptions(null, 1, 1).enabled).toBe(false);
@@ -165,8 +174,55 @@ describe('TmdbService', () => {
   });
 
   describe('fetching, parsing, and caching via QueryClient without localStorage writes', () => {
-    it('fetches and parses TMDB Show including next_episode_to_air, cast limit, and trailer filter without writing to localStorage', async () => {
+    it('fetches lightweight TMDB Show summary without append_to_response and omits extended detail keys', async () => {
       const resultPromise = service.ensureTmdbShow(mockShow);
+      await Promise.resolve();
+
+      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
+      req.flush({
+        ...tmdbShow,
+        backdrop_path: '/ignored-backdrop.jpg',
+        next_episode_to_air: {
+          id: 6382650,
+          name: 'Episode 1',
+          overview: 'Pilot overview',
+          season_number: 1,
+          episode_number: 1,
+          air_date: '2026-12-25',
+          still_path: null,
+          runtime: 60,
+          vote_average: 0,
+          vote_count: 0,
+        },
+      });
+
+      const result = await resultPromise;
+
+      expect(result.next_episode_to_air).toEqual({
+        id: 6382650,
+        name: 'Episode 1',
+        season_number: 1,
+        episode_number: 1,
+        air_date: '2026-12-25',
+        still_path: null,
+      });
+      expect(result.aggregate_credits).toBeUndefined();
+      expect(result.videos).toBeUndefined();
+      expect(result.external_ids).toBeUndefined();
+      expect(result.backdrop_path).toBeUndefined();
+
+      expect(localStorage.getItem('tmdbShows')).toBeNull();
+      expect(queryClient.getQueryData(queryKeys.tmdbShow(showId, 'en-US'))).toEqual(result);
+
+      const cached = await service.ensureTmdbShow(mockShow);
+      expect(cached).toEqual(result);
+    });
+
+    it('fetches and parses extended TMDB Show detail with cast limit, trailer filter, and seeds summary cache', async () => {
+      const resultPromise = queryClient.query({
+        ...api.tmdbShowDetailQueryOptions(mockShow, 'en-US'),
+        staleTime: 'static',
+      });
       await Promise.resolve();
 
       const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`);
@@ -184,6 +240,16 @@ describe('TmdbService', () => {
           runtime: 60,
           vote_average: 0,
           vote_count: 0,
+        },
+        external_ids: {
+          facebook_id: 'fb-show',
+          freebase_id: null,
+          freebase_mid: null,
+          imdb_id: 'tt1234567',
+          instagram_id: 'ig-show',
+          tvdb_id: 123,
+          tvrage_id: null,
+          twitter_id: 'tw-show',
         },
         aggregate_credits: {
           cast: Array.from({ length: 25 }, (_, i) => ({
@@ -247,24 +313,24 @@ describe('TmdbService', () => {
 
       const result = await resultPromise;
 
-      expect(result.next_episode_to_air).toEqual({
-        id: 6382650,
-        name: 'Episode 1',
-        season_number: 1,
-        episode_number: 1,
-        air_date: '2026-12-25',
-        still_path: null,
-      });
       expect(result.aggregate_credits?.cast).toHaveLength(20);
       expect(result.aggregate_credits?.crew).toBeUndefined();
       expect(result.videos?.results.map((v) => v.type)).toEqual(['Trailer']);
+      expect(result.external_ids?.instagram_id).toBe('ig-show');
       expect(result.backdrop_path).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'))).toEqual(result);
 
-      expect(localStorage.getItem('tmdbShows')).toBeNull();
-      expect(queryClient.getQueryData(queryKeys.tmdbShow(showId, 'en-US'))).toEqual(result);
+      const seededSummary = service.getCachedTmdbShow(showId, 'en-US');
+      expect(seededSummary?.poster_path).toBe('/poster.jpg');
+      expect(seededSummary?.aggregate_credits).toBeUndefined();
+      expect(seededSummary?.videos).toBeUndefined();
+      expect(seededSummary?.external_ids).toBeUndefined();
 
-      const cached = await service.ensureTmdbShow(mockShow);
-      expect(cached).toEqual(result);
+      const seededSummaryQuery = queryClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbShow(showId, 'en-US'), exact: true });
+      expect(seededSummaryQuery?.meta).toEqual({ persist: true });
+      expect(seededSummaryQuery?.gcTime).toBe(TIER_2_GC_TIME);
     });
 
     it('applies show translation when language is not en-US', async () => {
@@ -277,7 +343,7 @@ describe('TmdbService', () => {
       const resultPromise = service.ensureTmdbShow(mockShow);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`);
+      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
       req.flush(tmdbShow);
 
       const result = await resultPromise;
@@ -391,18 +457,23 @@ describe('TmdbService', () => {
   });
 
   describe('cache helpers and eviction', () => {
-    it('removes cached TMDB Show across languages on removeShow', () => {
+    it('removes cached TMDB Show summary and detail across languages on removeShow', () => {
       queryClient.setQueryData(queryKeys.tmdbShow(showId, 'en-US'), tmdbShow);
       queryClient.setQueryData(queryKeys.tmdbShow(showId, 'de-DE'), tmdbShow);
+      queryClient.setQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'), tmdbShow);
+      queryClient.setQueryData(queryKeys.tmdbShowDetail(showId, 'de-DE'), tmdbShow);
 
       service.removeShow(showId);
 
       expect(service.getCachedTmdbShow(showId, 'en-US')).toBeUndefined();
       expect(service.getCachedTmdbShow(showId, 'de-DE')).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'))).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'de-DE'))).toBeUndefined();
     });
 
     it('clears all TMDB queries on clearCache without affecting unrelated queries', () => {
       queryClient.setQueryData(queryKeys.tmdbShow(showId, 'en-US'), tmdbShow);
+      queryClient.setQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'), tmdbShow);
       queryClient.setQueryData(queryKeys.tmdbSeason(showId, 1), tmdbSeason);
       queryClient.setQueryData(queryKeys.tmdbEpisode(showId, 1, 1), tmdbEpisode);
       queryClient.setQueryData(['unrelated'], 'keep');
@@ -410,6 +481,7 @@ describe('TmdbService', () => {
       service.clearCache();
 
       expect(queryClient.getQueryData(queryKeys.tmdbShow(showId, 'en-US'))).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.tmdbShowDetail(showId, 'en-US'))).toBeUndefined();
       expect(queryClient.getQueryData(queryKeys.tmdbSeason(showId, 1))).toBeUndefined();
       expect(queryClient.getQueryData(queryKeys.tmdbEpisode(showId, 1, 1))).toBeUndefined();
       expect(queryClient.getQueryData(['unrelated'])).toBe('keep');
@@ -508,9 +580,7 @@ describe('TmdbService', () => {
       });
       await Promise.resolve();
 
-      firstHttp
-        .expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`)
-        .flush(tmdbShow);
+      firstHttp.expectOne(`https://api.themoviedb.org/3/tv/${showId}`).flush(tmdbShow);
       firstHttp.expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1`).flush(tmdbSeason);
       firstHttp
         .expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1/episode/1`)

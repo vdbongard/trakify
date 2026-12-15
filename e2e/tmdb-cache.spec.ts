@@ -170,11 +170,16 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
     );
     await mockEpisodeHistoryActions(page);
 
-    let tmdbShowRequests = 0;
+    let tmdbShowSummaryRequests = 0;
+    let tmdbShowDetailRequests = 0;
     await page.route(`${tmdbBaseUrl}/tv/${breakingBad.ids.tmdb}**`, async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname === `/3/tv/${breakingBad.ids.tmdb}`) {
-        tmdbShowRequests += 1;
+        if (url.searchParams.get('append_to_response')) {
+          tmdbShowDetailRequests += 1;
+        } else {
+          tmdbShowSummaryRequests += 1;
+        }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -196,11 +201,14 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
       'src',
       /\/fresh-poster\.jpg$/,
     );
-    expect(tmdbShowRequests).toBe(1);
+    expect(tmdbShowSummaryRequests).toBe(1);
+    expect(tmdbShowDetailRequests).toBe(0);
 
     await page.locator('t-show-list-item-wrapper a').first().click();
     await expect(page).toHaveURL('/shows/s/breaking-bad');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect.poll(() => tmdbShowDetailRequests).toBe(1);
+    expect(tmdbShowSummaryRequests).toBe(1);
 
     await page.getByRole('link', { name: /Season 1/ }).click();
     await expect(page).toHaveURL('/shows/s/breaking-bad/season/1');
@@ -226,7 +234,12 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
     await expect(page).toHaveURL('/shows/progress');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
 
-    expect(tmdbShowRequests).toBe(1);
+    await page.locator('t-show-list-item-wrapper a').first().click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+
+    expect(tmdbShowSummaryRequests).toBe(1);
+    expect(tmdbShowDetailRequests).toBe(1);
   });
 
   test('persists TMDB Show, Season, and Episode in IndexedDB without localStorage writes and reuses Episode across reloads', async ({

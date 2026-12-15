@@ -103,6 +103,7 @@ export const HISTORY_KEY_PREFIX = queryKeys.history()[0];
 
 export const TIER_2_KEY_PREFIXES = new Set<unknown>([
   queryKeys.tmdbShows()[0],
+  queryKeys.tmdbShowDetails()[0],
   queryKeys.tmdbSeasons()[0],
   queryKeys.tmdbEpisodes()[0],
   queryKeys.shows()[0],

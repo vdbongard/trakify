@@ -14,8 +14,11 @@ import type { Episode } from '@type/Trakt';
 import type { ShowInfo } from '@type/Show';
 import type { TmdbShow } from '@type/Tmdb';
 import { TmdbService } from '../../data/tmdb.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { EpisodeService } from '../../data/episode.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
 import { ShowProgressService } from '../../data/show-progress.service';
 import { ListService } from '../../../lists/data/list.service';
 import { Title } from '@angular/platform-browser';
@@ -175,19 +178,29 @@ describe('ShowComponent', () => {
         {
           provide: ShowService,
           useValue: {
-            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
             showsWatched: signal([]),
             showsProgressOverview: showsProgressOverviewSignal,
             getShowProgressOverview: (traktId: number): unknown =>
               showsProgressOverviewSignal()[String(traktId)],
-            showProgressQueryOptions: createShowProgressQueryOptionsMock(fetchShowProgressMock),
             favorites: { s: signal<number[]>([]) },
             isFavorite: vi.fn(() => false),
             activeShow: { set: vi.fn() },
             addFavorite: vi.fn(),
             removeFavorite: vi.fn(),
+          },
+        },
+        {
+          provide: ShowApiService,
+          useValue: {
+            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
+            showProgressQueryOptions: createShowProgressQueryOptionsMock(fetchShowProgressMock),
+            showPeopleQueryOptions: (traktId?: number): Record<string, unknown> => ({
+              queryKey: queryKeys.showPeople(traktId),
+              queryFn: (): Promise<unknown> => Promise.resolve({ cast: [] }),
+              enabled: traktId != null,
+            }),
           },
         },
         {
@@ -206,9 +219,8 @@ describe('ShowComponent', () => {
             setSeasonEpisodes: vi.fn(),
           },
         },
-        {
-          provide: TmdbService,
-          useValue: createTmdbServiceMock({
+        ...((): { provide: unknown; useValue: unknown }[] => {
+          const tmdbMock = createTmdbServiceMock({
             id: 10,
             status: 'Returning Series',
             seasons: [],
@@ -216,15 +228,31 @@ describe('ShowComponent', () => {
             created_by: [],
             episode_run_time: [],
             aggregate_credits: { cast: [] },
-          }),
-        },
+          });
+          return [
+            { provide: TmdbService, useValue: tmdbMock },
+            { provide: TmdbApiService, useValue: tmdbMock },
+          ];
+        })(),
         {
           provide: EpisodeService,
           useValue: {
-            episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(null)),
             translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
             fetchEpisode: vi.fn(() => Promise.resolve(null)),
-            fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
+          },
+        },
+        {
+          provide: EpisodeApiService,
+          useValue: {
+            episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(null)),
+            showEpisodesQueryOptions: (
+              tmdbShow: unknown,
+              show: { ids: { trakt: number } } | undefined,
+            ): Record<string, unknown> => ({
+              queryKey: queryKeys.episodes(show?.ids.trakt),
+              queryFn: (): Promise<Record<string, unknown>> => Promise.resolve({}),
+              enabled: !!tmdbShow && !!show,
+            }),
           },
         },
         {
@@ -477,13 +505,22 @@ describe('ShowComponent', () => {
       const fetchEpisode = vi.fn((_show: unknown, _season: unknown, episodeNumber: number) =>
         Promise.resolve(options.episodeDetails?.[episodeNumber] ?? null),
       );
+      const fetchEpisodesFromShow = vi.fn(() => Promise.resolve({}));
       const episodeServiceMock = {
         episodeQueryOptions: createEpisodeQueryOptionsStub((showId, season, episode) =>
           fetchEpisode(showId, season, episode),
         ),
+        showEpisodesQueryOptions: (
+          tmdbShow: unknown,
+          show: { ids: { trakt: number } } | undefined,
+        ): Record<string, unknown> => ({
+          queryKey: queryKeys.episodes(show?.ids.trakt),
+          queryFn: (): Promise<Record<string, unknown>> => fetchEpisodesFromShow(),
+          enabled: !!tmdbShow && !!show,
+        }),
         translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
         fetchEpisode,
-        fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
+        fetchEpisodesFromShow,
       };
 
       const tmdbServiceMock = createTmdbServiceMock({
@@ -509,18 +546,28 @@ describe('ShowComponent', () => {
           {
             provide: ShowService,
             useValue: {
-              showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
               fetchShow: vi.fn(() => Promise.resolve(mockShow)),
               fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
-              showProgressQueryOptions: createShowProgressQueryOptionsMock(
-                vi.fn(() => Promise.resolve(options.showProgress)),
-              ),
               favorites: { s: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
+            },
+          },
+          {
+            provide: ShowApiService,
+            useValue: {
+              showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
+              showProgressQueryOptions: createShowProgressQueryOptionsMock(
+                vi.fn(() => Promise.resolve(options.showProgress)),
+              ),
+              showPeopleQueryOptions: (traktId?: number): Record<string, unknown> => ({
+                queryKey: queryKeys.showPeople(traktId),
+                queryFn: (): Promise<unknown> => Promise.resolve({ cast: [] }),
+                enabled: traktId != null,
+              }),
             },
           },
           {
@@ -540,7 +587,9 @@ describe('ShowComponent', () => {
             },
           },
           { provide: TmdbService, useValue: tmdbServiceMock },
+          { provide: TmdbApiService, useValue: tmdbServiceMock },
           { provide: EpisodeService, useValue: episodeServiceMock },
+          { provide: EpisodeApiService, useValue: episodeServiceMock },
           {
             provide: ListService,
             useValue: {
@@ -789,20 +838,30 @@ describe('ShowComponent', () => {
           {
             provide: ShowService,
             useValue: {
-              showQueryOptions: createShowQueryOptionsStub(fetchShow),
               fetchShow,
               fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
-              showProgressQueryOptions: createShowProgressQueryOptionsMock(
-                vi.fn(() => Promise.resolve({ aired: 0, completed: 0, seasons: [] })),
-              ),
               favorites: { s: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
               addFavorite: vi.fn(),
               removeFavorite: vi.fn(),
+            },
+          },
+          {
+            provide: ShowApiService,
+            useValue: {
+              showQueryOptions: createShowQueryOptionsStub(fetchShow),
+              showProgressQueryOptions: createShowProgressQueryOptionsMock(
+                vi.fn(() => Promise.resolve({ aired: 0, completed: 0, seasons: [] })),
+              ),
+              showPeopleQueryOptions: (traktId?: number): Record<string, unknown> => ({
+                queryKey: queryKeys.showPeople(traktId),
+                queryFn: (): Promise<unknown> => Promise.resolve({ cast: [] }),
+                enabled: traktId != null,
+              }),
             },
           },
           {
@@ -826,12 +885,28 @@ describe('ShowComponent', () => {
             useValue: tmdbServiceMock,
           },
           {
+            provide: TmdbApiService,
+            useValue: tmdbServiceMock,
+          },
+          {
             provide: EpisodeService,
             useValue: {
-              episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(null)),
               translateEpisode: (_show: unknown, episode: unknown): unknown => episode ?? undefined,
               fetchEpisode: vi.fn(() => Promise.resolve(null)),
-              fetchEpisodesFromShow: vi.fn(() => Promise.resolve({})),
+            },
+          },
+          {
+            provide: EpisodeApiService,
+            useValue: {
+              episodeQueryOptions: createEpisodeQueryOptionsStub(() => Promise.resolve(null)),
+              showEpisodesQueryOptions: (
+                tmdbShow: unknown,
+                show: { ids: { trakt: number } } | undefined,
+              ): Record<string, unknown> => ({
+                queryKey: queryKeys.episodes(show?.ids.trakt),
+                queryFn: (): Promise<Record<string, unknown>> => Promise.resolve({}),
+                enabled: !!tmdbShow && !!show,
+              }),
             },
           },
           {

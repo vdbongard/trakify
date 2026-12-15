@@ -8,7 +8,9 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { of, EMPTY } from 'rxjs';
 import { mockShow } from '@shared/mocks/mockShow';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { SeasonService } from '../../data/season.service';
+import { SeasonApiService } from '../../data/season.api.service';
 import { ShowProgressService } from '../../data/show-progress.service';
 import { TranslationService } from '../../data/translation.service';
 import { Title } from '@angular/platform-browser';
@@ -64,8 +66,14 @@ describe('SeasonComponent', () => {
         {
           provide: ShowService,
           useValue: {
-            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
+            activeShow: { set: vi.fn() },
+          },
+        },
+        {
+          provide: ShowApiService,
+          useValue: {
+            showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
             showProgressQueryOptions: (traktId?: number): Record<string, unknown> => ({
               queryKey: queryKeys.showProgress(traktId),
               queryFn: (): Promise<unknown> => Promise.resolve({ seasons: [] }),
@@ -75,7 +83,6 @@ describe('SeasonComponent', () => {
               refetchOnWindowFocus: false,
               meta: { persist: true },
             }),
-            activeShow: { set: vi.fn() },
           },
         },
         {
@@ -97,9 +104,25 @@ describe('SeasonComponent', () => {
         {
           provide: SeasonService,
           useValue: {
-            fetchSeasons: vi.fn(() => Promise.resolve(mockSeasons)),
-            getSeasonEpisodes: vi.fn(() => Promise.resolve([] as EpisodeFull[])),
             activeSeason: { set: vi.fn() },
+          },
+        },
+        {
+          provide: SeasonApiService,
+          useValue: {
+            seasonsQueryOptions: (show?: typeof mockShow): Record<string, unknown> => ({
+              queryKey: queryKeys.seasons(show?.ids.trakt),
+              queryFn: (): Promise<typeof mockSeasons> => Promise.resolve(mockSeasons),
+              enabled: !!show,
+            }),
+            seasonEpisodesQueryOptions: (
+              show?: typeof mockShow,
+              seasonNumber?: number,
+            ): Record<string, unknown> => ({
+              queryKey: queryKeys.seasonEpisodes(show?.ids.trakt, seasonNumber),
+              queryFn: (): Promise<EpisodeFull[]> => Promise.resolve([]),
+              enabled: !!show,
+            }),
           },
         },
         {

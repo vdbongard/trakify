@@ -15,19 +15,22 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { map } from 'rxjs';
 import { injectIsMutating, injectQuery, keepPreviousData } from '@tanstack/angular-query';
-import { mutationKeys, queryKeys } from '@shared/query-keys';
+import { mutationKeys } from '@shared/query-keys';
 import { ConfigService } from '@services/config.service';
 import { TmdbService } from '../../data/tmdb.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { TranslationService } from '../../data/translation.service';
 import { EpisodeService } from '../../data/episode.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
 import { ShowProgressService } from '../../data/show-progress.service';
 import { onError } from '@helper/error';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { ExecuteService } from '@services/execute.service';
 import { SM } from '@constants';
 import { getMutationShowId } from '@helper/mutationScope';
-import { Episode, EpisodeFull, Show, ShowPeople, ShowProgress } from '@type/Trakt';
+import { Episode, Show, ShowProgress } from '@type/Trakt';
 import { ListService } from '../../../lists/data/list.service';
 import { AuthService } from '@services/auth.service';
 import { DialogService } from '@services/dialog.service';
@@ -66,8 +69,11 @@ import { NextEpisode } from '@type/Episode';
 })
 export default class ShowComponent implements OnDestroy {
   showService = inject(ShowService);
+  showApi = inject(ShowApiService);
   tmdbService = inject(TmdbService);
+  tmdbApi = inject(TmdbApiService);
   episodeService = inject(EpisodeService);
+  episodeApi = inject(EpisodeApiService);
   showProgressService = inject(ShowProgressService);
   snackBar = inject(MatSnackBar);
   executeService = inject(ExecuteService);
@@ -130,7 +136,7 @@ export default class ShowComponent implements OnDestroy {
   );
 
   showQuery = injectQuery(() => ({
-    ...this.showService.showQueryOptions(this.show()),
+    ...this.showApi.showQueryOptions(this.show()),
     placeholderData: this.info()?.show,
   }));
 
@@ -141,12 +147,9 @@ export default class ShowComponent implements OnDestroy {
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
-  showPeopleQuery = injectQuery(() => ({
-    queryKey: queryKeys.showPeople(this.showData()?.ids.trakt),
-    queryFn: (): Promise<ShowPeople> =>
-      this.showService.fetchShowPeople(this.showData()!.ids.trakt),
-    enabled: !!this.showData(),
-  }));
+  showPeopleQuery = injectQuery(() =>
+    this.showApi.showPeopleQueryOptions(this.showData()?.ids.trakt),
+  );
 
   traktPersonSlugs = computed(() =>
     Object.fromEntries(
@@ -174,7 +177,7 @@ export default class ShowComponent implements OnDestroy {
   });
 
   showProgressQuery = injectQuery(() =>
-    this.showService.showProgressQueryOptions(this.showData()?.ids.trakt),
+    this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt),
   );
 
   showProgress = computed(() => {
@@ -207,7 +210,7 @@ export default class ShowComponent implements OnDestroy {
   language = computed(() => this.configService.config.s().language);
 
   tmdbShowQuery = injectQuery(() => ({
-    ...this.tmdbService.tmdbShowQueryOptions(this.showData(), this.language()),
+    ...this.tmdbApi.tmdbShowQueryOptions(this.showData(), this.language()),
     placeholderData: this.info()?.tmdbShow ?? undefined,
   }));
 
@@ -310,7 +313,7 @@ export default class ShowComponent implements OnDestroy {
   nextEpisodeQuery = injectQuery(() => {
     const show = this.showData();
     const numbers = this.nextEpisodeNumbers();
-    const options = this.episodeService.episodeQueryOptions(
+    const options = this.episodeApi.episodeQueryOptions(
       show?.ids.trakt,
       numbers?.season,
       numbers?.episode,
@@ -318,14 +321,14 @@ export default class ShowComponent implements OnDestroy {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: options.enabled && !!show && !!this.showProgress() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
     };
   });
 
   tmdbEpisodeQuery = injectQuery(() => {
     const show = this.showData();
     const numbers = this.nextEpisodeNumbers();
-    const options = this.tmdbService.tmdbEpisodeQueryOptions(
+    const options = this.tmdbApi.tmdbEpisodeQueryOptions(
       show?.ids.tmdb,
       numbers?.season,
       numbers?.episode,
@@ -333,18 +336,18 @@ export default class ShowComponent implements OnDestroy {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: options.enabled && !!show && !!this.showProgress() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
     };
   });
 
   tmdbSeasonQuery = injectQuery(() => {
     const show = this.showData();
     const numbers = this.nextEpisodeNumbers();
-    const options = this.tmdbService.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
+    const options = this.tmdbApi.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: options.enabled && !!show && !!this.showProgress() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
     };
   });
 
@@ -401,15 +404,9 @@ export default class ShowComponent implements OnDestroy {
     () => this.tmdbSeasonQuery.data() ?? this.info()?.tmdbSeason ?? undefined,
   );
 
-  episodesQuery = injectQuery(() => ({
-    queryKey: queryKeys.episodes(this.showData()?.ids.trakt),
-    queryFn: (): Promise<Record<string, EpisodeFull[] | undefined>> => {
-      const tmdbShowData = this.tmdbShow() ?? null;
-      const show = this.showData()!;
-      return this.episodeService.fetchEpisodesFromShow(tmdbShowData, show);
-    },
-    enabled: !!this.tmdbShow() && !!this.showData() && !isShowEnded(this.tmdbShow()!),
-  }));
+  episodesQuery = injectQuery(() =>
+    this.episodeApi.showEpisodesQueryOptions(this.tmdbShow(), this.showData()),
+  );
 
   episodes = computed(() => this.episodesQuery.data());
 

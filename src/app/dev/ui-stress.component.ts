@@ -16,7 +16,10 @@ import { SeasonEpisodesComponent } from '../pages/shows/pages/season/ui/season-e
 import { ShowSeasonsComponent } from '../pages/shows/pages/show/ui/show-seasons/show-seasons.component';
 import StatisticsComponent from '../pages/statistics/statistics.component';
 import { StatsService } from '../pages/statistics/data/stats.service';
-import { StatsApiService } from '../pages/statistics/data/stats-api.service';
+import { queryOptions } from '@tanstack/angular-query';
+import { queryKeys } from '@shared/query-keys';
+import type { TaggedQueryOptions } from '@type/Query';
+import { StatsApiService } from '../pages/statistics/data/stats.api.service';
 import { DataMode, dataModes, makeStressShow, stressCast, stressShows } from './ui-stress.fixtures';
 import { StressStats } from './stress-stats.service';
 
@@ -46,7 +49,14 @@ import { StressStats } from './stress-stats.service';
     },
     {
       provide: StatsApiService,
-      useValue: { fetchStats: (): Promise<null> => Promise.resolve(null) },
+      useValue: {
+        fetchStats: (): Promise<null> => Promise.resolve(null),
+        statsQueryOptions: (): TaggedQueryOptions<null, ReturnType<typeof queryKeys.stats>> =>
+          queryOptions({
+            queryKey: queryKeys.stats(),
+            queryFn: (): Promise<null> => Promise.resolve(null),
+          }),
+      },
     },
   ],
   selector: 't-ui-stress',

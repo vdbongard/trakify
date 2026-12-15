@@ -7,6 +7,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowService } from '../../data/show.service';
+import { ShowApiService } from '../../data/show.api.service';
 import { TmdbService } from '../../data/tmdb.service';
 import { ListService } from '../../../lists/data/list.service';
 import { ExecuteService } from '@services/execute.service';
@@ -195,6 +196,29 @@ describe('ShowsWithSearchComponent', () => {
       add: { imports: [ShowsStubComponent] },
     });
     await TestBed.compileComponents();
+
+    const showApi = TestBed.inject(ShowApiService);
+    vi.spyOn(showApi, 'fetchSearchForShows').mockImplementation(
+      showServiceMock.fetchSearchForShows as never,
+    );
+    vi.spyOn(showApi, 'fetchWatchedShows').mockImplementation(
+      showServiceMock.fetchWatchedShows as never,
+    );
+    vi.spyOn(showApi, 'fetchAnticipatedShows').mockImplementation(
+      showServiceMock.fetchAnticipatedShows as never,
+    );
+    vi.spyOn(showApi, 'fetchTrendingShows').mockImplementation(
+      showServiceMock.fetchTrendingShows as never,
+    );
+    vi.spyOn(showApi, 'fetchPopularShows').mockImplementation(
+      showServiceMock.fetchPopularShows as never,
+    );
+    vi.spyOn(showApi, 'fetchRecommendedShows').mockImplementation(
+      showServiceMock.fetchRecommendedShows as never,
+    );
+    vi.spyOn(showApi, 'fetchPlayedShows').mockImplementation(
+      showServiceMock.fetchPlayedShows as never,
+    );
 
     fixture = TestBed.createComponent(ShowsWithSearchComponent);
     component = fixture.componentInstance;

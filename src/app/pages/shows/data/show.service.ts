@@ -1,87 +1,41 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, Observable } from 'rxjs';
 import { QueryClient } from '@tanstack/angular-query';
-import { fetchParsed } from '@helper/fetchParsed';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
+import { ShowApiService } from './show.api.service';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
-import {
-  TIER_1_QUERY_DEFAULTS,
-  TIER_2_GC_TIME,
-  TIER_2_QUERY_DEFAULTS,
-} from '@shared/query-persistence';
+import { TIER_1_QUERY_DEFAULTS, TIER_2_QUERY_DEFAULTS } from '@shared/query-persistence';
 import type { StageSyncOptions } from '@type/Sync';
-import { createNon404Retry } from '@helper/queryRetry';
-import { TRAKT_PAGE_SIZE } from '@constants';
-import type { ZodType } from 'zod';
 import {
   markEpisodeWatched,
   SYNTHETIC_EPISODE_TRAKT_ID,
   unmarkEpisodeWatched,
 } from '@helper/episodes';
 import { hasProgressSummaryChanged, isNextEpisodeOrLater } from '@helper/shows';
-import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
 import { sum } from '@helper/sum';
 import { isFuture } from 'date-fns';
-import { rateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';
-import {
-  AnticipatedShow,
-  anticipatedShowSchema,
+import type {
   Episode,
   EpisodeFull,
   EpisodeProgress,
-  Period,
-  RecommendedShow,
-  recommendedShowSchema,
   SeasonProgress,
   Show,
   ShowHidden,
-  ShowPeople,
-  showPeopleSchema,
-  showHiddenSchema,
   ShowProgress,
   ShowProgressCompact,
-  showProgressSchema,
-  ShowProgressOverview,
-  showProgressOverviewSchema,
-  showSchema,
-  ShowSearch,
-  showSearchSchema,
   ShowWatched,
-  ShowWatchedOrPlayedAll,
-  showWatchedOrPlayedAllSchema,
-  showWatchedSchema,
-  TrendingShow,
-  trendingShowSchema,
 } from '@type/Trakt';
-import type {
-  AddToHistoryResponse,
-  AddToUsersResponse,
-  RemoveFromHistoryResponse,
-  RemoveFromUsersResponse,
-} from '@type/TraktResponse';
-import { parseResponse } from '@operator/parseResponse';
-import { API } from '@shared/api';
-import { toUrl } from '@helper/toUrl';
 import { createLocalStorageArraySignal } from '@helper/localStorageSignal';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
-import type {
-  ShowProgressQueryOptions,
-  ShowQueryOptions,
-  ShowsHiddenQueryOptions,
-  ShowsProgressOverviewQueryOptions,
-  ShowsWatchedQueryOptions,
-} from './show.types';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ShowService {
-  http = inject(HttpClient);
   private readonly queryClient = inject(QueryClient);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly showApi = inject(ShowApiService);
   listService = inject(ListService);
   translationService = inject(TranslationService);
 
@@ -125,39 +79,6 @@ export class ShowService {
     this.queryClient.setQueryDefaults(queryKeys.showsHidden(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.showsProgressOverview(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.showProgresses(), TIER_2_QUERY_DEFAULTS);
-  }
-
-  showsWatchedQueryOptions(): ShowsWatchedQueryOptions {
-    return {
-      queryKey: queryKeys.showsWatched(),
-      queryFn: (): Promise<ShowWatched[]> => this.requestShowsWatched(),
-      ...TIER_1_QUERY_DEFAULTS,
-    };
-  }
-
-  showsHiddenQueryOptions(): ShowsHiddenQueryOptions {
-    return {
-      queryKey: queryKeys.showsHidden(),
-      queryFn: (): Promise<ShowHidden[]> => this.requestShowsHidden(),
-      ...TIER_1_QUERY_DEFAULTS,
-    };
-  }
-
-  showsProgressOverviewQueryOptions(): ShowsProgressOverviewQueryOptions {
-    return {
-      queryKey: queryKeys.showsProgressOverview(),
-      queryFn: (): Promise<ShowsProgressOverviewMap> => this.requestShowsProgressOverview(),
-      ...TIER_1_QUERY_DEFAULTS,
-    };
-  }
-
-  showProgressQueryOptions(showIdTrakt: number | undefined): ShowProgressQueryOptions {
-    return {
-      queryKey: queryKeys.showProgress(showIdTrakt),
-      queryFn: (): Promise<ShowProgress> => this.requestShowProgress(showIdTrakt!),
-      enabled: showIdTrakt != null,
-      ...TIER_2_QUERY_DEFAULTS,
-    };
   }
 
   readonly showsWatched = computed<ShowWatched[]>(() => {
@@ -220,7 +141,7 @@ export class ShowService {
 
   async syncShowsWatched(options?: StageSyncOptions): Promise<ShowWatched[]> {
     if (options?.stage) {
-      const showsWatched = await this.requestShowsWatched();
+      const showsWatched = await this.showApi.fetchShowsWatched();
       options.stage(() => {
         this.queryClient.setQueryData(queryKeys.showsWatched(), showsWatched);
       });
@@ -228,14 +149,14 @@ export class ShowService {
     }
 
     return this.queryClient.query({
-      ...this.showsWatchedQueryOptions(),
+      ...this.showApi.showsWatchedQueryOptions(),
       staleTime: 0,
     });
   }
 
   async syncShowsHidden(options?: StageSyncOptions): Promise<ShowHidden[]> {
     if (options?.stage) {
-      const showsHidden = await this.requestShowsHidden();
+      const showsHidden = await this.showApi.fetchShowsHidden();
       options.stage(() => {
         this.queryClient.setQueryData(queryKeys.showsHidden(), showsHidden);
       });
@@ -243,14 +164,14 @@ export class ShowService {
     }
 
     return this.queryClient.query({
-      ...this.showsHiddenQueryOptions(),
+      ...this.showApi.showsHiddenQueryOptions(),
       staleTime: 0,
     });
   }
 
   async syncShowsProgress(options?: StageSyncOptions): Promise<ShowsProgressOverviewMap> {
     if (options?.stage) {
-      const overview = await this.requestShowsProgressOverview();
+      const overview = await this.showApi.fetchShowsProgressOverview();
       options.stage(() => {
         this.queryClient.setQueryData(queryKeys.showsProgressOverview(), overview);
         this.invalidateStaleShowProgressDetails(overview);
@@ -259,7 +180,7 @@ export class ShowService {
     }
 
     const overview = await this.queryClient.query({
-      ...this.showsProgressOverviewQueryOptions(),
+      ...this.showApi.showsProgressOverviewQueryOptions(),
       staleTime: 0,
     });
     this.invalidateStaleShowProgressDetails(overview);
@@ -270,7 +191,7 @@ export class ShowService {
     showIdTrakt: number,
     options?: { force?: boolean },
   ): Promise<ShowProgress> {
-    const queryOpts = this.showProgressQueryOptions(showIdTrakt);
+    const queryOpts = this.showApi.showProgressQueryOptions(showIdTrakt);
     const progress = await this.queryClient.query({
       ...queryOpts,
       staleTime: options?.force ? 0 : 'static',
@@ -326,179 +247,15 @@ export class ShowService {
     });
   }
 
-  private requestShowsWatched(): Promise<ShowWatched[]> {
-    return lastValueFrom(
-      requestPagesUntilEmpty<ShowWatched>((page) =>
-        this.http
-          .get<ShowWatched[]>(toUrl(API.syncWatchedShows, [page, TRAKT_PAGE_SIZE]))
-          .pipe(parseResponse(showWatchedSchema.array()), rateLimit()),
-      ),
-    );
-  }
-
-  private requestShowsHidden(): Promise<ShowHidden[]> {
-    return lastValueFrom(
-      requestPagesUntilEmpty<ShowHidden>((page) =>
-        this.http
-          .get<ShowHidden[]>(toUrl(API.showsHidden, [page, TRAKT_PAGE_SIZE]))
-          .pipe(parseResponse(showHiddenSchema.array()), rateLimit()),
-      ),
-    );
-  }
-
-  private async requestShowsProgressOverview(): Promise<ShowsProgressOverviewMap> {
-    const overviews = await lastValueFrom(
-      requestPagesUntilEmpty<ShowProgressOverview>((page) =>
-        this.http
-          .get<ShowProgressOverview[]>(toUrl(API.syncProgressShows, [page, TRAKT_PAGE_SIZE]))
-          .pipe(parseResponse(showProgressOverviewSchema.array()), rateLimit()),
-      ),
-    );
-
-    const overviewMap: ShowsProgressOverviewMap = {};
-    for (const overview of overviews) {
-      overviewMap[String(overview.show.ids.trakt)] = {
-        ...overview.progress,
-        last_watched_at: overview.progress.last_watched_at ?? null,
-      };
-    }
-    return overviewMap;
-  }
-
-  private requestShowProgress(showIdTrakt: number): Promise<ShowProgress> {
-    return lastValueFrom(
-      this.http
-        .get<ShowProgress>(toUrl(API.showProgress, [showIdTrakt]))
-        .pipe(parseResponse(showProgressSchema), rateLimit()),
-    );
-  }
-
-  private readonly shouldRetry = createNon404Retry(this.queryClient);
-
-  showQueryOptions(slug: string | undefined): ShowQueryOptions {
-    const normalizedSlug = slug?.trim() ?? '';
-    return {
-      queryKey: queryKeys.show(normalizedSlug),
-      queryFn: (): Promise<Show> => this.requestShow(normalizedSlug),
-      enabled: normalizedSlug.length > 0,
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      refetchOnWindowFocus: false,
-      retry: this.shouldRetry,
-      meta: { persist: true },
-    };
-  }
-
   fetchShow(showId: number | string): Promise<Show> {
     return this.queryClient.query({
-      ...this.showQueryOptions(String(showId)),
+      ...this.showApi.showQueryOptions(String(showId)),
       staleTime: 'static',
     });
   }
 
   clearShowDetailCache(): void {
     this.queryClient.removeQueries({ queryKey: queryKeys.shows() });
-  }
-
-  private async requestShow(showId: string): Promise<Show> {
-    const show = await fetchParsed(this.http.get<Show>(toUrl(API.show, [showId])), showSchema);
-    await this.translationService.ensureShowsTranslations([show]);
-    return show;
-  }
-
-  fetchShowPeople(showId: number): Promise<ShowPeople> {
-    return fetchParsed(
-      this.http.get<ShowPeople>(toUrl(API.showPeople, [showId])),
-      showPeopleSchema,
-    );
-  }
-
-  private async fetchWrappedShowsPage<T extends { show: Show }>(
-    url: string,
-    schema: ZodType<T[]>,
-  ): Promise<T[]> {
-    const shows = await fetchParsed(this.http.get<T[]>(url), schema);
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
-  }
-
-  fetchSearchForShows(query: string, page: number, limit: number): Promise<ShowSearch[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showSearch, [query, page, limit]),
-      showSearchSchema.array(),
-    );
-  }
-
-  fetchTrendingShows(page: number, limit: number): Promise<TrendingShow[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showsTrending, [page, limit]),
-      trendingShowSchema.array(),
-    );
-  }
-
-  async fetchPopularShows(page: number, limit: number): Promise<Show[]> {
-    const shows = await fetchParsed(
-      this.http.get<Show[]>(toUrl(API.showsPopular, [page, limit])),
-      showSchema.array(),
-    );
-    await this.translationService.ensureShowsTranslations(shows);
-    return shows;
-  }
-
-  fetchRecommendedShows(page: number, limit: number): Promise<RecommendedShow[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showsRecommended, [page, limit]),
-      recommendedShowSchema.array(),
-    );
-  }
-
-  fetchAnticipatedShows(page: number, limit: number): Promise<AnticipatedShow[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showsAnticipated, [page, limit]),
-      anticipatedShowSchema.array(),
-    );
-  }
-
-  fetchWatchedShows(
-    period: Period,
-    page: number,
-    limit: number,
-  ): Promise<ShowWatchedOrPlayedAll[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showsWatched, [period, page, limit]),
-      showWatchedOrPlayedAllSchema.array(),
-    );
-  }
-
-  fetchPlayedShows(period: Period, page: number, limit: number): Promise<ShowWatchedOrPlayedAll[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showsPlayed, [period, page, limit]),
-      showWatchedOrPlayedAllSchema.array(),
-    );
-  }
-
-  addShowAsSeen(show: Show): Observable<AddToHistoryResponse> {
-    return this.http.post<AddToHistoryResponse>(API.syncHistory, {
-      shows: [show],
-    });
-  }
-
-  removeShowAsSeen(show: Show): Observable<RemoveFromHistoryResponse> {
-    return this.http.post<RemoveFromHistoryResponse>(API.syncHistoryRemove, {
-      shows: [show],
-    });
-  }
-
-  addShowHidden(show: Show): Observable<AddToUsersResponse> {
-    return this.http.post<AddToUsersResponse>(API.showAddHidden, {
-      shows: [show],
-    });
-  }
-
-  removeShowHidden(show: Show): Observable<RemoveFromUsersResponse> {
-    return this.http.post<RemoveFromUsersResponse>(API.showRemoveHidden, {
-      shows: [show],
-    });
   }
 
   isFavorite(show: Show): boolean {

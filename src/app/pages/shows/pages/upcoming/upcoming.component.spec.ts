@@ -4,18 +4,19 @@ import UpcomingComponent from './upcoming.component';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { infiniteQueryOptions, provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { signal } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
-import { addDays } from 'date-fns';
+import { addDays, isPast } from 'date-fns';
 import { UpcomingFilter } from '@type/Enum';
-import { format, formatForTraktApi } from './upcoming.helpers';
+import { format, formatForTraktApi, UPCOMING_DAYS } from './upcoming.helpers';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeAiring } from '@type/Trakt';
 import { type Config, FilterCategory } from '@type/Config';
-import { EpisodeService } from '../../data/episode.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
 import { TranslationService } from '../../data/translation.service';
-import { TmdbService } from '../../data/tmdb.service';
+import { TranslationApiService } from '../../data/translation.api.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { ConfigService } from '@services/config.service';
@@ -198,11 +199,42 @@ describe('UpcomingComponent', () => {
         providers: [
           provideTanStackQuery(() => queryClient),
           { provide: ActivatedRoute, useValue: { snapshot: {} } },
-          { provide: EpisodeService, useValue: { fetchCalendar } },
+          {
+            provide: EpisodeApiService,
+            useValue: {
+              upcomingEpisodesQueryOptions: (): ReturnType<
+                typeof infiniteQueryOptions<
+                  EpisodeAiring[],
+                  Error,
+                  { pages: EpisodeAiring[][]; pageParams: number[] },
+                  ReturnType<typeof queryKeys.upcomingEpisodes>,
+                  number
+                >
+              > =>
+                infiniteQueryOptions({
+                  queryKey: queryKeys.upcomingEpisodes(),
+                  queryFn: async ({ pageParam }): Promise<EpisodeAiring[]> => {
+                    const result = (await fetchCalendar(
+                      UPCOMING_DAYS,
+                      formatForTraktApi(addDays(new Date(), pageParam * UPCOMING_DAYS)),
+                    )) as EpisodeAiring[];
+                    return result.filter((airing) => !isPast(airing.first_aired));
+                  },
+                  initialPageParam: 0,
+                  getNextPageParam: (_lastPage, _allPages, lastPageParam): number =>
+                    lastPageParam + 1,
+                }),
+            },
+          },
           {
             provide: TranslationService,
             useValue: {
               getShowTranslation,
+            },
+          },
+          {
+            provide: TranslationApiService,
+            useValue: {
               episodeTranslationQueryOptions: (
                 showIdTrakt: number | undefined,
                 seasonNumber: number | undefined,
@@ -231,7 +263,7 @@ describe('UpcomingComponent', () => {
             },
           },
           {
-            provide: TmdbService,
+            provide: TmdbApiService,
             useValue: {
               tmdbShowQueryOptions: (
                 show: { ids: { tmdb: number } },

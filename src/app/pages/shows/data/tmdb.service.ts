@@ -1,47 +1,28 @@
 import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, map } from 'rxjs';
 import { type CreateQueryResult, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
-import { API } from '@shared/api';
+import { TmdbApiService } from './tmdb.api.service';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
-import { TIER_2_GC_TIME } from '@shared/query-persistence';
-import { createNon404Retry, isHttpNotFound } from '@helper/queryRetry';
+import { isHttpNotFound } from '@helper/queryRetry';
 import { dedupeByKey } from '@helper/dedupeByKey';
-import { toUrl } from '@helper/toUrl';
-import { isDefaultLanguage, translated } from '@helper/translation';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
+import { translated } from '@helper/translation';
 import type { ShowInfo } from '@type/Show';
-import {
-  TmdbEpisode,
-  tmdbEpisodeSchema,
-  TmdbSeason,
-  tmdbSeasonSchema,
-  TmdbShow,
-  tmdbShowSchema,
-} from '@type/Tmdb';
+import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
 import type { Show, ShowProgress } from '@type/Trakt';
-import { parseTmdbSeason, parseTmdbShow, pickTmdbEpisode } from './tmdb.helpers';
-import type {
-  TmdbEpisodeQueryOptions,
-  TmdbQueryOptions,
-  TmdbSeasonQueryOptions,
-  TmdbShowQueryOptions,
-} from './tmdb.types';
+import { TMDB_SHOW_EXTENDED_STRING } from './tmdb.helpers';
 
 @Injectable({
   providedIn: 'root',
 })
 export class TmdbService {
-  private readonly http = inject(HttpClient);
   private readonly queryClient = inject(QueryClient);
   private readonly configService = inject(ConfigService);
+  private readonly tmdbApi = inject(TmdbApiService);
   private readonly destroyRef = inject(DestroyRef);
   translationService = inject(TranslationService);
 
-  static tmdbShowExtendedString = '?append_to_response=videos,external_ids,aggregate_credits';
+  static tmdbShowExtendedString = TMDB_SHOW_EXTENDED_STRING;
 
   private readonly cacheVersion = signal(0);
 
@@ -64,64 +45,10 @@ export class TmdbService {
     return this.configService.config.s().language;
   }
 
-  private readonly shouldRetry = createNon404Retry(this.queryClient);
-
-  private createQueryOptions<TKey extends readonly unknown[], TData>(
-    queryKey: TKey,
-    queryFn: () => Promise<TData>,
-    enabled: boolean,
-  ): TmdbQueryOptions<TKey, TData> {
-    return {
-      queryKey,
-      queryFn,
-      enabled,
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      refetchOnWindowFocus: false,
-      retry: this.shouldRetry,
-      meta: { persist: true },
-    };
-  }
-
-  tmdbShowQueryOptions(
-    show: Show | undefined,
-    language = this.currentLanguage(),
-  ): TmdbShowQueryOptions {
-    const tmdbId = show?.ids.tmdb ?? null;
-    return this.createQueryOptions(
-      queryKeys.tmdbShow(tmdbId, language),
-      (): Promise<TmdbShow> => this.requestTmdbShow(show!, language),
-      tmdbId != null,
-    );
-  }
-
-  tmdbSeasonQueryOptions(
-    tmdbId: number | null | undefined,
-    seasonNumber: number | undefined,
-  ): TmdbSeasonQueryOptions {
-    return this.createQueryOptions(
-      queryKeys.tmdbSeason(tmdbId, seasonNumber),
-      (): Promise<TmdbSeason> => this.requestTmdbSeason(tmdbId!, seasonNumber!),
-      tmdbId != null && seasonNumber != null,
-    );
-  }
-
-  tmdbEpisodeQueryOptions(
-    tmdbId: number | null | undefined,
-    seasonNumber: number | undefined,
-    episodeNumber: number | undefined,
-  ): TmdbEpisodeQueryOptions {
-    return this.createQueryOptions(
-      queryKeys.tmdbEpisode(tmdbId, seasonNumber, episodeNumber),
-      (): Promise<TmdbEpisode> => this.requestTmdbEpisode(tmdbId!, seasonNumber!, episodeNumber!),
-      tmdbId != null && seasonNumber != null && episodeNumber != null,
-    );
-  }
-
   ensureTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
     return this.queryClient.query({
-      ...this.tmdbShowQueryOptions(show, language),
+      ...this.tmdbApi.tmdbShowQueryOptions(show, language),
       staleTime: 'static',
     });
   }
@@ -129,16 +56,14 @@ export class TmdbService {
   refreshTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
     return this.queryClient.query({
-      ...this.tmdbShowQueryOptions(show, language),
-      queryFn: (): Promise<TmdbShow> =>
-        this.requestTmdbShow(show, language, { forceTranslation: true }),
+      ...this.tmdbApi.tmdbShowQueryOptions(show, language, { forceTranslation: true }),
       staleTime: 0,
     });
   }
 
   ensureTmdbSeason(tmdbId: number, seasonNumber: number): Promise<TmdbSeason> {
     return this.queryClient.query({
-      ...this.tmdbSeasonQueryOptions(tmdbId, seasonNumber),
+      ...this.tmdbApi.tmdbSeasonQueryOptions(tmdbId, seasonNumber),
       staleTime: 'static',
     });
   }
@@ -149,7 +74,7 @@ export class TmdbService {
     episodeNumber: number,
     options?: { force?: boolean },
   ): Promise<void> {
-    const queryOpts = this.tmdbEpisodeQueryOptions(tmdbId, seasonNumber, episodeNumber);
+    const queryOpts = this.tmdbApi.tmdbEpisodeQueryOptions(tmdbId, seasonNumber, episodeNumber);
     try {
       await this.queryClient.query({
         ...queryOpts,
@@ -224,7 +149,7 @@ export class TmdbService {
         (show) => show.ids.tmdb!,
       );
       return {
-        queries: uniqueShows.map((show) => this.tmdbShowQueryOptions(show, language)),
+        queries: uniqueShows.map((show) => this.tmdbApi.tmdbShowQueryOptions(show, language)),
       };
     });
   }
@@ -248,52 +173,5 @@ export class TmdbService {
         return { ...showInfos, show, tmdbShow };
       });
     });
-  }
-
-  private async requestTmdbShow(
-    show: Show,
-    language: string,
-    options?: { forceTranslation?: boolean },
-  ): Promise<TmdbShow> {
-    if (show.ids.tmdb == null) throw new Error('No TMDB id');
-    const url = toUrl(API.tmdbShow, [show.ids.tmdb, TmdbService.tmdbShowExtendedString]);
-    const [tmdbShow, showTranslation] = await Promise.all([
-      lastValueFrom(
-        this.http
-          .get<TmdbShow>(url)
-          .pipe(map(parseTmdbShow), parseResponse(tmdbShowSchema), rateLimit()),
-      ),
-      !isDefaultLanguage(language)
-        ? this.translationService
-            .ensureShowTranslation(show, {
-              language,
-              ...(options?.forceTranslation ? { force: true } : {}),
-            })
-            .catch(() => undefined)
-        : Promise.resolve(undefined),
-    ]);
-    return translated(tmdbShow, showTranslation);
-  }
-
-  private requestTmdbSeason(tmdbId: number, seasonNumber: number): Promise<TmdbSeason> {
-    const url = toUrl(API.tmdbSeason, [tmdbId, seasonNumber]);
-    return lastValueFrom(
-      this.http
-        .get<TmdbSeason>(url)
-        .pipe(map(parseTmdbSeason), parseResponse(tmdbSeasonSchema), rateLimit()),
-    );
-  }
-
-  private requestTmdbEpisode(
-    tmdbId: number,
-    seasonNumber: number,
-    episodeNumber: number,
-  ): Promise<TmdbEpisode> {
-    const url = toUrl(API.tmdbEpisode, [tmdbId, seasonNumber, episodeNumber]);
-    return lastValueFrom(
-      this.http
-        .get<TmdbEpisode>(url)
-        .pipe(map(pickTmdbEpisode), parseResponse(tmdbEpisodeSchema), rateLimit()),
-    );
   }
 }

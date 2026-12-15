@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import HistoryComponent from './history.component';
-import { HistoryService } from '../../data/history.service';
+import { HistoryApiService } from '../../data/history.api.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { resetRateLimit } from '@operator/rateLimit';
@@ -146,8 +146,8 @@ describe('HistoryComponent', () => {
       ],
     }).compileComponents();
 
-    const historyService = TestBed.inject(HistoryService);
-    vi.spyOn(historyService, 'fetchPlays').mockImplementation(fetchPlaysImpl);
+    const historyApi = TestBed.inject(HistoryApiService);
+    vi.spyOn(historyApi, 'fetchPlays').mockImplementation(fetchPlaysImpl);
 
     const fixture = TestBed.createComponent(HistoryComponent);
     fixture.detectChanges();

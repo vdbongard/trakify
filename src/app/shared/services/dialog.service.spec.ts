@@ -10,6 +10,7 @@ import type { List, ListItem } from '@type/TraktList';
 import { DialogService } from './dialog.service';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
+import { ListApiService } from '../../pages/lists/data/list.api.service';
 import { SyncService } from './sync.service';
 import { AddListDialogComponent } from '../components/add-list-dialog/add-list-dialog.component';
 import { ConfirmDialogComponent } from '../components/confirm-dialog/confirm-dialog.component';
@@ -143,6 +144,7 @@ describe('DialogService', () => {
         { provide: Router, useValue: routerMock },
         { provide: MatSnackBar, useValue: snackBarMock },
         { provide: ListService, useValue: listServiceMock },
+        { provide: ListApiService, useValue: listServiceMock },
         { provide: ShowService, useValue: showServiceMock },
         { provide: SyncService, useValue: syncServiceMock },
       ],

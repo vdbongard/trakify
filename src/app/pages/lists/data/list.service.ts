@@ -1,38 +1,20 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, Observable } from 'rxjs';
-import { QueryClient } from '@tanstack/angular-query';
+import { QueryClient, type UnusedSkipTokenOptions } from '@tanstack/angular-query';
 import { TranslationService } from '../../shows/data/translation.service';
-import type {
-  AddToListResponse,
-  AddToWatchlistResponse,
-  RemoveFromListResponse,
-  RemoveFromWatchlistResponse,
-} from '@type/TraktResponse';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
-import { listItemSchema, listSchema, watchlistItemSchema } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
-import { API } from '@shared/api';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
 import type { StageSyncOptions } from '@type/Sync';
-import { toUrl } from '@helper/toUrl';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
-import type {
-  ListItemsQueryOptions,
-  ListQueryOptions,
-  ListsQueryOptions,
-  WatchlistQueryOptions,
-} from './list.types';
+import { ListApiService } from './list.api.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ListService {
-  private readonly http = inject(HttpClient);
   private readonly queryClient = inject(QueryClient);
   private readonly translationService = inject(TranslationService);
+  private readonly listApi = inject(ListApiService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly watchlistCacheVersion = signal(0);
@@ -81,57 +63,32 @@ export class ListService {
     this.destroyRef.onDestroy(unsubscribe);
   }
 
-  watchlistQueryOptions(): WatchlistQueryOptions {
-    return {
-      queryKey: queryKeys.watchlist(),
-      queryFn: (): Promise<WatchlistItem[]> => this.requestWatchlist(),
-      ...TIER_1_QUERY_DEFAULTS,
-    };
-  }
-
-  listsQueryOptions(): ListsQueryOptions {
-    return {
-      queryKey: queryKeys.lists(),
-      queryFn: (): Promise<List[]> => this.requestLists(),
-      ...TIER_1_QUERY_DEFAULTS,
-    };
-  }
-
-  listItemsQueryOptions(listId: number | undefined): ListItemsQueryOptions {
-    return {
-      queryKey: queryKeys.listItems(listId),
-      queryFn: (): Promise<ListItem[]> => this.requestListItems(listId!),
-      enabled: listId != null,
-      ...TIER_1_QUERY_DEFAULTS,
-    };
-  }
-
   async syncWatchlist(options?: StageSyncOptions): Promise<void> {
     if (options?.stage) {
-      const items = await this.requestWatchlist();
+      const items = await this.listApi.fetchWatchlist();
       options.stage(() => {
         this.queryClient.setQueryData(queryKeys.watchlist(), items);
       });
       return;
     }
-    await this.forceFetch(this.watchlistQueryOptions());
+    await this.forceFetch(this.listApi.watchlistQueryOptions());
   }
 
   async syncLists(options?: StageSyncOptions): Promise<void> {
     if (options?.stage) {
-      const lists = await this.requestLists();
+      const lists = await this.listApi.fetchLists();
       options.stage(() => {
         this.queryClient.setQueryData(queryKeys.lists(), lists);
         this.removeOrphanedListItems(lists.map((list) => list.ids.trakt));
       });
       return;
     }
-    const lists = await this.forceFetch(this.listsQueryOptions());
+    const lists = await this.forceFetch(this.listApi.listsQueryOptions());
     this.removeOrphanedListItems(lists.map((list) => list.ids.trakt));
   }
 
   async syncListItems(listId: number, options?: { force?: boolean }): Promise<void> {
-    const queryOpts = this.listItemsQueryOptions(listId);
+    const queryOpts = this.listApi.listItemsQueryOptions(listId);
     if (options?.force) {
       await this.forceFetch(queryOpts);
       return;
@@ -139,8 +96,8 @@ export class ListService {
     await this.queryClient.query({ ...queryOpts, staleTime: 'static' });
   }
 
-  private forceFetch<TKey extends readonly unknown[], TData>(
-    queryOpts: ListQueryOptions<TKey, TData>,
+  private forceFetch<TData, TKey extends readonly unknown[]>(
+    queryOpts: UnusedSkipTokenOptions<TData, Error, TData, TKey>,
   ): Promise<TData> {
     void this.queryClient.invalidateQueries({
       queryKey: queryOpts.queryKey,
@@ -156,50 +113,6 @@ export class ListService {
 
   hasCachedLists(): boolean {
     return this.queryClient.getQueryData<List[]>(queryKeys.lists()) !== undefined;
-  }
-
-  addList(list: Partial<List>, userId = 'me'): Observable<List> {
-    return this.http.post<List>(toUrl(API.listAdd, [userId]), list);
-  }
-
-  removeList(list: Partial<List>, userId = 'me'): Observable<void> {
-    return this.http.delete<void>(toUrl(API.listRemove, [userId, list.ids?.slug]));
-  }
-
-  addToWatchlist(show: Show): Observable<AddToWatchlistResponse> {
-    return this.http.post<AddToWatchlistResponse>(API.syncWatchlist, {
-      shows: [{ ids: show.ids }],
-    });
-  }
-
-  removeFromWatchlist(show: Show): Observable<RemoveFromWatchlistResponse> {
-    return this.http.post<RemoveFromWatchlistResponse>(API.syncWatchlistRemove, {
-      shows: [{ ids: show.ids }],
-    });
-  }
-
-  addShowsToList(listId: number, showIds: number[], userId = 'me'): Observable<AddToListResponse> {
-    return this.http.post<AddToListResponse>(toUrl(API.listAddShow, [userId, listId]), {
-      shows: showIds.map((showId) => ({
-        ids: {
-          trakt: showId,
-        },
-      })),
-    });
-  }
-
-  removeShowsFromList(
-    listId: number,
-    showIds: number[],
-    userId = 'me',
-  ): Observable<RemoveFromListResponse> {
-    return this.http.post<RemoveFromListResponse>(toUrl(API.listRemoveShow, [userId, listId]), {
-      shows: showIds.map((showId) => ({
-        ids: {
-          trakt: showId,
-        },
-      })),
-    });
   }
 
   getListItems(listSlug: string | undefined): ListItem[] | undefined {
@@ -266,27 +179,5 @@ export class ListService {
     this.queryClient.removeQueries({ queryKey: queryKeys.watchlist() });
     this.queryClient.removeQueries({ queryKey: queryKeys.lists() });
     this.queryClient.removeQueries({ queryKey: queryKeys.listItemsAll() });
-  }
-
-  private requestWatchlist(): Promise<WatchlistItem[]> {
-    return lastValueFrom(
-      this.http
-        .get<WatchlistItem[]>(API.watchlist)
-        .pipe(parseResponse(watchlistItemSchema.array()), rateLimit()),
-    );
-  }
-
-  private requestLists(): Promise<List[]> {
-    return lastValueFrom(
-      this.http.get<List[]>(API.lists).pipe(parseResponse(listSchema.array()), rateLimit()),
-    );
-  }
-
-  private requestListItems(listId: number): Promise<ListItem[]> {
-    return lastValueFrom(
-      this.http
-        .get<ListItem[]>(toUrl(API.listItems, [listId]))
-        .pipe(parseResponse(listItemSchema.array()), rateLimit()),
-    );
   }
 }

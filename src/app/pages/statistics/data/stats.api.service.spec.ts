@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { StatsApiService } from './stats-api.service';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { queryKeys } from '@shared/query-keys';
+import { StatsApiService } from './stats.api.service';
 
 describe('StatsApiService', () => {
   let service: StatsApiService;

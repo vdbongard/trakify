@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { HistoryService } from './history.service';
+import { HistoryApiService } from './history.api.service';
 import { invalidateHistoryQuery } from '@helper/history';
 import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
@@ -56,6 +57,7 @@ const play: HistoryPlay = {
 
 describe('HistoryService', () => {
   let service: HistoryService;
+  let api: HistoryApiService;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
@@ -71,13 +73,14 @@ describe('HistoryService', () => {
     });
 
     service = TestBed.inject(HistoryService);
+    api = TestBed.inject(HistoryApiService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => httpMock.verify());
 
   it('requests the given page of the user history', async () => {
-    const plays = service.fetchPlays(2);
+    const plays = api.fetchPlays(2);
 
     const request = httpMock.expectOne(
       `https://api.trakt.tv/users/me/history/episodes?page=2&limit=${HISTORY_PAGE_SIZE}`,
@@ -96,7 +99,7 @@ describe('HistoryService', () => {
   });
 
   it('configures playsQueryOptions for Tier 1 persistence', () => {
-    const options = service.playsQueryOptions();
+    const options = api.playsQueryOptions();
 
     expect(options.queryKey).toEqual(queryKeys.history());
     expect(options.staleTime).toBe(Infinity);
@@ -139,9 +142,12 @@ describe('HistoryService', () => {
           ids: { ...play.show.ids, trakt: 2, slug: 'the-wire', tmdb: 1438 },
         },
       };
-      vi.spyOn(service, 'fetchPlays').mockResolvedValue([play, rewatch, otherShow]);
+      vi.spyOn(api, 'fetchPlays').mockResolvedValue([play, rewatch, otherShow]);
 
-      const playsPromise = service.playsQueryOptions().queryFn({ pageParam: 1 });
+      const queryClient = TestBed.inject(QueryClient);
+      const playsPromise = queryClient
+        .infiniteQuery(api.playsQueryOptions())
+        .then((data) => data.pages[0]);
 
       await vi.waitFor(() => {
         httpMock
@@ -174,7 +180,6 @@ describe('HistoryService', () => {
 
       expect(plays).toEqual([play, rewatch, otherShow]);
 
-      const queryClient = TestBed.inject(QueryClient);
       expect(queryClient.getQueryData(queryKeys.showTranslation(1, LanguageShort.DE_DE))).toEqual({
         title: 'Breaking Bad (DE)',
       });
@@ -188,9 +193,10 @@ describe('HistoryService', () => {
     });
 
     it('leaves translations alone when the viewer reads English and still warms TMDB metadata', async () => {
-      vi.spyOn(service, 'fetchPlays').mockResolvedValue([play]);
+      vi.spyOn(api, 'fetchPlays').mockResolvedValue([play]);
 
-      const playsPromise = service.playsQueryOptions().queryFn({ pageParam: 1 });
+      const queryClient = TestBed.inject(QueryClient);
+      const playsPromise = queryClient.infiniteQuery(api.playsQueryOptions());
 
       await vi.waitFor(() => {
         httpMock
@@ -205,9 +211,12 @@ describe('HistoryService', () => {
     });
 
     it('resolves the page even when TMDB lookups fail with 404', async () => {
-      vi.spyOn(service, 'fetchPlays').mockResolvedValue([play]);
+      vi.spyOn(api, 'fetchPlays').mockResolvedValue([play]);
 
-      const playsPromise = service.playsQueryOptions().queryFn({ pageParam: 1 });
+      const queryClient = TestBed.inject(QueryClient);
+      const playsPromise = queryClient
+        .infiniteQuery(api.playsQueryOptions())
+        .then((data) => data.pages[0]);
 
       await vi.waitFor(() => {
         httpMock
@@ -230,7 +239,7 @@ describe('HistoryService', () => {
         id: 101,
         episode: { ids: { trakt: 11, tmdb: null }, number: 6, season: 2, title: 'Buyout' },
       };
-      vi.spyOn(service, 'fetchPlays').mockResolvedValue([play, rewatch, nextEpisode]);
+      vi.spyOn(api, 'fetchPlays').mockResolvedValue([play, rewatch, nextEpisode]);
 
       const warmPromise = service.warmFirstPage('en-US');
 
@@ -253,16 +262,14 @@ describe('HistoryService', () => {
 
       await warmPromise;
 
-      expect(service.fetchPlays).toHaveBeenCalledTimes(1);
-      expect(service.fetchPlays).toHaveBeenCalledWith(1);
+      expect(api.fetchPlays).toHaveBeenCalledTimes(1);
+      expect(api.fetchPlays).toHaveBeenCalledWith(1);
     });
 
     it('gives up on a slow network rather than hold the navigation', async () => {
       vi.useFakeTimers();
       try {
-        vi.spyOn(service, 'fetchPlays').mockReturnValue(
-          new Promise<HistoryPlay[]>(() => undefined),
-        );
+        vi.spyOn(api, 'fetchPlays').mockReturnValue(new Promise<HistoryPlay[]>(() => undefined));
 
         const warmPromise = service.warmFirstPage('en-US');
         await vi.advanceTimersByTimeAsync(500);
@@ -274,7 +281,7 @@ describe('HistoryService', () => {
     });
 
     it('resolves without failing when the Plays cannot be read', async () => {
-      vi.spyOn(service, 'fetchPlays').mockRejectedValue(new Error('offline'));
+      vi.spyOn(api, 'fetchPlays').mockRejectedValue(new Error('offline'));
 
       await expect(service.warmFirstPage('en-US')).resolves.toBeUndefined();
     });

@@ -11,11 +11,12 @@ import {
   createIndexedDbPersister,
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
   shouldDehydrateQuery,
   TIER_2_GC_TIME,
 } from '../query-persistence';
 import { queryKeys } from '../query-keys';
-import { QUERY_PERSISTER, QueryPersistenceService } from './query-persistence.service';
+import { QueryPersistenceService } from './query-persistence.service';
 
 function setupPersistence(persister: Persister): {
   queryClient: QueryClient;

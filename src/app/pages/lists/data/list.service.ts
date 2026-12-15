@@ -13,39 +13,18 @@ import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import { listItemSchema, listSchema, watchlistItemSchema } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
 import { API } from '@shared/api';
-import { queryKeys } from '@shared/query-keys';
+import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
 import type { StageSyncOptions } from '@type/Sync';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
-
-export interface ListQueryOptions<TKey extends readonly unknown[], TData> {
-  queryKey: TKey;
-  queryFn: () => Promise<TData>;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  meta: { persist: true };
-}
-
-export type WatchlistQueryOptions = ListQueryOptions<
-  ReturnType<typeof queryKeys.watchlist>,
-  WatchlistItem[]
->;
-
-export type ListsQueryOptions = ListQueryOptions<ReturnType<typeof queryKeys.lists>, List[]>;
-
-export type ListItemsQueryOptions = ListQueryOptions<
-  ReturnType<typeof queryKeys.listItems>,
-  ListItem[]
-> & {
-  enabled: boolean;
-};
-
-const WATCHLIST_KEY_PREFIX = queryKeys.watchlist()[0];
-const LISTS_KEY_PREFIX = queryKeys.lists()[0];
-const LIST_ITEMS_KEY_PREFIX = queryKeys.listItemsAll()[0];
+import type {
+  ListItemsQueryOptions,
+  ListQueryOptions,
+  ListsQueryOptions,
+  WatchlistQueryOptions,
+} from './list.types';
 
 @Injectable({
   providedIn: 'root',
@@ -91,11 +70,11 @@ export class ListService {
         return;
       }
       const key = event.query.queryKey[0];
-      if (key === WATCHLIST_KEY_PREFIX) {
+      if (key === queryKeyPrefixes.watchlist) {
         this.watchlistCacheVersion.update((version) => version + 1);
-      } else if (key === LISTS_KEY_PREFIX) {
+      } else if (key === queryKeyPrefixes.lists) {
         this.listsCacheVersion.update((version) => version + 1);
-      } else if (key === LIST_ITEMS_KEY_PREFIX) {
+      } else if (key === queryKeyPrefixes.listItems) {
         this.listItemsCacheVersion.update((version) => version + 1);
       }
     });

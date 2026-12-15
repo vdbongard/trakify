@@ -1,6 +1,11 @@
+import { InjectionToken } from '@angular/core';
 import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
 import { queryKeys } from './query-keys';
+
+export type QueryRestorationStatus = 'restoring' | 'restored' | 'error';
+
+export const QUERY_PERSISTER = new InjectionToken<Persister>('QUERY_PERSISTER');
 
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
 export const QUERY_CACHE_DB_VERSION = 1;
@@ -12,6 +17,13 @@ export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
 export const TIER_1_QUERY_DEFAULTS = {
   staleTime: Infinity,
   gcTime: Infinity,
+  refetchOnWindowFocus: false,
+  meta: { persist: true as const },
+};
+
+export const TIER_2_QUERY_DEFAULTS = {
+  staleTime: Infinity,
+  gcTime: TIER_2_GC_TIME,
   refetchOnWindowFocus: false,
   meta: { persist: true as const },
 };

@@ -1,9 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { type InfiniteData, QueryClient } from '@tanstack/angular-query';
+import { QueryClient } from '@tanstack/angular-query';
 import { z } from 'zod';
 import { API } from '@shared/api';
-import { HISTORY_PAGE_SIZE } from '@constants';
+import { HISTORY_PAGE_SIZE, HISTORY_WARM_TIMEOUT_MS } from '@constants';
 import { fetchParsed } from '@helper/fetchParsed';
 import { uniqueEpisodePlays, uniqueShowsWithTmdb } from '@helper/history';
 import { toUrl } from '@helper/toUrl';
@@ -13,37 +13,7 @@ import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
 import { TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
 import { historyPlaySchema, HistoryPlay } from '@type/Trakt';
-
-type PlaysQueryKey = ReturnType<typeof queryKeys.history>;
-
-interface PlaysQueryOptions {
-  queryKey: PlaysQueryKey;
-  queryFn: (context: { pageParam: number }) => Promise<HistoryPlay[]>;
-  initialPageParam: number;
-  getNextPageParam: (
-    lastPage: HistoryPlay[],
-    pages: HistoryPlay[][],
-    lastPageParam: number,
-  ) => number | undefined;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  meta: { persist: true };
-}
-
-export function invalidateHistoryQuery(queryClient: QueryClient): void {
-  queryClient.setQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history(), (existing) =>
-    existing && existing.pages.length > 1
-      ? {
-          pages: existing.pages.slice(0, 1),
-          pageParams: existing.pageParams.slice(0, 1),
-        }
-      : existing,
-  );
-  void queryClient.invalidateQueries({ queryKey: queryKeys.history() });
-}
-
-const WARM_TIMEOUT_MS = 500;
+import type { PlaysQueryOptions } from './history.types';
 
 @Injectable({
   providedIn: 'root',
@@ -115,7 +85,7 @@ export class HistoryService {
   }
 
   async warmFirstPage(language: string): Promise<void> {
-    await Promise.race([this.loadFirstPage(language), wait(WARM_TIMEOUT_MS)]).catch(
+    await Promise.race([this.loadFirstPage(language), wait(HISTORY_WARM_TIMEOUT_MS)]).catch(
       () => undefined,
     );
   }

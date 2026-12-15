@@ -8,8 +8,22 @@ import {
 import { TmdbSeason } from '@type/Tmdb';
 import { isPast } from 'date-fns';
 import { isNextEpisodeOrLater } from '@helper/shows';
+import { pick } from '@helper/pick';
 
 export const SYNTHETIC_EPISODE_TRAKT_ID = 0;
+
+export function parseEpisode(episode: EpisodeFull): EpisodeFull {
+  return pick(
+    episode,
+    'first_aired',
+    'ids',
+    'number',
+    'overview',
+    'season',
+    'title',
+    'translations',
+  );
+}
 
 export interface MarkWatchedProgress {
   aired: number;

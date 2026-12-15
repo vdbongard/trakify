@@ -3,15 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { lastValueFrom, map } from 'rxjs';
 import { type CreateQueryResult, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
-import { isDefaultLanguage, TranslationService } from './translation.service';
+import { TranslationService } from './translation.service';
 import { API } from '@shared/api';
-import { queryKeys } from '@shared/query-keys';
+import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@shared/query-persistence';
 import { createNon404Retry, isHttpNotFound } from '@helper/queryRetry';
 import { dedupeByKey } from '@helper/dedupeByKey';
-import { pick } from '@helper/pick';
 import { toUrl } from '@helper/toUrl';
-import { translated } from '@helper/translation';
+import { isDefaultLanguage, translated } from '@helper/translation';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import type { ShowInfo } from '@type/Show';
@@ -24,95 +23,13 @@ import {
   tmdbShowSchema,
 } from '@type/Tmdb';
 import type { Show, ShowProgress } from '@type/Trakt';
-
-function pickTmdbEpisode(tmdbEpisode: TmdbEpisode): TmdbEpisode {
-  return pick(
-    tmdbEpisode,
-    'air_date',
-    'episode_number',
-    'id',
-    'name',
-    'season_number',
-    'still_path',
-  );
-}
-
-function parseTmdbShow(tmdbShow: TmdbShow): TmdbShow {
-  const tmdbShowData = pick(
-    tmdbShow,
-    'aggregate_credits',
-    'created_by',
-    'episode_run_time',
-    'external_ids',
-    'first_air_date',
-    'genres',
-    'homepage',
-    'id',
-    'name',
-    'networks',
-    'next_episode_to_air',
-    'number_of_episodes',
-    'overview',
-    'poster_path',
-    'seasons',
-    'status',
-    'type',
-    'videos',
-    'vote_average',
-    'vote_count',
-  );
-  if (tmdbShowData.next_episode_to_air) {
-    tmdbShowData.next_episode_to_air = pickTmdbEpisode(tmdbShowData.next_episode_to_air);
-  }
-  if (tmdbShowData.aggregate_credits) {
-    tmdbShowData.aggregate_credits = {
-      cast: tmdbShowData.aggregate_credits.cast.slice(0, 20),
-    };
-  }
-  if (tmdbShowData.videos) {
-    tmdbShowData.videos = {
-      results: tmdbShowData.videos.results.filter((video) =>
-        ['Trailer', 'Teaser'].includes(video.type),
-      ),
-    };
-  }
-  return tmdbShowData;
-}
-
-function parseTmdbSeason(tmdbSeason: TmdbSeason): TmdbSeason {
-  const tmdbSeasonData = pick(tmdbSeason, 'episodes', 'id', 'name', 'poster_path');
-  tmdbSeasonData.episodes = tmdbSeasonData.episodes.map((episode) =>
-    pick(episode, 'air_date', 'episode_number', 'id', 'name', 'season_number'),
-  );
-  return tmdbSeasonData;
-}
-
-export interface TmdbQueryOptions<TKey extends readonly unknown[], TData> {
-  queryKey: TKey;
-  queryFn: () => Promise<TData>;
-  enabled: boolean;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  retry: (failureCount: number, error: Error) => boolean;
-  meta: { persist: true };
-}
-
-export type TmdbShowQueryOptions = TmdbQueryOptions<
-  ReturnType<typeof queryKeys.tmdbShow>,
-  TmdbShow
->;
-export type TmdbSeasonQueryOptions = TmdbQueryOptions<
-  ReturnType<typeof queryKeys.tmdbSeason>,
-  TmdbSeason
->;
-export type TmdbEpisodeQueryOptions = TmdbQueryOptions<
-  ReturnType<typeof queryKeys.tmdbEpisode>,
-  TmdbEpisode
->;
-
-const TMDB_SHOW_KEY_PREFIX = queryKeys.tmdbShows()[0];
-const TMDB_SEASON_KEY_PREFIX = queryKeys.tmdbSeasons()[0];
+import { parseTmdbSeason, parseTmdbShow, pickTmdbEpisode } from './tmdb.helpers';
+import type {
+  TmdbEpisodeQueryOptions,
+  TmdbQueryOptions,
+  TmdbSeasonQueryOptions,
+  TmdbShowQueryOptions,
+} from './tmdb.types';
 
 @Injectable({
   providedIn: 'root',
@@ -132,7 +49,7 @@ export class TmdbService {
     const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
       const key = event.query.queryKey[0];
       if (
-        (key === TMDB_SHOW_KEY_PREFIX || key === TMDB_SEASON_KEY_PREFIX) &&
+        (key === queryKeyPrefixes.tmdbShows || key === queryKeyPrefixes.tmdbSeasons) &&
         (event.type === 'updated' ||
           event.type === 'removed' ||
           (event.type === 'added' && event.query.state.data !== undefined))

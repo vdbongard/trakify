@@ -3,7 +3,7 @@ import { StatsService } from './stats.service';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import type { ShowsProgressOverviewMap } from '../../shows/data/show.service';
+import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { queryKeys } from '@shared/query-keys';
 import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
 import type { ShowHidden, ShowWatched } from '@type/Trakt';

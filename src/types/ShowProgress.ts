@@ -1,5 +1,9 @@
-import type { EpisodeFull } from './Trakt';
+import type { EpisodeFull, ShowProgress, ShowProgressCompact } from './Trakt';
 import type { TmdbSeason } from './Tmdb';
+
+export type ShowsProgressOverviewMap = Record<string, ShowProgressCompact | undefined>;
+
+export type ProgressEntry = ShowProgress | ShowProgressCompact;
 
 export type NextEpisodeState =
   | { state: 'unknown' }

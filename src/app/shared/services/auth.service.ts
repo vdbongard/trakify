@@ -6,15 +6,9 @@ import { lastValueFrom, Subscription } from 'rxjs';
 import { LocalStorage } from '@type/Enum';
 import { authCodeFlowConfig } from '@shared/auth-config';
 import type { Config } from '@type/Config';
+import type { TraktTokenResponse } from '@type/TraktResponse';
 import { QueryPersistenceService } from './query-persistence.service';
 import { cleanupLegacyServerCacheStorage } from '@shared/query-persistence';
-
-interface TraktTokenResponse {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-  scope?: string;
-}
 
 @Injectable({
   providedIn: 'root',

@@ -1,10 +1,9 @@
 import { computed, inject, Injectable, Signal } from '@angular/core';
 import { ShowService } from '../../shows/data/show.service';
 import { sum } from '@helper/sum';
+import type { ProgressEntry } from '@type/ShowProgress';
 import type { EpisodeStats, ShowStats } from '@type/Stats';
-import type { ShowHidden, ShowProgress, ShowProgressCompact } from '@type/Trakt';
-
-type ProgressEntry = ShowProgress | ShowProgressCompact;
+import type { ShowHidden, ShowProgressCompact } from '@type/Trakt';
 
 @Injectable({
   providedIn: 'root',

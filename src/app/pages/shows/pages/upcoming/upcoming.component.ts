@@ -2,18 +2,14 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { injectInfiniteQuery, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { EpisodeService } from '../../data/episode.service';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
-import { formatDate } from '@angular/common';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { Router } from '@angular/router';
 import { EpisodeAiring, EpisodeFull, Translation } from '@type/Trakt';
 import { ShowInfo } from '@type/Show';
 import { TmdbService } from '../../data/tmdb.service';
 import { translated } from '@helper/translation';
-import {
-  type EpisodeTranslationQueryOptions,
-  isDefaultLanguage,
-  TranslationService,
-} from '../../data/translation.service';
+import { TranslationService } from '../../data/translation.service';
+import type { EpisodeTranslationQueryOptions } from '../../data/translation.types';
 import { TmdbShow } from '@type/Tmdb';
 import { addDays, isPast } from 'date-fns';
 import { MatButton } from '@angular/material/button';
@@ -26,8 +22,15 @@ import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
-import { queryKeys } from '@shared/query-keys';
-import { dedupeByKey } from '@helper/dedupeByKey';
+import {
+  format,
+  formatForTraktApi,
+  tmdbKey,
+  translationKey,
+  uniqueTmdbShows,
+  uniqueTranslations,
+  UPCOMING_DAYS,
+} from './upcoming.helpers';
 
 @Component({
   selector: 't-upcoming',
@@ -299,41 +302,4 @@ export default class UpcomingComponent {
     episode.first_aired = episodeAiring.first_aired;
     return episode as EpisodeFull;
   }
-}
-
-export const UPCOMING_DAYS = 33;
-
-function uniqueTranslations(airings: EpisodeAiring[], language: string): EpisodeAiring[] {
-  if (isDefaultLanguage(language)) return [];
-  return dedupeByKey(airings, (airing) => translationKey(airing, language));
-}
-
-function uniqueTmdbShows(airings: EpisodeAiring[], language: string): EpisodeAiring[] {
-  return dedupeByKey(
-    airings.filter((airing) => airing.show.ids.tmdb != null),
-    (airing) => tmdbKey(airing, language),
-  );
-}
-
-function translationKey(airing: EpisodeAiring, language: string): string {
-  return JSON.stringify(
-    queryKeys.episodeTranslation(
-      airing.show.ids.trakt,
-      airing.episode.season,
-      airing.episode.number,
-      language,
-    ),
-  );
-}
-
-function tmdbKey(airing: EpisodeAiring, language: string): string {
-  return JSON.stringify(queryKeys.tmdbShow(airing.show.ids.tmdb, language));
-}
-
-export function format(date: Date): string {
-  return formatDate(date, 'dd-MM-yyyy', 'en-US');
-}
-
-export function formatForTraktApi(date: Date): string {
-  return formatDate(date, 'yyyy-MM-dd', 'en-US');
 }

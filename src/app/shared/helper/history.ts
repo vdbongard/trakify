@@ -1,9 +1,11 @@
 import { formatDate } from '@angular/common';
+import type { InfiniteData, QueryClient } from '@tanstack/angular-query';
 import { isSameDay, isSameYear, subDays } from 'date-fns';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { episodeUrlTarget } from '@helper/episodeUrl';
 import { getShowSlug } from '@helper/getShowSlug';
 import { toEpisodeId } from '@helper/toShowId';
+import { queryKeys } from '@shared/query-keys';
 import type { HistoryPlay, Show } from '@type/Trakt';
 
 export interface HistoryDayGroup {
@@ -60,4 +62,16 @@ export function uniqueEpisodePlays(plays: HistoryPlay[]): HistoryPlay[] {
     plays.filter((play) => play.show.ids.tmdb != null),
     (play) => playKey(play),
   );
+}
+
+export function invalidateHistoryQuery(queryClient: QueryClient): void {
+  queryClient.setQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history(), (existing) =>
+    existing && existing.pages.length > 1
+      ? {
+          pages: existing.pages.slice(0, 1),
+          pageParams: existing.pageParams.slice(0, 1),
+        }
+      : existing,
+  );
+  void queryClient.invalidateQueries({ queryKey: queryKeys.history() });
 }

@@ -15,7 +15,8 @@ import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-s
 import { Router, RouterLink } from '@angular/router';
 import { HistoryService } from '../../data/history.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { isDefaultLanguage, TranslationService } from '../../data/translation.service';
+import { TranslationService } from '../../data/translation.service';
+import { isDefaultLanguage } from '@helper/translation';
 import { ConfigService } from '@services/config.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';

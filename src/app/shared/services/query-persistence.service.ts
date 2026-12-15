@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { injectIsRestoring, QueryClient } from '@tanstack/angular-query';
 import type {
   PersistedClient,
@@ -10,15 +10,13 @@ import {
   isExpiredTier2Query,
   isTier2Query,
   QUERY_CACHE_BUSTER,
+  QUERY_PERSISTER,
+  type QueryRestorationStatus,
   shouldDehydrateQuery,
   TIER_2_GC_TIME,
   trimPersistedClient,
 } from '../query-persistence';
 import { queryKeys } from '../query-keys';
-
-export type QueryRestorationStatus = 'restoring' | 'restored' | 'error';
-
-export const QUERY_PERSISTER = new InjectionToken<Persister>('QUERY_PERSISTER');
 
 @Injectable({
   providedIn: 'root',

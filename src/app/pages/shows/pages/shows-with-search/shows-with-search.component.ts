@@ -41,12 +41,7 @@ import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { SHOWS_PAGE_SIZE } from '@constants';
-
-const getNextShowPageParam = (
-  lastPage: ShowWithMeta[],
-  _allPages: ShowWithMeta[][],
-  lastPageParam: number,
-): number | undefined => (lastPage.length === SHOWS_PAGE_SIZE ? lastPageParam + 1 : undefined);
+import { getNextShowPageParam } from './shows-with-search.helpers';
 
 @Component({
   selector: 't-add-show',

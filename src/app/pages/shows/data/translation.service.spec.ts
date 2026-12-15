@@ -6,11 +6,12 @@ import { dehydrate, provideTanStackQuery, QueryClient } from '@tanstack/angular-
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import {
   createIndexedDbPersister,
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
   shouldDehydrateQuery,
   TIER_2_GC_TIME,
 } from '@shared/query-persistence';

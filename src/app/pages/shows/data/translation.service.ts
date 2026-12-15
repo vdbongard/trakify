@@ -1,52 +1,26 @@
 import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { lastValueFrom, map } from 'rxjs';
 import { QueryClient } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { dedupeByKey } from '@helper/dedupeByKey';
+import { isHttpNotFound } from '@helper/queryRetry';
 import { toEpisodeId } from '@helper/toShowId';
 import { toUrl } from '@helper/toUrl';
-import { translated } from '@helper/translation';
+import { isDefaultLanguage, translated } from '@helper/translation';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import { API } from '@shared/api';
-import { queryKeys } from '@shared/query-keys';
+import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import type { Show, Translation } from '@type/Trakt';
 import { translationSchema } from '@type/Trakt';
-
-export type TranslationEntry = Translation | null;
-
-export interface TranslationQueryOptions<TKey extends readonly unknown[]> {
-  queryKey: TKey;
-  queryFn: () => Promise<TranslationEntry>;
-  enabled: boolean;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  retry: false;
-  meta: { persist: true };
-}
-
-export type ShowTranslationQueryOptions = TranslationQueryOptions<
-  ReturnType<typeof queryKeys.showTranslation>
->;
-
-export type EpisodeTranslationQueryOptions = TranslationQueryOptions<
-  ReturnType<typeof queryKeys.episodeTranslation>
->;
-
-export function isDefaultLanguage(language: string): boolean {
-  const normalized = language.toLowerCase();
-  return normalized === 'en-us' || normalized === 'en';
-}
-
-function isNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
-}
-
-const SHOW_TRANSLATION_KEY_PREFIX = queryKeys.showTranslations()[0];
-const EPISODE_TRANSLATION_KEY_PREFIX = queryKeys.episodeTranslations()[0];
+import type {
+  EpisodeTranslationQueryOptions,
+  ShowTranslationQueryOptions,
+  TranslationEntry,
+  TranslationQueryOptions,
+} from './translation.types';
 
 @Injectable({
   providedIn: 'root',
@@ -77,9 +51,9 @@ export class TranslationService {
       ) {
         return;
       }
-      if (key === SHOW_TRANSLATION_KEY_PREFIX) {
+      if (key === queryKeyPrefixes.showTranslations) {
         this.showCacheVersion.update((version) => version + 1);
-      } else if (key === EPISODE_TRANSLATION_KEY_PREFIX) {
+      } else if (key === queryKeyPrefixes.episodeTranslations) {
         this.episodeCacheVersion.update((version) => version + 1);
       }
     });
@@ -206,7 +180,7 @@ export class TranslationService {
       });
       return result ?? undefined;
     } catch (error) {
-      if (isNotFound(error)) return undefined;
+      if (isHttpNotFound(error)) return undefined;
       throw error;
     }
   }

@@ -1,3 +1,5 @@
+import type { PersistenceTier } from '@shared/query-persistence';
+
 export type SyncTarget = 'progress' | 'watchlist' | 'lists' | 'listItems';
 
 export type StageCommit = (commit: () => void) => void;
@@ -12,3 +14,10 @@ export interface SyncOptions {
   force?: boolean;
   showConfirm?: boolean;
 }
+
+export interface SyncFailures {
+  blocking: number;
+  items: number;
+}
+
+export type SyncEpisodeOptions = SyncOptions & { tier?: PersistenceTier };

@@ -24,31 +24,13 @@ import type { List, ListItem } from '@type/TraktList';
 import type { Show } from '@type/Trakt';
 import { VideoDialogComponent } from '../components/video-dialog/video-dialog.component';
 import { Video } from '@type/Tmdb';
-
-interface AddListContext {
-  hadCache: boolean;
-  tempId: number;
-}
-
-interface ManageListsVariables {
-  showId: number;
-  added: number[];
-  removed: number[];
-}
-
-interface ManageListsContext {
-  snapshots: [number, ArrayItemSnapshot<ListItem>][];
-}
-
-interface ManageListItemsVariables {
-  listId: number;
-  added: number[];
-  removed: number[];
-}
-
-interface ManageListItemsContext {
-  snapshots: [number, ArrayItemSnapshot<ListItem>][];
-}
+import type {
+  AddListContext,
+  ManageListItemsContext,
+  ManageListItemsVariables,
+  ManageListsContext,
+  ManageListsVariables,
+} from './dialog.types';
 
 @Injectable({
   providedIn: 'root',

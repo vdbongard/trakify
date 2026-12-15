@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { injectMutation, QueryClient } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
@@ -11,12 +11,10 @@ import { TranslationService } from '../../pages/shows/data/translation.service';
 import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
 import { SeasonService } from '../../pages/shows/data/season.service';
-import { invalidateHistoryQuery } from '../../pages/shows/data/history.service';
+import { invalidateHistoryQuery } from '@helper/history';
 import { onError } from '@helper/error';
 import { isLastShowMutation, isLastShowProgressMutation } from '@helper/mutationScope';
 import {
-  type ArrayItemSnapshot,
-  type MapEntrySnapshot,
   restoreArrayItem,
   restoreMapEntry,
   snapshotArrayItem,
@@ -37,78 +35,21 @@ import { mutationKeys, queryKeys } from '@shared/query-keys';
 import { SyncOptions } from '@type/Sync';
 import { episodeBatchWindowMs, snackBarMinDurationMs } from '@constants';
 import { setTimeoutMin } from '@helper/setTimeoutMin';
-
-interface AddEpisodeOptimisticResult {
-  withSync: boolean;
-  showNewShowSnackBar: boolean;
-}
-
-interface PendingEpisodeBatch {
-  episodes: Episode[];
-  optimisticReady: boolean;
-  timer?: ReturnType<typeof setTimeout>;
-  resolveFlush: () => void;
-  readyToSend: Promise<void>;
-  promise: Promise<boolean>;
-}
-
-interface EpisodeMutationVariables {
-  episode: Episode;
-  show: Show;
-  batch?: PendingEpisodeBatch;
-}
-
-interface SnackBarHandle {
-  ref: MatSnackBarRef<TextOnlySnackBar>;
-  timeStart: Date;
-}
-
-interface ShowProgressSnapshots {
-  previousOverview: MapEntrySnapshot<ShowProgressCompact>;
-  previousDetail: ShowProgress | undefined;
-  hadDetail: boolean;
-}
-
-interface AddEpisodeContext extends ShowProgressSnapshots {
-  previousWatched?: ArrayItemSnapshot<ShowWatched>;
-  previousWatchlist?: ArrayItemSnapshot<WatchlistItem>;
-  optimisticResult?: AddEpisodeOptimisticResult;
-  snackBar?: SnackBarHandle;
-}
-
-interface AddShowContext extends ShowProgressSnapshots {
-  previousWatched: ArrayItemSnapshot<ShowWatched>;
-  previousWatchlist: ArrayItemSnapshot<WatchlistItem>;
-}
-
-interface RemoveShowContext extends ShowProgressSnapshots {
-  previousWatched: ArrayItemSnapshot<ShowWatched>;
-  wasFavorite: boolean;
-}
-
-interface WatchlistContext {
-  previousWatchlist: ArrayItemSnapshot<WatchlistItem>;
-}
-
-interface HiddenShowContext {
-  previousHidden: ArrayItemSnapshot<ShowHidden>;
-}
-
-interface RemoveListContext {
-  previousList: ArrayItemSnapshot<List>;
-  removedListId: number | undefined;
-  previousListItems: ListItem[] | undefined;
-}
-
-interface AddSeasonVariables {
-  seasonOrNumber: Season | number;
-  show: Show;
-}
-
-interface RemoveSeasonVariables {
-  season: Season;
-  show: Show;
-}
+import type {
+  AddEpisodeContext,
+  AddEpisodeOptimisticResult,
+  AddSeasonVariables,
+  AddShowContext,
+  EpisodeMutationVariables,
+  HiddenShowContext,
+  PendingEpisodeBatch,
+  RemoveListContext,
+  RemoveSeasonVariables,
+  RemoveShowContext,
+  ShowProgressSnapshots,
+  SnackBarHandle,
+  WatchlistContext,
+} from './execute.types';
 
 @Injectable({
   providedIn: 'root',

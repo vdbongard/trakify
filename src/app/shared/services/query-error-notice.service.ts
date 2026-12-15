@@ -1,11 +1,8 @@
 import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
 import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { QUERY_ERROR_NOTICE_DEDUPE_WINDOW_MS, QUERY_ERROR_NOTICE_DURATION_MS } from '@constants';
 import { getErrorMessage } from '@helper/error';
-
-const DEDUPE_WINDOW_MS = 5000;
-
-const NOTICE_DURATION_MS = 8000;
 
 @Injectable()
 export class QueryErrorNoticeService implements OnDestroy {
@@ -18,13 +15,18 @@ export class QueryErrorNoticeService implements OnDestroy {
   show(error: unknown, retry: () => void): void {
     const message = getErrorMessage(error);
     const now = Date.now();
-    if (message === this.lastMessage && now - this.lastShownAt < DEDUPE_WINDOW_MS) return;
+    if (
+      message === this.lastMessage &&
+      now - this.lastShownAt < QUERY_ERROR_NOTICE_DEDUPE_WINDOW_MS
+    ) {
+      return;
+    }
 
     this.lastMessage = message;
     this.lastShownAt = now;
     this.openRef?.dismiss();
 
-    const ref = this.snackBar.open(message, 'Retry', { duration: NOTICE_DURATION_MS });
+    const ref = this.snackBar.open(message, 'Retry', { duration: QUERY_ERROR_NOTICE_DURATION_MS });
     this.openRef = ref;
     ref
       .onAction()

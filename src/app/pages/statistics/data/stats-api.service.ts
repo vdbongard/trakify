@@ -6,15 +6,7 @@ import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
 import { HttpClient } from '@angular/common/http';
-
-export interface StatsQueryOptions {
-  queryKey: ReturnType<typeof queryKeys.stats>;
-  queryFn: () => Promise<Stats | null>;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  meta: { persist: true };
-}
+import type { StatsQueryOptions } from './stats-api.types';
 
 @Injectable({
   providedIn: 'root',

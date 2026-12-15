@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { isPast } from 'date-fns';
+import { SYNTHETIC_EPISODE_TRAKT_ID } from '@helper/episodes';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated } from '@helper/translation';
 import type {
@@ -12,8 +13,6 @@ import { EpisodeService } from './episode.service';
 import { ShowService } from './show.service';
 import { TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
-
-export const SYNTHETIC_EPISODE_TRAKT_ID = 0;
 
 @Injectable({
   providedIn: 'root',

@@ -11,8 +11,12 @@ import { Subject } from 'rxjs';
 import { authCodeFlowConfig } from '@shared/auth-config';
 import { LocalStorage } from '@type/Enum';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
-import { createIndexedDbPersister, QUERY_CACHE_DB_NAME } from '@shared/query-persistence';
-import { QUERY_PERSISTER, QueryPersistenceService } from './query-persistence.service';
+import {
+  createIndexedDbPersister,
+  QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
+} from '@shared/query-persistence';
+import { QueryPersistenceService } from './query-persistence.service';
 
 describe('AuthService', () => {
   let service: AuthService;

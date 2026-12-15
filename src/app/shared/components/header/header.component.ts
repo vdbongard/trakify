@@ -11,20 +11,18 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { SyncService } from '@services/sync.service';
 import { ConfigService } from '@services/config.service';
 import { Theme } from '@type/Enum';
-import { Config, Filter, Language, LanguageName, LanguageShort } from '@type/Config';
+import { Config, Language, LanguageName, LanguageShort } from '@type/Config';
 import { AuthService } from '@services/auth.service';
 import { onError } from '@helper/error';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SeasonService } from '../../../pages/shows/data/season.service';
 import { DialogService } from '@services/dialog.service';
-import { MatRadioModule } from '@angular/material/radio';
-import { FormsModule } from '@angular/forms';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ShowService } from '../../../pages/shows/data/show.service';
 import { AppStatusService } from '@services/app-status.service';
 import { getUrl } from '@helper/getUrl';
 import { State } from '@type/State';
 import { headerQueryParamSchema, type HeaderQueryParams } from './header.schema';
+import { HeaderFilterSortComponent } from './header-filter-sort/header-filter-sort.component';
 
 @Component({
   selector: 't-header',
@@ -36,9 +34,7 @@ import { headerQueryParamSchema, type HeaderQueryParams } from './header.schema'
     MatToolbarModule,
     NgOptimizedImage,
     MatProgressSpinnerModule,
-    MatRadioModule,
-    FormsModule,
-    MatCheckboxModule,
+    HeaderFilterSortComponent,
   ],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
@@ -66,14 +62,6 @@ export class HeaderComponent {
   isList = computed(() => this.url().startsWith('/lists'));
   hasFilter = computed(() => ['/shows/progress', '/shows/upcoming'].includes(this.url()));
   hasSort = computed(() => ['/shows/progress'].includes(this.url()));
-  hideFilters = computed(() => this.config()?.filters.filter((v) => v.category === 'hide'));
-  upcomingHideFilters = computed(() =>
-    this.config()?.upcomingFilters.filter((v) => v.category === 'hide'),
-  );
-  showFilters = computed(() => this.config()?.filters.filter((v) => v.category === 'show'));
-  upcomingShowFilters = computed(() =>
-    this.config()?.upcomingFilters.filter((v) => v.category === 'show'),
-  );
   isShow = computed(() => this.url().startsWith('/shows/s/'));
   isSeason = computed(() => this.url().startsWith('/shows/s/') && this.url().includes('/season/'));
   isFavoriteShow = computed(() => {
@@ -101,20 +89,6 @@ export class HeaderComponent {
   async goBack(url: string | undefined): Promise<void> {
     if (url === undefined) return;
     await this.router.navigateByUrl(url);
-  }
-
-  onFilterChange(filter: Filter): void {
-    if (!this.config()) return;
-    const filters = [...this.config()!.filters, ...this.config()!.upcomingFilters];
-    const otherCategory = filter.category === 'hide' ? 'show' : 'hide';
-    const otherFilter = filters.find(
-      (innerFilter) =>
-        innerFilter.name === filter.name &&
-        innerFilter.value &&
-        innerFilter.category === otherCategory,
-    );
-    if (otherFilter) otherFilter.value = false;
-    this.configService.config.sync();
   }
 
   async onShare(): Promise<void> {

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 import { HeaderComponent } from './header.component';
 import { provideHttpClient } from '@angular/common/http';
@@ -9,10 +9,9 @@ import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
 import { SyncService } from '@services/sync.service';
 import { queryKeys } from '@shared/query-keys';
-import { Theme } from '@type/Enum';
-import type { Config } from '@type/Config';
 import type { State } from '@type/State';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
+import { createMockConfig } from '@shared/mocks/mockConfig';
 
 describe('HeaderComponent', () => {
   @Component({ template: '', standalone: true })
@@ -41,32 +40,13 @@ describe('HeaderComponent', () => {
       const router = TestBed.inject(Router);
       await router.navigateByUrl(url);
       fixture.detectChanges();
+      for (const deferBlock of await fixture.getDeferBlocks()) {
+        await deferBlock.render(DeferBlockState.Complete);
+      }
+      fixture.detectChanges();
     }
 
     return fixture;
-  }
-
-  function createConfig(): Config {
-    return {
-      filters: [
-        { category: 'hide', name: 'No new episodes', value: false },
-        { category: 'show', name: 'No new episodes', value: false },
-      ],
-      sort: { values: ['Newest episode'], by: 'Newest episode' },
-      sortOptions: [{ name: 'Favorites first', value: false }],
-      upcomingFilters: [
-        { category: 'hide', name: 'Watchlist items', value: false },
-        { category: 'show', name: 'Watchlist items', value: false },
-      ],
-      theme: Theme.SYSTEM,
-      language: 'en-US',
-      lastFetchedAt: {
-        sync: null,
-        progress: null,
-        episodes: null,
-        showProgress: {},
-      },
-    } as Config;
   }
 
   describe('when not logged in', () => {
@@ -219,34 +199,6 @@ describe('HeaderComponent', () => {
       expect(navigateSpy).toHaveBeenCalledWith('/shows/progress');
     });
 
-    it('onFilterChange disables opposite-category active filter and syncs config', async () => {
-      const fixture = await createComponent(true);
-      const component = fixture.componentInstance;
-
-      const config = createConfig();
-      config.filters[0].value = true;
-      config.filters[1].value = true;
-
-      fixture.componentRef.setInput('config', config);
-      fixture.detectChanges();
-
-      const syncSpy = vi.spyOn(component.configService.config, 'sync');
-      component.onFilterChange(config.filters[0]);
-
-      expect(config.filters[1].value).toBe(false);
-      expect(syncSpy).toHaveBeenCalled();
-    });
-
-    it('onFilterChange exits when config input missing', async () => {
-      const fixture = await createComponent(true);
-      const component = fixture.componentInstance;
-      const syncSpy = vi.spyOn(component.configService.config, 'sync');
-
-      component.onFilterChange({ category: 'hide', name: 'No new episodes', value: true } as never);
-
-      expect(syncSpy).not.toHaveBeenCalled();
-    });
-
     it('onShare calls navigator.share and handles errors', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
@@ -279,7 +231,7 @@ describe('HeaderComponent', () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
 
-      const config = createConfig();
+      const config = createMockConfig();
       fixture.componentRef.setInput('config', config);
       fixture.componentRef.setInput('state', { back: '/shows/progress' } as State);
 

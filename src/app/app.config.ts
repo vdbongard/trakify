@@ -1,6 +1,5 @@
 import {
   ApplicationConfig,
-  importProvidersFrom,
   inject,
   isDevMode,
   provideBrowserGlobalErrorListeners,
@@ -18,8 +17,6 @@ import { apiAuthInterceptor } from '@shared/interceptors/api-auth.interceptor';
 import { OAuthStorage, provideOAuthClient } from 'angular-oauth2-oidc';
 import { trackViewTransitions } from '@services/track-view-transitions';
 import { firebaseProviders } from '../firebase.providers';
-import { MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatDialogModule } from '@angular/material/dialog';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withDevtools } from '@tanstack/angular-query-devtools';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
@@ -50,7 +47,6 @@ export const appConfig: ApplicationConfig = {
       useFactory: (): OAuthStorage => localStorage,
     },
     firebaseProviders,
-    importProvidersFrom(MatSnackBarModule, MatDialogModule),
     provideTanStackQuery(
       () => new QueryClient(),
       withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { idsSchema, showSchema, userSchema } from '@type/Trakt';
 
 export const listIdsSchema = idsSchema.pick({ slug: true, trakt: true });

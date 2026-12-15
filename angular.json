@@ -27,12 +27,16 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "photoswipe.css",
+                "input": "node_modules/photoswipe/dist",
+                "output": "assets"
               }
             ],
             "styles": [
               "src/app/shared/styles/manual/remedy.css",
               "src/app/shared/styles/manual/reminders.css",
-              "node_modules/photoswipe/dist/photoswipe.css",
               "src/styles.scss"
             ]
           },
@@ -47,8 +51,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "2.2mb",
-                  "maximumError": "2.5mb"
+                  "maximumWarning": "1.25mb",
+                  "maximumError": "1.4mb"
                 },
                 {
                   "type": "anyComponentStyle",

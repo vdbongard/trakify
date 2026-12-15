@@ -3,18 +3,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { injectMutation } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
-import { AddListDialogComponent } from '../components/add-list-dialog/add-list-dialog.component';
-import { ListDialogComponent } from '../components/list-dialog/list-dialog.component';
-import { ListItemsDialogComponent } from '../../pages/lists/ui/list-items-dialog/list-items-dialog.component';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { DialogApiService } from './dialog.api.service';
 import { onError } from '@helper/error';
-import { ConfirmDialogComponent } from '../components/confirm-dialog/confirm-dialog.component';
 import type { ConfirmDialogData, ListItemsDialogData, ListsDialogData } from '@type/Dialog';
 import { VideoDialogData } from '@type/Dialog';
 import type { List } from '@type/TraktList';
-import { VideoDialogComponent } from '../components/video-dialog/video-dialog.component';
 import { Video } from '@type/Tmdb';
 
 @Injectable({
@@ -50,7 +45,9 @@ export class DialogService {
           ?.map((list, i) => isListContainingShow[i] && list.ids.trakt)
           .filter(Boolean) as number[]) ?? [];
 
-      const dialogRef = this.dialog.open<ListDialogComponent, ListsDialogData>(
+      const { ListDialogComponent } =
+        await import('@shared/components/list-dialog/list-dialog.component');
+      const dialogRef = this.dialog.open<InstanceType<typeof ListDialogComponent>, ListsDialogData>(
         ListDialogComponent,
         {
           width: '250px',
@@ -78,13 +75,15 @@ export class DialogService {
       const sortedShows = [...shows].sort((a, b) => {
         return a.title > b.title ? 1 : -1;
       });
-      const dialogRef = this.dialog.open<ListItemsDialogComponent, ListItemsDialogData>(
-        ListItemsDialogComponent,
-        {
-          width: '500px',
-          data: { list, listItems, shows: sortedShows },
-        },
-      );
+      const { ListItemsDialogComponent } =
+        await import('../../pages/lists/ui/list-items-dialog/list-items-dialog.component');
+      const dialogRef = this.dialog.open<
+        InstanceType<typeof ListItemsDialogComponent>,
+        ListItemsDialogData
+      >(ListItemsDialogComponent, {
+        width: '500px',
+        data: { list, listItems, shows: sortedShows },
+      });
 
       const result: { added: number[]; removed: number[] } | undefined = await firstValueFrom(
         dialogRef.afterClosed(),
@@ -101,7 +100,10 @@ export class DialogService {
   }
 
   async addList(): Promise<void> {
-    const dialogRef = this.dialog.open<AddListDialogComponent>(AddListDialogComponent);
+    const { AddListDialogComponent } =
+      await import('@shared/components/add-list-dialog/add-list-dialog.component');
+    const dialogRef =
+      this.dialog.open<InstanceType<typeof AddListDialogComponent>>(AddListDialogComponent);
 
     try {
       const result: Partial<List> | undefined = await firstValueFrom(dialogRef.afterClosed());
@@ -113,20 +115,30 @@ export class DialogService {
     }
   }
 
-  confirm(confirmData: ConfirmDialogData): Promise<boolean> {
-    const dialogRef = this.dialog.open<ConfirmDialogComponent>(ConfirmDialogComponent, {
+  async confirm(confirmData: ConfirmDialogData): Promise<boolean> {
+    const { ConfirmDialogComponent } =
+      await import('@shared/components/confirm-dialog/confirm-dialog.component');
+    const dialogRef = this.dialog.open<
+      InstanceType<typeof ConfirmDialogComponent>,
+      ConfirmDialogData
+    >(ConfirmDialogComponent, {
       data: confirmData,
     });
 
     return firstValueFrom(dialogRef.afterClosed());
   }
 
-  showTrailer(trailer: Video): void {
-    this.dialog.open<VideoDialogComponent, VideoDialogData>(VideoDialogComponent, {
-      width: '65rem',
-      maxWidth: '100%',
-      panelClass: 'video-dialog',
-      data: { video: trailer },
-    });
+  async showTrailer(trailer: Video): Promise<void> {
+    const { VideoDialogComponent } =
+      await import('@shared/components/video-dialog/video-dialog.component');
+    this.dialog.open<InstanceType<typeof VideoDialogComponent>, VideoDialogData>(
+      VideoDialogComponent,
+      {
+        width: '65rem',
+        maxWidth: '100%',
+        panelClass: 'video-dialog',
+        data: { video: trailer },
+      },
+    );
   }
 }

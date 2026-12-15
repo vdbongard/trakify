@@ -1,4 +1,4 @@
-import { Component, Injectable, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -18,18 +18,7 @@ import StatisticsComponent from '../pages/statistics/statistics.component';
 import { StatsService } from '../pages/statistics/data/stats.service';
 import { StatsApiService } from '../pages/statistics/data/stats-api.service';
 import { DataMode, dataModes, makeStressShow, stressCast, stressShows } from './ui-stress.fixtures';
-
-@Injectable()
-class StressStats {
-  count = signal(3);
-  showStats = computed(() => ({ showsCount: this.count(), showsHiddenCount: 0 }));
-  episodeStats = computed(() => ({
-    episodesCount: this.count() === 1 ? 1 : this.count() * 1284,
-    watchedEpisodesCount: this.count(),
-    notHiddenEpisodesCount: this.count() === 1 ? 1 : this.count() * 1284,
-    notHiddenWatchedEpisodesCount: this.count(),
-  }));
-}
+import { StressStats } from './stress-stats.service';
 
 @Component({
   imports: [

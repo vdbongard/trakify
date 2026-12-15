@@ -93,3 +93,10 @@ export interface ListUpdate {
   updated_at: string;
   item_count: number;
 }
+
+export interface TraktTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  scope?: string;
+}

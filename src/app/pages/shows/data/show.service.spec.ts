@@ -4,14 +4,16 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
-import { ShowService, type ShowsProgressOverviewMap } from './show.service';
+import { ShowService } from './show.service';
+import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
-import { QueryPersistenceService, QUERY_PERSISTER } from '@services/query-persistence.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import {
   createIndexedDbPersister,
   QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
   TIER_2_GC_TIME,
 } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';

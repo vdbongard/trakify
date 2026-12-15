@@ -1,3 +1,8 @@
+export function isDefaultLanguage(language: string): boolean {
+  const normalized = language.toLowerCase();
+  return normalized === 'en-us' || normalized === 'en';
+}
+
 export function translatedOrUndefined<
   T extends { title?: string | null; overview?: string | null },
 >(

@@ -15,3 +15,6 @@ export const EPISODE_STILL_TRANSITION_NAME = 'episode-still';
 export const TRAKT_PAGE_SIZE = 250;
 export const SHOWS_PAGE_SIZE = 20;
 export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_WARM_TIMEOUT_MS = 500;
+export const QUERY_ERROR_NOTICE_DEDUPE_WINDOW_MS = 5000;
+export const QUERY_ERROR_NOTICE_DURATION_MS = 8000;

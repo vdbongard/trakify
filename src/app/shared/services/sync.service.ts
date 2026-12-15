@@ -7,43 +7,32 @@ import { catchError, delay, finalize, from, Observable, of, switchMap, tap } fro
 import { fetchParsed } from '@helper/fetchParsed';
 import { sum } from '@helper/sum';
 import { onError } from '@helper/error';
-import { shouldSyncOnLogin } from '@helper/sync';
+import { ALL_SYNC_TARGETS, EMPTY_SYNC_TARGETS, shouldSyncOnLogin } from '@helper/sync';
 import { getQueryParameter } from '@helper/getQueryParameter';
+import { invalidateHistoryQuery } from '@helper/history';
+import { isDefaultLanguage } from '@helper/translation';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ConfigService } from './config.service';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { AuthService } from './auth.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
-import { isDefaultLanguage, TranslationService } from '../../pages/shows/data/translation.service';
-import { invalidateHistoryQuery } from '../../pages/shows/data/history.service';
+import { TranslationService } from '../../pages/shows/data/translation.service';
 import type { LastActivity } from '@type/Trakt';
 import { lastActivitySchema } from '@type/Trakt';
 import type { WatchlistItem } from '@type/TraktList';
-import type { StageCommit, StageSyncOptions, SyncOptions, SyncTarget } from '@type/Sync';
+import type {
+  StageCommit,
+  StageSyncOptions,
+  SyncEpisodeOptions,
+  SyncFailures,
+  SyncOptions,
+  SyncTarget,
+} from '@type/Sync';
 import { API } from '../api';
 import { queryKeys } from '@shared/query-keys';
-import {
-  cleanupLegacyServerCacheStorage,
-  type PersistenceTier,
-  TIER_1_QUERY_DEFAULTS,
-} from '@shared/query-persistence';
+import { cleanupLegacyServerCacheStorage, TIER_1_QUERY_DEFAULTS } from '@shared/query-persistence';
 import { QueryPersistenceService } from '@services/query-persistence.service';
-
-const ALL_SYNC_TARGETS: ReadonlySet<SyncTarget> = new Set([
-  'progress',
-  'watchlist',
-  'lists',
-  'listItems',
-]);
-const EMPTY_SYNC_TARGETS: ReadonlySet<SyncTarget> = new Set();
-
-interface SyncFailures {
-  blocking: number;
-  items: number;
-}
-
-type SyncEpisodeOptions = SyncOptions & { tier?: PersistenceTier };
 
 @Injectable({
   providedIn: 'root',

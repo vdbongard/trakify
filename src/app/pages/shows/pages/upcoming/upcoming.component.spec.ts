@@ -9,7 +9,7 @@ import { signal } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { addDays } from 'date-fns';
 import { UpcomingFilter } from '@type/Enum';
-import { format, formatForTraktApi } from './upcoming.component';
+import { format, formatForTraktApi } from './upcoming.helpers';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeAiring } from '@type/Trakt';
 import { type Config, FilterCategory } from '@type/Config';

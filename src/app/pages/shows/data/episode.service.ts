@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, map, Observable, ReplaySubject, throwError } from 'rxjs';
+import { lastValueFrom, map, Observable, throwError } from 'rxjs';
 import { type Query, QueryClient } from '@tanstack/angular-query';
 import { fetchParsed } from '@helper/fetchParsed';
 import { ShowService } from './show.service';
@@ -10,13 +10,12 @@ import { ListService } from '../../lists/data/list.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated, translatedOrUndefined } from '@helper/translation';
-import { pick } from '@helper/pick';
+import { parseEpisode } from '@helper/episodes';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import { API } from '@shared/api';
-import { episodeBatchWindowMs } from '@constants';
-import { queryKeys } from '@shared/query-keys';
+import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { type PersistenceTier, TIER_2_GC_TIME } from '@shared/query-persistence';
 import { createNon404Retry, isHttpNotFound } from '@helper/queryRetry';
 import {
@@ -32,73 +31,8 @@ import {
 } from '@type/Trakt';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
 import { TmdbShow } from '@type/Tmdb';
-import { CustomEpisode } from '@type/Episode';
-
-const EPISODE_KEY_PREFIX = queryKeys.episodeDetails()[0];
-
-function parseEpisode(episode: EpisodeFull): EpisodeFull {
-  return pick(
-    episode,
-    'first_aired',
-    'ids',
-    'number',
-    'overview',
-    'season',
-    'title',
-    'translations',
-  );
-}
-
-export interface EpisodeQueryOptions {
-  queryKey: ReturnType<typeof queryKeys.episode>;
-  queryFn: () => Promise<EpisodeFull>;
-  enabled: boolean;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  retry: (failureCount: number, error: Error) => boolean;
-  meta: { persist: true; tier?: 1 };
-}
-
-interface PendingEpisodeBatch<T> {
-  entries: CustomEpisode[];
-  result: ReplaySubject<T>;
-  timer?: ReturnType<typeof setTimeout>;
-}
-
-class EpisodeBatchQueue<T> {
-  private pending: PendingEpisodeBatch<T> | undefined;
-
-  constructor(private readonly send: (entries: CustomEpisode[]) => Observable<T>) {}
-
-  add(entry: CustomEpisode): Observable<T> {
-    const batch = this.pending ?? this.startBatch();
-    batch.entries.push(entry);
-    clearTimeout(batch.timer);
-    batch.timer = setTimeout(() => this.flush(), episodeBatchWindowMs);
-    return batch.result.asObservable();
-  }
-
-  flush(): void {
-    const batch = this.pending;
-    if (!batch) return;
-    this.pending = undefined;
-    clearTimeout(batch.timer);
-    this.send(batch.entries).subscribe({
-      next: (response) => {
-        batch.result.next(response);
-        batch.result.complete();
-      },
-      error: (error: unknown) => batch.result.error(error),
-    });
-  }
-
-  private startBatch(): PendingEpisodeBatch<T> {
-    const batch: PendingEpisodeBatch<T> = { entries: [], result: new ReplaySubject<T>(1) };
-    this.pending = batch;
-    return batch;
-  }
-}
+import { EpisodeBatchQueue } from './episode-batch-queue';
+import type { EpisodeQueryOptions } from './episode.types';
 
 @Injectable({
   providedIn: 'root',
@@ -119,7 +53,7 @@ export class EpisodeService {
   constructor() {
     const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
       if (
-        event.query.queryKey[0] === EPISODE_KEY_PREFIX &&
+        event.query.queryKey[0] === queryKeyPrefixes.episodeDetails &&
         (event.type === 'updated' ||
           event.type === 'removed' ||
           (event.type === 'added' && event.query.state.data !== undefined))

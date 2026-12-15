@@ -17,7 +17,6 @@ import { onError } from '@helper/error';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SeasonService } from '../../../pages/shows/data/season.service';
 import { DialogService } from '@services/dialog.service';
-import { z } from 'zod';
 import { MatRadioModule } from '@angular/material/radio';
 import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -25,6 +24,7 @@ import { ShowService } from '../../../pages/shows/data/show.service';
 import { AppStatusService } from '@services/app-status.service';
 import { getUrl } from '@helper/getUrl';
 import { State } from '@type/State';
+import { headerQueryParamSchema, type HeaderQueryParams } from './header.schema';
 
 @Component({
   selector: 't-header',
@@ -132,12 +132,8 @@ export class HeaderComponent {
     window.location.reload();
   }
 
-  getQueryParams(): z.infer<typeof queryParamSchema> {
+  getQueryParams(): HeaderQueryParams {
     const queryParams = this.router.parseUrl(this.router.url).queryParams;
-    return queryParamSchema.parse(queryParams);
+    return headerQueryParamSchema.parse(queryParams);
   }
 }
-
-const queryParamSchema = z.object({
-  slug: z.string().optional(),
-});

@@ -11,10 +11,11 @@ import { TranslationService } from './translation.service';
 import { SeasonService } from './season.service';
 import { ListService } from '../../lists/data/list.service';
 import { ConfigService } from '@services/config.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import {
   createIndexedDbPersister,
   QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
   TIER_2_GC_TIME,
 } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';

@@ -3,6 +3,7 @@ const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const singleAngularDeclaration = require('./eslint-rules/single-angular-declaration');
 
 module.exports = defineConfig([
   {
@@ -115,6 +116,20 @@ module.exports = defineConfig([
           format: ['camelCase', 'PascalCase'],
         },
       ],
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    plugins: {
+      trakify: {
+        rules: {
+          'single-angular-declaration': singleAngularDeclaration,
+        },
+      },
+    },
+    rules: {
+      'trakify/single-angular-declaration': 'error',
     },
   },
   {

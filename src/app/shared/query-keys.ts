@@ -53,6 +53,21 @@ export const queryKeys = {
   lastActivity: () => ['lastActivity'] as const,
 };
 
+export const queryKeyPrefixes = {
+  watchlist: queryKeys.watchlist()[0],
+  lists: queryKeys.lists()[0],
+  listItems: queryKeys.listItemsAll()[0],
+  episodeDetails: queryKeys.episodeDetails()[0],
+  showsWatched: queryKeys.showsWatched()[0],
+  showsHidden: queryKeys.showsHidden()[0],
+  showsProgressOverview: queryKeys.showsProgressOverview()[0],
+  showProgress: queryKeys.showProgresses()[0],
+  tmdbShows: queryKeys.tmdbShows()[0],
+  tmdbSeasons: queryKeys.tmdbSeasons()[0],
+  showTranslations: queryKeys.showTranslations()[0],
+  episodeTranslations: queryKeys.episodeTranslations()[0],
+} as const;
+
 export const mutationKeys = {
   progress: () => ['mutations', 'progress'] as const,
   addEpisode: () => ['mutations', 'progress', 'addEpisode'] as const,

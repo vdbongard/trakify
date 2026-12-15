@@ -13,7 +13,7 @@ import { EMPTY, Observable } from 'rxjs';
 import { SyncService } from './sync.service';
 import { AuthService } from './auth.service';
 import { ConfigService } from './config.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from './query-persistence.service';
+import { QueryPersistenceService } from './query-persistence.service';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
@@ -28,6 +28,7 @@ import {
   createIndexedDbPersister,
   LEGACY_SERVER_CACHE_STORAGE_KEYS,
   QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
 } from '@shared/query-persistence';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';

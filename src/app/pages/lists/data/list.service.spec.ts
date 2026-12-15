@@ -7,11 +7,12 @@ import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { firstValueFrom } from 'rxjs';
 import { ListService } from './list.service';
 import { TranslationService } from '../../shows/data/translation.service';
-import { QUERY_PERSISTER, QueryPersistenceService } from '@services/query-persistence.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import {
   createIndexedDbPersister,
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
+  QUERY_PERSISTER,
   shouldDehydrateQuery,
   TIER_2_GC_TIME,
 } from '@shared/query-persistence';

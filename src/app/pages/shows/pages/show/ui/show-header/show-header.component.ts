@@ -23,11 +23,12 @@ import { getShowId } from '@helper/IdGetters';
 import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
 import { ViewTransitionService } from '@services/view-transition.service';
-
-const STYLESHEET_REMOVAL_TIMEOUT_MS = 5000;
-const COLLAPSED_OVERVIEW_LINES = 6;
-const OVERFLOW_TOLERANCE_PX = 2;
-let nextOverviewId = 0;
+import {
+  COLLAPSED_OVERVIEW_LINES,
+  nextShowOverviewId,
+  OVERFLOW_TOLERANCE_PX,
+  STYLESHEET_REMOVAL_TIMEOUT_MS,
+} from './show-header.helpers';
 
 @Component({
   selector: 't-show-header',
@@ -88,7 +89,7 @@ export class ShowHeaderComponent implements OnDestroy {
   protected readonly ImagePrefixW185 = ImagePrefixW185;
   protected readonly ImagePrefixOriginal = ImagePrefixOriginal;
   protected readonly CollapsedOverviewLines = COLLAPSED_OVERVIEW_LINES;
-  readonly overviewId = `show-overview-${++nextOverviewId}`;
+  readonly overviewId = nextShowOverviewId();
 
   readonly observeOverviewOverflow = afterRenderEffect({
     write: () => {

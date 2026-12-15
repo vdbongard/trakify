@@ -5,8 +5,12 @@ import { QueryClient } from '@tanstack/angular-query';
 import { fetchParsed } from '@helper/fetchParsed';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
-import { queryKeys } from '@shared/query-keys';
-import { TIER_1_QUERY_DEFAULTS, TIER_2_GC_TIME } from '@shared/query-persistence';
+import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
+import {
+  TIER_1_QUERY_DEFAULTS,
+  TIER_2_GC_TIME,
+  TIER_2_QUERY_DEFAULTS,
+} from '@shared/query-persistence';
 import type { StageSyncOptions } from '@type/Sync';
 import { createNon404Retry } from '@helper/queryRetry';
 import { TRAKT_PAGE_SIZE } from '@constants';
@@ -16,7 +20,7 @@ import {
   SYNTHETIC_EPISODE_TRAKT_ID,
   unmarkEpisodeWatched,
 } from '@helper/episodes';
-import { isNextEpisodeOrLater } from '@helper/shows';
+import { hasProgressSummaryChanged, isNextEpisodeOrLater } from '@helper/shows';
 import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
 import { sum } from '@helper/sum';
 import { isFuture } from 'date-fns';
@@ -62,85 +66,14 @@ import { parseResponse } from '@operator/parseResponse';
 import { API } from '@shared/api';
 import { toUrl } from '@helper/toUrl';
 import { createLocalStorageArraySignal } from '@helper/localStorageSignal';
-
-export type ShowsProgressOverviewMap = Record<string, ShowProgressCompact | undefined>;
-
-export interface ShowTierQueryOptions<TKey extends readonly unknown[], TData> {
-  queryKey: TKey;
-  queryFn: () => Promise<TData>;
-  enabled?: boolean;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  meta: { persist: true };
-}
-
-export type ShowsWatchedQueryOptions = ShowTierQueryOptions<
-  ReturnType<typeof queryKeys.showsWatched>,
-  ShowWatched[]
->;
-
-export type ShowsHiddenQueryOptions = ShowTierQueryOptions<
-  ReturnType<typeof queryKeys.showsHidden>,
-  ShowHidden[]
->;
-
-export type ShowsProgressOverviewQueryOptions = ShowTierQueryOptions<
-  ReturnType<typeof queryKeys.showsProgressOverview>,
-  ShowsProgressOverviewMap
->;
-
-export type ShowProgressQueryOptions = ShowTierQueryOptions<
-  ReturnType<typeof queryKeys.showProgress>,
-  ShowProgress
-> & {
-  enabled: boolean;
-};
-
-const SHOWS_WATCHED_KEY_PREFIX = queryKeys.showsWatched()[0];
-const SHOWS_HIDDEN_KEY_PREFIX = queryKeys.showsHidden()[0];
-const SHOWS_PROGRESS_OVERVIEW_KEY_PREFIX = queryKeys.showsProgressOverview()[0];
-const SHOW_PROGRESS_KEY_PREFIX = queryKeys.showProgresses()[0];
-
-const TIER_2_SHOW_PROGRESS_DEFAULTS = {
-  staleTime: Infinity,
-  gcTime: TIER_2_GC_TIME,
-  refetchOnWindowFocus: false,
-  meta: { persist: true as const },
-};
-
-function isSameNextEpisode(a: Episode | null | undefined, b: Episode | null | undefined): boolean {
-  if (!a && !b) return true;
-  if (!a || !b) return false;
-  return a.season === b.season && a.number === b.number && a.ids?.trakt === b.ids?.trakt;
-}
-
-function hasProgressSummaryChanged(
-  overview: ShowProgressCompact | undefined,
-  detail: ShowProgress,
-): boolean {
-  if (!overview) {
-    return detail.completed > 0;
-  }
-
-  return (
-    overview.aired !== detail.aired ||
-    overview.completed !== detail.completed ||
-    (overview.last_watched_at ?? null) !== (detail.last_watched_at ?? null) ||
-    !isSameNextEpisode(overview.next_episode, detail.next_episode)
-  );
-}
-
-export interface ShowQueryOptions {
-  queryKey: ReturnType<typeof queryKeys.show>;
-  queryFn: () => Promise<Show>;
-  enabled: boolean;
-  staleTime: number;
-  gcTime: number;
-  refetchOnWindowFocus: boolean;
-  retry: (failureCount: number, error: Error) => boolean;
-  meta: { persist: true };
-}
+import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
+import type {
+  ShowProgressQueryOptions,
+  ShowQueryOptions,
+  ShowsHiddenQueryOptions,
+  ShowsProgressOverviewQueryOptions,
+  ShowsWatchedQueryOptions,
+} from './show.types';
 
 @Injectable({
   providedIn: 'root',
@@ -174,13 +107,13 @@ export class ShowService {
       }
 
       const key = event.query.queryKey[0];
-      if (key === SHOWS_WATCHED_KEY_PREFIX) {
+      if (key === queryKeyPrefixes.showsWatched) {
         this.showsWatchedVersion.update((version) => version + 1);
-      } else if (key === SHOWS_HIDDEN_KEY_PREFIX) {
+      } else if (key === queryKeyPrefixes.showsHidden) {
         this.showsHiddenVersion.update((version) => version + 1);
-      } else if (key === SHOWS_PROGRESS_OVERVIEW_KEY_PREFIX) {
+      } else if (key === queryKeyPrefixes.showsProgressOverview) {
         this.showsProgressOverviewVersion.update((version) => version + 1);
-      } else if (key === SHOW_PROGRESS_KEY_PREFIX) {
+      } else if (key === queryKeyPrefixes.showProgress) {
         this.showProgressVersion.update((version) => version + 1);
       }
     });
@@ -191,7 +124,7 @@ export class ShowService {
     this.queryClient.setQueryDefaults(queryKeys.showsWatched(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.showsHidden(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.showsProgressOverview(), TIER_1_QUERY_DEFAULTS);
-    this.queryClient.setQueryDefaults(queryKeys.showProgresses(), TIER_2_SHOW_PROGRESS_DEFAULTS);
+    this.queryClient.setQueryDefaults(queryKeys.showProgresses(), TIER_2_QUERY_DEFAULTS);
   }
 
   showsWatchedQueryOptions(): ShowsWatchedQueryOptions {
@@ -223,7 +156,7 @@ export class ShowService {
       queryKey: queryKeys.showProgress(showIdTrakt),
       queryFn: (): Promise<ShowProgress> => this.requestShowProgress(showIdTrakt!),
       enabled: showIdTrakt != null,
-      ...TIER_2_SHOW_PROGRESS_DEFAULTS,
+      ...TIER_2_QUERY_DEFAULTS,
     };
   }
 

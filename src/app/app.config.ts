@@ -16,7 +16,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
 import { apiAuthInterceptor } from '@shared/interceptors/api-auth.interceptor';
 import { OAuthStorage, provideOAuthClient } from 'angular-oauth2-oidc';
-import { trackViewTransitions } from '@services/view-transition.service';
+import { trackViewTransitions } from '@services/track-view-transitions';
 import { firebaseProviders } from '../firebase.providers';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule } from '@angular/material/dialog';

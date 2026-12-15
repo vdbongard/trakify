@@ -12,12 +12,7 @@ import { RouterLink } from '@angular/router';
 import { ImagePrefixOriginal, ImagePrefixW300 } from '@constants';
 import type { EpisodeInfo } from '@type/Episode';
 import type { TmdbEpisode } from '@type/Tmdb';
-
-const paintedStills = signal<ReadonlySet<string>>(new Set());
-
-export function resetPaintedStills(): void {
-  paintedStills.set(new Set());
-}
+import { paintedStills } from './episode-still-cache';
 
 @Component({
   selector: 't-episode-still',

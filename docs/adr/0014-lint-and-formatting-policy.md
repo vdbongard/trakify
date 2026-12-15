@@ -11,6 +11,13 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
 - `@typescript-eslint/no-empty-function` is off. Tests override functionality with empty functions.
 - `@typescript-eslint/no-useless-constructor` is an error. A useless constructor can be removed
   without changing behaviour.
+- `trakify/single-angular-declaration` (`eslint-rules/single-angular-declaration.js`) is an error
+  on non-spec `src/**/*.ts` files. Angular artifact files (`.component.ts`, `.service.ts`,
+  `.directive.ts`, `.pipe.ts`, `.guard.ts`, `.interceptor.ts`, `.resolver.ts`, `.module.ts`, or
+  any file with `@Component`, `@Injectable`, `@Directive`, `@Pipe`, `@NgModule`, or functional
+  guard/interceptor/resolver types) may only contain a single top-level class or function
+  declaration. Move closely related helpers, constants, or types into a sibling file, or general
+  reusable ones into `@helper/*`, `@constants`, `@type/*`, or `@shared/*`.
 
 ## Naming
 

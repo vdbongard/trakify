@@ -14,7 +14,7 @@
 
 - Strict mode on (`strict`, `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `strictTemplates`, `strictInjectionParameters`), see `tsconfig.json`.
 - Target `ES2022`, module `preserve`.
-- Explicit function return types required (`@typescript-eslint/explicit-function-return-type` in `eslint.config.js`).
+- Explicit function return types required (`@typescript-eslint/explicit-function-return-type` in `eslint.config.mjs`).
 - Prefer pure helpers in `src/app/shared/helper/` and RxJS operators in `src/app/shared/operator/`.
 - Validate external API responses with Zod via `parseResponse` operator.
 - Path aliases only, no deep relative imports:
@@ -35,7 +35,7 @@
 
 ## 4. Naming, selectors, files
 
-- Selector prefix `t`: components `t-*` kebab-case, directives `t*` camelCase (enforced in `eslint.config.js`).
+- Selector prefix `t`: components `t-*` kebab-case, directives `t*` camelCase (enforced in `eslint.config.mjs`).
 - Follow `angular-developer` naming conventions reference (intent over role) for files, components, services, directives, pipes.
 - Single quotes, 2-space indent.
 - Feature layout: `src/app/pages/<feature>/routes.ts + data/ (services) + pages/ + ui/ (if needed)`.

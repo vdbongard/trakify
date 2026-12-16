@@ -31,6 +31,7 @@ describe('ListsComponent', () => {
   let isRestoringSignal: ReturnType<typeof signal<boolean>>;
   let syncServiceMock: MockSyncService;
   let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
+  let tmdbQueryStatus: ReturnType<typeof signal<'pending' | 'success'>>;
   let routerMock: {
     navigate: ReturnType<typeof vi.fn>;
     url: string;
@@ -90,6 +91,7 @@ describe('ListsComponent', () => {
     isRestoringSignal = signal(false);
     syncServiceMock = createMockSyncService();
     showTranslationsMap = signal<Record<number, { title?: string }>>({});
+    tmdbQueryStatus = signal<'pending' | 'success'>('success');
 
     routerMock = {
       navigate: vi.fn(() => Promise.resolve(true)),
@@ -122,7 +124,9 @@ describe('ListsComponent', () => {
         {
           provide: TmdbService,
           useValue: {
-            getTmdbShowQueries: vi.fn(() => signal([])),
+            getTmdbShowQueries: vi.fn((shows: () => Show[]) =>
+              computed(() => shows().map(() => ({ status: tmdbQueryStatus }))),
+            ),
             getShowsInfosWithTmdb: vi.fn(
               (
                 _tmdbShowQueries: unknown,
@@ -369,6 +373,46 @@ describe('ListsComponent', () => {
 
       expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
       expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
+    } finally {
+      observer.restore();
+    }
+  });
+
+  it('shows a spinner while page 1 TMDB queries are pending, but keeps the list visible and allows further scrolling when page 2 TMDB queries are pending', async () => {
+    const observer = stubIntersectionObserver();
+    try {
+      const lists = [makeList(11, 'backlog', 'Backlog')];
+      const backlogItems = Array.from({ length: 45 }, (_, index) =>
+        makeListItem(index + 1, `Backlog Show ${String(index + 1).padStart(2, '0')}`),
+      );
+      queryClient.setQueryData(queryKeys.lists(), lists);
+      queryClient.setQueryData(queryKeys.listItems(11), backlogItems);
+      tmdbQueryStatus.set('pending');
+
+      fixture.componentRef.setInput('slug', 'backlog');
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
+
+      tmdbQueryStatus.set('success');
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
+
+      tmdbQueryStatus.set('pending');
+      observer.trigger(fixture.nativeElement.querySelector('.page-sentinel') as Element, true);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(40);
+
+      observer.trigger(fixture.nativeElement.querySelector('.page-sentinel') as Element, true);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(45);
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
     } finally {
       observer.restore();
     }

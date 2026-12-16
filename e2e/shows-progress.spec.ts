@@ -8,6 +8,7 @@ import {
   mockTmdbShow,
   mockTrakt,
   pathEquals,
+  tmdbBaseUrl,
   tmdbImageBaseUrl,
   trackPosterRequestsAndImageWarnings,
 } from './helpers/api';
@@ -19,12 +20,14 @@ import {
   makeEpisode,
   makeEpisodeFull,
   makeLastActivity,
+  makeShow,
   makeShowProgress,
   makeTmdbEpisode,
   makeTmdbSeason,
   makeTmdbShow,
   makeTmdbShowSeason,
   makeWatchedShowsSeed,
+  type Show,
 } from './helpers/fixtures';
 
 const watchedSeed = makeWatchedShowsSeed([
@@ -205,5 +208,67 @@ test.describe('Shows progress', () => {
     expect(transitions.old[0]).toContain(`show-${breakingBad.ids.slug}`);
     expect(transitions.new[0]).toContain(`show-${breakingBad.ids.slug}`);
     expect(ngImageWarnings).toEqual([]);
+  });
+
+  test('loads progress shows in pages of 20 and appends the next page on scroll', async ({
+    page,
+  }) => {
+    const shows: Show[] = Array.from({ length: 25 }, (_, index) =>
+      makeShow({
+        trakt: 1000 + index + 1,
+        slug: `progress-show-${index + 1}`,
+        title: `Progress Show ${index + 1}`,
+        year: 2024,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      }),
+    );
+    const requestedTmdbIds: number[] = [];
+
+    await seedApp(
+      page,
+      makeWatchedShowsSeed(
+        shows.map((show, index) => ({
+          show,
+          lastWatchedAt: new Date(Date.UTC(2026, 4, 25 - index, 12, 0, 0)).toISOString(),
+        })),
+      ),
+    );
+    await page.route(`${tmdbBaseUrl}/tv/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const tmdbId = Number(url.pathname.split('/').pop());
+      requestedTmdbIds.push(tmdbId);
+      const show = shows.find((item) => item.ids.tmdb === tmdbId);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeTmdbShow(show ?? breakingBad)),
+      });
+    });
+
+    await page.goto('/shows/progress');
+
+    await expect(page.getByRole('heading', { name: 'Progress Show 1', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Progress Show 20', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Progress Show 21', exact: true })).toHaveCount(
+      0,
+    );
+    await expect.poll(() => requestedTmdbIds.length).toBe(20);
+    expect(requestedTmdbIds.every((id) => id <= 2020)).toBe(true);
+
+    const sentinel = page.locator('t-infinite-scroll .page-sentinel');
+    await expect(sentinel).toHaveCount(1);
+    await sentinel.scrollIntoViewIfNeeded();
+
+    await expect(
+      page.getByRole('heading', { name: 'Progress Show 21', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Progress Show 25', exact: true }),
+    ).toBeVisible();
+    await expect(sentinel).toHaveCount(0);
+    await expect.poll(() => requestedTmdbIds.length).toBe(25);
   });
 });

@@ -7,15 +7,18 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { provideRouter } from '@angular/router';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { ConfigService } from '@services/config.service';
 import { SyncService } from '@services/sync.service';
 import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
 import type { SyncTarget } from '@type/Sync';
+import { Theme } from '@type/Enum';
 import { queryKeys } from '@shared/query-keys';
 import { provideAppIcons } from '@shared/app-icons';
 import { mockShow } from '@shared/mocks/mockShow';
 import { makeShow } from '@shared/mocks/mockProgress';
 import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 import type { ShowWatched } from '@type/Trakt';
+import type { TmdbShow } from '@type/Tmdb';
 
 describe('ShowsProgressComponent', () => {
   let fixture: ComponentFixture<ShowsProgressComponent>;
@@ -113,31 +116,63 @@ describe('ShowsProgressComponent', () => {
     expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
   });
 
-  it('paginates progress shows in batches of 20 and loads the next batch on scroll', () => {
+  it('paginates progress shows in batches of 20, loads more on scroll, and resets only on filter or sort changes', async () => {
     const observer = stubIntersectionObserver();
     try {
-      const watched: ShowWatched[] = Array.from({ length: 25 }, (_, index) => ({
-        plays: 1,
-        last_watched_at: '2026-05-01T10:00:00.000Z',
-        last_updated_at: '2026-05-01T10:00:00.000Z',
-        reset_at: null,
-        show: makeShow(index + 1, `Progress Show ${index + 1}`),
-      }));
+      const configService = TestBed.inject(ConfigService);
+      const watched: ShowWatched[] = Array.from({ length: 25 }, (_, index) => {
+        const show = makeShow(index + 1, `Progress Show ${index + 1}`);
+        queryClient.setQueryData<TmdbShow>(queryKeys.tmdbShow(show.ids.tmdb!, 'en-US'), {
+          id: show.ids.tmdb!,
+          name: show.title,
+          overview: '',
+          homepage: '',
+          poster_path: null,
+          seasons: [],
+          status: 'Returning Series',
+          first_air_date: '2024-01-01',
+          vote_average: 0,
+          vote_count: 0,
+          number_of_episodes: 10,
+          type: 'Scripted',
+          genres: [],
+          created_by: [],
+          episode_run_time: [],
+          networks: [],
+        });
+        return {
+          plays: 1,
+          last_watched_at: '2026-05-01T10:00:00.000Z',
+          last_updated_at: '2026-05-01T10:00:00.000Z',
+          reset_at: null,
+          show,
+        };
+      });
       queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), watched);
-      fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
-      expect(queryClient.getQueryCache().findAll({ queryKey: queryKeys.tmdbShows() })).toHaveLength(
-        20,
-      );
+      expect(fixture.componentInstance.shows()).toHaveLength(20);
 
       const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
       expect(sentinel).toBeTruthy();
       observer.trigger(sentinel, true);
-      fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
       expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
+
+      configService.config.s.update((current) => ({ ...current, theme: Theme.DARK }));
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
+
+      configService.config.s.update((current) => ({
+        ...current,
+        sort: { ...current.sort, by: 'title' },
+      }));
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
     } finally {
       observer.restore();
     }

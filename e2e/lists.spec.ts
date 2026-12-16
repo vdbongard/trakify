@@ -1,14 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { queryKeys } from '../src/app/shared/query-keys';
-import { blockExternalTraffic, mockTrakt, pathEquals, traktBaseUrl } from './helpers/api';
+import {
+  blockExternalTraffic,
+  mockTrakt,
+  pathEquals,
+  tmdbBaseUrl,
+  traktBaseUrl,
+} from './helpers/api';
 import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
   breakingBad,
   makeList,
   makeListItem,
+  makeShow,
   makeShowWatched,
   makeTmdbShow,
   theWire,
+  type Show,
 } from './helpers/fixtures';
 
 test.describe('Lists', () => {
@@ -207,5 +215,61 @@ test.describe('Lists', () => {
     await expect(page).toHaveURL(/slug=1/);
     await expect(page.getByRole('heading', { name: 'The Wire' })).toBeVisible();
     expect(listRequests).toBe(0);
+  });
+
+  test('loads list items in pages of 20 and appends the next page on scroll', async ({ page }) => {
+    const shows: Show[] = Array.from({ length: 25 }, (_, index) => {
+      const label = String(index + 1).padStart(2, '0');
+      return makeShow({
+        trakt: 1000 + index + 1,
+        slug: `list-show-${label}`,
+        title: `List Show ${label}`,
+        year: 2024,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      });
+    });
+    const requestedTmdbIds: number[] = [];
+
+    await seedApp(page, {
+      lists: [
+        {
+          ...makeList(shows[0]),
+          name: 'Big List',
+          ids: { slug: 'big-list', trakt: 11 },
+        },
+      ],
+      listItems: {
+        '11': shows.map((show, index) => makeListItem(show, index + 1)),
+      },
+    });
+    await page.route(`${tmdbBaseUrl}/tv/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const tmdbId = Number(url.pathname.split('/').pop());
+      requestedTmdbIds.push(tmdbId);
+      const show = shows.find((item) => item.ids.tmdb === tmdbId);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeTmdbShow(show ?? breakingBad)),
+      });
+    });
+
+    await page.goto('/lists?slug=big-list');
+
+    await expect(page.getByRole('heading', { name: 'List Show 01', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'List Show 20', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'List Show 21', exact: true })).toHaveCount(0);
+    await expect.poll(() => requestedTmdbIds.length).toBe(20);
+    expect(requestedTmdbIds.every((id) => id <= 2020)).toBe(true);
+
+    const sentinel = page.locator('t-infinite-scroll .page-sentinel');
+    await expect(sentinel).toHaveCount(1);
+    await sentinel.scrollIntoViewIfNeeded();
+
+    await expect(page.getByRole('heading', { name: 'List Show 21', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'List Show 25', exact: true })).toBeVisible();
+    await expect(sentinel).toHaveCount(0);
+    await expect.poll(() => requestedTmdbIds.length).toBe(25);
   });
 });

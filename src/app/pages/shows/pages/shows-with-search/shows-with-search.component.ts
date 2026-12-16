@@ -37,6 +37,7 @@ import {
   injectInfiniteQuery,
 } from '@tanstack/angular-query';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -52,6 +53,7 @@ import { SHOWS_PAGE_SIZE } from '@constants';
     MatChipsModule,
     ShowsComponent,
     SpinnerComponent,
+    InfiniteScrollComponent,
     ErrorText,
   ],
   templateUrl: './shows-with-search.component.html',
@@ -70,7 +72,6 @@ export default class ShowsWithSearchComponent {
   queryErrorNotice = inject(QueryErrorNoticeService);
 
   searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
-  pageSentinel = viewChild<ElementRef<HTMLElement>>('pageSentinel');
 
   constructor() {
     const navigation = this.router.currentNavigation();
@@ -86,22 +87,6 @@ export default class ShowsWithSearchComponent {
 
   slug = input<string>('watched');
   q = input<string>();
-
-  readonly observePageSentinel = effect((onCleanup) => {
-    this.q();
-    this.showsQuery();
-    const sentinel = this.pageSentinel()?.nativeElement;
-    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) this.loadNextPage();
-      },
-      { rootMargin: '0px 0px 200px 0px' },
-    );
-    observer.observe(sentinel);
-    onCleanup(() => observer.disconnect());
-  });
 
   chips: Chip[] = [
     {
@@ -188,10 +173,7 @@ export default class ShowsWithSearchComponent {
   );
 
   loadNextPage(): void {
-    const query = this.showsQuery();
-    if (query.hasNextPage() && !query.isFetching()) {
-      void query.fetchNextPage();
-    }
+    void this.showsQuery().fetchNextPage();
   }
 
   private createDiscoveryShowsQuery(

@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  afterRenderEffect,
   Component,
   computed,
   ElementRef,
@@ -19,6 +18,7 @@ import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { SHOWS_PAGE_SIZE } from '@constants';
@@ -27,7 +27,14 @@ import { Show } from '@type/Trakt';
 
 @Component({
   selector: 't-search',
-  imports: [MatFormFieldModule, MatInputModule, FormsModule, ShowsComponent, SpinnerComponent],
+  imports: [
+    MatFormFieldModule,
+    MatInputModule,
+    FormsModule,
+    ShowsComponent,
+    SpinnerComponent,
+    InfiniteScrollComponent,
+  ],
   templateUrl: './search.component.html',
   styleUrl: './search.component.scss',
 })
@@ -41,7 +48,6 @@ export default class SearchComponent {
   q = input<string>();
 
   searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
-  pageSentinel = viewChild<ElementRef<HTMLElement>>('pageSentinel');
 
   searchValue = linkedSignal(() => this.q());
 
@@ -83,24 +89,6 @@ export default class SearchComponent {
     this.showsInfosWithoutTmdb,
   );
 
-  readonly observePageSentinel = afterRenderEffect({
-    read: (onCleanup) => {
-      this.normalizedQuery();
-      this.visibleCount();
-      const sentinel = this.pageSentinel()?.nativeElement;
-      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) this.loadNextPage();
-        },
-        { rootMargin: '0px 0px 200px 0px' },
-      );
-      observer.observe(sentinel);
-      onCleanup(() => observer.disconnect());
-    },
-  });
-
   constructor() {
     afterNextRender(() => {
       this.searchInput()?.nativeElement.focus?.();
@@ -108,7 +96,6 @@ export default class SearchComponent {
   }
 
   loadNextPage(): void {
-    if (!this.hasMoreShows()) return;
     this.visibleCount.update((count) => count + SHOWS_PAGE_SIZE);
   }
 

@@ -15,6 +15,7 @@ import { HISTORY_PAGE_SIZE } from '@constants';
 import type { HistoryPlay, Translation } from '@type/Trakt';
 import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
+import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 
 const now = new Date();
 const earlierToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0);
@@ -528,5 +529,41 @@ describe('HistoryComponent', () => {
       'S02E99 Neunundneunzig (DE)',
     );
     expect(lastRow.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still99.jpg');
+  });
+
+  it('loads the next page when the infinite-scroll sentinel intersects and hides it at the end', async () => {
+    const observer = stubIntersectionObserver();
+    try {
+      const page1 = Array.from({ length: HISTORY_PAGE_SIZE }, (_unused, index) =>
+        makePlay(100 + index, earlierToday, index + 1),
+      );
+      const page2Play = makePlay(200, yesterday, 99);
+
+      const { fixture } = await setup((page) => Promise.resolve(page === 1 ? page1 : [page2Play]));
+
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(
+          HISTORY_PAGE_SIZE,
+        );
+      });
+
+      const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element | null;
+      expect(sentinel).toBeTruthy();
+      expect(observer.targets).toContain(sentinel);
+
+      observer.trigger(sentinel!, true);
+
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(
+          HISTORY_PAGE_SIZE + 1,
+        );
+      });
+
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
+    } finally {
+      observer.restore();
+    }
   });
 });

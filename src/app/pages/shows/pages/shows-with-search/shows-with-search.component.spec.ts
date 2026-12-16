@@ -14,6 +14,10 @@ import { ExecuteService } from '@services/execute.service';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { mockShow } from '@shared/mocks/mockShow';
+import {
+  stubIntersectionObserver,
+  type MockIntersectionObserver,
+} from '@shared/mocks/mockIntersectionObserver';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import type { ShowWithMeta } from '@type/Chip';
 import type { Show, ShowWatchedOrPlayedAll } from '@type/Trakt';
@@ -39,8 +43,7 @@ describe('ShowsWithSearchComponent', () => {
   let component: ShowsWithSearchComponent;
   let queryClient: QueryClient;
   let watchlistSignal: ReturnType<typeof signal<WatchlistItem[]>>;
-  let intersectionObserverCallback: IntersectionObserverCallback | undefined;
-  let intersectionObserverTargets: Element[];
+  let intersectionObserver: MockIntersectionObserver;
 
   let routerMock: {
     navigate: ReturnType<typeof vi.fn>;
@@ -90,31 +93,13 @@ describe('ShowsWithSearchComponent', () => {
   });
 
   const triggerPageSentinel = (): Element => {
-    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
-    intersectionObserverCallback?.(
-      [{ isIntersecting: true, target: sentinel } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    );
+    const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
+    intersectionObserver.trigger(sentinel, true);
     return sentinel;
   };
 
   beforeEach(async () => {
-    intersectionObserverCallback = undefined;
-    intersectionObserverTargets = [];
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(callback: IntersectionObserverCallback) {
-          intersectionObserverCallback = callback;
-        }
-
-        observe(target: Element): void {
-          intersectionObserverTargets.push(target);
-        }
-
-        disconnect(): void {}
-      },
-    );
+    intersectionObserver = stubIntersectionObserver();
 
     routerMock = {
       navigate: vi.fn(() => Promise.resolve(true)),
@@ -227,7 +212,7 @@ describe('ShowsWithSearchComponent', () => {
   });
 
   afterEach((): void => {
-    vi.unstubAllGlobals();
+    intersectionObserver.restore();
   });
 
   it('should create', () => {
@@ -313,7 +298,7 @@ describe('ShowsWithSearchComponent', () => {
         { duration: 8000 },
       );
     });
-    expect(fixture.nativeElement.querySelector('.shows-pagination t-error-text')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll t-error-text')).toBeNull();
   });
 
   it('loads search results in pages of 20 when the scroll sentinel is reached', async () => {
@@ -339,7 +324,7 @@ describe('ShowsWithSearchComponent', () => {
     expect(showServiceMock.fetchSearchForShows).toHaveBeenCalledWith('from', 1, 20);
     const sentinel = triggerPageSentinel();
     expect(sentinel).toBeTruthy();
-    expect(intersectionObserverTargets).toContain(sentinel);
+    expect(intersectionObserver.targets).toContain(sentinel);
 
     await vi.waitFor(() => {
       expect(component.shows()).toHaveLength(21);
@@ -367,14 +352,14 @@ describe('ShowsWithSearchComponent', () => {
     expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 1, 20);
     const sentinel = triggerPageSentinel();
     expect(sentinel).toBeTruthy();
-    expect(intersectionObserverTargets).toContain(sentinel);
+    expect(intersectionObserver.targets).toContain(sentinel);
 
     await vi.waitFor(() => {
       expect(component.shows()).toHaveLength(21);
     });
 
     expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 2, 20);
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
   });
 
   it('shows only a loading spinner while fetching the next page and renders no load-more button', async () => {
@@ -397,17 +382,17 @@ describe('ShowsWithSearchComponent', () => {
       expect(component.shows()).toHaveLength(20);
     });
 
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.shows-pagination button')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.shows-pagination t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll t-spinner')).toBeNull();
 
     triggerPageSentinel();
 
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.shows-pagination t-spinner')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('t-infinite-scroll t-spinner')).toBeTruthy();
     });
-    expect(fixture.nativeElement.querySelector('.shows-pagination button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll button')).toBeNull();
 
     resolveSecondPage(secondPage);
 
@@ -415,9 +400,9 @@ describe('ShowsWithSearchComponent', () => {
       fixture.detectChanges();
       expect(component.shows()).toHaveLength(21);
     });
-    expect(fixture.nativeElement.querySelector('.shows-pagination t-spinner')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.shows-pagination button')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
   });
 
   it('keeps loaded discovery shows visible on background refresh error and retries via refetch', async () => {

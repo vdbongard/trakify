@@ -204,8 +204,8 @@ test.describe('Add show', () => {
     expect(weeklyRequests).toEqual(['1:20']);
 
     const loadMoreButton = page.getByRole('button', { name: 'Load more shows' });
-    const sentinel = page.locator('.shows-page-sentinel');
-    const paginationSpinner = page.locator('.shows-pagination t-spinner');
+    const sentinel = page.locator('t-infinite-scroll .page-sentinel');
+    const paginationSpinner = page.locator('t-infinite-scroll t-spinner');
     await expect(loadMoreButton).toHaveCount(0);
     await expect(sentinel).toHaveCount(1);
     await sentinel.scrollIntoViewIfNeeded();

@@ -1,0 +1,7 @@
+@if (loading()) {
+  <t-spinner />
+}
+
+@if (hasMore()) {
+  <div #pageSentinel class="page-sentinel" aria-hidden="true"></div>
+}

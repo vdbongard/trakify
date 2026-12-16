@@ -128,7 +128,7 @@ test.describe('Search', () => {
     await expect.poll(() => requestedTmdbIds.length).toBe(20);
     expect(requestedTmdbIds.every((id) => id <= 2020)).toBe(true);
 
-    const sentinel = page.locator('.shows-page-sentinel');
+    const sentinel = page.locator('t-infinite-scroll .page-sentinel');
     await expect(sentinel).toHaveCount(1);
     await sentinel.scrollIntoViewIfNeeded();
 

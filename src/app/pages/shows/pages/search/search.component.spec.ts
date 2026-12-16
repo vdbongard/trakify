@@ -12,6 +12,10 @@ import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
 import { mockShow } from '@shared/mocks/mockShow';
 import { makeShow } from '@shared/mocks/mockProgress';
+import {
+  stubIntersectionObserver,
+  type MockIntersectionObserver,
+} from '@shared/mocks/mockIntersectionObserver';
 import type { Show, ShowWatched } from '@type/Trakt';
 import type { WatchlistItem } from '@type/TraktList';
 
@@ -40,9 +44,7 @@ describe('SearchComponent', () => {
   let queryClient: QueryClient;
   let isRestoringSignal: ReturnType<typeof signal<boolean>>;
   let syncServiceMock: MockSyncService;
-  let intersectionObserverCallback: IntersectionObserverCallback | undefined;
-  let intersectionObserverTargets: Element[];
-  let disconnectSpy: ReturnType<typeof vi.fn<() => void>>;
+  let intersectionObserver: MockIntersectionObserver;
 
   const seedWatchedShows = (count: number, titlePrefix = 'Show'): void => {
     const shows = Array.from({ length: count }, (_, index) =>
@@ -55,34 +57,13 @@ describe('SearchComponent', () => {
   };
 
   const triggerPageSentinel = (): Element => {
-    const sentinel = fixture.nativeElement.querySelector('.shows-page-sentinel') as Element;
-    intersectionObserverCallback?.(
-      [{ isIntersecting: true, target: sentinel } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    );
+    const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
+    intersectionObserver.trigger(sentinel, true);
     return sentinel;
   };
 
   beforeEach(async () => {
-    intersectionObserverCallback = undefined;
-    intersectionObserverTargets = [];
-    disconnectSpy = vi.fn<() => void>();
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(callback: IntersectionObserverCallback) {
-          intersectionObserverCallback = callback;
-        }
-
-        observe(target: Element): void {
-          intersectionObserverTargets.push(target);
-        }
-
-        disconnect(): void {
-          disconnectSpy();
-        }
-      },
-    );
+    intersectionObserver = stubIntersectionObserver();
 
     isRestoringSignal = signal(false);
     syncServiceMock = createMockSyncService();
@@ -108,7 +89,7 @@ describe('SearchComponent', () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    intersectionObserver.restore();
   });
 
   it('should create', () => {
@@ -209,7 +190,7 @@ describe('SearchComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
     expect(fixture.nativeElement.textContent).toContain('Show 20');
     expect(fixture.nativeElement.textContent).not.toContain('Show 21');
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
 
     const tmdbQueries = queryClient.getQueryCache().findAll({ queryKey: queryKeys.tmdbShows() });
     expect(tmdbQueries).toHaveLength(20);
@@ -219,14 +200,11 @@ describe('SearchComponent', () => {
     seedWatchedShows(45);
     fixture.detectChanges();
 
-    const firstSentinel = fixture.nativeElement.querySelector('.shows-page-sentinel');
+    const firstSentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
     expect(firstSentinel).toBeTruthy();
-    expect(intersectionObserverTargets).toContain(firstSentinel);
+    expect(intersectionObserver.targets).toContain(firstSentinel);
 
-    intersectionObserverCallback?.(
-      [{ isIntersecting: false, target: firstSentinel } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    );
+    intersectionObserver.trigger(firstSentinel, false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
 
@@ -235,14 +213,14 @@ describe('SearchComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(40);
     expect(fixture.nativeElement.textContent).toContain('Show 40');
     expect(fixture.nativeElement.textContent).not.toContain('Show 41');
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
 
     triggerPageSentinel();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(45);
     expect(fixture.nativeElement.textContent).toContain('Show 45');
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeNull();
-    expect(disconnectSpy).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
+    expect(intersectionObserver.disconnectCount()).toBeGreaterThan(0);
   });
 
   it('resets the visible limit to 20 when the search query changes or is cleared', () => {
@@ -256,7 +234,7 @@ describe('SearchComponent', () => {
     fixture.componentRef.setInput('q', 'Drama');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
-    expect(fixture.nativeElement.querySelector('.shows-page-sentinel')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
 
     triggerPageSentinel();
     fixture.detectChanges();

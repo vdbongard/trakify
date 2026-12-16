@@ -1,13 +1,4 @@
-import {
-  afterNextRender,
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  viewChild,
-  viewChildren,
-} from '@angular/core';
+import { afterNextRender, Component, computed, effect, inject, viewChildren } from '@angular/core';
 import { injectInfiniteQuery, injectQueries } from '@tanstack/angular-query';
 import { MatListModule } from '@angular/material/list';
 import { MatRippleModule } from '@angular/material/core';
@@ -24,6 +15,7 @@ import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { HistoryItemComponent } from './ui/history-item/history-item.component';
 import { getShowSlug } from '@helper/getShowSlug';
@@ -45,6 +37,7 @@ import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
     HideRippleOnScrollDirective,
     RouterLink,
     SpinnerComponent,
+    InfiniteScrollComponent,
     ErrorText,
     HistoryItemComponent,
   ],
@@ -62,8 +55,6 @@ export default class HistoryComponent {
   viewTransition = inject(ViewTransitionService);
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
-
-  pageSentinel = viewChild<ElementRef<HTMLElement>>('pageSentinel');
 
   playsQuery = injectInfiniteQuery(() => this.historyApi.playsQueryOptions());
 
@@ -206,20 +197,6 @@ export default class HistoryComponent {
     );
   });
 
-  readonly observePageSentinel = effect((onCleanup) => {
-    const sentinel = this.pageSentinel()?.nativeElement;
-    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void this.loadNextPage();
-      },
-      { rootMargin: '0px 0px 200px 0px' },
-    );
-    observer.observe(sentinel);
-    onCleanup(() => observer.disconnect());
-  });
-
   constructor() {
     afterNextRender(() => this.nameRowReturnedFrom());
   }
@@ -262,8 +239,6 @@ export default class HistoryComponent {
   }
 
   async loadNextPage(): Promise<void> {
-    if (!this.playsQuery.hasNextPage() || this.playsQuery.isFetchingNextPage()) return;
-
     await this.playsQuery.fetchNextPage().catch(() => undefined);
   }
 

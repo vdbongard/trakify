@@ -332,3 +332,30 @@ test.describe('Local SVG icons', () => {
     expect(consoleIssues).toEqual([]);
   });
 });
+
+test.describe('Document preconnect hints', () => {
+  test('declares origin-only preconnect hints with crossorigin for CORS APIs and non-CORS for TMDB images', async ({
+    page,
+  }) => {
+    await blockExternalTraffic(page);
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), []);
+
+    await page.goto('/shows');
+    await expect(page.getByRole('link', { name: 'Trakify', exact: true })).toBeVisible();
+
+    const preconnectLinks = await page.evaluate(() =>
+      Array.from(document.head.querySelectorAll('link[rel="preconnect"]')).map((link) => ({
+        href: link.getAttribute('href'),
+        hasCrossorigin: link.hasAttribute('crossorigin'),
+      })),
+    );
+
+    expect(preconnectLinks).toEqual([
+      { href: 'https://fonts.googleapis.com', hasCrossorigin: false },
+      { href: 'https://fonts.gstatic.com', hasCrossorigin: true },
+      { href: 'https://image.tmdb.org', hasCrossorigin: false },
+      { href: 'https://api.trakt.tv', hasCrossorigin: true },
+      { href: 'https://api.themoviedb.org', hasCrossorigin: true },
+    ]);
+  });
+});

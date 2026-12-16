@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '@shared/zod';
 
 export const episodeWatchedSchema = z.object({
   last_watched_at: z.iso.datetime().nullable(),

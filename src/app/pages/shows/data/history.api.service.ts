@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { infiniteQueryOptions, QueryClient } from '@tanstack/angular-query';
-import * as z from 'zod';
+import * as z from '@shared/zod';
 import { API } from '@shared/api';
 import { HISTORY_PAGE_SIZE, TIER_1_QUERY_DEFAULTS } from '@constants';
 import { fetchParsed } from '@helper/fetchParsed';

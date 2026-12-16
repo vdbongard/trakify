@@ -134,6 +134,24 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.ts'],
+    ignores: ['src/app/shared/zod.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'zod',
+              message:
+                "Import from '@shared/zod' instead so Zod stays in jitless mode under strict CSP.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},

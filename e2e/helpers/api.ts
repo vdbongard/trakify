@@ -118,7 +118,7 @@ export async function expectLoadedResponsivePoster(
   for (const width of [92, 154, 185, 342]) {
     await expect(poster).toHaveAttribute(
       'srcset',
-      new RegExp(`/w${width}${options.posterPath.replace('.', '\\.')} ${width}w`),
+      new RegExp(`/w${width}${options.posterPath.replaceAll('.', '\\.')} ${width}w`),
     );
   }
   await expect
@@ -223,24 +223,26 @@ export async function mockFirstEpisode(page: Page, show: Show): Promise<void> {
   });
 }
 
+const DEFAULT_TMDB_SHOW_DETAIL: Record<string, unknown> = {
+  aggregate_credits: { cast: [] },
+  external_ids: {
+    facebook_id: null,
+    freebase_id: null,
+    freebase_mid: null,
+    imdb_id: null,
+    instagram_id: null,
+    tvdb_id: null,
+    tvrage_id: null,
+    twitter_id: null,
+  },
+  videos: { results: [] },
+};
+
 export async function mockTmdbShow(
   page: Page,
   show: Show,
   summary: Record<string, unknown> = makeTmdbShow(show),
-  detail: Record<string, unknown> = {
-    aggregate_credits: { cast: [] },
-    external_ids: {
-      facebook_id: null,
-      freebase_id: null,
-      freebase_mid: null,
-      imdb_id: null,
-      instagram_id: null,
-      tvdb_id: null,
-      tvrage_id: null,
-      twitter_id: null,
-    },
-    videos: { results: [] },
-  },
+  detail: Record<string, unknown> = {},
 ): Promise<void> {
   await mockTmdb(
     page,
@@ -253,7 +255,7 @@ export async function mockTmdbShow(
     (url) =>
       url.pathname === `/3/tv/${show.ids.tmdb}` &&
       url.searchParams.get('append_to_response') === 'videos,external_ids,aggregate_credits',
-    { ...summary, ...detail },
+    { ...summary, ...DEFAULT_TMDB_SHOW_DETAIL, ...detail },
   );
 }
 

@@ -1,89 +1,32 @@
 import firebaseConfig from '../firebase.json';
+import {
+  compileFirebaseHeaderRules,
+  mergeHeaders,
+  resolveFirebaseHeaders,
+} from '../e2e/firebase-headers.mjs';
 
-interface HeaderEntry {
-  key: string;
-  value: string;
-}
+// SHA-256 of Angular/Beasties' DEFERRED_MEDIA_SCRIPT inline snippet emitted in
+// production index.html to activate the deferred critical-CSS stylesheet (ADR 0016).
+const BEASTIES_DEFERRED_MEDIA_SCRIPT_HASH = "'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='";
 
-interface HeaderRule {
-  source: string;
-  headers: HeaderEntry[];
-}
-
-function escapeRegExp(literal: string): string {
-  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// Translates the Firebase Hosting / Superstatic minimatch glob subset used in
-// firebase.json (recursive `/**/`, `*`, flat `@(a|b)` extglobs, and glob-slasher
-// leading-slash normalization) into a RegExp pattern string. Throws on
-// unsupported glob metacharacters so future rules never silently diverge.
-function globToRegExpPattern(glob: string): string {
-  let pattern = '';
-  let i = 0;
-
-  while (i < glob.length) {
-    if (glob.startsWith('/**/', i)) {
-      pattern += '/(?:.*/)?';
-      i += 4;
-      continue;
-    }
-
-    if (glob.startsWith('**', i)) {
-      throw new Error(`Unsupported '**' glob placement in "${glob}"`);
-    }
-
-    const ch = glob[i];
-
-    if (ch === '@' && glob[i + 1] === '(') {
-      const closeIndex = glob.indexOf(')', i + 2);
-      if (closeIndex === -1) {
-        throw new Error(`Unclosed '@(' extglob in "${glob}"`);
-      }
-      const alternatives = glob.slice(i + 2, closeIndex).split('|');
-      if (alternatives.some((alt) => /[?*+@![\]{}()]/.test(alt))) {
-        throw new Error(`Unsupported nested glob syntax inside '@(...)' in "${glob}"`);
-      }
-      pattern += `(?:${alternatives.map(escapeRegExp).join('|')})`;
-      i = closeIndex + 1;
-      continue;
-    }
-
-    if (ch === '*') {
-      pattern += '[^/]*';
-      i++;
-      continue;
-    }
-
-    if ('?+![]{}()'.includes(ch)) {
-      throw new Error(`Unsupported glob metacharacter "${ch}" in "${glob}"`);
-    }
-
-    pattern += escapeRegExp(ch);
-    i++;
-  }
-
-  return pattern;
-}
-
-function matchesFirebaseRule(pathname: string, rule: HeaderRule): boolean {
-  const normalizedSource = rule.source.startsWith('/') ? rule.source : `/${rule.source}`;
-  return new RegExp(`^${globToRegExpPattern(normalizedSource)}$`).test(pathname);
-}
+const compiledHeaderRules = compileFirebaseHeaderRules(firebaseConfig.hosting.headers);
 
 function resolveHeaders(pathname: string): Map<string, string> {
-  const resolved = new Map<string, string>();
-  const rules = firebaseConfig.hosting.headers as HeaderRule[];
+  const resolved = resolveFirebaseHeaders(pathname, compiledHeaderRules);
+  return new Map(Object.entries(resolved).map(([key, value]) => [key.toLowerCase(), value]));
+}
 
-  for (const rule of rules) {
-    if (matchesFirebaseRule(pathname, rule)) {
-      for (const header of rule.headers) {
-        resolved.set(header.key.toLowerCase(), header.value);
-      }
+function parseCsp(csp: string): Map<string, string[]> {
+  const directives = new Map<string, string[]>();
+  for (const part of csp.split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const [name, ...values] = trimmed.split(/\s+/);
+    if (name) {
+      directives.set(name.toLowerCase(), values);
     }
   }
-
-  return resolved;
+  return directives;
 }
 
 describe('firebase.json Hosting Cache-Control headers', () => {
@@ -139,4 +82,110 @@ describe('firebase.json Hosting Cache-Control headers', () => {
       expect(maxAgeSeconds).toBeGreaterThanOrEqual(7 * 24 * 60 * 60);
     },
   );
+});
+
+describe('firebase.json Hosting security headers', () => {
+  const routesAndAssets = [
+    '/',
+    '/index.html',
+    '/shows/progress',
+    '/shows/s/breaking-bad',
+    '/main-VADTFFQU.js',
+    '/styles-NCWNJNQU.css',
+    '/logo-T.svg',
+    '/ngsw-worker.js',
+    '/robots.txt',
+  ];
+
+  it.each(routesAndAssets)('serves browser security headers on %s', (pathname) => {
+    const headers = resolveHeaders(pathname);
+    expect(headers.get('content-security-policy')).toBeTruthy();
+    expect(headers.get('x-content-type-options')).toBe('nosniff');
+    expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    expect(headers.get('x-frame-options')).toBe('DENY');
+  });
+
+  it('enforces a hardened Content-Security-Policy with scoped origins and no unsafe script allowances', () => {
+    const csp = resolveHeaders('/index.html').get('content-security-policy') ?? '';
+    const directives = parseCsp(csp);
+
+    expect(directives.get('default-src')).toEqual(["'self'"]);
+    expect(directives.get('base-uri')).toEqual(["'self'"]);
+    expect(directives.get('object-src')).toEqual(["'none'"]);
+    expect(directives.get('frame-ancestors')).toEqual(["'none'"]);
+    expect(directives.get('form-action')).toEqual(["'self'"]);
+    expect(directives.get('worker-src')).toEqual(["'self'"]);
+    expect(directives.get('manifest-src')).toEqual(["'self'"]);
+
+    const scriptSrc = directives.get('script-src') ?? [];
+    expect(scriptSrc).toEqual([
+      "'self'",
+      BEASTIES_DEFERRED_MEDIA_SCRIPT_HASH,
+      'https://www.googletagmanager.com',
+    ]);
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
+    expect(scriptSrc.some((source) => source.includes('*'))).toBe(false);
+
+    expect(directives.get('style-src')).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      'https://fonts.googleapis.com',
+    ]);
+    expect(directives.get('font-src')).toEqual(["'self'", 'https://fonts.gstatic.com']);
+    expect(directives.get('img-src')).toEqual([
+      "'self'",
+      'https://image.tmdb.org',
+      'https://*.google-analytics.com',
+      'https://www.googletagmanager.com',
+    ]);
+    expect(directives.get('connect-src')).toEqual([
+      "'self'",
+      'https://api.trakt.tv',
+      'https://api.themoviedb.org',
+      'https://image.tmdb.org',
+      'https://fonts.googleapis.com',
+      'https://fonts.gstatic.com',
+      'https://www.googletagmanager.com',
+      'https://firebaseinstallations.googleapis.com',
+      'https://firebase.googleapis.com',
+      'https://*.google-analytics.com',
+      'https://*.analytics.google.com',
+      'https://analytics.google.com',
+    ]);
+    expect(directives.get('frame-src')).toEqual([
+      'https://www.youtube.com',
+      'https://www.youtube-nocookie.com',
+    ]);
+
+    for (const values of directives.values()) {
+      expect(values).not.toContain("'unsafe-eval'");
+      expect(values).not.toContain('*');
+    }
+  });
+});
+
+describe('firebase header rule compiler', () => {
+  it.each([
+    ['/**foo', "Unsupported '**' glob placement"],
+    ['/@(a|b', "Unclosed '@(' extglob"],
+    ['/@(a|*)', "Unsupported nested glob syntax inside '@(...)'"],
+    ['/shows/[a-z]', 'Unsupported glob metacharacter "["'],
+  ])('rejects unsupported glob syntax %s', (source, message) => {
+    expect(() => compileFirebaseHeaderRules([{ source, headers: [] }])).toThrow(message);
+  });
+
+  it('merges header maps case-insensitively with later entries taking precedence', () => {
+    const merged = mergeHeaders(
+      Object.fromEntries([
+        ['Cache-Control', 'public, max-age=3600'],
+        ['Content-Type', 'text/html'],
+      ]),
+      Object.fromEntries([['cache-control', 'no-cache']]),
+    );
+    expect(Object.entries(merged)).toEqual([
+      ['cache-control', 'no-cache'],
+      ['Content-Type', 'text/html'],
+    ]);
+  });
 });

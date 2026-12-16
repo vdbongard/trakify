@@ -1,5 +1,5 @@
 import { of } from 'rxjs';
-import { z } from 'zod';
+import * as z from '@shared/zod';
 import { fetchParsed } from './fetchParsed';
 
 describe('fetchParsed', () => {

@@ -13,6 +13,8 @@ import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
 import { provideAppIcons } from '@shared/app-icons';
 import { mockShow } from '@shared/mocks/mockShow';
+import { makeShow } from '@shared/mocks/mockProgress';
+import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 import type { ShowWatched } from '@type/Trakt';
 
 describe('ShowsProgressComponent', () => {
@@ -109,5 +111,35 @@ describe('ShowsProgressComponent', () => {
 
     expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
     expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
+  });
+
+  it('paginates progress shows in batches of 20 and loads the next batch on scroll', () => {
+    const observer = stubIntersectionObserver();
+    try {
+      const watched: ShowWatched[] = Array.from({ length: 25 }, (_, index) => ({
+        plays: 1,
+        last_watched_at: '2026-05-01T10:00:00.000Z',
+        last_updated_at: '2026-05-01T10:00:00.000Z',
+        reset_at: null,
+        show: makeShow(index + 1, `Progress Show ${index + 1}`),
+      }));
+      queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), watched);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
+      expect(queryClient.getQueryCache().findAll({ queryKey: queryKeys.tmdbShows() })).toHaveLength(
+        20,
+      );
+
+      const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
+      expect(sentinel).toBeTruthy();
+      observer.trigger(sentinel, true);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
+    } finally {
+      observer.restore();
+    }
   });
 });

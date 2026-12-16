@@ -24,8 +24,8 @@
   <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
 
   <t-infinite-scroll
-    [hasMore]="hasMoreShows()"
-    [reobserveOn]="visibleShows()"
-    (loadMore)="loadNextPage()"
+    [hasMore]="pagedShows.hasMore()"
+    [reobserveOn]="pagedShows.items()"
+    (loadMore)="pagedShows.loadNextPage()"
   />
 }

@@ -21,8 +21,8 @@ import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
-import { SHOWS_PAGE_SIZE } from '@constants';
 import { dedupeByKey } from '@helper/dedupeByKey';
+import { createPagedSlice } from '@helper/pagedSlice';
 import { Show } from '@type/Trakt';
 
 @Component({
@@ -69,19 +69,14 @@ export default class SearchComponent {
         this.syncService.isSyncingTarget('watchlist')),
   );
 
-  visibleCount = linkedSignal({
-    source: () => this.normalizedQuery(),
-    computation: () => SHOWS_PAGE_SIZE,
+  pagedShows = createPagedSlice(this.searchedShows, {
+    resetOn: () => this.normalizedQuery(),
   });
 
-  visibleShows = computed<Show[]>(() => this.searchedShows().slice(0, this.visibleCount()));
-
-  hasMoreShows = computed(() => this.visibleShows().length < this.searchedShows().length);
-
-  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.visibleShows);
+  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.pagedShows.items);
 
   showsInfosWithoutTmdb: Signal<ShowInfo[]> = computed(() =>
-    this.visibleShows().map((show) => ({ show })),
+    this.pagedShows.items().map((show) => ({ show })),
   );
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
@@ -93,10 +88,6 @@ export default class SearchComponent {
     afterNextRender(() => {
       this.searchInput()?.nativeElement.focus?.();
     });
-  }
-
-  loadNextPage(): void {
-    this.visibleCount.update((count) => count + SHOWS_PAGE_SIZE);
   }
 
   searchByNavigating(): void {

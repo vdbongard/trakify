@@ -8,6 +8,7 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { page } from 'vitest/browser';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
+import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
@@ -280,5 +281,38 @@ describe('WatchlistComponent', () => {
     await expect.element(returningRow.getByText('10. Jan. 2024 (Wed.)')).toBeVisible();
     await expect.element(syncedRow.getByText('S01E01 Hades')).toBeVisible();
     await expect.element(syncedRow.getByText('25. Nov. 2026 (Wed.)')).toBeVisible();
+  });
+
+  it('paginates globally sorted watchlist shows in batches of 20 and loads more on scroll', async () => {
+    const observer = stubIntersectionObserver();
+    try {
+      const queryClient = TestBed.inject(QueryClient);
+      const items = Array.from({ length: 25 }, (_, index) => {
+        const id = index + 1;
+        const day = String(25 - index).padStart(2, '0');
+        const tmdb = makeTmdbShow(id, `Watchlist Show ${id}`, `2027-01-${day}`, 'Planned');
+        queryClient.setQueryData(queryKeys.tmdbShow(tmdb.id, 'en-US'), tmdb);
+        return makeWatchlistItem(id, `Watchlist Show ${id}`, 0);
+      });
+      queryClient.setQueryData(queryKeys.watchlist(), items);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
+      const firstHeading = fixture.nativeElement
+        .querySelector('t-show-list-item h2')
+        ?.textContent?.trim();
+      expect(firstHeading).toBe('Watchlist Show 25');
+
+      const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
+      expect(sentinel).toBeTruthy();
+
+      observer.trigger(sentinel, true);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
+    } finally {
+      observer.restore();
+    }
   });
 });

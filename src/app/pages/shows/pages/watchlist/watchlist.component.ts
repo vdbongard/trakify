@@ -11,6 +11,8 @@ import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
+import { createPagedSlice } from '@helper/pagedSlice';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
@@ -25,6 +27,7 @@ import { compareWatchlistShows, toFirstEpisodeFromTmdb } from './watchlist.helpe
     RouterLink,
     MatIconModule,
     SpinnerComponent,
+    InfiniteScrollComponent,
   ],
   templateUrl: './watchlist.component.html',
   styleUrl: './watchlist.component.scss',
@@ -92,4 +95,6 @@ export default class WatchlistComponent {
       }))
       .sort(compareWatchlistShows),
   );
+
+  pagedShowsInfos = createPagedSlice(this.showsInfos);
 }

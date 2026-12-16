@@ -4,10 +4,13 @@ import { InfoService } from '../../data/info.service';
 import { ShowService } from '../../data/show.service';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@services/auth.service';
+import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
+import { createPagedSlice } from '@helper/pagedSlice';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,6 +21,7 @@ import { ShowItemMenuComponent } from './show-item-menu/show-item-menu.component
   imports: [
     ShowsComponent,
     SpinnerComponent,
+    InfiniteScrollComponent,
     MatButtonModule,
     RouterLink,
     MatMenuModule,
@@ -33,6 +37,7 @@ export default class ShowsProgressComponent {
   tmdbService = inject(TmdbService);
   router = inject(Router);
   authService = inject(AuthService);
+  private readonly configService = inject(ConfigService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 
@@ -40,19 +45,28 @@ export default class ShowsProgressComponent {
 
   showsInfosWithoutTmdb = this.infoService.getShowsFilteredAndSorted();
 
+  private readonly paginationResetKey = computed(() => {
+    const { filters, sort, sortOptions } = this.configService.config.s();
+    return JSON.stringify({ filters, sort, sortOptions });
+  });
+
+  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
+    resetOn: () => this.paginationResetKey(),
+  });
+
   isPending = computed(
     () =>
       this.isRestoring() ||
       (this.showsInfosWithoutTmdb().length === 0 && this.syncService.isSyncingTarget('progress')),
   );
 
-  shows = computed(() => this.showsInfosWithoutTmdb().map((showInfo) => showInfo.show));
+  shows = computed(() => this.pagedShowsInfosWithoutTmdb.items().map((showInfo) => showInfo.show));
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
     this.tmdbShowQueries,
-    this.showsInfosWithoutTmdb,
+    this.pagedShowsInfosWithoutTmdb.items,
   );
 
   readonly logShows = effect(() => console.debug('showsInfos', this.showsInfos()));

@@ -20,6 +20,7 @@ import type { ShowInfo } from '@type/Show';
 import type { Show } from '@type/Trakt';
 import { mockShow } from '@shared/mocks/mockShow';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
+import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 import { provideAppIcons } from '@shared/app-icons';
 
 describe('ListsComponent', () => {
@@ -334,5 +335,42 @@ describe('ListsComponent', () => {
     expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-shows')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('No shows to display.');
+  });
+
+  it('paginates list items in batches of 20 and resets when switching lists', async () => {
+    const observer = stubIntersectionObserver();
+    try {
+      const lists = [makeList(11, 'backlog', 'Backlog'), makeList(22, 'favorites', 'Favorites')];
+      const backlogItems = Array.from({ length: 25 }, (_, index) =>
+        makeListItem(index + 1, `Backlog Show ${String(index + 1).padStart(2, '0')}`),
+      );
+      const favoritesItems = Array.from({ length: 25 }, (_, index) =>
+        makeListItem(index + 101, `Favorite Show ${String(index + 1).padStart(2, '0')}`),
+      );
+      queryClient.setQueryData(queryKeys.lists(), lists);
+      queryClient.setQueryData(queryKeys.listItems(11), backlogItems);
+      queryClient.setQueryData(queryKeys.listItems(22), favoritesItems);
+
+      fixture.componentRef.setInput('slug', 'backlog');
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
+      const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
+      expect(sentinel).toBeTruthy();
+
+      observer.trigger(sentinel, true);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
+
+      fixture.componentRef.setInput('slug', 'favorites');
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(20);
+      expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeTruthy();
+    } finally {
+      observer.restore();
+    }
   });
 });

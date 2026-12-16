@@ -38,6 +38,13 @@
     } @else {
       @if (lists().length) {
         <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+
+        <t-infinite-scroll
+          [hasMore]="pagedShowsInfosWithoutTmdb.hasMore()"
+          [loading]="isNextPageTmdbPending()"
+          [reobserveOn]="pagedShowsInfosWithoutTmdb.items()"
+          (loadMore)="pagedShowsInfosWithoutTmdb.loadNextPage()"
+        />
       }
     }
   </mat-tab-nav-panel>

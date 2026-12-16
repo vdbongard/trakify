@@ -19,7 +19,10 @@ import { SwipeDirective } from '@shared/directives/swipe.directive';
 import { mod } from '@helper/mod';
 import { onKeyArrow } from '@helper/onKeyArrow';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
+import { SHOWS_PAGE_SIZE } from '@constants';
+import { createPagedSlice } from '@helper/pagedSlice';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 
 @Component({
@@ -32,6 +35,7 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
     MatIconModule,
     SwipeDirective,
     SpinnerComponent,
+    InfiniteScrollComponent,
     ErrorText,
   ],
   templateUrl: './lists.component.html',
@@ -94,7 +98,11 @@ export default class ListsComponent {
       .sort((a, b) => (a.show?.title ?? '').localeCompare(b.show?.title ?? ''));
   });
 
-  shows = computed(() => this.showsInfosWithoutTmdb().map((s) => s.show));
+  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
+    resetOn: () => this.activeList()?.ids.trakt,
+  });
+
+  shows = computed(() => this.pagedShowsInfosWithoutTmdb.items().map((s) => s.show));
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
@@ -103,11 +111,20 @@ export default class ListsComponent {
     return queries.some((q) => q.status() === 'pending');
   });
 
+  isInitialTmdbPending = computed(
+    () =>
+      this.pagedShowsInfosWithoutTmdb.visibleCount() === SHOWS_PAGE_SIZE && this.isTmdbPending(),
+  );
+
+  isNextPageTmdbPending = computed(
+    () => this.pagedShowsInfosWithoutTmdb.visibleCount() > SHOWS_PAGE_SIZE && this.isTmdbPending(),
+  );
+
   isListItemsPending = computed(
     () =>
       this.lists().length > 0 &&
       (this.listItemsQuery.isLoading() ||
-        this.isTmdbPending() ||
+        this.isInitialTmdbPending() ||
         !this.activeList() ||
         (this.showsInfosWithoutTmdb().length === 0 &&
           this.syncService.isSyncingTarget('listItems'))),
@@ -115,7 +132,7 @@ export default class ListsComponent {
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
     this.tmdbShowQueries,
-    this.showsInfosWithoutTmdb,
+    this.pagedShowsInfosWithoutTmdb.items,
   );
 
   private readonly refreshErrorNotice = effect(() => {

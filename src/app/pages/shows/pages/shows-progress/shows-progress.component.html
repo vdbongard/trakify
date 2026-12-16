@@ -12,6 +12,12 @@
     (addFavorite)="showService.addFavorite($event)"
     (removeFavorite)="showService.removeFavorite($event)"
   />
+
+  <t-infinite-scroll
+    [hasMore]="pagedShowsInfosWithoutTmdb.hasMore()"
+    [reobserveOn]="pagedShowsInfosWithoutTmdb.items()"
+    (loadMore)="pagedShowsInfosWithoutTmdb.loadNextPage()"
+  />
 }
 
 <a

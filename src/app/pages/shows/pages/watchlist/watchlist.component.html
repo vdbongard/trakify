@@ -2,12 +2,18 @@
   <t-spinner />
 } @else {
   <t-shows
-    [showsInfos]="showsInfos()"
+    [showsInfos]="pagedShowsInfos.items()"
     [menu]="menu"
     [back]="router.url"
     withEpisodesCount
     withEpisode
     withFirstAirDate
+  />
+
+  <t-infinite-scroll
+    [hasMore]="pagedShowsInfos.hasMore()"
+    [reobserveOn]="pagedShowsInfos.items()"
+    (loadMore)="pagedShowsInfos.loadNextPage()"
   />
 }
 

@@ -2,13 +2,25 @@
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
   "name": "Trakify",
   "short_name": "Trakify",
-  "theme_color": "#303030",
-  "background_color": "#303030",
+  "theme_color": "#08100c",
+  "background_color": "#08100c",
   "display": "standalone",
   "scope": "/",
   "start_url": "/",
   "description": "Tracking of Shows",
   "icons": [
+    {
+      "src": "/manifest/icon-any-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/manifest/icon-any-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/manifest/icon-maskable-192x192.png",
       "sizes": "192x192",

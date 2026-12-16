@@ -165,15 +165,9 @@
 </mat-menu>
 
 <mat-menu #themeMenu="matMenu">
-  <button mat-menu-item (click)="configService.setTheme(Theme.LIGHT); configService.config.sync()">
-    Light
-  </button>
-  <button mat-menu-item (click)="configService.setTheme(Theme.DARK); configService.config.sync()">
-    Dark
-  </button>
-  <button mat-menu-item (click)="configService.setTheme(Theme.SYSTEM); configService.config.sync()">
-    System
-  </button>
+  <button mat-menu-item (click)="configService.setTheme(Theme.LIGHT)">Light</button>
+  <button mat-menu-item (click)="configService.setTheme(Theme.DARK)">Dark</button>
+  <button mat-menu-item (click)="configService.setTheme(Theme.SYSTEM)">System</button>
 </mat-menu>
 
 <mat-menu #languageMenu="matMenu">

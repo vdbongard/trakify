@@ -7,6 +7,9 @@ export const MD = '768px';
 export const LG = '992px';
 export const XL = '1200px';
 
+export const LIGHT_THEME_COLOR = '#f6fef7';
+export const DARK_THEME_COLOR = '#08100c';
+
 export const TRAKT_CLIENT_ID = '85ac87a505a1a8f62d1e4284ea630f0632459afcd0a9e5c9244ad4674e90140e';
 export const TMDB_API_KEY = '949b166e3a19c600275ad9d4709e8e1c';
 

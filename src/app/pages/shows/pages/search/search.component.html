@@ -22,4 +22,8 @@
   <t-spinner />
 } @else {
   <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+
+  @if (hasMoreShows()) {
+    <div #pageSentinel class="shows-page-sentinel" aria-hidden="true"></div>
+  }
 }

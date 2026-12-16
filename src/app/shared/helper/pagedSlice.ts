@@ -3,32 +3,32 @@ import { SHOWS_PAGE_SIZE } from '@constants';
 
 export interface PagedSlice<T> {
   readonly items: Signal<T[]>;
-  readonly visibleCount: Signal<number>;
+  readonly isFirstPage: Signal<boolean>;
   readonly hasMore: Signal<boolean>;
   readonly loadNextPage: () => void;
 }
 
 export function createPagedSlice<T>(
   allItems: Signal<readonly T[]>,
-  options?: { pageSize?: number; resetOn?: () => unknown },
+  options?: { resetOn?: () => unknown },
 ): PagedSlice<T> {
-  const pageSize = options?.pageSize ?? SHOWS_PAGE_SIZE;
   const visibleCount = options?.resetOn
     ? linkedSignal({
         source: options.resetOn,
-        computation: () => pageSize,
+        computation: () => SHOWS_PAGE_SIZE,
       })
-    : signal(pageSize);
+    : signal(SHOWS_PAGE_SIZE);
 
   const items = computed(() => allItems().slice(0, visibleCount()));
+  const isFirstPage = computed(() => visibleCount() === SHOWS_PAGE_SIZE);
   const hasMore = computed(() => items().length < allItems().length);
 
   return {
     items,
-    visibleCount: visibleCount.asReadonly(),
+    isFirstPage,
     hasMore,
     loadNextPage: (): void => {
-      visibleCount.update((count) => count + pageSize);
+      visibleCount.update((count) => count + SHOWS_PAGE_SIZE);
     },
   };
 }

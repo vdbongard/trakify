@@ -41,7 +41,6 @@
 
         <t-infinite-scroll
           [hasMore]="pagedShowsInfosWithoutTmdb.hasMore()"
-          [loading]="isNextPageTmdbPending()"
           [reobserveOn]="pagedShowsInfosWithoutTmdb.items()"
           (loadMore)="pagedShowsInfosWithoutTmdb.loadNextPage()"
         />

@@ -5,10 +5,12 @@ import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
   breakingBad,
   gameOfThrones,
+  makeShow,
   makeTmdbShow,
   makeWatchlistItem,
   makeWatchedShowsSeed,
   theWire,
+  type Show,
 } from './helpers/fixtures';
 
 const watchlistSeed = {
@@ -160,5 +162,56 @@ test.describe('Watchlist', () => {
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Game of Thrones' })).toBeVisible();
     expect(watchlistRequests).toBe(0);
+  });
+
+  test('paginates globally sorted watchlist shows in pages of 20 on scroll', async ({ page }) => {
+    const shows: Show[] = Array.from({ length: 25 }, (_, index) =>
+      makeShow({
+        trakt: 1000 + index + 1,
+        slug: `watchlist-show-${index + 1}`,
+        title: `Watchlist Show ${index + 1}`,
+        year: 2027,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      }),
+    );
+
+    const tmdbShows: Record<string, ReturnType<typeof makeTmdbShow>> = {};
+    for (const [index, show] of shows.entries()) {
+      const day = String(25 - index).padStart(2, '0');
+      tmdbShows[String(show.ids.tmdb)] = makeTmdbShow(show, {
+        status: 'Planned',
+        firstAirDate: `2027-01-${day}`,
+      });
+    }
+
+    await seedApp(page, {
+      watchlist: shows.map((show, index) => makeWatchlistItem(show, 100 + index)),
+      tmdbShows,
+    });
+
+    await page.goto('/shows/watchlist');
+
+    await expect(
+      page.getByRole('heading', { name: 'Watchlist Show 25', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Watchlist Show 6', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Watchlist Show 5', exact: true })).toHaveCount(
+      0,
+    );
+
+    const sentinel = page.locator('t-infinite-scroll .page-sentinel');
+    await expect(sentinel).toHaveCount(1);
+    await sentinel.scrollIntoViewIfNeeded();
+
+    await expect(
+      page.getByRole('heading', { name: 'Watchlist Show 5', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Watchlist Show 1', exact: true }),
+    ).toBeVisible();
+    await expect(sentinel).toHaveCount(0);
   });
 });

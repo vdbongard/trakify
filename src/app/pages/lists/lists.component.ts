@@ -21,7 +21,6 @@ import { onKeyArrow } from '@helper/onKeyArrow';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
-import { SHOWS_PAGE_SIZE } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 
@@ -112,12 +111,7 @@ export default class ListsComponent {
   });
 
   isInitialTmdbPending = computed(
-    () =>
-      this.pagedShowsInfosWithoutTmdb.visibleCount() === SHOWS_PAGE_SIZE && this.isTmdbPending(),
-  );
-
-  isNextPageTmdbPending = computed(
-    () => this.pagedShowsInfosWithoutTmdb.visibleCount() > SHOWS_PAGE_SIZE && this.isTmdbPending(),
+    () => this.pagedShowsInfosWithoutTmdb.isFirstPage() && this.isTmdbPending(),
   );
 
   isListItemsPending = computed(

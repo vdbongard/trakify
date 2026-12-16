@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { OAuthService } from 'angular-oauth2-oidc';
@@ -36,10 +36,6 @@ export class App {
     { name: 'History', url: '/shows/history' },
     { name: 'Shows', url: '/shows/add-show' },
   ];
-
-  readonly setTheme = effect(() => {
-    this.configService.setTheme(this.configService.config.s().theme);
-  });
 
   constructor() {
     this.initOAuth();

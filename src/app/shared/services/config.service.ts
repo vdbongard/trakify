@@ -1,8 +1,9 @@
-import { effect, Injectable } from '@angular/core';
+import { computed, effect, Injectable } from '@angular/core';
 import { defaultConfig } from '../default-config';
 import { LocalStorage, Theme } from '@type/Enum';
 import type { Config } from '@type/Config';
 import { LanguageShort } from '@type/Config';
+import { DARK_THEME_COLOR, LIGHT_THEME_COLOR } from '@constants';
 import { createLocalStorageObjectSignal } from '@helper/localStorageSignal';
 
 @Injectable({
@@ -10,49 +11,84 @@ import { createLocalStorageObjectSignal } from '@helper/localStorageSignal';
 })
 export class ConfigService {
   config = createLocalStorageObjectSignal<Config>(LocalStorage.CONFIG, defaultConfig());
+  private readonly theme = computed(() => this.config.s().theme);
 
-  readonly updateSystemTheme = effect(() => {
-    if (this.config.s().theme === Theme.SYSTEM) {
-      this.setSystemTheme();
+  readonly syncTheme = effect((onCleanup) => {
+    const selectedTheme = this.theme();
+
+    if (selectedTheme !== Theme.SYSTEM) {
+      this.applyTheme(selectedTheme, selectedTheme);
+      return;
     }
+
+    const mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const applySystem = (isDark: boolean): void => {
+      this.applyTheme(Theme.SYSTEM, isDark ? Theme.DARK : Theme.LIGHT);
+    };
+
+    applySystem(mediaQuery?.matches ?? false);
+    if (!mediaQuery) {
+      return;
+    }
+
+    const onChange = (event: MediaQueryListEvent): void => {
+      applySystem(event.matches);
+    };
+    mediaQuery.addEventListener('change', onChange);
+    onCleanup(() => mediaQuery.removeEventListener('change', onChange));
   });
 
   setTheme(theme: Theme): void {
     this.config.s().theme = theme;
-
-    if (theme !== Theme.SYSTEM) {
-      this.changeTheme(theme);
-    }
+    this.config.sync();
+    this.applyTheme(theme, this.resolveActiveTheme(theme));
   }
 
-  private setSystemTheme(): void {
-    if (!window.matchMedia) {
+  private resolveActiveTheme(theme: Theme): Theme.LIGHT | Theme.DARK {
+    if (theme !== Theme.SYSTEM) {
+      return theme;
+    }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? Theme.DARK : Theme.LIGHT;
+  }
+
+  private applyTheme(selectedTheme: Theme, resolvedTheme: Theme.LIGHT | Theme.DARK): void {
+    document.documentElement.classList.remove(Theme.LIGHT);
+    document.documentElement.classList.remove(Theme.DARK);
+    document.documentElement.classList.add(resolvedTheme);
+
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metas.length === 0) {
       return;
     }
 
-    this.changeTheme(
-      window.matchMedia('(prefers-color-scheme: dark)').matches ? Theme.DARK : Theme.LIGHT,
-    );
+    const styles = getComputedStyle(document.documentElement);
+    const readSurface = (scheme: Theme.LIGHT | Theme.DARK): string => {
+      const cssVar = scheme === Theme.DARK ? '--mat-sys-neutral-4' : '--mat-sys-neutral-99';
+      return (
+        styles.getPropertyValue(cssVar).trim() ||
+        (scheme === Theme.DARK ? DARK_THEME_COLOR : LIGHT_THEME_COLOR)
+      );
+    };
 
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-      this.changeTheme(event.matches ? Theme.DARK : Theme.LIGHT);
+    if (selectedTheme !== Theme.SYSTEM) {
+      const color = readSurface(resolvedTheme);
+      metas.forEach((meta) => meta.setAttribute('content', color));
+      return;
+    }
+
+    const lightColor = readSurface(Theme.LIGHT);
+    const darkColor = readSurface(Theme.DARK);
+    const activeColor = resolvedTheme === Theme.DARK ? darkColor : lightColor;
+
+    metas.forEach((meta) => {
+      if (meta.media.includes('prefers-color-scheme: light')) {
+        meta.setAttribute('content', lightColor);
+      } else if (meta.media.includes('prefers-color-scheme: dark')) {
+        meta.setAttribute('content', darkColor);
+      } else {
+        meta.setAttribute('content', activeColor);
+      }
     });
-  }
-
-  private changeTheme(theme: Theme): void {
-    document.documentElement.classList.remove(Theme.LIGHT);
-    document.documentElement.classList.remove(Theme.DARK);
-
-    document.documentElement.classList.add(theme);
-
-    const surfaceColorVariable =
-      theme === Theme.DARK ? '--mat-sys-neutral-4' : '--mat-sys-neutral-99';
-    const surfaceColor = getComputedStyle(document.documentElement)
-      .getPropertyValue(surfaceColorVariable)
-      .trim();
-    document
-      .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-      ?.setAttribute('content', surfaceColor);
   }
 
   setLanguage(language: LanguageShort): void {

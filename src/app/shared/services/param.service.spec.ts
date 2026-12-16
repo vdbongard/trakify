@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ParamService } from './param.service';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { z } from 'zod';
+import * as z from '@shared/zod';
 import type { LoadingState } from '@type/Loading';
 import type { Params } from '@angular/router';
 

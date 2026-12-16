@@ -2,6 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import {
+  compileFirebaseHeaderRules,
+  mergeHeaders,
+  resolveFirebaseHeaders,
+} from './firebase-headers.mjs';
 
 const root = process.cwd();
 const distDir = join(root, 'dist', 'trakify', 'browser');
@@ -36,14 +41,23 @@ const mimeTypes = {
 };
 
 const indexHtml = readFileSync(join(distDir, 'index.html'));
+const firebaseConfig = JSON.parse(readFileSync(join(root, 'firebase.json'), 'utf8'));
+const compiledHeaderRules = compileFirebaseHeaderRules(firebaseConfig.hosting?.headers ?? []);
 const cache = new Map();
 
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  const filePath = join(distDir, urlPath === '/' ? 'index.html' : urlPath);
+  const resolvedPathname = urlPath === '/' ? '/index.html' : urlPath;
+  const filePath = join(distDir, resolvedPathname);
 
   if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(
+      200,
+      mergeHeaders(
+        { 'Content-Type': 'text/html; charset=utf-8' },
+        resolveFirebaseHeaders(resolvedPathname, compiledHeaderRules),
+      ),
+    );
     res.end(indexHtml);
     return;
   }
@@ -57,10 +71,13 @@ const server = http.createServer((req, res) => {
     cache.set(filePath, entry);
   }
 
-  res.writeHead(200, {
-    'Content-Type': entry.type,
-    'Cache-Control': 'public, max-age=3600',
-  });
+  res.writeHead(
+    200,
+    mergeHeaders(
+      { 'Content-Type': entry.type, 'Cache-Control': 'public, max-age=3600' },
+      resolveFirebaseHeaders(resolvedPathname, compiledHeaderRules),
+    ),
+  );
   res.end(entry.body);
 });
 

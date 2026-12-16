@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { lastValueFrom, Observable } from 'rxjs';
 import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/angular-query';
-import type { ZodType } from 'zod';
+import type { ZodType } from '@shared/zod';
 import { TranslationService } from './translation.service';
 import { fetchParsed } from '@helper/fetchParsed';
 import { createNon404Retry } from '@helper/queryRetry';

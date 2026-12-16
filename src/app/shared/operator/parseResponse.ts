@@ -1,5 +1,5 @@
 import { MonoTypeOperatorFunction, tap } from 'rxjs';
-import { ZodArray, ZodError, ZodObject, ZodType } from 'zod';
+import { ZodArray, ZodError, ZodObject, ZodType } from '@shared/zod';
 import { isDevMode } from '@angular/core';
 
 function getSchemaShape(schema: ZodType): unknown {

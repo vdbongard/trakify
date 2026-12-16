@@ -1,6 +1,6 @@
 import { of } from 'rxjs';
 import { parseResponse } from './parseResponse';
-import { z } from 'zod';
+import * as z from '@shared/zod';
 
 describe('parseResponse', () => {
   it('should pass through value when no schema provided', () => {

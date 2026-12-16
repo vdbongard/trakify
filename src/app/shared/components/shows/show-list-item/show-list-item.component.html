@@ -1,6 +1,8 @@
 @if (posterPath(); as posterPath) {
   <img
     [ngSrc]="IMAGE_PREFIX_W185 + posterPath"
+    ngSrcset="92w, 154w, 185w, 342w"
+    sizes="(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px"
     [priority]="isPriority()"
     [loading]="imageLoading()"
     width="185"

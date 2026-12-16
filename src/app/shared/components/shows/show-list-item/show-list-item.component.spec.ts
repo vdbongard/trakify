@@ -6,6 +6,7 @@ import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
 import type { EpisodeFull, ShowProgress } from '@type/Trakt';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { provideAppIcons } from '@shared/app-icons';
+import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 
 const mockTmdbShow = {
   poster_path: '/test-poster.jpg',
@@ -30,7 +31,7 @@ describe('ShowListItemComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
-      providers: [provideAppIcons()],
+      providers: [provideAppIcons(), provideTmdbImageLoader()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ShowListItemComponent);
@@ -42,12 +43,24 @@ describe('ShowListItemComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render poster image from tmdbShow', () => {
+  it('should render poster image from tmdbShow with responsive TMDB srcset and sizes', () => {
     fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
     fixture.detectChanges();
-    const img = fixture.nativeElement.querySelector('img');
+    const img: HTMLImageElement = fixture.nativeElement.querySelector('img');
     expect(img).toBeTruthy();
     expect(img.src).toBe('https://image.tmdb.org/t/p/w185/test-poster.jpg');
+    expect(img.srcset).toBe(
+      [
+        'https://image.tmdb.org/t/p/w92/test-poster.jpg 92w',
+        'https://image.tmdb.org/t/p/w154/test-poster.jpg 154w',
+        'https://image.tmdb.org/t/p/w185/test-poster.jpg 185w',
+        'https://image.tmdb.org/t/p/w342/test-poster.jpg 342w',
+      ].join(', '),
+    );
+    expect(img.sizes).toBe('auto, (min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
+
+    const priorityImg = renderPoster({ i: 0 });
+    expect(priorityImg.sizes).toBe('(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
   });
 
   it('should use a fallback show name in the poster description', () => {
@@ -128,6 +141,26 @@ describe('ShowListItemComponent', () => {
 
   it('keeps a first-page poster above the fold preloaded rather than merely eager', () => {
     const img = renderPoster({ i: 0, eager: true });
+
+    expect(img.fetchPriority).toBe('high');
+    expect(img.loading).toBe('eager');
+  });
+
+  it('keeps priority frozen when the row index changes after initialization', () => {
+    const row = TestBed.createComponent(ShowListItemComponent);
+    row.componentRef.setInput('show', mockShow);
+    row.componentRef.setInput('tmdbShow', mockTmdbShow);
+    row.componentRef.setInput('i', 0);
+    row.detectChanges();
+
+    const img: HTMLImageElement = row.nativeElement.querySelector('img');
+    expect(img.fetchPriority).toBe('high');
+    expect(img.loading).toBe('eager');
+
+    expect(() => {
+      row.componentRef.setInput('i', 5);
+      row.detectChanges();
+    }).not.toThrow();
 
     expect(img.fetchPriority).toBe('high');
     expect(img.loading).toBe('eager');

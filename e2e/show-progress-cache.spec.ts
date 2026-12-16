@@ -5,6 +5,7 @@ import {
   mockEpisodeHistoryActions,
   mockTmdb,
   mockTmdbImageSize,
+  mockTmdbPosterSizes,
   mockTrakt,
   pathEquals,
   traktBaseUrl,
@@ -39,7 +40,7 @@ async function readPersistedQuery<T>(
 test.describe('Watched Shows, Hidden Shows, and split Show Progress IndexedDB cache', () => {
   test.beforeEach(async ({ page }) => {
     await blockExternalTraffic(page);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockTmdbImageSize(page, 'w300', 300, 169);
   });
 

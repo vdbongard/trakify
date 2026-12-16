@@ -6,6 +6,7 @@ import {
   blockExternalTraffic,
   mockTmdb,
   mockTmdbImageSize,
+  mockTmdbPosterSizes,
   mockTrakt,
   pathEquals,
   traktBaseUrl,
@@ -38,7 +39,7 @@ async function readPersistedQuery<T>(
 test.describe('Sync hydration, Tier 1 stats/history persistence, and legacy localStorage upgrade', () => {
   test.beforeEach(async ({ page }) => {
     await blockExternalTraffic(page);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockTmdbImageSize(page, 'w300', 300, 169);
   });
 

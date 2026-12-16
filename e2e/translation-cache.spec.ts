@@ -4,6 +4,7 @@ import {
   blockExternalTraffic,
   mockTmdb,
   mockTmdbImageSize,
+  mockTmdbPosterSizes,
   mockTrakt,
   pathEquals,
   traktBaseUrl,
@@ -27,7 +28,7 @@ async function readPersistedQueryKeys(page: Page): Promise<string[]> {
 test.describe('Translation IndexedDB cache, warm-up, and language switching', () => {
   test.beforeEach(async ({ page }) => {
     await blockExternalTraffic(page);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockTmdbImageSize(page, 'w300', 300, 169);
   });
 

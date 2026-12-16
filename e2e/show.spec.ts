@@ -6,6 +6,7 @@ import {
   mockShowPageApi,
   mockTmdb,
   mockTmdbImageSize,
+  mockTmdbPosterSizes,
   mockTrakt,
   mockWatchlistAdd,
   mockWatchlistRemove,
@@ -156,7 +157,7 @@ test.describe('Show page', () => {
     page,
   }) => {
     await seedApp(page, watchedSeed);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockShowPageApi(
       page,
       breakingBad,
@@ -441,7 +442,7 @@ test.describe('Show page', () => {
       },
       { gate: seasonTwoGate.wait },
     );
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
 
     await page.goto('/shows/progress');
 
@@ -495,7 +496,7 @@ test.describe('Show page', () => {
       makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
       { gate: tmdbGate.wait },
     );
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
 
     await page.goto('/shows/s/breaking-bad');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
@@ -518,7 +519,7 @@ test.describe('Show page', () => {
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
       makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
     );
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
 
     await page.goto('/shows/s/breaking-bad');
 
@@ -545,7 +546,7 @@ test.describe('Show page', () => {
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
       makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
     );
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
 
     await page.goto('/shows/s/breaking-bad');
 
@@ -571,7 +572,7 @@ test.describe('Show page', () => {
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
       makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
     );
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
 
     await page.goto('/shows/s/breaking-bad#artwork=poster');
 

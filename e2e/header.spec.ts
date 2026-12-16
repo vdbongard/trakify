@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   blockExternalTraffic,
   mockTmdb,
-  mockTmdbImageSize,
+  mockTmdbPosterSizes,
   mockTmdbShow,
   mockTrakt,
   pathEquals,
@@ -199,7 +199,7 @@ test.describe('Local SVG icons', () => {
     const { materialFontRequests, consoleIssues } = trackFontAndConsoleIssues(page);
 
     await blockExternalTraffic(page);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
       {
         watcher_count: 1000,
@@ -236,7 +236,7 @@ test.describe('Local SVG icons', () => {
 
     const lastActivity = makeLastActivity();
     await blockExternalTraffic(page);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await seedApp(page, {
       ...watchedSeed,
       favorites: [breakingBad.ids.trakt],

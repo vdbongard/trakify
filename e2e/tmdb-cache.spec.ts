@@ -7,6 +7,7 @@ import {
   mockShowPageApi,
   mockTmdb,
   mockTmdbImageSize,
+  mockTmdbPosterSizes,
   mockTmdbShow,
   mockTrakt,
   pathEquals,
@@ -45,7 +46,7 @@ async function readPersistedShowPosterPath(
 test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
   test.beforeEach(async ({ page }) => {
     await blockExternalTraffic(page);
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockTmdbImageSize(page, 'w300', 300, 169);
     await mockTmdbImageSize(page, 'original', 1920, 1080);
   });

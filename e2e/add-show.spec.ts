@@ -6,14 +6,18 @@ import {
 import {
   blockExternalTraffic,
   createResponseGate,
+  expectLoadedResponsivePoster,
   mockFirstEpisode,
   mockTmdb,
-  mockTmdbImageSize,
+  mockTmdbPosterSizes,
+  mockTmdbShow,
   mockTrakt,
   mockWatchlistAdd,
   mockWatchlistRemove,
   pathEquals,
   tmdbBaseUrl,
+  tmdbImageBaseUrl,
+  trackPosterRequestsAndImageWarnings,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
@@ -428,7 +432,7 @@ test.describe('Shows discovery (logged out)', () => {
     page,
   }) => {
     const tmdbRequests: { url: string; authorization: string | undefined }[] = [];
-    await mockTmdbImageSize(page, 'w185', 185, 278);
+    await mockTmdbPosterSizes(page);
     await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
       {
         watcher_count: 1000,
@@ -468,5 +472,48 @@ test.describe('Shows discovery (logged out)', () => {
     expect(requestUrl.searchParams.get('append_to_response')).toBeNull();
     expect(requestUrl.searchParams.get('api_key')).toBeTruthy();
     expect(tmdbRequests[0].authorization).toBeUndefined();
+  });
+});
+
+test.describe('Responsive Show list posters (2x mobile)', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+
+  test('loads the matching responsive TMDB poster width on a 2x mobile viewport without NgOptimizedImage warnings', async ({
+    page,
+  }) => {
+    const { posterRequests, ngImageWarnings } = trackPosterRequestsAndImageWarnings(page);
+
+    await blockExternalTraffic(page);
+    await mockTmdbPosterSizes(page);
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      {
+        watcher_count: 1000,
+        play_count: 1200,
+        collected_count: 0,
+        collector_count: 0,
+        show: breakingBad,
+      },
+    ]);
+    await mockTmdbShow(
+      page,
+      breakingBad,
+      makeTmdbShow(breakingBad, { posterPath: '/mobile-poster.jpg' }),
+    );
+
+    await page.goto('/shows');
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    const poster = page.getByRole('img', { name: 'Breaking Bad Poster' });
+    await expectLoadedResponsivePoster(poster, {
+      posterPath: '/mobile-poster.jpg',
+      expectedSize: 'w185',
+      expectedWidth: 80,
+    });
+
+    expect(posterRequests).toContain(`${tmdbImageBaseUrl}/t/p/w185/mobile-poster.jpg`);
+    expect(ngImageWarnings).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
   makeShowProgress,
   makeTmdbEpisode,
@@ -42,6 +42,26 @@ export async function blockExternalTraffic(page: Page): Promise<void> {
   );
 }
 
+const TMDB_POSTER_SIZES: ReadonlyMap<string, { width: number; height: number }> = new Map([
+  ['w92', { width: 92, height: 138 }],
+  ['w154', { width: 154, height: 231 }],
+  ['w185', { width: 185, height: 278 }],
+  ['w342', { width: 342, height: 513 }],
+  ['w500', { width: 500, height: 750 }],
+  ['w780', { width: 780, height: 1170 }],
+]);
+
+async function fulfillSvgPlaceholder(
+  route: Route,
+  width: number,
+  height: number,
+  gate?: Promise<void>,
+): Promise<void> {
+  await gate;
+  const body = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"></svg>`;
+  await route.fulfill({ status: 200, contentType: 'image/svg+xml', body });
+}
+
 export async function mockTmdbImageSize(
   page: Page,
   size: string,
@@ -49,12 +69,71 @@ export async function mockTmdbImageSize(
   height: number,
   gate?: Promise<void>,
 ): Promise<void> {
-  const body = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"></svg>`;
+  await page.route(`${tmdbImageBaseUrl}/t/p/${size}/**`, (route) =>
+    fulfillSvgPlaceholder(route, width, height, gate),
+  );
+}
 
-  await page.route(`${tmdbImageBaseUrl}/t/p/${size}/**`, async (route) => {
-    await gate;
-    await route.fulfill({ status: 200, contentType: 'image/svg+xml', body });
+export async function mockTmdbPosterSizes(page: Page): Promise<void> {
+  await page.route(`${tmdbImageBaseUrl}/t/p/**`, async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const size = pathname.split('/')[3];
+    const dimensions = size ? TMDB_POSTER_SIZES.get(size) : undefined;
+    if (!dimensions) {
+      await route.fallback();
+      return;
+    }
+    await fulfillSvgPlaceholder(route, dimensions.width, dimensions.height);
   });
+}
+
+export function trackPosterRequestsAndImageWarnings(page: Page): {
+  posterRequests: string[];
+  ngImageWarnings: string[];
+} {
+  const posterRequests: string[] = [];
+  const ngImageWarnings: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith(`${tmdbImageBaseUrl}/t/p/`)) {
+      posterRequests.push(request.url());
+    }
+  });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' || msg.text().includes('NG029')) {
+      ngImageWarnings.push(`[${msg.type()}] ${msg.text()}`);
+    }
+  });
+  return { posterRequests, ngImageWarnings };
+}
+
+export async function expectLoadedResponsivePoster(
+  poster: Locator,
+  options: { posterPath: string; expectedSize: string; expectedWidth: number },
+): Promise<void> {
+  await expect(poster).toBeVisible();
+  await expect(poster).toHaveAttribute(
+    'sizes',
+    '(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px',
+  );
+  for (const width of [92, 154, 185, 342]) {
+    await expect(poster).toHaveAttribute(
+      'srcset',
+      new RegExp(`/w${width}${options.posterPath.replace('.', '\\.')} ${width}w`),
+    );
+  }
+  await expect
+    .poll(() =>
+      poster.evaluate((img: HTMLImageElement) => ({
+        complete: img.complete,
+        naturalWidth: img.naturalWidth,
+        currentSrc: img.currentSrc,
+      })),
+    )
+    .toEqual({
+      complete: true,
+      naturalWidth: options.expectedWidth,
+      currentSrc: `${tmdbImageBaseUrl}/t/p/${options.expectedSize}${options.posterPath}`,
+    });
 }
 
 export function pathEquals(path: string): RequestMatcher {

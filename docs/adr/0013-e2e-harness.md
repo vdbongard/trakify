@@ -13,9 +13,9 @@ handler wins.
 ## Artwork is mocked at the size TMDB serves
 
 `image.tmdb.org/t/p/<size>/...` is answered with a stand-in of the real aspect ratio: 16:9 stills at
-`w300`, 2:3 posters at `w185`. The 1x1 PNG `blockExternalTraffic` installs would hide aspect-ratio
-bugs, and it makes `NgOptimizedImage` warn (NG02952) about every image. The artwork mock is
-registered after `blockExternalTraffic`.
+`w300`, 2:3 posters across all TMDB poster sizes (`w92`–`w780`, via `mockTmdbPosterSizes`). The 1x1
+PNG `blockExternalTraffic` installs would hide aspect-ratio bugs, and it makes `NgOptimizedImage`
+warn (NG02952) about every image. The artwork mock is registered after `blockExternalTraffic`.
 
 `gate` holds an answer back until it resolves, and `delayMs` delays a response, for testing what a
 view shows while an image or its owning response is still on its way. For an artwork response that

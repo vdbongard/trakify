@@ -9,6 +9,7 @@
     >
       <img
         [ngSrc]="IMAGE_PREFIX_W185 + posterPath"
+        disableOptimizedSrcset
         priority
         [width]="185"
         [height]="278"
@@ -26,6 +27,7 @@
   } @else if (tmdbShow() && !tmdbShow()?.poster_path) {
     <img
       ngSrc="/poster.png"
+      disableOptimizedSrcset
       priority
       width="154"
       height="231"

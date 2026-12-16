@@ -6,6 +6,7 @@
         @if (castSingle.profile_path && !hasFailedProfileImage(castSingle)) {
           <img
             [ngSrc]="IMAGE_PREFIX_W185 + castSingle.profile_path"
+            disableOptimizedSrcset
             width="185"
             height="278"
             [alt]="castSingle.name"
@@ -13,7 +14,13 @@
             (error)="onProfileImageError(castSingle)"
           />
         } @else {
-          <img ngSrc="/poster.png" width="154" height="231" [alt]="castSingle.name" />
+          <img
+            ngSrc="/poster.png"
+            disableOptimizedSrcset
+            width="154"
+            height="231"
+            [alt]="castSingle.name"
+          />
         }
       </a>
 

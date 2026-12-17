@@ -24,7 +24,7 @@
     "@angular/common": "^22.3.3",
     "@angular/compiler": "^22.3.3",
     "@angular/core": "^22.3.3",
-    "@angular/fire": "21.0.0",
+    "@angular/fire": "22.0.0",
     "@angular/forms": "^22.3.3",
     "@angular/material": "^22.3.2",
     "@angular/platform-browser": "^22.3.3",

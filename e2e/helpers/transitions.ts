@@ -51,6 +51,13 @@ export function readRecordedViewTransitions(page: Page): Promise<RecordedViewTra
   );
 }
 
+export async function waitForViewTransition(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const doc = document as unknown as { activeViewTransition?: ViewTransition | null };
+    await doc.activeViewTransition?.finished.catch(() => undefined);
+  });
+}
+
 export async function recordTransitionNames(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const names = (): string[] =>

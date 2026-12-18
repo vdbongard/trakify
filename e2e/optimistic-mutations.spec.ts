@@ -273,14 +273,21 @@ test.describe('Optimistic mutations and rollback', () => {
     });
 
     await page.goto('/shows/s/breaking-bad/season/1/episode/1');
+    const addHistoryResponse = page.waitForResponse(
+      (res) => res.url().includes('/sync/history') && res.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: 'Mark as seen' }).click();
     await expect(page.getByRole('button', { name: 'Mark as unseen' })).toBeVisible();
+    await addHistoryResponse;
 
-    await page.goto('/shows/history');
+    await page.getByRole('link', { name: 'Shows' }).click();
+    await page.getByRole('tab', { name: 'History' }).click();
+    await expect(page).toHaveURL(/\/shows\/history$/);
     await expect(page.getByText('Pilot')).toBeVisible();
     expect(historyPagesRequested).toEqual(['1']);
 
-    await page.goto('/statistics');
+    await page.getByRole('link', { name: 'Statistics' }).click();
+    await expect(page).toHaveURL(/\/statistics$/);
     await expect.poll(() => statsRequests).toBe(1);
   });
 

@@ -6,6 +6,7 @@ import {
   clearRecordedViewTransitions,
   readRecordedViewTransitions,
   recordViewTransitions,
+  waitForViewTransition,
 } from './helpers/transitions';
 
 test.describe('Settings page', () => {
@@ -58,13 +59,16 @@ test.describe('Settings page', () => {
     await recordViewTransitions(page);
 
     await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    await waitForViewTransition(page);
 
-    // Clear any initial boot navigation entry, then verify enabled transition is not skipped.
     await clearRecordedViewTransitions(page);
 
     await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('menuitem', { name: 'About' }).click();
     await expect(page).toHaveURL(/\/about$/);
+    await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
+    await waitForViewTransition(page);
 
     await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: false }]);
 
@@ -72,27 +76,34 @@ test.describe('Settings page', () => {
     await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('menuitem', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    await waitForViewTransition(page);
 
     await page.getByRole('switch', { name: 'View transitions' }).click();
     await expect(page.getByRole('switch', { name: 'View transitions' })).not.toBeChecked();
 
+    await clearRecordedViewTransitions(page);
+
     await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('menuitem', { name: 'About' }).click();
     await expect(page).toHaveURL(/\/about$/);
+    await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
 
-    await expect
-      .poll(async () => (await readRecordedViewTransitions(page)).at(-1))
-      .toEqual({ skipped: true });
+    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: true }]);
 
     // After reload, disabled preference still skips view transitions.
     await page.reload();
+    await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
+    await waitForViewTransition(page);
+
+    await clearRecordedViewTransitions(page);
+
     await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('menuitem', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
 
-    await expect
-      .poll(async () => (await readRecordedViewTransitions(page)).at(-1))
-      .toEqual({ skipped: true });
+    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: true }]);
   });
 
   test('shows Sync actions when logged in and supports Sync new and Refresh', async ({ page }) => {

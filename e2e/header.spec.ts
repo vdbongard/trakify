@@ -49,8 +49,19 @@ test.describe('Header', () => {
     await page.getByRole('link', { name: 'Shows' }).click();
     await expect(page).toHaveURL(/\/shows\/progress$/);
 
-    await page.getByRole('link', { name: 'Statistics' }).click();
+    const statisticsLink = page.getByRole('link', { name: 'Statistics' });
+    await statisticsLink.click();
     await expect(page).toHaveURL(/\/statistics$/);
+
+    const statisticsItem = statisticsLink.locator('.sidenav-item');
+    await expect
+      .poll(async () => {
+        await statisticsItem.hover();
+        return Number(
+          await statisticsItem.evaluate((el) => getComputedStyle(el, '::before').opacity),
+        );
+      })
+      .toBeGreaterThan(0);
   });
 
   test('navigates with the top tabs', async ({ page }) => {
@@ -357,5 +368,74 @@ test.describe('Document preconnect hints', () => {
       { href: 'https://api.trakt.tv', hasCrossorigin: true },
       { href: 'https://api.themoviedb.org', hasCrossorigin: true },
     ]);
+  });
+});
+
+test.describe('Touch navigation state layers', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('does not keep hover or tap highlight overlays on bottom nav and top tab links after tapping', async ({
+    page,
+  }) => {
+    await blockExternalTraffic(page);
+    await seedApp(page, makeWatchedShowsSeed([]));
+    await mockTrakt(page, pathEquals('/sync/last_activities'), makeLastActivity());
+    await mockTrakt(page, pathEquals('/users/me/stats'), {
+      movies: { plays: 0, watched: 0, minutes: 0, collected: 0, ratings: 0, comments: 0 },
+      shows: { watched: 0, collected: 0, ratings: 0, comments: 0 },
+      seasons: { ratings: 0, comments: 0 },
+      episodes: { plays: 0, watched: 0, minutes: 0, collected: 0, ratings: 0, comments: 0 },
+      network: { friends: 0, followers: 0, following: 0 },
+      ratings: {
+        total: 0,
+        distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 },
+      },
+    });
+    await page.goto('/shows/progress');
+    await expect(page.getByText('No shows to display.')).toBeVisible();
+
+    const upcomingTab = page.getByRole('tab', { name: 'Upcoming' });
+    await expect(upcomingTab).toBeVisible();
+    await upcomingTab.click();
+    await expect(page).toHaveURL(/\/shows\/upcoming$/);
+
+    await expect
+      .poll(async () => {
+        await upcomingTab.hover();
+        return upcomingTab.evaluate((el) => ({
+          hovered: el.matches(':hover'),
+          rippleBeforeOpacity: getComputedStyle(el.querySelector('.mdc-tab__ripple')!, '::before')
+            .opacity,
+        }));
+      })
+      .toEqual({ hovered: true, rippleBeforeOpacity: '0' });
+
+    const statisticsLink = page.getByRole('link', { name: 'Statistics' });
+    await expect(statisticsLink).toBeVisible();
+    await statisticsLink.click();
+    await expect(page).toHaveURL(/\/statistics$/);
+    await expect(page.getByText('Watched')).toBeVisible();
+
+    const statisticsItem = statisticsLink.locator('.sidenav-item');
+    await expect
+      .poll(async () => {
+        await statisticsItem.hover();
+        return statisticsItem.evaluate((el) => ({
+          hovered: el.matches(':hover'),
+          beforeOpacity: getComputedStyle(el, '::before').opacity,
+        }));
+      })
+      .toEqual({ hovered: true, beforeOpacity: '0' });
+
+    const hoverToken = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--mat-sys-hover-state-layer-opacity')
+        .trim(),
+    );
+    expect(hoverToken).toBe('0');
   });
 });

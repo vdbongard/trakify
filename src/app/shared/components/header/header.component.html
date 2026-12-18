@@ -67,22 +67,6 @@
         <span>Login</span>
       </a>
     }
-    @if (!isLoggedIn() || !isShow()) {
-      <button mat-menu-item [matMenuTriggerFor]="themeMenu">
-        <mat-icon svgIcon="palette" />
-        <span>Theme</span>
-      </button>
-
-      <button mat-menu-item [matMenuTriggerFor]="languageMenu">
-        <mat-icon svgIcon="language" />
-        <span>Language</span>
-      </button>
-
-      <button mat-menu-item (click)="appStatus.checkForUpdate()">
-        <mat-icon svgIcon="update" />
-        <span>Check for updates</span>
-      </button>
-    }
     @if (isLoggedIn() && isShow()) {
       @if (showService.activeShow(); as show) {
         @if (lists() && lists()!.length > 0) {
@@ -133,26 +117,19 @@
         <button mat-menu-item (click)="executeService.refreshShow(show)">Refresh show</button>
       }
     }
-    @if (isLoggedIn()) {
-      <button mat-menu-item [matMenuTriggerFor]="syncMenu">
-        <mat-icon svgIcon="sync" />
-        <span>Sync</span>
-      </button>
-    }
-
     <button mat-menu-item (click)="onShare()">
       <mat-icon svgIcon="share" />
       <span>Share</span>
     </button>
 
-    <button mat-menu-item (click)="onRefresh()">
-      <mat-icon svgIcon="refresh" />
-      <span>Refresh</span>
-    </button>
-
     <a mat-menu-item routerLink="/about">
       <mat-icon svgIcon="info" />
       <span>About</span>
+    </a>
+
+    <a mat-menu-item routerLink="/settings">
+      <mat-icon svgIcon="settings" />
+      <span>Settings</span>
     </a>
 
     @if (isLoggedIn() && !isShow()) {
@@ -162,33 +139,4 @@
       </button>
     }
   </ng-template>
-</mat-menu>
-
-<mat-menu #themeMenu="matMenu">
-  <button mat-menu-item (click)="configService.setTheme(Theme.LIGHT)">Light</button>
-  <button mat-menu-item (click)="configService.setTheme(Theme.DARK)">Dark</button>
-  <button mat-menu-item (click)="configService.setTheme(Theme.SYSTEM)">System</button>
-</mat-menu>
-
-<mat-menu #languageMenu="matMenu">
-  @for (language of Languages; track language.short) {
-    <button
-      mat-menu-item
-      (click)="
-        configService.setLanguage(language.short);
-        syncService.sync(undefined, { deferPublish: true })
-      "
-    >
-      {{ language.name }}
-    </button>
-  }
-</mat-menu>
-
-<mat-menu #syncMenu="matMenu">
-  <button mat-menu-item (click)="syncService.syncNew({ showSyncingSnackbar: true })">
-    Sync new
-  </button>
-  <button mat-menu-item (click)="syncService.syncAll({ showSyncingSnackbar: true })">
-    Sync all
-  </button>
 </mat-menu>

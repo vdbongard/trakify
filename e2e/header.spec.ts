@@ -74,12 +74,14 @@ test.describe('Header', () => {
     await expect(page).toHaveURL(/\/shows\/watchlist$/);
   });
 
-  test('switches the theme from the menu', async ({ page }) => {
+  test('opens Settings from the menu and switches the theme', async ({ page }) => {
     await page.goto('/shows/progress');
 
     await page.getByLabel('Open menu').click();
-    await page.getByRole('menuitem', { name: 'Theme' }).click();
-    await page.getByRole('menuitem', { name: 'Dark' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await page.getByRole('radio', { name: 'Dark' }).click();
 
     await expect
       .poll(() => page.evaluate(() => document.documentElement.classList.value))
@@ -231,7 +233,7 @@ test.describe('Local SVG icons', () => {
 
     await page.getByRole('button', { name: 'Open menu' }).click();
     await expect(page.getByRole('menuitem', { name: 'Login' })).toBeVisible();
-    await expectVisibleSvgIcons(page.getByRole('menu').locator('mat-icon'), 7);
+    await expectVisibleSvgIcons(page.getByRole('menu').locator('mat-icon'), 4);
 
     expect(materialFontRequests).toEqual([]);
     expect(consoleIssues).toEqual([]);
@@ -317,7 +319,7 @@ test.describe('Local SVG icons', () => {
 
     await page.getByRole('button', { name: 'Open menu' }).click();
     await expect(page.getByRole('menuitem', { name: 'Logout' })).toBeVisible();
-    await expectVisibleSvgIcons(page.getByRole('menu').locator('mat-icon'), 8);
+    await expectVisibleSvgIcons(page.getByRole('menu').locator('mat-icon'), 4);
     await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Lists' }).click();

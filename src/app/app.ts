@@ -6,6 +6,7 @@ import { filter } from 'rxjs';
 import { authCodeFlowConfig } from '@shared/auth-config';
 import { ConfigService } from '@services/config.service';
 import { AuthService } from '@services/auth.service';
+import { AppStatusService } from '@services/app-status.service';
 import { LG } from '@constants';
 import { HeaderComponent } from '@shared/components/header/header.component';
 import { NavComponent } from '@shared/components/nav/nav.component';
@@ -22,6 +23,8 @@ import { State } from '@type/State';
 export class App {
   oauthService = inject(OAuthService);
   configService = inject(ConfigService);
+  // Eagerly instantiate to register service-worker update listeners at startup.
+  appStatus = inject(AppStatusService);
   router = inject(Router);
   authService = inject(AuthService);
   observer = inject(BreakpointObserver);

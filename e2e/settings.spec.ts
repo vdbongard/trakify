@@ -1,0 +1,142 @@
+import { expect, test } from '@playwright/test';
+import { blockExternalTraffic, mockTrakt, pathEquals } from './helpers/api';
+import { makeLastActivity } from './helpers/fixtures';
+import { seedApp } from './helpers/seed';
+import {
+  clearRecordedViewTransitions,
+  readRecordedViewTransitions,
+  recordViewTransitions,
+} from './helpers/transitions';
+
+test.describe('Settings page', () => {
+  test('is accessible when logged out, hides Sync, and persists preference changes across reloads', async ({
+    page,
+  }) => {
+    await blockExternalTraffic(page);
+    await page.goto('/about');
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveTitle('Settings - Trakify');
+
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Preferences' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'App' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sync' })).toHaveCount(0);
+
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    await page.getByRole('combobox', { name: 'Language' }).click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+
+    const viewTransitionsToggle = page.getByRole('switch', { name: 'View transitions' });
+    await expect(viewTransitionsToggle).toBeChecked();
+    await viewTransitionsToggle.click();
+    await expect(viewTransitionsToggle).not.toBeChecked();
+
+    await page.reload();
+
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.classList.value))
+      .toContain('dark-theme');
+    await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    await expect(page.getByRole('combobox', { name: 'Language' })).toContainText('Deutsch');
+    await expect(page.getByRole('switch', { name: 'View transitions' })).not.toBeChecked();
+
+    const storedConfig = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('config') ?? '{}'),
+    );
+    expect(storedConfig.theme).toBe('dark-theme');
+    expect(storedConfig.language).toBe('de-DE');
+    expect(storedConfig.viewTransitions).toBe(false);
+  });
+
+  test('skips router view transitions when disabled and persists across reloads', async ({
+    page,
+  }) => {
+    await blockExternalTraffic(page);
+    await recordViewTransitions(page);
+
+    await page.goto('/settings');
+
+    // Clear any initial boot navigation entry, then verify enabled transition is not skipped.
+    await clearRecordedViewTransitions(page);
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem', { name: 'About' }).click();
+    await expect(page).toHaveURL(/\/about$/);
+
+    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: false }]);
+
+    // Navigate back to /settings, disable view transitions, then navigate to /about.
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await page.getByRole('switch', { name: 'View transitions' }).click();
+    await expect(page.getByRole('switch', { name: 'View transitions' })).not.toBeChecked();
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem', { name: 'About' }).click();
+    await expect(page).toHaveURL(/\/about$/);
+
+    await expect
+      .poll(async () => (await readRecordedViewTransitions(page)).at(-1))
+      .toEqual({ skipped: true });
+
+    // After reload, disabled preference still skips view transitions.
+    await page.reload();
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await expect
+      .poll(async () => (await readRecordedViewTransitions(page)).at(-1))
+      .toEqual({ skipped: true });
+  });
+
+  test('shows Sync actions when logged in and supports Sync new and Refresh', async ({ page }) => {
+    const lastActivity = makeLastActivity();
+    await blockExternalTraffic(page);
+    await seedApp(page, {
+      showsWatched: [],
+      showsProgress: {},
+      showsProgressOverview: {},
+      showsEpisodes: {},
+      tmdbShows: {},
+      favorites: [],
+      showsHidden: [],
+      watchlist: [],
+      lists: [],
+      lastActivity,
+    });
+    await mockTrakt(page, pathEquals('/sync/last_activities'), lastActivity);
+    await mockTrakt(page, pathEquals('/sync/watched/shows'), []);
+    await mockTrakt(page, pathEquals('/users/hidden/progress_watched'), []);
+    await mockTrakt(page, pathEquals('/sync/watchlist/shows'), []);
+    await mockTrakt(page, pathEquals('/users/me/lists'), []);
+    await mockTrakt(page, pathEquals('/sync/progress/watched'), []);
+
+    await page.goto('/settings');
+
+    await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sync new' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sync all' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Sync new' }).click();
+    await expect(page.getByText('Sync complete')).toBeVisible();
+
+    // Verify Refresh triggers a document reload.
+    await page.evaluate(() => {
+      (window as unknown as { settingsReloadMarker?: boolean }).settingsReloadMarker = true;
+    });
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Refresh' }).click(),
+    ]);
+    const markerAfterReload = await page.evaluate(
+      () => (window as unknown as { settingsReloadMarker?: boolean }).settingsReloadMarker,
+    );
+    expect(markerAfterReload).toBeUndefined();
+  });
+});

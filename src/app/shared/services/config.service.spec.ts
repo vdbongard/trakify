@@ -75,6 +75,7 @@ describe('ConfigService', () => {
     expect(config.theme).toBe(Theme.DARK);
     expect(config.lastFetchedAt.sync).toBe('2026-04-01T12:00:00.000Z');
     expect(config.lastFetchedAt.progress).toBeNull();
+    expect(config.viewTransitions).toBe(true);
     expect(config.sort).toEqual(defaultConfig().sort);
     expect(config.filters).toEqual(defaultConfig().filters);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? 'null')).toEqual(config);
@@ -110,6 +111,24 @@ describe('ConfigService', () => {
     expect(service.config.s().language).toBe(LanguageShort.DE_DE);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').language).toBe(
       LanguageShort.DE_DE,
+    );
+  });
+
+  it('updates and persists viewTransitions', () => {
+    const service = createService();
+
+    expect(service.config.s().viewTransitions).toBe(true);
+
+    service.setViewTransitions(false);
+    expect(service.config.s().viewTransitions).toBe(false);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
+      false,
+    );
+
+    service.setViewTransitions(true);
+    expect(service.config.s().viewTransitions).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
+      true,
     );
   });
 

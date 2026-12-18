@@ -1,0 +1,94 @@
+@use '../../shared/styles/mixins' as mixins;
+@use '../../shared/styles/variables' as vars;
+
+:host {
+  @include mixins.container;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-bottom: 2rem;
+}
+
+.page-title {
+  margin: 0;
+}
+
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.section-heading {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.settings-group {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container-low);
+  overflow: hidden;
+}
+
+.setting-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+
+  & + & {
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  &--inline {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  @media (min-width: vars.$breakpoint-sm) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+}
+
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.setting-label {
+  font-weight: 500;
+}
+
+.setting-description {
+  margin: 0;
+  color: var(--text-color-dim);
+}
+
+.language-field {
+  width: 100%;
+
+  @media (min-width: vars.$breakpoint-sm) {
+    width: 11rem;
+    flex-shrink: 0;
+  }
+}
+
+.action-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

@@ -95,4 +95,9 @@ export class ConfigService {
     this.config.s().language = language;
     this.config.sync();
   }
+
+  setViewTransitions(enabled: boolean): void {
+    this.config.s().viewTransitions = enabled;
+    this.config.sync();
+  }
 }

@@ -39,6 +39,18 @@ describe('AppStatusService', () => {
     it('should not call checkForUpdate', () => {
       expect(mockSwUpdate.checkForUpdate).not.toHaveBeenCalled();
     });
+
+    it('exposes isUpdateCheckEnabled as false and skips manual checkForUpdate', async () => {
+      const snackBar = TestBed.inject(MatSnackBar);
+      const openSpy = vi.spyOn(snackBar, 'open');
+
+      expect(service.isUpdateCheckEnabled).toBe(false);
+      await service.checkForUpdate();
+
+      expect(mockSwUpdate.checkForUpdate).not.toHaveBeenCalled();
+      expect(openSpy).not.toHaveBeenCalled();
+      expect(service.isCheckingForUpdate()).toBe(false);
+    });
   });
 
   describe('when SwUpdate is enabled', () => {
@@ -75,6 +87,39 @@ describe('AppStatusService', () => {
         const openSpy = vi.spyOn(snackBar, 'open');
         await service.checkForUpdate();
         expect(openSpy).not.toHaveBeenCalled();
+      });
+
+      it('tracks checking state while in flight and ignores overlapping checks', async () => {
+        let resolveCheck!: (value: boolean) => void;
+        mockSwUpdate.checkForUpdate = vi.fn(
+          () => new Promise<boolean>((resolve) => (resolveCheck = resolve)),
+        );
+
+        expect(service.isUpdateCheckEnabled).toBe(true);
+        expect(service.isCheckingForUpdate()).toBe(false);
+
+        const firstCheck = service.checkForUpdate();
+        expect(service.isCheckingForUpdate()).toBe(true);
+
+        await service.checkForUpdate();
+        expect(mockSwUpdate.checkForUpdate).toHaveBeenCalledTimes(1);
+
+        resolveCheck(true);
+        await firstCheck;
+        expect(service.isCheckingForUpdate()).toBe(false);
+      });
+
+      it('handles checkForUpdate errors with a snackbar and resets checking state', async () => {
+        mockSwUpdate.checkForUpdate = vi.fn().mockRejectedValue(new Error('network error'));
+        const snackBar = TestBed.inject(MatSnackBar);
+        const openSpy = vi.spyOn(snackBar, 'open');
+
+        await service.checkForUpdate();
+
+        expect(openSpy).toHaveBeenCalledWith('Failed to check for updates', undefined, {
+          duration: 2000,
+        });
+        expect(service.isCheckingForUpdate()).toBe(false);
       });
     });
 

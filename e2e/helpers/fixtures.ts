@@ -186,6 +186,7 @@ export interface Config {
   upcomingFilters: { category: 'hide' | 'show'; name: string; value: boolean }[];
   theme: string;
   language: string;
+  viewTransitions: boolean;
   lastFetchedAt: {
     sync: string | null;
     progress: string | null;
@@ -657,6 +658,7 @@ export function defaultConfig(): Config {
     ],
     theme: 'system-theme',
     language: 'en-US',
+    viewTransitions: true,
     lastFetchedAt: {
       sync: syncAt,
       progress: null,

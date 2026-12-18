@@ -22,8 +22,8 @@ describe('app-icons', () => {
     httpMock.verify();
   });
 
-  it('registers all 26 Material SVG icons locally without network requests', async () => {
-    expect(APP_ICON_NAMES).toHaveLength(26);
+  it('registers all 25 Material SVG icons locally without network requests', async () => {
+    expect(APP_ICON_NAMES).toHaveLength(25);
 
     for (const name of APP_ICON_NAMES) {
       const svg = await firstValueFrom(iconRegistry.getNamedSvgIcon(name));

@@ -7,6 +7,50 @@ interface RecordedNames {
   new: string[][];
 }
 
+export interface RecordedViewTransition {
+  skipped: boolean;
+}
+
+export async function recordViewTransitions(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const win = window as unknown as { recordedViewTransitions?: RecordedViewTransition[] };
+    win.recordedViewTransitions = [];
+    const doc = document as unknown as {
+      startViewTransition?: (cb: () => void | Promise<void>) => ViewTransition;
+    };
+    const original = doc.startViewTransition?.bind(document);
+    if (!original) return;
+
+    doc.startViewTransition = (cb): ViewTransition => {
+      const entry: RecordedViewTransition = { skipped: false };
+      win.recordedViewTransitions?.push(entry);
+      const transition = original(cb);
+      const originalSkip = transition.skipTransition.bind(transition);
+      transition.skipTransition = (): void => {
+        entry.skipped = true;
+        originalSkip();
+      };
+      return transition;
+    };
+  });
+}
+
+export function clearRecordedViewTransitions(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    (
+      window as unknown as { recordedViewTransitions?: RecordedViewTransition[] }
+    ).recordedViewTransitions = [];
+  });
+}
+
+export function readRecordedViewTransitions(page: Page): Promise<RecordedViewTransition[]> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { recordedViewTransitions?: RecordedViewTransition[] })
+        .recordedViewTransitions ?? [],
+  );
+}
+
 export async function recordTransitionNames(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const names = (): string[] =>

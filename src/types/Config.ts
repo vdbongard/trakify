@@ -8,6 +8,7 @@ export interface Config extends Record<string, unknown> {
   upcomingFilters: Filter[];
   theme: Theme;
   language: LanguageShort;
+  viewTransitions: boolean;
   lastFetchedAt: {
     sync: string | null;
     progress: string | null;

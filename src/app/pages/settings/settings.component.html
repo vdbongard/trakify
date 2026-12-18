@@ -1,0 +1,157 @@
+<h1 class="mat-display-small page-title">Settings</h1>
+
+<div class="settings-sections">
+  <section class="settings-section" aria-labelledby="settings-preferences-heading">
+    <h2 id="settings-preferences-heading" class="section-heading mat-title-medium">Preferences</h2>
+
+    <div class="settings-group">
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label mat-body-large">Theme</div>
+          <p class="setting-description mat-body-medium">
+            Choose light, dark, or match your device appearance.
+          </p>
+        </div>
+
+        <mat-button-toggle-group
+          aria-label="Theme"
+          hideSingleSelectionIndicator
+          [value]="theme()"
+          (change)="onThemeChange($event.value)"
+        >
+          <mat-button-toggle [value]="Theme.LIGHT">Light</mat-button-toggle>
+          <mat-button-toggle [value]="Theme.DARK">Dark</mat-button-toggle>
+          <mat-button-toggle [value]="Theme.SYSTEM">System</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label mat-body-large">Language</div>
+          <p class="setting-description mat-body-medium">
+            Language for show and episode titles and overviews. App interface remains in English.
+          </p>
+        </div>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="language-field">
+          <mat-select
+            aria-label="Language"
+            [value]="language()"
+            (selectionChange)="onLanguageChange($event.value)"
+          >
+            @for (lang of Languages; track lang.short) {
+              <mat-option [value]="lang.short">{{ lang.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="setting-row setting-row--inline">
+        <div class="setting-info">
+          <div class="setting-label mat-body-large">View transitions</div>
+          <p class="setting-description mat-body-medium">
+            Animate page and artwork transitions when navigating.
+          </p>
+        </div>
+
+        <mat-slide-toggle
+          aria-label="View transitions"
+          [checked]="viewTransitions()"
+          (change)="onViewTransitionsChange($event.checked)"
+        />
+      </div>
+    </div>
+  </section>
+
+  @if (isLoggedIn()) {
+    <section class="settings-section" aria-labelledby="settings-sync-heading">
+      <h2 id="settings-sync-heading" class="section-heading mat-title-medium">Sync</h2>
+
+      <div class="settings-group">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label mat-body-large">Sync new</div>
+            <p class="setting-description mat-body-medium">
+              Fetch recent Trakt activity since the last sync.
+            </p>
+          </div>
+
+          <button
+            matButton="outlined"
+            type="button"
+            class="action-button"
+            [disabled]="isSyncing()"
+            (click)="onSyncNew()"
+          >
+            <mat-icon svgIcon="sync" />
+            Sync new
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label mat-body-large">Sync all</div>
+            <p class="setting-description mat-body-medium">
+              Clear cached show data and perform a full sync from Trakt.
+            </p>
+          </div>
+
+          <button
+            matButton="outlined"
+            type="button"
+            class="action-button"
+            [disabled]="isSyncing()"
+            (click)="onSyncAll()"
+          >
+            <mat-icon svgIcon="sync" />
+            Sync all
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  <section class="settings-section" aria-labelledby="settings-app-heading">
+    <h2 id="settings-app-heading" class="section-heading mat-title-medium">App</h2>
+
+    <div class="settings-group">
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label mat-body-large">Check for updates</div>
+          <p class="setting-description mat-body-medium">
+            @if (isUpdateCheckEnabled) {
+              Check if a newer version of Trakify is ready to install.
+            } @else {
+              Update checks are only available in production builds with service worker support.
+            }
+          </p>
+        </div>
+
+        <button
+          matButton="outlined"
+          type="button"
+          class="action-button"
+          [disabled]="!isUpdateCheckEnabled || isCheckingForUpdate()"
+          (click)="onCheckForUpdate()"
+        >
+          <mat-icon svgIcon="update" />
+          {{ isCheckingForUpdate() ? 'Checking...' : 'Check for updates' }}
+        </button>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label mat-body-large">Refresh</div>
+          <p class="setting-description mat-body-medium">
+            Reload the app to recover from a stale view.
+          </p>
+        </div>
+
+        <button matButton="outlined" type="button" class="action-button" (click)="onRefresh()">
+          <mat-icon svgIcon="refresh" />
+          Refresh
+        </button>
+      </div>
+    </div>
+  </section>
+</div>

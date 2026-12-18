@@ -1,4 +1,4 @@
-import { ApplicationRef, inject, Injectable } from '@angular/core';
+import { ApplicationRef, inject, Injectable, signal } from '@angular/core';
 import { SwUpdate } from '@angular/service-worker';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { concat, first, interval } from 'rxjs';
@@ -10,6 +10,10 @@ export class AppStatusService {
   private updates = inject(SwUpdate);
   private appRef = inject(ApplicationRef);
   private snackBar = inject(MatSnackBar);
+
+  readonly isUpdateCheckEnabled = this.updates.isEnabled;
+  private readonly checkingForUpdate = signal(false);
+  readonly isCheckingForUpdate = this.checkingForUpdate.asReadonly();
 
   constructor() {
     if (!this.updates.isEnabled) return;
@@ -59,10 +63,21 @@ export class AppStatusService {
   }
 
   async checkForUpdate(): Promise<void> {
-    if (!(await this.updates.checkForUpdate())) {
-      this.snackBar.open(`No new version available`, undefined, {
+    if (!this.updates.isEnabled || this.checkingForUpdate()) return;
+
+    this.checkingForUpdate.set(true);
+    try {
+      if (!(await this.updates.checkForUpdate())) {
+        this.snackBar.open(`No new version available`, undefined, {
+          duration: 2000,
+        });
+      }
+    } catch {
+      this.snackBar.open(`Failed to check for updates`, undefined, {
         duration: 2000,
       });
+    } finally {
+      this.checkingForUpdate.set(false);
     }
   }
 }

@@ -66,6 +66,7 @@ export function defaultConfig(): Config {
     ],
     theme: Theme.SYSTEM,
     language: LanguageShort.EN_US,
+    viewTransitions: true,
     lastFetchedAt: {
       sync: null,
       progress: null,

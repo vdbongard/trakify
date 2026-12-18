@@ -17,19 +17,23 @@
   @let row = detail();
   @switch (surface()) {
     @case ('show') {
-      <t-show-header
-        [show]="row.show"
-        [tmdbShow]="row.tmdbShow ?? undefined"
-        [posterPath]="row.tmdbShow?.poster_path ?? undefined"
-        [showWatched]="row.showWatched"
-        [isLoggedIn]="true"
-        [isFavorite]="false"
-        [isSmall]="isSmall()"
-        [disablePosterFadeIn]="true"
-      />
-      <section><t-show-details [tmdbShow]="row.tmdbShow ?? undefined" /></section>
-      <section><t-show-cast [cast]="cast()" /></section>
-      <section><t-show-seasons [show]="row.show" [tmdbShow]="row.tmdbShow ?? undefined" /></section>
+      <div class="show-surface">
+        <t-show-header
+          [show]="row.show"
+          [tmdbShow]="row.tmdbShow ?? undefined"
+          [posterPath]="row.tmdbShow?.poster_path ?? undefined"
+          [showWatched]="row.showWatched"
+          [isLoggedIn]="true"
+          [isFavorite]="false"
+          [isSmall]="isSmall()"
+          [disablePosterFadeIn]="true"
+        />
+        <section><t-show-details [tmdbShow]="row.tmdbShow ?? undefined" /></section>
+        <section><t-show-cast [cast]="cast()" /></section>
+        <section>
+          <t-show-seasons [show]="row.show" [tmdbShow]="row.tmdbShow ?? undefined" />
+        </section>
+      </div>
     }
     @case ('season') {
       <t-season-episodes

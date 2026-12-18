@@ -7,6 +7,26 @@
   width: 100%;
   overflow: hidden;
 
+  &:has(mat-progress-bar) {
+    gap: 0.5rem;
+  }
+
+  @media (min-width: vars.$breakpoint-sm) {
+    gap: 0.5rem;
+
+    &:has(mat-progress-bar) {
+      gap: 0.75rem;
+    }
+  }
+}
+
+.show-summary,
+.show-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+
   @media (min-width: vars.$breakpoint-sm) {
     gap: 0.5rem;
   }
@@ -50,10 +70,6 @@
 .show-status,
 .title {
   margin: 0;
-}
-
-.progress-bar {
-  margin-bottom: 0.25rem;
 }
 
 .favorite-button {

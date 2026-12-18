@@ -21,6 +21,7 @@
   .cast {
     display: flex;
     flex-direction: column;
+    gap: 0.75rem;
     flex-shrink: 0;
     overflow: hidden;
     width: 5rem;
@@ -28,6 +29,11 @@
     @media (min-width: vars.$breakpoint-sm) {
       width: 9rem;
     }
+  }
+
+  .cast-info {
+    min-width: 0;
+    overflow: hidden;
   }
 
   .cast-profile {
@@ -38,10 +44,6 @@
   .cast-name,
   .cast-character {
     margin: 0;
-  }
-
-  .cast-name {
-    margin-top: 0.75rem;
   }
 
   .cast-character {

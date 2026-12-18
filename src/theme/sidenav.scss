@@ -60,7 +60,8 @@
 
     @media (min-width: vars.$breakpoint-lg) {
       flex-direction: row;
-      gap: 0;
+      gap: 1.5rem;
+      width: auto;
     }
   }
 
@@ -92,6 +93,7 @@
     transition: background 300ms;
 
     @media (min-width: vars.$breakpoint-lg) {
+      width: auto;
       height: auto;
       border-radius: 0;
     }
@@ -105,12 +107,6 @@
     @media (min-width: vars.$breakpoint-lg) {
       font-size: 1rem;
       font-weight: 400;
-    }
-  }
-
-  .sidenav-icon {
-    @media (min-width: vars.$breakpoint-lg) {
-      margin-right: 1.5rem;
     }
   }
 }

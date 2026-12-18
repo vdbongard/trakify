@@ -2,11 +2,26 @@
 
 :host {
   @include mixins.container;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding-bottom: 2rem;
+}
+
+.statistic-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.section-title {
+  margin: 0;
 }
 
 .statistic {
-  margin-top: 0.75rem;
-  margin-bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .statistic-text {
@@ -15,8 +30,4 @@
 
 .subtext {
   color: var(--text-color-dim);
-}
-
-.progress-bar {
-  margin: 0.5rem 0 1rem;
 }

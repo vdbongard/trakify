@@ -42,51 +42,54 @@
   }
 
   <div class="right">
-    <h4 class="mat-title-medium small-text">{{ showSubheading() ?? '&nbsp;' }}</h4>
+    <div class="right-content">
+      <h4 class="mat-title-medium small-text">{{ showSubheading() ?? '&nbsp;' }}</h4>
 
-    <h1 class="mat-headline-medium title">
-      {{ tmdbShow()?.name || show()?.title || 'Unknown show' }}
-      @if (tmdbShow() && showWatched()) {
-        @if (show(); as show) {
-          <button
-            matIconButton
-            aria-label="Favorite"
-            class="favorite-button"
-            [class.remove]="!isFavorite()"
-            (click)="isFavorite() ? removeFavorite.emit(show) : addFavorite.emit(show)"
-          >
-            <mat-icon class="favorite-icon" [svgIcon]="isFavorite() ? 'star' : 'star_outline'" />
-          </button>
+      <h1 class="mat-headline-medium title">
+        {{ tmdbShow()?.name || show()?.title || 'Unknown show' }}
+        @if (tmdbShow() && showWatched()) {
+          @if (show(); as show) {
+            <button
+              matIconButton
+              aria-label="Favorite"
+              class="favorite-button"
+              [class.remove]="!isFavorite()"
+              (click)="isFavorite() ? removeFavorite.emit(show) : addFavorite.emit(show)"
+            >
+              <mat-icon class="favorite-icon" [svgIcon]="isFavorite() ? 'star' : 'star_outline'" />
+            </button>
+          }
         }
-      }
-    </h1>
+      </h1>
 
-    @if (tmdbShow()?.overview; as overview) {
-      <div>
-        <div
-          [id]="overviewId"
-          class="mat-body-medium overview-wrapper"
-          [style.--overview-collapsed-lines]="COLLAPSED_OVERVIEW_LINES"
-          [class.collapsed]="!isMoreOverviewShown()"
-          [class.faded]="overviewOverflows() && !isMoreOverviewShown()"
-          #overviewWrapper
-          (transitionend)="onOverviewTransitionEnd($event)"
-        >
-          <p class="overview" #overviewText>{{ overview }}</p>
+      @if (tmdbShow()?.overview; as overview) {
+        <div class="overview-section">
+          <div
+            [id]="overviewId"
+            class="mat-body-medium overview-wrapper"
+            [style.--overview-collapsed-lines]="COLLAPSED_OVERVIEW_LINES"
+            [class.collapsed]="!isMoreOverviewShown()"
+            [class.faded]="overviewOverflows() && !isMoreOverviewShown()"
+            #overviewWrapper
+            (transitionend)="onOverviewTransitionEnd($event)"
+          >
+            <p class="overview" #overviewText>{{ overview }}</p>
+          </div>
+          @if (overviewOverflows()) {
+            <button
+              matButton
+              type="button"
+              class="overview-toggle"
+              [attr.aria-controls]="overviewId"
+              [attr.aria-expanded]="isMoreOverviewShown()"
+              (click)="toggleOverview()"
+            >
+              {{ isMoreOverviewShown() ? 'less' : 'more' }}
+            </button>
+          }
         </div>
-        @if (overviewOverflows()) {
-          <button
-            matButton
-            type="button"
-            [attr.aria-controls]="overviewId"
-            [attr.aria-expanded]="isMoreOverviewShown()"
-            (click)="toggleOverview()"
-          >
-            {{ isMoreOverviewShown() ? 'less' : 'more' }}
-          </button>
-        }
-      </div>
-    }
+      }
+    </div>
     @if (!isSmall()) {
       <ng-container [ngTemplateOutlet]="showButtons" />
     }

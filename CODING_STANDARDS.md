@@ -62,6 +62,7 @@
 
 - Material 3 theme in `src/theme/`, variables/mixins in `src/app/shared/styles/`.
 - Component-scoped styles.
+- **Layout spacing**: Always use `display: flex` or `display: grid` with `gap` on the parent container for spacing between sibling elements instead of `margin` on child elements. Typography spacing via the design system is allowed but without introducing additional margins. Reserve `margin` only for non-sibling concerns: `margin: 0` resets, `margin: 0 auto` / `margin-inline: auto` centering, negative full-bleed offsets, clearing fixed elements, or third-party/Material internal overrides where the parent container is not controlled.
 - Accessibility lint (`templateAccessibility`) must pass. Use Angular Aria patterns for Accordion, Listbox, Combobox, Menu, Tabs, Toolbar, Tree, Grid.
 
 ## 8. Testing

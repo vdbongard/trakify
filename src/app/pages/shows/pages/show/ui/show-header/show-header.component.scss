@@ -1,5 +1,11 @@
 @use '../../../../../../shared/styles/variables' as vars;
 
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .header {
   display: grid;
   grid-template-columns: min(8rem, 40vw) minmax(0, 1fr);
@@ -24,10 +30,21 @@
 }
 
 .right {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.right-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   min-width: 0;
 }
 
 .small-text {
+  margin: 0;
   color: var(--text-color-dim);
   font-weight: 400;
   overflow-wrap: anywhere;
@@ -38,6 +55,7 @@
 }
 
 .title {
+  margin: 0 0 0.375rem;
   --icon-size: 1.25rem;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -92,9 +110,18 @@
   overflow-wrap: anywhere;
 }
 
+.overview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.overview-toggle {
+  align-self: flex-start;
+}
+
 .overview-wrapper {
   --overview-collapsed-height: calc(var(--overview-collapsed-lines, 6) * 1lh);
-  margin-bottom: 0.25rem;
   overflow: clip;
   transition: height var(--transition-duration) var(--ease-out);
 
@@ -111,7 +138,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
-  margin-top: 1rem;
 }
 
 .trailer-button {

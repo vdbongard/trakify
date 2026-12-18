@@ -2,16 +2,19 @@
   display: contents;
 }
 
-.list-title {
-  margin: 0.75rem 0;
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
 }
 
-.section {
-  margin: 0 1rem;
+.list-title,
+.simple-list {
+  margin: 0;
 }
 
 .radio-group {
   display: flex;
   flex-direction: column;
-  margin: 0.5rem 0;
 }

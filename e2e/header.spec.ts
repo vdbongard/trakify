@@ -17,6 +17,7 @@ import {
   theWire,
 } from './helpers/fixtures';
 import { seedApp } from './helpers/seed';
+import { waitForViewTransition } from './helpers/transitions';
 
 test.describe('Header', () => {
   test.beforeEach(async ({ page }) => {
@@ -399,11 +400,13 @@ test.describe('Touch navigation state layers', () => {
     });
     await page.goto('/shows/progress');
     await expect(page.getByText('No shows to display.')).toBeVisible();
+    await waitForViewTransition(page);
 
     const upcomingTab = page.getByRole('tab', { name: 'Upcoming' });
     await expect(upcomingTab).toBeVisible();
     await upcomingTab.click();
     await expect(page).toHaveURL(/\/shows\/upcoming$/);
+    await waitForViewTransition(page);
 
     await expect
       .poll(async () => {

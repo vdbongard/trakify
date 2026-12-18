@@ -154,11 +154,10 @@ test.describe('Translation IndexedDB cache, warm-up, and language switching', ()
     await expect(item).toContainText('Cat in the Bag');
 
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('menuitem', { name: 'Language' }).click();
-    await page.getByRole('menuitem', { name: 'Deutsch' }).click();
-
-    await expect(item).toContainText('Breaking Bad (DE)');
-    await expect(item).toContainText('Die Katze ist im Sack');
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole('combobox', { name: 'Language' }).click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
 
     await expect
       .poll(() => readPersistedQueryKeys(page))
@@ -169,14 +168,16 @@ test.describe('Translation IndexedDB cache, warm-up, and language switching', ()
         ]),
       );
 
-    await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('menuitem', { name: 'Language' }).click();
-    await page.getByRole('menuitem', { name: 'English' }).click();
+    await page.getByRole('link', { name: 'Shows' }).click();
+    await expect(page).toHaveURL(/\/shows\/progress$/);
+    await expect(item).toContainText('Breaking Bad (DE)');
+    await expect(item).toContainText('Die Katze ist im Sack');
 
-    await expect(item).toContainText('Breaking Bad');
-    await expect(item).not.toContainText('Breaking Bad (DE)');
-    await expect(item).toContainText('Cat in the Bag');
-    await expect(item).not.toContainText('Die Katze ist im Sack');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole('combobox', { name: 'Language' }).click();
+    await page.getByRole('option', { name: 'English' }).click();
 
     await expect
       .poll(async () => {
@@ -186,6 +187,13 @@ test.describe('Translation IndexedDB cache, warm-up, and language switching', ()
         );
       })
       .toEqual([]);
+
+    await page.getByRole('link', { name: 'Shows' }).click();
+    await expect(page).toHaveURL(/\/shows\/progress$/);
+    await expect(item).toContainText('Breaking Bad');
+    await expect(item).not.toContainText('Breaking Bad (DE)');
+    await expect(item).toContainText('Cat in the Bag');
+    await expect(item).not.toContainText('Die Katze ist im Sack');
   });
 
   test('never applies stale non-English Episode translations when viewer language is en-US and evicts them on restore', async ({

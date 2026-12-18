@@ -10,7 +10,6 @@ import { Component } from '@angular/core';
 import { SyncService } from '@services/sync.service';
 import { queryKeys } from '@shared/query-keys';
 import type { State } from '@type/State';
-import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
 import { createMockConfig } from '@shared/mocks/mockConfig';
 import { provideAppIcons } from '@shared/app-icons';
 
@@ -29,7 +28,6 @@ describe('HeaderComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTanStackQuery(() => new QueryClient()),
-        mockSwUpdateProvider,
         provideOAuthClient(),
       ],
     }).compileComponents();
@@ -143,10 +141,34 @@ describe('HeaderComponent', () => {
       expect(filter).toBeTruthy();
     });
 
-    it('should render six mat-menu elements (filter, sort, default, theme, language, sync)', async () => {
+    it('should render three mat-menu elements (filter, sort, default)', async () => {
       const fixture = await createComponent(true, '/shows/progress');
       const menus = fixture.nativeElement.querySelectorAll('mat-menu');
-      expect(menus.length).toBe(6);
+      expect(menus.length).toBe(3);
+    });
+
+    it('renders Settings in the overflow menu without moved settings actions', async () => {
+      await createComponent(true, '/shows/progress');
+      await page.getByRole('button', { name: 'Open menu' }).click();
+
+      const settingsLink = page.getByRole('menuitem', { name: 'Settings' });
+      await expect.element(settingsLink).toBeVisible();
+      expect(settingsLink.element().getAttribute('href')).toBe('/settings');
+
+      const menuItems = Array.from(document.querySelectorAll('[role="menuitem"]')).map((el) =>
+        el.textContent?.trim(),
+      );
+      expect(menuItems).toEqual(['Share', 'About', 'Settings', 'Logout']);
+
+      await expect.element(page.getByRole('menuitem', { name: 'Theme' })).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Language' }))
+        .not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Check for updates' }))
+        .not.toBeInTheDocument();
+      await expect.element(page.getByRole('menuitem', { name: 'Sync' })).not.toBeInTheDocument();
+      await expect.element(page.getByRole('menuitem', { name: 'Refresh' })).not.toBeInTheDocument();
     });
 
     it('renders remove list button only when lists exist on /lists', async () => {

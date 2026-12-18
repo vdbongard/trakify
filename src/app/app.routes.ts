@@ -28,6 +28,11 @@ export const routes: Routes = [
     canActivate: [loggedIn],
   },
   {
+    path: 'settings',
+    loadComponent: () => import('./pages/settings/settings.component'),
+    title: 'Settings - Trakify',
+  },
+  {
     path: 'about',
     loadComponent: () => import('./pages/about/about.component'),
     title: 'About - Trakify',

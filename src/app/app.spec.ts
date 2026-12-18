@@ -30,6 +30,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(app).toBeTruthy();
+    expect(app.appStatus).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-header')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-nav')).toBeTruthy();
   });

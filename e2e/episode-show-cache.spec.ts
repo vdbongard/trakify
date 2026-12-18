@@ -213,10 +213,12 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
     await page.goto('/shows/watchlist');
 
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('menuitem', { name: 'Sync' }).click();
-    await page.getByRole('menuitem', { name: 'Sync all' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole('button', { name: 'Sync all' }).click();
 
     await expect(page.getByText('Sync complete')).toBeVisible();
+    await page.goto('/shows/watchlist');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
     await expect(page.getByText('S01E01 Pilot')).toBeVisible();
     expect(unairedEpisodeRequests).toBe(0);

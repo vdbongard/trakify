@@ -295,6 +295,11 @@ test.describe('Content Security Policy and security headers', () => {
       '/shows',
       page.getByRole('heading', { name: 'Breaking Bad' }).first(),
     );
+    await expectCleanRoute(
+      page,
+      '/settings',
+      page.getByRole('heading', { name: 'Settings', level: 1 }),
+    );
     await expectCleanRoute(page, '/about', page.getByRole('link', { name: /Trakt/i }).first());
     await expectCleanRoute(page, '/login', page.getByRole('button', { name: /login/i }));
 
@@ -360,6 +365,11 @@ test.describe('Content Security Policy and security headers', () => {
       page.getByRole('tab', { name: 'Keep watching' }),
     );
     await expectCleanRoute(page, '/statistics', page.getByText('Watched'));
+    await expectCleanRoute(
+      page,
+      '/settings',
+      page.getByRole('heading', { name: 'Settings', level: 1 }),
+    );
     await expectCleanRoute(page, '/about', page.getByRole('link', { name: /Trakt/i }).first());
 
     expect(consoleErrors).toEqual([]);

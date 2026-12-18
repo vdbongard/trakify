@@ -1,0 +1,216 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SwUpdate } from '@angular/service-worker';
+import { Subject } from 'rxjs';
+import { page } from 'vitest/browser';
+import { provideAppIcons } from '@shared/app-icons';
+import { AuthService } from '@services/auth.service';
+import { ConfigService } from '@services/config.service';
+import { SyncService } from '@services/sync.service';
+import { LanguageShort } from '@type/Config';
+import { LocalStorage, Theme } from '@type/Enum';
+import SettingsComponent from './settings.component';
+import { RELOAD_APP } from './reload-app.token';
+
+describe('SettingsComponent', () => {
+  let mockSwUpdate: {
+    isEnabled: boolean;
+    versionUpdates: Subject<{ type: string }>;
+    unrecoverable: Subject<unknown>;
+    checkForUpdate: ReturnType<typeof vi.fn>;
+    activateUpdate: ReturnType<typeof vi.fn>;
+  };
+  let reloadSpy: ReturnType<typeof vi.fn>;
+  let isLoggedInSignal: ReturnType<typeof signal<boolean>>;
+  let isSyncingSignal: ReturnType<typeof signal<boolean>>;
+  let syncSpy: ReturnType<typeof vi.fn>;
+  let syncNewSpy: ReturnType<typeof vi.fn>;
+  let syncAllSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.classList.remove(Theme.LIGHT, Theme.DARK);
+    vi.restoreAllMocks();
+  });
+
+  async function setup(options?: {
+    isLoggedIn?: boolean;
+    swEnabled?: boolean;
+  }): Promise<ComponentFixture<SettingsComponent>> {
+    isLoggedInSignal = signal(options?.isLoggedIn ?? false);
+    isSyncingSignal = signal(false);
+    syncSpy = vi.fn();
+    syncNewSpy = vi.fn();
+    syncAllSpy = vi.fn();
+    reloadSpy = vi.fn();
+    mockSwUpdate = {
+      isEnabled: options?.swEnabled ?? true,
+      versionUpdates: new Subject(),
+      unrecoverable: new Subject(),
+      checkForUpdate: vi.fn().mockResolvedValue(false),
+      activateUpdate: vi.fn().mockResolvedValue(undefined),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [SettingsComponent],
+      providers: [
+        provideAppIcons(),
+        { provide: SwUpdate, useValue: mockSwUpdate },
+        { provide: RELOAD_APP, useValue: reloadSpy },
+        {
+          provide: AuthService,
+          useValue: { isLoggedIn: isLoggedInSignal.asReadonly() },
+        },
+        {
+          provide: SyncService,
+          useValue: {
+            isSyncing: isSyncingSignal,
+            sync: syncSpy,
+            syncNew: syncNewSpy,
+            syncAll: syncAllSpy,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('hides the Sync section when logged out and shows it when logged in', async () => {
+    await setup({ isLoggedIn: false });
+    await expect.element(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Preferences' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'App' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Sync' })).not.toBeInTheDocument();
+
+    TestBed.resetTestingModule();
+    await setup({ isLoggedIn: true });
+    await expect.element(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Sync new' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Sync all' })).toBeVisible();
+  });
+
+  it('updates and persists the selected theme immediately', async () => {
+    const fixture = await setup();
+    const configService = TestBed.inject(ConfigService);
+
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    fixture.detectChanges();
+
+    expect(configService.config.s().theme).toBe(Theme.DARK);
+    expect(document.documentElement.classList.contains(Theme.DARK)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').theme).toBe(Theme.DARK);
+
+    await page.getByRole('radio', { name: 'Light' }).click();
+    fixture.detectChanges();
+
+    expect(configService.config.s().theme).toBe(Theme.LIGHT);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').theme).toBe(Theme.LIGHT);
+  });
+
+  it('updates and persists language and triggers a deferred sync only on actual change', async () => {
+    const fixture = await setup({ isLoggedIn: true });
+    const configService = TestBed.inject(ConfigService);
+
+    await page.getByRole('combobox', { name: 'Language' }).click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+    fixture.detectChanges();
+
+    expect(configService.config.s().language).toBe(LanguageShort.DE_DE);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').language).toBe(
+      LanguageShort.DE_DE,
+    );
+    expect(syncSpy).toHaveBeenCalledTimes(1);
+    expect(syncSpy).toHaveBeenCalledWith(undefined, { deferPublish: true });
+
+    // Re-selecting the active language should not trigger another sync.
+    fixture.componentInstance.onLanguageChange(LanguageShort.DE_DE);
+    expect(syncSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles and persists view transitions immediately', async () => {
+    const fixture = await setup();
+    const configService = TestBed.inject(ConfigService);
+    const toggle = page.getByRole('switch', { name: 'View transitions' });
+
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await toggle.click();
+    fixture.detectChanges();
+
+    expect(configService.config.s().viewTransitions).toBe(false);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
+      false,
+    );
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('triggers Sync new and Sync all and disables them while syncing', async () => {
+    const fixture = await setup({ isLoggedIn: true });
+    const syncNewButton = page.getByRole('button', { name: 'Sync new' });
+    const syncAllButton = page.getByRole('button', { name: 'Sync all' });
+
+    await syncNewButton.click();
+    expect(syncNewSpy).toHaveBeenCalledWith({ showSyncingSnackbar: true });
+
+    await syncAllButton.click();
+    expect(syncAllSpy).toHaveBeenCalledWith({ showSyncingSnackbar: true });
+
+    isSyncingSignal.set(true);
+    fixture.detectChanges();
+
+    await expect.element(syncNewButton).toBeDisabled();
+    await expect.element(syncAllButton).toBeDisabled();
+  });
+
+  it('disables Check for updates with a hint when the service worker is unavailable', async () => {
+    await setup({ swEnabled: false });
+
+    const button = page.getByRole('button', { name: 'Check for updates' });
+    await expect.element(button).toBeDisabled();
+    await expect
+      .element(
+        page.getByText(
+          'Update checks are only available in production builds with service worker support.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('disables Check for updates and shows checking label while a check is in flight', async () => {
+    let resolveCheck!: (value: boolean) => void;
+    const fixture = await setup({ swEnabled: true });
+    mockSwUpdate.checkForUpdate.mockImplementation(
+      () => new Promise<boolean>((resolve) => (resolveCheck = resolve)),
+    );
+
+    const checkButton = page.getByRole('button', { name: 'Check for updates' });
+    await expect.element(checkButton).toBeEnabled();
+
+    await checkButton.click();
+    fixture.detectChanges();
+
+    const checkingButton = page.getByRole('button', { name: 'Checking...' });
+    await expect.element(checkingButton).toBeDisabled();
+
+    resolveCheck(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    await expect.element(page.getByRole('button', { name: 'Check for updates' })).toBeEnabled();
+  });
+
+  it('reloads the app when Refresh is clicked', async () => {
+    await setup();
+
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+});

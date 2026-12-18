@@ -65,7 +65,7 @@ test.describe('PWA manifest and theme-color metadata', () => {
     page,
   }) => {
     await blockExternalTraffic(page);
-    await page.goto('/about');
+    await page.goto('/settings');
 
     const readThemeColors = (): Promise<{ media: string; content: string }[]> =>
       page.evaluate(() =>
@@ -80,9 +80,7 @@ test.describe('PWA manifest and theme-color metadata', () => {
     ]);
 
     const selectTheme = async (label: 'Dark' | 'Light' | 'System'): Promise<void> => {
-      await page.getByRole('button', { name: 'Open menu' }).click();
-      await page.getByRole('menuitem', { name: 'Theme' }).click();
-      await page.getByRole('menuitem', { name: label }).click();
+      await page.getByRole('radio', { name: label }).click();
     };
 
     await selectTheme('Dark');

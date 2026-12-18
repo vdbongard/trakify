@@ -9,16 +9,13 @@ import { ListService } from '../../../pages/lists/data/list.service';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { SyncService } from '@services/sync.service';
-import { ConfigService } from '@services/config.service';
-import { Theme } from '@type/Enum';
-import { Config, Language, LanguageName, LanguageShort } from '@type/Config';
+import { Config } from '@type/Config';
 import { AuthService } from '@services/auth.service';
 import { onError } from '@helper/error';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SeasonService } from '../../../pages/shows/data/season.service';
 import { DialogService } from '@services/dialog.service';
 import { ShowService } from '../../../pages/shows/data/show.service';
-import { AppStatusService } from '@services/app-status.service';
 import { getUrl } from '@helper/getUrl';
 import { State } from '@type/State';
 import { headerQueryParamSchema, type HeaderQueryParams } from './header.schema';
@@ -43,14 +40,12 @@ export class HeaderComponent {
   executeService = inject(ExecuteService);
   listService = inject(ListService);
   syncService = inject(SyncService);
-  configService = inject(ConfigService);
   authService = inject(AuthService);
   router = inject(Router);
   snackBar = inject(MatSnackBar);
   seasonService = inject(SeasonService);
   dialogService = inject(DialogService);
   showService = inject(ShowService);
-  appStatus = inject(AppStatusService);
 
   config = input<Config>();
   isLoggedIn = input<boolean>();
@@ -74,18 +69,6 @@ export class HeaderComponent {
   });
   hasLists = computed(() => this.lists() && this.lists()!.length > 0);
 
-  protected readonly Languages: Language[] = [
-    {
-      name: LanguageName.EN_US,
-      short: LanguageShort.EN_US,
-    },
-    {
-      name: LanguageName.DE_DE,
-      short: LanguageShort.DE_DE,
-    },
-  ];
-  protected readonly Theme = Theme;
-
   async goBack(url: string | undefined): Promise<void> {
     if (url === undefined) return;
     await this.router.navigateByUrl(url);
@@ -100,10 +83,6 @@ export class HeaderComponent {
     } catch (err) {
       onError(err, this.snackBar);
     }
-  }
-
-  onRefresh(): void {
-    window.location.reload();
   }
 
   getQueryParams(): HeaderQueryParams {

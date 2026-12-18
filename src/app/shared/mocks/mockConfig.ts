@@ -15,6 +15,7 @@ export function createMockConfig(): Config {
     ],
     theme: Theme.SYSTEM,
     language: 'en-US',
+    viewTransitions: true,
     lastFetchedAt: {
       sync: null,
       progress: null,

@@ -59,7 +59,7 @@
     @if (withAddButtons() && show()) {
       @if (progress() || showWatched()) {
         <button matIconButton aria-label="Show added" disabled>
-          <mat-icon svgIcon="check_box" />
+          <mat-icon svgIcon="check" />
         </button>
       }
       @if (isWatchlist() !== undefined && !(progress() || showWatched())) {

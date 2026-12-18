@@ -117,6 +117,8 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('progress', {} as ShowProgress);
     fixture.detectChanges();
     await expect.element(page.getByRole('button', { name: 'Show added' })).toBeVisible();
+    const icon = fixture.nativeElement.querySelector('button[aria-label="Show added"] mat-icon');
+    expect(icon?.getAttribute('data-mat-icon-name')).toBe('check');
   });
 
   it('preloads the poster of the first screenful', () => {

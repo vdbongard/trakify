@@ -1,8 +1,5 @@
-@use '../../styles/variables' as vars;
-
 .still-wrapper {
   position: relative;
-  margin-bottom: 0.5rem;
   overflow: hidden;
   display: flex;
   place-items: center;
@@ -11,10 +8,6 @@
     position: relative;
     display: block;
     width: 100%;
-  }
-
-  @media (min-width: vars.$breakpoint-sm) {
-    margin-bottom: 1rem;
   }
 }
 

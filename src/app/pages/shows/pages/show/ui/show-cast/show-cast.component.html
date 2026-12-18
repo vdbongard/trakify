@@ -24,10 +24,12 @@
         }
       </a>
 
-      <p class="mat-body-medium cast-name" tTicker>{{ castSingle.name }}</p>
-      <p class="mat-body-medium cast-character" tTicker>
-        {{ castSingle.roles[0]?.character || 'Role not listed' }}
-      </p>
+      <div class="cast-info">
+        <p class="mat-body-medium cast-name" tTicker>{{ castSingle.name }}</p>
+        <p class="mat-body-medium cast-character" tTicker>
+          {{ castSingle.roles[0]?.character || 'Role not listed' }}
+        </p>
+      </div>
     </div>
   }
 

@@ -1,69 +1,77 @@
-<p class="mat-label-small top-subtitle" tTicker>
-  @if (withEpisodesCount()) {
-    <t-episode-count
-      [progress]="progressView()"
-      [episodes]="episodes()"
-      [withDividerRight]="!!network()"
+<div class="show-summary">
+  <p class="mat-label-small top-subtitle" tTicker>
+    @if (withEpisodesCount()) {
+      <t-episode-count
+        [progress]="progressView()"
+        [episodes]="episodes()"
+        [withDividerRight]="!!network()"
+      />
+    }
+    @if (network()) {
+      {{ network() }}
+    }
+  </p>
+
+  @if (show(); as show) {
+    <div class="title-wrapper">
+      <h2 class="mat-title-medium title" tTicker>
+        {{ tmdbShow()?.name || show.title || 'Unknown show' }}
+        {{ withYear() && show.year !== null ? ' (' + show.year + ')' : '' }}
+      </h2>
+      @if (isLoggedIn() && isFavorite() !== undefined) {
+        <button
+          matIconButton
+          aria-label="Favorite"
+          class="favorite-button"
+          [class.add-favorite]="!isFavorite()"
+          (click)="
+            preventEvent($event); isFavorite() ? removeFavorite.emit(show) : addFavorite.emit(show)
+          "
+        >
+          <mat-icon class="favorite-icon" [svgIcon]="isFavorite() ? 'star' : 'star_outline'" />
+        </button>
+      }
+    </div>
+  }
+  @if (withProgressbar() && showProgress() && showWatched()) {
+    <mat-progress-bar
+      mode="determinate"
+      [value]="progress()"
+      aria-label="Shows episodes completed percentage of all aired episodes"
     />
   }
-  @if (network()) {
-    {{ network() }}
-  }
-</p>
+</div>
 
-@if (show(); as show) {
-  <div class="title-wrapper">
-    <h2 class="mat-title-medium title" tTicker>
-      {{ tmdbShow()?.name || show.title || 'Unknown show' }}
-      {{ withYear() && show.year !== null ? ' (' + show.year + ')' : '' }}
-    </h2>
-    @if (isLoggedIn() && isFavorite() !== undefined) {
-      <button
-        matIconButton
-        aria-label="Favorite"
-        class="favorite-button"
-        [class.add-favorite]="!isFavorite()"
-        (click)="
-          preventEvent($event); isFavorite() ? removeFavorite.emit(show) : addFavorite.emit(show)
-        "
-      >
-        <mat-icon class="favorite-icon" [svgIcon]="isFavorite() ? 'star' : 'star_outline'" />
-      </button>
+@if (hasDetails()) {
+  <div class="show-details">
+    @if (withEpisode()) {
+      @if (episode()) {
+        <p class="mat-label-small next-episode-text" tTicker>
+          S{{ episode()!.season | number: '2.0-0' }}E{{ episode()!.number | number: '2.0-0' }}
+          {{ episode()!.title }}
+        </p>
+        <p class="mat-label-small next-episode-date" tTicker>
+          {{
+            withRelativeDate() && episode()?.first_aired
+              ? firstAiredRelativeDate()
+              : firstAiredDate()
+          }}
+        </p>
+      } @else {
+        @if (!isShowEnded()) {
+          <p class="mat-label-small show-status">{{ tmdbShow()?.status }}</p>
+        }
+        @if (withFirstAirDate() && firstAiredDate()) {
+          <p class="mat-label-small first-air-date" tTicker>{{ firstAiredDate() }}</p>
+        }
+      }
+    }
+    @if (showMeta() && showMeta()!.length > 0) {
+      @for (meta of showMeta(); track meta.name) {
+        <p class="mat-label-small show-meta" tTicker>
+          {{ meta.name }}
+        </p>
+      }
     }
   </div>
-}
-@if (withProgressbar() && showProgress() && showWatched()) {
-  <mat-progress-bar
-    class="progress-bar"
-    mode="determinate"
-    [value]="progress()"
-    aria-label="Shows episodes completed percentage of all aired episodes"
-  />
-}
-@if (withEpisode()) {
-  @if (episode()) {
-    <p class="mat-label-small next-episode-text" tTicker>
-      S{{ episode()!.season | number: '2.0-0' }}E{{ episode()!.number | number: '2.0-0' }}
-      {{ episode()!.title }}
-    </p>
-    <p class="mat-label-small next-episode-date" tTicker>
-      {{
-        withRelativeDate() && episode()?.first_aired ? firstAiredRelativeDate() : firstAiredDate()
-      }}
-    </p>
-  } @else {
-    @if (!isShowEnded()) {
-      <p class="mat-label-small show-status">{{ tmdbShow()?.status }}</p>
-    }
-    @if (withFirstAirDate() && firstAiredDate()) {
-      <p class="mat-label-small first-air-date" tTicker>{{ firstAiredDate() }}</p>
-    }
-  }
-}
-@if (showMeta() && showMeta()!.length > 0) {
-  @for (meta of showMeta(); track meta.name) {
-    <p class="mat-label-small show-meta" tTicker>
-      {{ meta.name }}
-    </p>
-  }
 }

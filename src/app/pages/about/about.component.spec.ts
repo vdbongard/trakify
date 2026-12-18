@@ -23,11 +23,11 @@ describe('AboutComponent', () => {
     expect(heading.textContent.trim()).toBe('About');
   });
 
-  it('should render donate button with PayPal link', () => {
-    const donate = fixture.nativeElement.querySelector('.donate-button') as HTMLAnchorElement;
-    expect(donate).toBeTruthy();
-    expect(donate.textContent.trim()).toBe('Donate');
-    expect(donate.href).toBe('https://www.paypal.com/donate/?hosted_button_id=NZVDE9956NGDN');
+  it('should render donate button with PayPal link', async () => {
+    const donate = page.getByRole('link', { name: 'Donate', exact: true });
+    await expect
+      .element(donate)
+      .toHaveAttribute('href', 'https://www.paypal.com/donate/?hosted_button_id=NZVDE9956NGDN');
   });
 
   it('should render external link to source code', async () => {

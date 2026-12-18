@@ -1,10 +1,13 @@
 :host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   width: 100%;
   height: 100%;
 }
 
 .title {
-  margin-bottom: 0.5rem;
+  margin: 0;
 }
 
 .episodes-text {

@@ -2,12 +2,18 @@
 
 :host {
   @include mixins.container;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
   padding-block-end: 10rem;
 }
 
 .audit-header {
-  margin-block-end: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   h1 {
+    margin: 0;
     font: 600 1.1rem system-ui;
   }
   nav {
@@ -23,8 +29,10 @@
   }
 }
 
-section {
-  margin-block-start: 2rem;
+.show-surface {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
 }
 
 .data-switch {

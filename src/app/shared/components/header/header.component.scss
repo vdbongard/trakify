@@ -12,30 +12,31 @@
   contain: paint;
 }
 
-.back-link {
-  margin-left: -0.5rem;
+.toolbar-start {
+  display: flex;
+  align-items: center;
 
   @media (min-width: vars.$breakpoint-sm) {
-    margin-right: 0.5rem;
+    gap: 0.5rem;
   }
+}
+
+.back-link {
+  margin-left: -0.5rem;
 }
 
 .logo-wrapper {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   cursor: pointer;
   text-decoration: none;
 
   .logo-image {
     height: 1.75rem;
     width: auto;
-    margin-right: 0.5rem;
     aspect-ratio: 28 / 32;
   }
-}
-
-.sync-spinner {
-  margin-left: 0.6rem;
 }
 
 .spacer {

@@ -1,29 +1,31 @@
 @if ((episode() !== null || tmdbEpisode !== null) && show()) {
-  <t-episode-still
-    [tmdbEpisode]="tmdbEpisode()"
-    [hasEpisode]="!!episode()"
-    [withLink]="withLink()"
-    [episodeLink]="episodeLink()"
-    [transitionName]="transitionName()"
-    [transitionTarget]="transitionTarget()"
-    [episodeInfo]="episodeInfo()"
-    (click)="onStillClick($event)"
-  />
+  <div class="episode-header">
+    <div class="episode-media">
+      <t-episode-still
+        [tmdbEpisode]="tmdbEpisode()"
+        [hasEpisode]="!!episode()"
+        [withLink]="withLink()"
+        [episodeLink]="episodeLink()"
+        [transitionName]="transitionName()"
+        [transitionTarget]="transitionTarget()"
+        [episodeInfo]="episodeInfo()"
+        (click)="onStillClick($event)"
+      />
 
-  <a class="mat-title-medium title" [routerLink]="episodeLink()" [state]="{ back }">
-    @if (episode(); as episode) {
-      S{{ episode.season | number: '2.0-0' }}E{{ episode.number | number: '2.0-0' }}
-      {{ episode.title }}
-      @if (episode.first_aired) {
-        <span class="subtitle"> · {{ episode.first_aired | date: 'd. MMM. yyyy (E.)' }} </span>
-      }
-    } @else {
-      &nbsp;
-    }
-  </a>
+      <a class="mat-title-medium title" [routerLink]="episodeLink()" [state]="{ back }">
+        @if (episode(); as episode) {
+          S{{ episode.season | number: '2.0-0' }}E{{ episode.number | number: '2.0-0' }}
+          {{ episode.title }}
+          @if (episode.first_aired) {
+            <span class="subtitle"> · {{ episode.first_aired | date: 'd. MMM. yyyy (E.)' }} </span>
+          }
+        } @else {
+          &nbsp;
+        }
+      </a>
+    </div>
 
-  @if (isLoggedIn() && (!isNewShow() || (isNewShow() && !isInFuture()))) {
-    <div class="button button-container">
+    @if (isLoggedIn() && (!isNewShow() || (isNewShow() && !isInFuture()))) {
       <button
         matButton="filled"
         class="tertiary-button"
@@ -55,13 +57,15 @@
           <span class="particle particle-8"></span>
         </span>
       }
-    </div>
-  }
+    }
+  </div>
 }
 
 @if (episode()) {
-  <p class="mat-body-medium description">
-    {{ episode()!.overview || 'No episode description.' }}
-  </p>
-  <p class="mat-body-medium source">Source: TMDB</p>
+  <div class="episode-description">
+    <p class="mat-body-medium description">
+      {{ episode()!.overview || 'No episode description.' }}
+    </p>
+    <p class="mat-body-medium source">Source: TMDB</p>
+  </div>
 }

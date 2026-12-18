@@ -39,23 +39,25 @@
 }
 
 @if (hasShowsQueryData()) {
-  <t-shows
-    [isLoggedIn]="authService.isLoggedIn()"
-    [showsInfos]="showInfos()"
-    [back]="router.url"
-    withYear
-    withEpisodesCount
-    withAddButtons
-    transitionDisabled
-    (add)="executeService.addToWatchlist($event)"
-    (remove)="executeService.removeFromWatchlist($event)"
-  />
+  <div class="shows-results">
+    <t-shows
+      [isLoggedIn]="authService.isLoggedIn()"
+      [showsInfos]="showInfos()"
+      [back]="router.url"
+      withYear
+      withEpisodesCount
+      withAddButtons
+      transitionDisabled
+      (add)="executeService.addToWatchlist($event)"
+      (remove)="executeService.removeFromWatchlist($event)"
+    />
 
-  <t-infinite-scroll
-    [hasMore]="showsQuery().hasNextPage()"
-    [loading]="showsQuery().isFetchingNextPage()"
-    [disabled]="showsQuery().isFetching()"
-    [reobserveOn]="shows()"
-    (loadMore)="loadNextPage()"
-  />
+    <t-infinite-scroll
+      [hasMore]="showsQuery().hasNextPage()"
+      [loading]="showsQuery().isFetchingNextPage()"
+      [disabled]="showsQuery().isFetching()"
+      [reobserveOn]="shows()"
+      (loadMore)="loadNextPage()"
+    />
+  </div>
 }

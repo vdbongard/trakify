@@ -1,26 +1,28 @@
 <mat-toolbar class="toolbar">
-  @if (state()?.['back']) {
-    <button matIconButton class="back-link" aria-label="Back" (click)="goBack(state()?.['back'])">
-      <mat-icon svgIcon="arrow_back" />
-    </button>
-  }
+  <div class="toolbar-start">
+    @if (state()?.['back']) {
+      <button matIconButton class="back-link" aria-label="Back" (click)="goBack(state()?.['back'])">
+        <mat-icon svgIcon="arrow_back" />
+      </button>
+    }
 
-  <a routerLink="" class="logo-wrapper">
-    <img
-      ngSrc="/logo-T.svg"
-      disableOptimizedSrcset
-      priority
-      width="28"
-      height="32"
-      alt=""
-      class="logo-image"
-    />
-    <span>Trakify</span>
-  </a>
+    <a routerLink="" class="logo-wrapper">
+      <img
+        ngSrc="/logo-T.svg"
+        disableOptimizedSrcset
+        priority
+        width="28"
+        height="32"
+        alt=""
+        class="logo-image"
+      />
+      <span>Trakify</span>
+    </a>
 
-  @if (syncService.isSyncing()) {
-    <mat-spinner diameter="24" class="sync-spinner tertiary-spinner" />
-  }
+    @if (syncService.isSyncing()) {
+      <mat-spinner diameter="24" class="tertiary-spinner" />
+    }
+  </div>
 
   <span class="spacer"></span>
 

@@ -1,17 +1,26 @@
 @use '../../../../../../shared/styles/variables' as vars;
 
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .title-wrapper {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 1rem;
 
   .left {
-    .title {
-      margin-bottom: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
 
-      @media (min-width: vars.$breakpoint-sm) {
-        margin-bottom: 0.5rem;
-      }
+    @media (min-width: vars.$breakpoint-sm) {
+      gap: 0.5rem;
+    }
+
+    .title {
+      margin: 0;
     }
 
     .subtitle {

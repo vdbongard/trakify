@@ -2,6 +2,13 @@
 
 :host {
   @include mixins.container;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  &:has(.search-controls--searching) {
+    gap: 1rem;
+  }
 }
 
 .search-controls {
@@ -10,16 +17,11 @@
   gap: 0.5rem;
 }
 
-.search-controls--searching {
-  margin-block-end: 1rem;
-}
-
 .search-form,
 .form-field {
   width: 100%;
 }
 
 .show-selection {
-  margin-bottom: 0.75rem;
   display: inline-block;
 }

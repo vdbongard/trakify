@@ -32,7 +32,7 @@ export class InfiniteScrollComponent {
             this.deferredLoad = false;
           }
         },
-        { rootMargin: '0px 0px 200px 0px' },
+        { rootMargin: '0px 0px 600px 0px' },
       );
       observer.observe(sentinel);
       onCleanup(() => {

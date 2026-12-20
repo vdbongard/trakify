@@ -13,10 +13,17 @@ export class SpinnerComponent {
   readonly spinnerVisible = signal(false);
   private spinnerTimeout?: number;
 
-  readonly showSpinnerAfterDelay = effect(() => {
+  readonly showSpinnerAfterDelay = effect((onCleanup) => {
     clearTimeout(this.spinnerTimeout);
+    const delay = this.loadingDelay();
+    if (delay <= 0) {
+      this.spinnerVisible.set(true);
+      return;
+    }
+    this.spinnerVisible.set(false);
     this.spinnerTimeout = setTimeout(() => {
       this.spinnerVisible.set(true);
-    }, this.loadingDelay());
+    }, delay);
+    onCleanup(() => clearTimeout(this.spinnerTimeout));
   });
 }

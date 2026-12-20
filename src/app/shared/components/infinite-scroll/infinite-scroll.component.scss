@@ -2,7 +2,17 @@
   display: block;
 }
 
+.infinite-scroll-footer {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-block-size: 4rem;
+}
+
 .page-sentinel {
-  inline-size: 100%;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
   block-size: 1px;
 }

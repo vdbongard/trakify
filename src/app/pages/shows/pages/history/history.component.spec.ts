@@ -500,7 +500,8 @@ describe('HistoryComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector(':scope > t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll t-spinner')).toBeTruthy();
     expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(
       HISTORY_PAGE_SIZE,
     );
@@ -520,6 +521,7 @@ describe('HistoryComponent', () => {
     await nextPagePromise;
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('t-infinite-scroll t-spinner')).toBeNull();
     const rows = fixture.nativeElement.querySelectorAll(
       't-history-item',
     ) as NodeListOf<HTMLElement>;

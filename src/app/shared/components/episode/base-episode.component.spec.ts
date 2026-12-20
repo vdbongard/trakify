@@ -280,13 +280,19 @@ describe('BaseEpisodeComponent', () => {
       fixture.componentRef.setInput('episode', createMockEpisode());
       fixture.detectChanges();
 
-      nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button')?.click();
+      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button')!;
+      button.click();
       fixture.detectChanges();
 
-      expect(nativeElement.querySelector('.seen-particles')).toBeTruthy();
-      expect(nativeElement.querySelector('button.tertiary-button')?.textContent).toContain(
-        'Mark as seen',
-      );
+      const particles = nativeElement.querySelector<HTMLElement>('.seen-particles');
+      expect(particles).toBeTruthy();
+      const buttonRect = button.getBoundingClientRect();
+      const particlesRect = particles!.getBoundingClientRect();
+      expect(particlesRect.left).toBeCloseTo(buttonRect.left, 1);
+      expect(particlesRect.top).toBeCloseTo(buttonRect.top, 1);
+      expect(particlesRect.width).toBeCloseTo(buttonRect.width, 1);
+      expect(particlesRect.height).toBeCloseTo(buttonRect.height, 1);
+      expect(button.textContent).toContain('Mark as seen');
     });
 
     it('should disable button when isInFuture is true', () => {

@@ -25,10 +25,13 @@
         [episodeInfo]="nextEpisodeInfo()"
         withLink
         (stillClick)="prepareStillTransition()"
-        (addEpisode)="addEpisode.emit($event)"
+        (addEpisode)="onAddEpisode($event)"
         (removeEpisode)="removeEpisode.emit($event)"
       />
     }
+  }
+  @if (lastSeenBurstOrigin(); as origin) {
+    <t-seen-particles [fixedOrigin]="origin" />
   }
   @if (
     !isUnaired() &&

@@ -1,8 +1,19 @@
-import { afterNextRender, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  OnDestroy,
+  output,
+  signal,
+} from '@angular/core';
 import { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
 import { TmdbSeason, TmdbShow } from '@type/Tmdb';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
+import { SeenParticlesComponent } from '@shared/components/seen-particles/seen-particles.component';
 import { isEpisodeUrl } from '@helper/episodeUrl';
 import { isShowEnded } from '@helper/isShowEnded';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
@@ -12,12 +23,13 @@ import { ViewTransitionService } from '@services/view-transition.service';
 
 @Component({
   selector: 't-show-next-episode',
-  imports: [BaseEpisodeComponent, EpisodeCountComponent],
+  imports: [BaseEpisodeComponent, EpisodeCountComponent, SeenParticlesComponent],
   templateUrl: './show-next-episode.component.html',
   styleUrl: './show-next-episode.component.scss',
 })
-export class ShowNextEpisodeComponent {
+export class ShowNextEpisodeComponent implements OnDestroy {
   private viewTransition = inject(ViewTransitionService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   previousUrl = input<string>();
   nextEpisode = input<NextEpisode>();
@@ -49,6 +61,19 @@ export class ShowNextEpisodeComponent {
 
   private returnMorphRan = signal(false);
 
+  private lastSeenBurstTimer?: ReturnType<typeof setTimeout>;
+  private lastSeenBurst = signal<{ showId: number; origin: { x: number; y: number } } | undefined>(
+    undefined,
+  );
+
+  lastSeenBurstOrigin = computed<{ x: number; y: number } | undefined>(() => {
+    const burst = this.lastSeenBurst();
+    if (!burst || this.nextTraktEpisode() || burst.showId !== this.show()?.ids.trakt) {
+      return undefined;
+    }
+    return burst.origin;
+  });
+
   constructor() {
     afterNextRender(() => {
       if (!this.isReturningFromNextEpisode()) return;
@@ -73,6 +98,28 @@ export class ShowNextEpisodeComponent {
   prepareStillTransition(): void {
     if (!this.nextTmdbEpisode()?.still_path) return;
     this.clickedStillTransitionName.set(EPISODE_STILL_TRANSITION_NAME);
+  }
+
+  onAddEpisode(event: { episode: EpisodeFull; show: Show }): void {
+    const button =
+      this.host.nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
+    if (button) {
+      const rect = button.getBoundingClientRect();
+      this.lastSeenBurst.set({
+        showId: event.show.ids.trakt,
+        origin: {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        },
+      });
+      clearTimeout(this.lastSeenBurstTimer);
+      this.lastSeenBurstTimer = setTimeout(() => this.lastSeenBurst.set(undefined), 800);
+    }
+    this.addEpisode.emit(event);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.lastSeenBurstTimer);
   }
 
   isUnaired = computed(() => this.showProgress()?.aired === 0);

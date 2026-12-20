@@ -703,9 +703,11 @@ test.describe('Show page', () => {
 
     await expect(page.locator('t-show-next-episode t-episode')).toHaveCount(0);
     await expect(page.locator('t-show-next-episode .no-next-episode')).toBeVisible();
+    await expect(page.locator('t-show-next-episode .seen-particles .particle')).toHaveCount(8);
 
     addGate.release();
     await expect(page.locator('t-show-next-episode .no-next-episode')).toBeVisible();
+    await expect(page.locator('t-show-next-episode .seen-particles')).toHaveCount(0);
   });
 
   test('morphs the next episode still into the Episode page', async ({ page }) => {

@@ -15,10 +15,18 @@ import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { getShowSlug } from '@helper/getShowSlug';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
+import { SeenParticlesComponent } from '@shared/components/seen-particles/seen-particles.component';
 
 @Component({
   selector: 't-episode',
-  imports: [RouterModule, DatePipe, DecimalPipe, MatButtonModule, EpisodeStillComponent],
+  imports: [
+    RouterModule,
+    DatePipe,
+    DecimalPipe,
+    MatButtonModule,
+    EpisodeStillComponent,
+    SeenParticlesComponent,
+  ],
   templateUrl: './base-episode.component.html',
   styleUrl: './base-episode.component.scss',
 })

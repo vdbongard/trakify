@@ -309,5 +309,26 @@ describe('HeaderComponent', () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('mat-spinner')).toBeTruthy();
     });
+
+    it('keeps a gap between the brand logo and sync spinner on mobile viewports', async () => {
+      const originalWidth = window.innerWidth;
+      const originalHeight = window.innerHeight;
+      await page.viewport(375, 667);
+      try {
+        const fixture = await createComponent(true);
+        const component = fixture.componentInstance;
+
+        (component.syncService as SyncService).isSyncing.set(true);
+        fixture.detectChanges();
+
+        const logo = fixture.nativeElement.querySelector('.logo-wrapper') as HTMLElement;
+        const spinner = fixture.nativeElement.querySelector('mat-spinner') as HTMLElement;
+        expect(
+          spinner.getBoundingClientRect().left - logo.getBoundingClientRect().right,
+        ).toBeGreaterThanOrEqual(8);
+      } finally {
+        await page.viewport(originalWidth, originalHeight);
+      }
+    });
   });
 });

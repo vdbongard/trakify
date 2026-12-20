@@ -21,6 +21,12 @@
   }
 }
 
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .back-link {
   margin-left: -0.5rem;
 }

@@ -208,9 +208,9 @@ test.describe('Add show', () => {
     const paginationSpinner = page.locator('t-infinite-scroll t-spinner');
     await expect(loadMoreButton).toHaveCount(0);
     await expect(sentinel).toHaveCount(1);
-    await sentinel.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
-    await expect(paginationSpinner).toBeVisible();
+    await expect(paginationSpinner.locator('mat-spinner')).toBeInViewport();
     await expect(loadMoreButton).toHaveCount(0);
 
     weeklyPage2Gate.release();

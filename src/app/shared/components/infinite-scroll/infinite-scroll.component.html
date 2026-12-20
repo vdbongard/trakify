@@ -1,7 +1,11 @@
-@if (loading()) {
-  <t-spinner />
-}
+@if (hasMore() || loading()) {
+  <div class="infinite-scroll-footer">
+    @if (loading()) {
+      <t-spinner [loadingDelay]="0" />
+    }
 
-@if (hasMore()) {
-  <div #pageSentinel class="page-sentinel" aria-hidden="true"></div>
+    @if (hasMore()) {
+      <div #pageSentinel class="page-sentinel" aria-hidden="true"></div>
+    }
+  </div>
 }

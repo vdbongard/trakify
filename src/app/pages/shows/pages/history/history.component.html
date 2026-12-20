@@ -39,6 +39,7 @@
 
   <t-infinite-scroll
     [hasMore]="playsQuery.hasNextPage()"
+    [loading]="playsQuery.isFetchingNextPage()"
     [disabled]="playsQuery.isFetchingNextPage()"
     [reobserveOn]="plays()"
     (loadMore)="loadNextPage()"

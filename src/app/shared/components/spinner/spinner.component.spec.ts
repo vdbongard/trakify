@@ -54,4 +54,10 @@ describe('SpinnerComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('mat-spinner')).toBeTruthy();
   });
+
+  it('renders spinner immediately when loadingDelay is 0', () => {
+    fixture.componentRef.setInput('loadingDelay', 0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-spinner')).toBeTruthy();
+  });
 });

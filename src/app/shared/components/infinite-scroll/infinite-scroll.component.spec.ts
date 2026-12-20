@@ -42,7 +42,7 @@ describe('InfiniteScrollComponent', () => {
     expect(sentinel).toBeTruthy();
     expect(sentinel?.getAttribute('aria-hidden')).toBe('true');
     expect(observer.targets).toEqual([sentinel]);
-    expect(observer.options[0]).toEqual({ rootMargin: '0px 0px 200px 0px' });
+    expect(observer.options[0]).toEqual({ rootMargin: '0px 0px 600px 0px' });
 
     observer.trigger(sentinel!, false);
     expect(loadMoreSpy).not.toHaveBeenCalled();
@@ -51,16 +51,20 @@ describe('InfiniteScrollComponent', () => {
     expect(loadMoreSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('renders spinner and blocks loadMore while loading is true without auto-retrying when loading clears', async () => {
+  it('renders spinner immediately without growing the footer height and blocks loadMore while loading', async () => {
     fixture.componentRef.setInput('hasMore', true);
     await fixture.whenStable();
     const sentinel = fixture.nativeElement.querySelector('.page-sentinel') as Element;
+    const host = fixture.nativeElement as HTMLElement;
+    const reservedHeight = host.getBoundingClientRect().height;
+    expect(reservedHeight).toBeGreaterThanOrEqual(48);
     expect(observer.targets).toHaveLength(1);
 
     fixture.componentRef.setInput('loading', true);
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('t-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-spinner mat-spinner')).toBeTruthy();
+    expect(host.getBoundingClientRect().height).toBe(reservedHeight);
     observer.trigger(sentinel, true);
     expect(loadMoreSpy).not.toHaveBeenCalled();
 

@@ -6,7 +6,13 @@ import { ShowService } from '../../pages/shows/data/show.service';
 import { ConfigService } from './config.service';
 import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
-import { ExecuteApiService } from './execute.api.service';
+import { EpisodeMutationsService } from '@services/mutations/episode-mutations.service';
+import { EpisodeOptimisticService } from '@services/mutations/episode-optimistic.service';
+import { HiddenShowMutationsService } from '@services/mutations/hidden-show-mutations.service';
+import { ListMutationsService } from '@services/mutations/list-mutations.service';
+import { SeasonMutationsService } from '@services/mutations/season-mutations.service';
+import { ShowMutationsService } from '@services/mutations/show-mutations.service';
+import { WatchlistMutationsService } from '@services/mutations/watchlist-mutations.service';
 import { onError } from '@helper/error';
 import type { Episode, Season } from '@type/trakt/episode';
 import type { Show } from '@type/trakt/show';
@@ -24,48 +30,56 @@ export class ExecuteService {
   snackBar = inject(MatSnackBar);
   dialogService = inject(DialogService);
   syncService = inject(SyncService);
-  private readonly executeApi = inject(ExecuteApiService);
+  private readonly episodeMutations = inject(EpisodeMutationsService);
+  private readonly episodeOptimistic = inject(EpisodeOptimisticService);
+  private readonly watchlistMutations = inject(WatchlistMutationsService);
+  private readonly listMutations = inject(ListMutationsService);
+  private readonly showMutations = inject(ShowMutationsService);
+  private readonly hiddenShowMutations = inject(HiddenShowMutationsService);
+  private readonly seasonMutations = inject(SeasonMutationsService);
 
   private readonly addEpisodeMutation = injectMutation(() =>
-    this.executeApi.addEpisodeMutationOptions(),
+    this.episodeMutations.addEpisodeMutationOptions(),
   );
 
   private readonly removeEpisodeMutation = injectMutation(() =>
-    this.executeApi.removeEpisodeMutationOptions(),
+    this.episodeMutations.removeEpisodeMutationOptions(),
   );
 
   private readonly addToWatchlistMutation = injectMutation(() =>
-    this.executeApi.addToWatchlistMutationOptions(),
+    this.watchlistMutations.addToWatchlistMutationOptions(),
   );
 
   private readonly removeFromWatchlistMutation = injectMutation(() =>
-    this.executeApi.removeFromWatchlistMutationOptions(),
+    this.watchlistMutations.removeFromWatchlistMutationOptions(),
   );
 
   private readonly removeListMutation = injectMutation(() =>
-    this.executeApi.removeListMutationOptions(),
+    this.listMutations.removeListMutationOptions(),
   );
 
-  private readonly addShowMutation = injectMutation(() => this.executeApi.addShowMutationOptions());
+  private readonly addShowMutation = injectMutation(() =>
+    this.showMutations.addShowMutationOptions(),
+  );
 
   private readonly removeShowMutation = injectMutation(() =>
-    this.executeApi.removeShowMutationOptions(),
+    this.showMutations.removeShowMutationOptions(),
   );
 
   private readonly addShowHiddenMutation = injectMutation(() =>
-    this.executeApi.addShowHiddenMutationOptions(),
+    this.hiddenShowMutations.addShowHiddenMutationOptions(),
   );
 
   private readonly removeShowHiddenMutation = injectMutation(() =>
-    this.executeApi.removeShowHiddenMutationOptions(),
+    this.hiddenShowMutations.removeShowHiddenMutationOptions(),
   );
 
   private readonly addSeasonMutation = injectMutation(() =>
-    this.executeApi.addSeasonMutationOptions(),
+    this.seasonMutations.addSeasonMutationOptions(),
   );
 
   private readonly removeSeasonMutation = injectMutation(() =>
-    this.executeApi.removeSeasonMutationOptions(),
+    this.seasonMutations.removeSeasonMutationOptions(),
   );
 
   private readonly openAddBatches = new Map<number, PendingEpisodeBatch>();
@@ -84,7 +98,7 @@ export class ExecuteService {
       episode,
       show,
       () => {
-        void this.executeApi.addEpisodeOptimistically(episode, show, { batch: true });
+        void this.episodeOptimistic.addEpisodeOptimistically(episode, show, { batch: true });
       },
       (batch) => this.addEpisodeMutation.mutateAsync({ episode, show, batch }),
     );
@@ -102,7 +116,7 @@ export class ExecuteService {
       this.openRemoveBatches,
       episode,
       show,
-      () => this.executeApi.removeEpisodeOptimistically(episode, show),
+      () => this.episodeOptimistic.removeEpisodeOptimistically(episode, show),
       (batch) => this.removeEpisodeMutation.mutateAsync({ episode, show, batch }),
     );
   }

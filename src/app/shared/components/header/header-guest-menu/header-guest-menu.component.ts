@@ -37,6 +37,7 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 })
 export class HeaderGuestMenuComponent {
   autoOpen = input(false);
+  autoOpened = output<void>();
   share = output<void>();
   private readonly menuTrigger = viewChild.required(MatMenuTrigger);
 
@@ -44,6 +45,7 @@ export class HeaderGuestMenuComponent {
     afterNextRender(() => {
       if (this.autoOpen()) {
         this.menuTrigger().openMenu();
+        this.autoOpened.emit();
       }
     });
   }

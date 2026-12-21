@@ -34,23 +34,17 @@
     @defer (on immediate) {
       <t-header-authenticated-controls [url]="url()" [config]="config()" (share)="onShare()" />
     }
-  } @else if (guestMenuActivated()) {
-    @defer (on immediate) {
-      <t-header-guest-menu [autoOpen]="guestMenuAutoOpen()" (share)="onShare()" />
+  } @else {
+    @defer (when guestMenuActivated(); prefetch on hover) {
+      <t-header-guest-menu
+        [autoOpen]="guestMenuAutoOpen()"
+        (autoOpened)="guestMenuAutoOpen.set(false)"
+        (share)="onShare()"
+      />
     } @placeholder {
       <button matIconButton aria-label="Open menu" (click)="openGuestMenu()">
         <mat-icon svgIcon="more_vert" />
       </button>
     }
-  } @else {
-    <button
-      matIconButton
-      aria-label="Open menu"
-      (pointerenter)="preloadGuestMenu()"
-      (focus)="preloadGuestMenu()"
-      (click)="openGuestMenu()"
-    >
-      <mat-icon svgIcon="more_vert" />
-    </button>
   }
 </mat-toolbar>

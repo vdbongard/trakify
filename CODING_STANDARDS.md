@@ -55,7 +55,7 @@
 
 - HTTP: `provideHttpClient` + TanStack Angular Query, `api-auth` interceptor adds Trakt OAuth header.
 - API endpoints: `src/app/shared/api.ts`. OAuth via `angular-oauth2-oidc`, see `docs/agents/trakt-oauth.md`.
-- Routing: lazy `loadComponent`, `defineRoutes` with static/dynamic segments, guards `loggedIn` / `loggedOut`, resolvers via `ResolveFn`, `<router-outlet>` nesting as needed.
+- Routing: lazy `loadComponent` (except the landing discovery route when eager loading avoids an LCP chunk waterfall), `defineRoutes` with static/dynamic segments, guards `loggedIn` / `loggedOut`, resolvers via `ResolveFn`, `<router-outlet>` nesting as needed.
 - Forms: always Signal Forms.
 
 ## 7. Styling and a11y

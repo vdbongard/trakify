@@ -5,12 +5,8 @@ import { SyncService } from '@services/sync.service';
 @Component({
   selector: 't-header-sync-spinner',
   imports: [MatProgressSpinnerModule],
-  template: `
-    @if (syncService.isSyncing()) {
-      <mat-spinner diameter="24" class="tertiary-spinner" />
-    }
-  `,
-  styles: ':host { display: contents; }',
+  templateUrl: './header-sync-spinner.component.html',
+  styleUrl: './header-sync-spinner.component.scss',
 })
 export class HeaderSyncSpinnerComponent {
   syncService = inject(SyncService);

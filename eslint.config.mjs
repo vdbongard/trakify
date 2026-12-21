@@ -131,6 +131,7 @@ export default defineConfig([
     },
     rules: {
       'trakify/single-angular-declaration': 'error',
+      '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
     },
   },
   {

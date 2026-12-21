@@ -17,7 +17,7 @@ import { HeaderFilterSortComponent } from '../header-filter-sort/header-filter-s
   selector: 't-header-authenticated-controls',
   imports: [MatIconModule, MatButtonModule, MatMenuModule, RouterLink, HeaderFilterSortComponent],
   templateUrl: './header-authenticated-controls.component.html',
-  styles: ':host { display: contents; }',
+  styleUrl: './header-authenticated-controls.component.scss',
 })
 export class HeaderAuthenticatedControlsComponent {
   executeService = inject(ExecuteService);

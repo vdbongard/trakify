@@ -28,7 +28,7 @@
 - `effect` only as a class property named `readonly <description>` (e.g. `readonly setTitle = effect(...)`), never an anonymous `effect()` call inside a constructor or method.
 - Never use the `ngOnChanges` lifecycle hook. Derive state from inputs with signal APIs: `computed` for pure derivations, `linkedSignal` for state that must reset (or freeze) when an input changes.
 - Templates: native control flow `@if` / `@for` / `@switch`, never `*ngIf` / `*ngFor` / `*ngSwitch`.
-- Components: `input()` / `output()` functions, not decorators.
+- Components: `input()` / `output()` functions, not decorators. Always use external `templateUrl` and `styleUrl` files — never inline `template` or `styles` in production components (enforced by `@angular-eslint/component-max-inline-declarations` and `angular.json` component schematics).
 - DI: `inject()` function, not constructor injection. Respect hierarchical injectors (`providers` vs `viewProviders`).
 - Subscriptions: `takeUntilDestroyed()` from `@angular/core/rxjs-interop`.
 - Pipes: prefer pipes in templates; outside templates reuse plain formatting functions, do not inject pipes to call `transform()`.

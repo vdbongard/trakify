@@ -7,33 +7,8 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 @Component({
   selector: 't-header-guest-menu',
   imports: [MatButtonModule, MatIconModule, MatMenuModule, RouterLink],
-  template: `
-    <button matIconButton aria-label="Open menu" [matMenuTriggerFor]="guestMenu">
-      <mat-icon svgIcon="more_vert" />
-    </button>
-
-    <mat-menu #guestMenu="matMenu">
-      <ng-template matMenuContent>
-        <a mat-menu-item routerLink="/login">
-          <mat-icon svgIcon="login" />
-          <span>Login</span>
-        </a>
-        <button mat-menu-item (click)="share.emit()">
-          <mat-icon svgIcon="share" />
-          <span>Share</span>
-        </button>
-        <a mat-menu-item routerLink="/about">
-          <mat-icon svgIcon="info" />
-          <span>About</span>
-        </a>
-        <a mat-menu-item routerLink="/settings">
-          <mat-icon svgIcon="settings" />
-          <span>Settings</span>
-        </a>
-      </ng-template>
-    </mat-menu>
-  `,
-  styles: ':host { display: contents; }',
+  templateUrl: './header-guest-menu.component.html',
+  styleUrl: './header-guest-menu.component.scss',
 })
 export class HeaderGuestMenuComponent {
   autoOpen = input(false);

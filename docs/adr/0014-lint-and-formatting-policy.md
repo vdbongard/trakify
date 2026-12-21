@@ -34,6 +34,18 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   `linkedSignal({ source: this.someComputed })`, `createPagedSlice(this.showsInfos)`, and
   `this.signal.asReadonly()` remain runtime-safe. The rule is diagnostic-only (no `--fix`) for the
   same ES2022 initializer-safety reason as `@typescript-eslint/member-ordering`.
+- `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`) and
+  `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`) are errors on
+  non-spec, non-`.d.ts` `src/**/*.ts` files. They enforce a hard ceiling against monolithic services,
+  components, and functions while leaving room for cohesive domain modules. When a file approaches
+  the ceiling, split along real domain or UI seams (child components, specialized services, or pure
+  sibling helpers) and update imports directly without re-export barrel files.
+
+## Template rules
+
+- `@angular-eslint/template/cyclomatic-complexity` (`{ maxComplexity: 10 }`) is an error on
+  `**/*.html` templates. It keeps templates readable and encourages extracting focused presentational
+  components or `computed()` signals when conditional branching grows.
 
 ## Naming
 

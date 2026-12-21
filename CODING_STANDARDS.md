@@ -45,7 +45,11 @@
 - Single quotes, 2-space indent.
 - Feature layout: `src/app/pages/<feature>/routes.ts + data/ (services) + pages/ + ui/ (if needed)`.
 - Shared: `src/app/shared/services|components|directives|guards|interceptors|helper|operator|mocks|styles/`.
-- Types: `src/types/` (e.g. `Show`, `Episode`, `Trakt`, `Tmdb`, `Stats`).
+- Types: `src/types/` (e.g. `Show`, `Episode`, `Stats`, plus domain folders `src/types/trakt/` and `src/types/tmdb/`).
+- **File size, complexity, and split-before-growing**:
+  - Enforced by `eslint.config.mjs` on non-spec `src/**/*.ts` and `**/*.html` files: max **250** code lines per TypeScript file (`max-lines`, excluding blank lines and comments), max **75** code lines per function/method (`max-lines-per-function`), and max **10** template cyclomatic complexity (`@angular-eslint/template/cyclomatic-complexity`).
+  - **Split before growing**: Before adding new responsibilities or >40 lines to a file near its limit, extract a cohesive child `ui/` or `@shared/components/` component, a specialized domain/state service, or a pure sibling `*.helpers.ts` / `@helper/*` module instead of growing an existing file.
+  - **No re-export barrel files**: When splitting a file into smaller modules, update caller imports directly rather than introducing `index.ts` or re-export barrel files.
 
 ## 5. State and data
 

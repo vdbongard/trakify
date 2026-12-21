@@ -135,6 +135,8 @@ export default defineConfig([
       'trakify/single-angular-declaration': 'error',
       'trakify/member-ordering': 'error',
       '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
+      'max-lines': ['error', { max: 250, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 75, skipBlankLines: true, skipComments: true }],
     },
   },
   {
@@ -158,7 +160,9 @@ export default defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {},
+    rules: {
+      '@angular-eslint/template/cyclomatic-complexity': ['error', { maxComplexity: 10 }],
+    },
   },
   {
     ignores: ['dist/', '.angular/', '.vscode/', '.github/'],

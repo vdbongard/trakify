@@ -1,0 +1,10 @@
+{
+  "specVersion": "0.91",
+  "host": {
+    "displayName": "Trakify",
+    "identifier": "https://trakify-3fd19.web.app",
+    "documentationUrl": "https://trakify-3fd19.web.app/llms.txt",
+    "logoUrl": "https://trakify-3fd19.web.app/logo.svg"
+  },
+  "entries": []
+}

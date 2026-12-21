@@ -6,7 +6,7 @@
   "hosting": {
     "target": "trakify",
     "public": "dist/trakify/browser",
-    "ignore": ["**/.*"],
+    "ignore": ["**/.DS_Store", "**/.git/**"],
     "headers": [
       {
         "source": "**",

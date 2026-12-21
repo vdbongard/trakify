@@ -163,6 +163,11 @@ describe('firebase.json Hosting security headers', () => {
       expect(values).not.toContain('*');
     }
   });
+
+  it('does not ignore .well-known assets during Firebase Hosting deploy', () => {
+    expect(firebaseConfig.hosting.ignore).not.toContain('**/.*');
+    expect(firebaseConfig.hosting.ignore).not.toContain('.well-known');
+  });
 });
 
 describe('firebase header rule compiler', () => {

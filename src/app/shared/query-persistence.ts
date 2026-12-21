@@ -11,6 +11,7 @@ import {
   TIER_2_GC_TIME,
   TIER_2_KEY_PREFIXES,
 } from '@constants';
+import { openIndexedDb, readIndexedDbValue, writeIndexedDbRequest } from '@shared/indexed-db';
 
 export type QueryRestorationStatus = 'restoring' | 'restored' | 'error';
 
@@ -135,64 +136,11 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
   let queue: Promise<void> = Promise.resolve();
 
   const openDb = (): Promise<IDBDatabase | null> => {
-    if (!indexedDbFactory) {
-      return Promise.resolve(null);
-    }
-
-    if (dbPromise) {
-      return dbPromise;
-    }
-
-    dbPromise = new Promise<IDBDatabase | null>((resolve) => {
-      let settled = false;
-      let request: IDBOpenDBRequest;
-      try {
-        request = indexedDbFactory.open(dbName, QUERY_CACHE_DB_VERSION);
-      } catch {
-        dbPromise = undefined;
-        resolve(null);
-        return;
-      }
-
-      request.onupgradeneeded = (): void => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(storeName)) {
-          db.createObjectStore(storeName);
-        }
-      };
-
-      request.onsuccess = (): void => {
-        const db = request.result;
-        if (settled) {
-          db.close();
-          return;
-        }
-        settled = true;
-        db.onversionchange = (): void => {
-          db.close();
-          dbPromise = undefined;
-        };
-        db.onclose = (): void => {
-          dbPromise = undefined;
-        };
-        resolve(db);
-      };
-
-      request.onerror = (): void => {
-        if (settled) return;
-        settled = true;
-        dbPromise = undefined;
-        resolve(null);
-      };
-
-      request.onblocked = (): void => {
-        if (settled) return;
-        settled = true;
-        dbPromise = undefined;
-        resolve(null);
-      };
+    if (!indexedDbFactory) return Promise.resolve(null);
+    if (dbPromise) return dbPromise;
+    dbPromise = openIndexedDb(indexedDbFactory, dbName, QUERY_CACHE_DB_VERSION, storeName, () => {
+      dbPromise = undefined;
     });
-
     return dbPromise;
   };
 
@@ -207,50 +155,13 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
 
   const runRead = async (): Promise<PersistedClient | undefined> => {
     const db = await openDb();
-    if (!db) {
-      return undefined;
-    }
-
-    return new Promise<PersistedClient | undefined>((resolve) => {
-      try {
-        const transaction = db.transaction(storeName, 'readonly');
-        const store = transaction.objectStore(storeName);
-        const request = store.get(key);
-        let value: PersistedClient | undefined;
-
-        request.onsuccess = (): void => {
-          value = request.result as PersistedClient | undefined;
-        };
-        request.onerror = (): void => resolve(undefined);
-        transaction.oncomplete = (): void => resolve(value);
-        transaction.onerror = (): void => resolve(undefined);
-        transaction.onabort = (): void => resolve(undefined);
-      } catch {
-        resolve(undefined);
-      }
-    });
+    return db ? readIndexedDbValue<PersistedClient>(db, storeName, key) : undefined;
   };
 
   const runWrite = async (action: (store: IDBObjectStore) => IDBRequest): Promise<void> => {
     const db = await openDb();
-    if (!db) {
-      return;
-    }
-
-    return new Promise<void>((resolve) => {
-      try {
-        const transaction = db.transaction(storeName, 'readwrite');
-        const store = transaction.objectStore(storeName);
-        const request = action(store);
-
-        request.onerror = (): void => resolve();
-        transaction.oncomplete = (): void => resolve();
-        transaction.onerror = (): void => resolve();
-        transaction.onabort = (): void => resolve();
-      } catch {
-        resolve();
-      }
-    });
+    if (!db) return;
+    await writeIndexedDbRequest(db, storeName, action);
   };
 
   return {

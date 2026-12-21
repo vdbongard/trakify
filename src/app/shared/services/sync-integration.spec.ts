@@ -11,6 +11,7 @@ import {
 } from '@tanstack/angular-query-persist-client';
 import { EMPTY, Observable } from 'rxjs';
 import { SyncService } from './sync.service';
+import { SyncStepsService } from './sync-steps.service';
 import { AuthService } from './auth.service';
 import { ConfigService } from './config.service';
 import { QueryPersistenceService } from './query-persistence.service';
@@ -695,7 +696,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
       meta: { persist: true, tier: 1 },
     });
 
-    await syncService.removeUnused();
+    await TestBed.inject(SyncStepsService).removeUnused();
 
     expect(queryClient.getQueryData(queryKeys.showProgress(orphanShowId))).toBeUndefined();
     expect(

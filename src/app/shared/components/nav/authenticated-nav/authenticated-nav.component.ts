@@ -51,7 +51,10 @@ export class AuthenticatedNavComponent {
   }
 
   sidenavOpened(): void {
-    (document.activeElement as HTMLElement | null)?.blur();
+    const activeElement = document.activeElement as HTMLElement | null;
+    if (activeElement && !activeElement.matches('input, textarea, [contenteditable]')) {
+      activeElement.blur();
+    }
     this.tabs()?._alignInkBarToSelectedTab();
   }
 

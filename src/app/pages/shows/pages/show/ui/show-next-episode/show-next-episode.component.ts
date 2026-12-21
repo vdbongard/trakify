@@ -2,10 +2,9 @@ import {
   afterNextRender,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
-  OnDestroy,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -13,7 +12,6 @@ import { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
 import { TmdbSeason, TmdbShow } from '@type/Tmdb';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
-import { SeenParticlesComponent } from '@shared/components/seen-particles/seen-particles.component';
 import { isEpisodeUrl } from '@helper/episodeUrl';
 import { isShowEnded } from '@helper/isShowEnded';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
@@ -23,13 +21,12 @@ import { ViewTransitionService } from '@services/view-transition.service';
 
 @Component({
   selector: 't-show-next-episode',
-  imports: [BaseEpisodeComponent, EpisodeCountComponent, SeenParticlesComponent],
+  imports: [BaseEpisodeComponent, EpisodeCountComponent],
   templateUrl: './show-next-episode.component.html',
   styleUrl: './show-next-episode.component.scss',
 })
-export class ShowNextEpisodeComponent implements OnDestroy {
+export class ShowNextEpisodeComponent {
   private viewTransition = inject(ViewTransitionService);
-  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   previousUrl = input<string>();
   nextEpisode = input<NextEpisode>();
@@ -61,18 +58,20 @@ export class ShowNextEpisodeComponent implements OnDestroy {
 
   private returnMorphRan = signal(false);
 
-  private lastSeenBurstTimer?: ReturnType<typeof setTimeout>;
-  private lastSeenBurst = signal<{ showId: number; origin: { x: number; y: number } } | undefined>(
-    undefined,
+  private heldNextEpisode = linkedSignal<number | undefined, NextEpisode | undefined>({
+    source: () => this.show()?.ids.trakt,
+    computation: () => undefined,
+  });
+
+  isHoldingLastEpisode = computed(
+    () => this.heldNextEpisode() !== undefined && !this.nextTraktEpisode(),
   );
 
-  lastSeenBurstOrigin = computed<{ x: number; y: number } | undefined>(() => {
-    const burst = this.lastSeenBurst();
-    if (!burst || this.nextTraktEpisode() || burst.showId !== this.show()?.ids.trakt) {
-      return undefined;
-    }
-    return burst.origin;
-  });
+  displayedNextEpisode = computed(() =>
+    this.nextTraktEpisode() ? this.nextEpisode() : this.heldNextEpisode(),
+  );
+  displayedTraktEpisode = computed(() => this.displayedNextEpisode()?.[0] ?? undefined);
+  displayedTmdbEpisode = computed(() => this.displayedNextEpisode()?.[1] ?? undefined);
 
   constructor() {
     afterNextRender(() => {
@@ -92,7 +91,7 @@ export class ShowNextEpisodeComponent implements OnDestroy {
   nextEpisodeInfo = computed<EpisodeInfo | undefined>(() => {
     const show = this.show();
     if (!show) return undefined;
-    return { show, tmdbEpisode: this.nextTmdbEpisode() ?? undefined };
+    return { show, tmdbEpisode: this.displayedTmdbEpisode() ?? undefined };
   });
 
   prepareStillTransition(): void {
@@ -101,25 +100,12 @@ export class ShowNextEpisodeComponent implements OnDestroy {
   }
 
   onAddEpisode(event: { episode: EpisodeFull; show: Show }): void {
-    const button =
-      this.host.nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
-    if (button) {
-      const rect = button.getBoundingClientRect();
-      this.lastSeenBurst.set({
-        showId: event.show.ids.trakt,
-        origin: {
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-        },
-      });
-      clearTimeout(this.lastSeenBurstTimer);
-      this.lastSeenBurstTimer = setTimeout(() => this.lastSeenBurst.set(undefined), 800);
-    }
+    this.heldNextEpisode.set(this.nextEpisode());
     this.addEpisode.emit(event);
   }
 
-  ngOnDestroy(): void {
-    clearTimeout(this.lastSeenBurstTimer);
+  onSeenBurstFinished(): void {
+    this.heldNextEpisode.set(undefined);
   }
 
   isUnaired = computed(() => this.showProgress()?.aired === 0);

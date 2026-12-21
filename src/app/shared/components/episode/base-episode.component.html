@@ -33,7 +33,9 @@
           [class.updating-seen-status]="isSeenLoading()"
           [class.seen-success]="isSeenFeedback()"
           [attr.aria-busy]="isSeenLoading() ? 'true' : null"
-          [disabled]="isSeenLoading() || isSeenFeedback() || !episode() || isInFuture()"
+          [disabled]="
+            isSeenLoading() || isSeenFeedback() || seenClickBurst() || !episode() || isInFuture()
+          "
           [attr.aria-label]="isSeenFeedback() ? 'Marked as seen' : null"
           (click)="onSeenButtonClick()"
         >
@@ -47,7 +49,7 @@
           </span>
         </button>
         @if (seenClickBurst()) {
-          <t-seen-particles />
+          <t-seen-particles (finished)="onSeenBurstFinished()" />
         }
       </div>
     }

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, effect, output } from '@angular/core';
 
 @Component({
   selector: 't-seen-particles',
@@ -6,5 +6,10 @@ import { Component, input } from '@angular/core';
   styleUrl: './seen-particles.component.scss',
 })
 export class SeenParticlesComponent {
-  fixedOrigin = input<{ x: number; y: number }>();
+  finished = output<void>();
+
+  readonly scheduleFinish = effect((onCleanup) => {
+    const timeout = setTimeout(() => this.finished.emit(), 800);
+    onCleanup(() => clearTimeout(timeout));
+  });
 }

@@ -7,14 +7,6 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-
-  &.fixed {
-    position: fixed;
-    inset: auto;
-    width: 0;
-    height: 0;
-    z-index: 4;
-  }
 }
 
 .particle {

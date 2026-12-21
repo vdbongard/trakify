@@ -1,4 +1,4 @@
-import { Component, EnvironmentInjector, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,6 +7,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { Config } from '@type/Config';
 import { getUrl } from '@helper/getUrl';
 import { State } from '@type/State';
+import { LazySnackBarService } from '@services/lazy-snack-bar.service';
 import { HeaderSyncSpinnerComponent } from './header-sync-spinner/header-sync-spinner.component';
 import { HeaderAuthenticatedControlsComponent } from './header-authenticated-controls/header-authenticated-controls.component';
 import { HeaderGuestMenuComponent } from './header-guest-menu/header-guest-menu.component';
@@ -28,7 +29,7 @@ import { HeaderGuestMenuComponent } from './header-guest-menu/header-guest-menu.
 })
 export class HeaderComponent {
   router = inject(Router);
-  private readonly environmentInjector = inject(EnvironmentInjector);
+  private readonly lazySnackBar = inject(LazySnackBarService);
 
   config = input<Config>();
   isLoggedIn = input<boolean>();
@@ -55,11 +56,15 @@ export class HeaderComponent {
         url: window.location.href,
       });
     } catch (err) {
-      const [{ MatSnackBar }, { onError }] = await Promise.all([
-        import('@angular/material/snack-bar'),
-        import('@helper/error'),
-      ]);
-      onError(err, this.environmentInjector.get(MatSnackBar));
+      try {
+        const [snackBar, errorModule] = await Promise.all([
+          this.lazySnackBar.get(),
+          import('@helper/error'),
+        ]);
+        errorModule.onError(err, snackBar);
+      } catch {
+        // Ignore chunk load failures when share fails offline.
+      }
     }
   }
 }

@@ -6,6 +6,7 @@
 
 <t-nav
   [isLoggedIn]="authService.isLoggedIn()"
+  [isAuthRefreshing]="authService.isRefreshing()"
   [isDesktop]="isDesktop()"
   [activeTabLink]="activeTabLink()"
   [tabLinks]="tabLinks"

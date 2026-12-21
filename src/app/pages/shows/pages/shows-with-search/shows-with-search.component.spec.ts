@@ -601,7 +601,7 @@ describe('ShowsWithSearchComponent', () => {
     expect(recommendedMeta).toEqual([{ name: 'Score 8' }]);
   });
 
-  it('builds show info using persisted progress overview and watchlist state', () => {
+  it('builds show info using persisted progress overview and watchlist state', async () => {
     const show = makeShow(10, 'Ten');
     showServiceMock.showsProgressOverview.set({
       [String(show.ids.trakt)]: {
@@ -624,16 +624,18 @@ describe('ShowsWithSearchComponent', () => {
       },
     ]);
 
-    const info = component.getShowInfo({
-      show,
-      meta: [{ name: 'Meta' }],
-      tmdbShow: { id: 10, name: 'Tmdb Ten' } as never,
-    });
+    await vi.waitFor(() => {
+      const info = component.getShowInfo({
+        show,
+        meta: [{ name: 'Meta' }],
+        tmdbShow: { id: 10, name: 'Tmdb Ten' } as never,
+      });
 
-    expect(info.showMeta).toEqual([{ name: 'Meta' }]);
-    expect(info.showProgress).toBeTruthy();
-    expect(info.showWatched).toBeTruthy();
-    expect(info.isWatchlist).toBe(true);
+      expect(info.showMeta).toEqual([{ name: 'Meta' }]);
+      expect(info.showProgress).toBeTruthy();
+      expect(info.showWatched).toBeTruthy();
+      expect(info.isWatchlist).toBe(true);
+    });
   });
 
   it('navigates with query on submit and clears query when empty', () => {

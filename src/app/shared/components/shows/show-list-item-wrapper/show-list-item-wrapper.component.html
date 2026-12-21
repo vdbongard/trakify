@@ -7,7 +7,7 @@
     [info]="showInfo"
     [state]="{ back: back(), showInfo: showInfo }"
   >
-    <mat-list-item>
+    <div class="show-list-row">
       <t-show-list-item
         [show]="showInfo.show"
         [showMeta]="showInfo.showMeta"
@@ -37,6 +37,6 @@
         (addShow)="add.emit($event)"
         (removeShow)="remove.emit($event)"
       />
-    </mat-list-item>
+    </div>
   </a>
 }

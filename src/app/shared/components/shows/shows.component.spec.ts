@@ -35,7 +35,7 @@ describe('ShowsComponent', () => {
   });
 
   it('should not render list when showsInfos is undefined', () => {
-    const list = fixture.nativeElement.querySelector('mat-list');
+    const list = fixture.nativeElement.querySelector('.shows');
     expect(list).toBeFalsy();
   });
 
@@ -43,7 +43,7 @@ describe('ShowsComponent', () => {
     fixture.componentRef.setInput('showsInfos', [mockShowInfo, mockShowInfo]);
     fixture.detectChanges();
 
-    const list = fixture.nativeElement.querySelector('mat-list');
+    const list = fixture.nativeElement.querySelector('.shows');
     const items = fixture.nativeElement.querySelectorAll('t-show-list-item-wrapper');
 
     expect(list).toBeTruthy();

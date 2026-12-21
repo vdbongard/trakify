@@ -30,6 +30,20 @@
     <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   </head>
   <body class="mat-app-background">
-    <t-root></t-root>
+    <t-root>
+      <header class="app-shell-toolbar" aria-hidden="true">
+        <a href="/" class="app-shell-brand">
+          <img
+            src="/logo-T.svg"
+            width="28"
+            height="32"
+            alt=""
+            class="app-shell-logo"
+            fetchpriority="high"
+          />
+          <span>Trakify</span>
+        </a>
+      </header>
+    </t-root>
   </body>
 </html>

@@ -9,15 +9,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { MatMenu, MatMenuModule } from '@angular/material/menu';
+import type { MatMenu } from '@angular/material/menu';
 import type { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
 import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
 import { IMAGE_PREFIX_W185 } from '@constants';
-import { MatIconModule } from '@angular/material/icon';
 import { NgOptimizedImage } from '@angular/common';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatButtonModule } from '@angular/material/button';
 import { ShowListItemContentComponent } from '@shared/components/shows/show-list-item-content/show-list-item-content.component';
+import { ShowListItemActionsComponent } from './show-list-item-actions/show-list-item-actions.component';
 import { ShowMeta } from '@type/Chip';
 import { getShowId } from '@helper/IdGetters';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
@@ -25,14 +23,7 @@ import type { ShowProgressSummary } from '@type/ShowProgress';
 
 @Component({
   selector: 't-show-list-item',
-  imports: [
-    MatIconModule,
-    MatProgressBarModule,
-    MatMenuModule,
-    NgOptimizedImage,
-    MatButtonModule,
-    ShowListItemContentComponent,
-  ],
+  imports: [NgOptimizedImage, ShowListItemContentComponent, ShowListItemActionsComponent],
   templateUrl: './show-list-item.component.html',
   styleUrl: './show-list-item.component.scss',
 })

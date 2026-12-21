@@ -34,11 +34,9 @@
     </div>
   }
   @if (withProgressbar() && showProgress() && showWatched()) {
-    <mat-progress-bar
-      mode="determinate"
-      [value]="progress()"
-      aria-label="Shows episodes completed percentage of all aired episodes"
-    />
+    @defer (on immediate) {
+      <t-show-progress-bar [value]="progress()" />
+    }
   }
 </div>
 

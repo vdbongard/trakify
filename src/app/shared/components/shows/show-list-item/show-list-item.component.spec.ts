@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { ShowListItemComponent } from './show-list-item.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import { page } from 'vitest/browser';
@@ -115,6 +115,10 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('withAddButtons', true);
     fixture.componentRef.setInput('isLoggedIn', true);
     fixture.componentRef.setInput('progress', {} as ShowProgress);
+    fixture.detectChanges();
+    for (const deferBlock of await fixture.getDeferBlocks()) {
+      await deferBlock.render(DeferBlockState.Complete);
+    }
     fixture.detectChanges();
     await expect.element(page.getByRole('button', { name: 'Show added' })).toBeVisible();
     const icon = fixture.nativeElement.querySelector('button[aria-label="Show added"] mat-icon');

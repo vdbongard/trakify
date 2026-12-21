@@ -1,7 +1,20 @@
+@use '../../../styles/variables' as vars;
+
 :host {
   display: block;
 }
 
 .show-link {
   display: block;
+}
+
+.show-list-row {
+  display: flex;
+  align-items: center;
+  user-select: none;
+  padding: 0.4rem 1rem;
+
+  @media (min-width: vars.$breakpoint-sm) {
+    padding: 0.75rem 1rem;
+  }
 }

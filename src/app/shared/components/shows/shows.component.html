@@ -1,10 +1,6 @@
 @if (showsInfos(); as showsInfos) {
   @if (showsInfos.length > 0) {
-    <mat-list
-      class="shows default-list"
-      tTransitionGroup
-      [transitionDisabled]="transitionDisabled()"
-    >
+    <div class="shows default-list" tTransitionGroup [transitionDisabled]="transitionDisabled()">
       @for (showInfo of showsInfos; track id(showInfo)) {
         <t-show-list-item-wrapper
           class="show-wrapper"
@@ -30,7 +26,7 @@
           (remove)="remove.emit($event)"
         />
       }
-    </mat-list>
+    </div>
   } @else if (showEmptyState()) {
     <div class="empty-state" role="status">
       <p class="mat-body-medium">No shows to display.</p>

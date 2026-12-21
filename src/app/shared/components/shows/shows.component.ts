@@ -1,9 +1,7 @@
 import { booleanAttribute, Component, input, output } from '@angular/core';
-import { MatMenu } from '@angular/material/menu';
+import type { MatMenu } from '@angular/material/menu';
 import type { ShowInfo } from '@type/Show';
 import { Show } from '@type/Trakt';
-import { RouterModule } from '@angular/router';
-import { MatListModule } from '@angular/material/list';
 import { TransitionGroupDirective } from '../../directives/transition-group.directive';
 import { TransitionGroupItemDirective } from '../../directives/transition-group-item.directive';
 import { ShowListItemWrapperComponent } from '@shared/components/shows/show-list-item-wrapper/show-list-item-wrapper.component';
@@ -11,13 +9,7 @@ import { getShowWithEpisodeId } from '@helper/IdGetters';
 
 @Component({
   selector: 't-shows',
-  imports: [
-    RouterModule,
-    MatListModule,
-    TransitionGroupDirective,
-    TransitionGroupItemDirective,
-    ShowListItemWrapperComponent,
-  ],
+  imports: [TransitionGroupDirective, TransitionGroupItemDirective, ShowListItemWrapperComponent],
   templateUrl: './shows.component.html',
   styleUrl: './shows.component.scss',
 })

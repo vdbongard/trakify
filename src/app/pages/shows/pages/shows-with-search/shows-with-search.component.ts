@@ -2,25 +2,29 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
+  EnvironmentInjector,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { Router } from '@angular/router';
-import { ListService } from '../../../lists/data/list.service';
+import type { ListService } from '../../../lists/data/list.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { ShowService } from '../../data/show.service';
+import type { ShowService } from '../../data/show.service';
 import { ShowApiService } from '../../data/show.api.service';
-import { ExecuteService } from '@services/execute.service';
+import type { ExecuteService } from '@services/execute.service';
 import type { ShowInfo } from '@type/Show';
 import { Chip, ShowMeta, ShowWithMeta } from '@type/Chip';
 import {
   AnticipatedShow,
   Period,
   RecommendedShow,
+  Show,
   ShowWatchedOrPlayedAll,
   TrendingShow,
 } from '@type/Trakt';
@@ -59,19 +63,46 @@ import { SHOWS_PAGE_SIZE } from '@constants';
   providers: [QueryErrorNoticeService],
 })
 export default class ShowsWithSearchComponent {
-  showService = inject(ShowService);
   showApi = inject(ShowApiService);
   tmdbService = inject(TmdbService);
   router = inject(Router);
-  listService = inject(ListService);
-  executeService = inject(ExecuteService);
   authService = inject(AuthService);
   configService = inject(ConfigService);
   queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly environmentInjector = inject(EnvironmentInjector);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly authenticatedServices = signal<{
+    showService: ShowService;
+    listService: ListService;
+    executeService: ExecuteService;
+  } | null>(null);
+  private destroyed = false;
+
+  readonly loadAuthenticatedServices = effect(() => {
+    if (!this.authService.isLoggedIn() || this.authenticatedServices()) return;
+
+    void Promise.all([
+      import('../../data/show.service'),
+      import('../../../lists/data/list.service'),
+      import('@services/execute.service'),
+    ]).then(([showModule, listModule, executeModule]) => {
+      if (this.destroyed) return;
+      this.authenticatedServices.set({
+        showService: this.environmentInjector.get(showModule.ShowService),
+        listService: this.environmentInjector.get(listModule.ListService),
+        executeService: this.environmentInjector.get(executeModule.ExecuteService),
+      });
+    });
+  });
 
   searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+    });
+
     const navigation = this.router.currentNavigation();
     const shouldFocusSearch =
       navigation?.trigger === 'imperative' && navigation.extras.info === 'focusSearch';
@@ -291,19 +322,28 @@ export default class ShowsWithSearchComponent {
   }
 
   getShowInfo(showWithMeta: ShowWithMeta): ShowInfo {
-    const showsProgress = this.showService.showsProgressOverview();
-    const showsWatched = this.showService.showsWatchedTranslated();
+    const services = this.authenticatedServices();
+    const showsProgress = services?.showService.showsProgressOverview();
+    const showsWatched = services?.showService.showsWatchedTranslated();
     const show = showWithMeta.show;
     return {
       show,
       showMeta: showWithMeta?.meta,
-      showProgress: show && showsProgress[show.ids.trakt],
-      showWatched: showsWatched.find(
+      showProgress: show && showsProgress ? showsProgress[show.ids.trakt] : undefined,
+      showWatched: showsWatched?.find(
         (showWatched) => showWatched.show.ids.trakt === show?.ids.trakt,
       ),
-      isWatchlist: show ? this.listService.isWatchlistItem(show) : false,
+      isWatchlist: show && services ? services.listService.isWatchlistItem(show) : false,
       tmdbShow: showWithMeta?.tmdbShow,
     };
+  }
+
+  addToWatchlist(show: Show): void {
+    void this.authenticatedServices()?.executeService.addToWatchlist(show);
+  }
+
+  removeFromWatchlist(show: Show): void {
+    void this.authenticatedServices()?.executeService.removeFromWatchlist(show);
   }
 
   searchSubmitted(event: SubmitEvent): void {

@@ -5,6 +5,7 @@ import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/angul
 import type { ZodType } from '@shared/zod';
 import { TranslationService } from './translation.service';
 import { fetchParsed } from '@helper/fetchParsed';
+import { consumePrefetchedWeeklyShows } from '@helper/prefetchWeeklyShows';
 import { createNon404Retry } from '@helper/queryRetry';
 import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
 import { toUrl } from '@helper/toUrl';
@@ -257,15 +258,23 @@ export class ShowApiService {
     );
   }
 
-  fetchWatchedShows(
+  async fetchWatchedShows(
     period: Period,
     page: number,
     limit: number,
   ): Promise<ShowWatchedOrPlayedAll[]> {
-    return this.fetchWrappedShowsPage(
-      toUrl(API.showsWatched, [period, page, limit]),
-      showWatchedOrPlayedAllSchema.array(),
-    );
+    const url = toUrl(API.showsWatched, [period, page, limit]);
+    const prefetched = consumePrefetchedWeeklyShows(url);
+    if (prefetched) {
+      const raw = await prefetched;
+      if (raw !== undefined) {
+        const shows = showWatchedOrPlayedAllSchema.array().parse(raw);
+        await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
+        return shows;
+      }
+    }
+
+    return this.fetchWrappedShowsPage(url, showWatchedOrPlayedAllSchema.array());
   }
 
   fetchPlayedShows(period: Period, page: number, limit: number): Promise<ShowWatchedOrPlayedAll[]> {

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { ShowListItemContentComponent } from './show-list-item-content.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeFull, ShowProgress, ShowWatched } from '@type/Trakt';
@@ -258,7 +258,7 @@ describe('ShowListItemContentComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('5 remaining');
   });
 
-  it('should render progress bar when withProgressbar, showProgress, and showWatched', () => {
+  it('should render progress bar when withProgressbar, showProgress, and showWatched', async () => {
     const showProgress = {
       completed: 0,
       aired: 0,
@@ -275,6 +275,10 @@ describe('ShowListItemContentComponent', () => {
       reset_at: null,
     } as unknown as ShowWatched;
     createComponent({ show: mockShow, withProgressbar: true, showProgress, showWatched });
+    for (const deferBlock of await fixture.getDeferBlocks()) {
+      await deferBlock.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
     const bar = fixture.nativeElement.querySelector('mat-progress-bar');
     expect(bar).toBeTruthy();
   });

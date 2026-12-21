@@ -1,6 +1,6 @@
-import { Show } from './Trakt';
+import { Show } from '@type/trakt/show';
 import { List, ListItem } from './TraktList';
-import { Video } from '@type/Tmdb';
+import { Video } from '@type/tmdb/show';
 
 export interface ListsDialogData {
   lists: List[];

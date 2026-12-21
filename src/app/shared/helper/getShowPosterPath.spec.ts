@@ -1,5 +1,6 @@
 import { getShowPosterPath } from './getShowPosterPath';
-import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
+import type { TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 
 const tmdbShow = {
   poster_path: '/show.jpg',

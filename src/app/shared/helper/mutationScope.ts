@@ -1,6 +1,6 @@
 import type { MutationKey, QueryClient } from '@tanstack/angular-query';
 import { mutationKeys } from '@shared/query-keys';
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 
 export function getMutationShowId(variables: unknown): number | undefined {
   if (!variables || typeof variables !== 'object') return undefined;

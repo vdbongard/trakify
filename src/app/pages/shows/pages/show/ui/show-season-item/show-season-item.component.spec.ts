@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatProgressBarHarness } from '@angular/material/progress-bar/testing';
 import { ShowSeasonItemComponent } from './show-season-item.component';
 import { mockTmdbShowSeason } from '@shared/mocks/mockTmdbShowSeason';
-import type { ShowProgress } from '@type/Trakt';
+import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 
 describe('ShowSeasonItemComponent', () => {

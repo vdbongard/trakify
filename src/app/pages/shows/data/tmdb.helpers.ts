@@ -1,5 +1,6 @@
 import { pick } from '@helper/pick';
-import type { TmdbEpisode, TmdbSeason, TmdbShow, TmdbShowDetail } from '@type/Tmdb';
+import type { TmdbEpisode, TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow, TmdbShowDetail } from '@type/tmdb/show';
 
 export function pickTmdbEpisode(tmdbEpisode: TmdbEpisode): TmdbEpisode {
   return pick(

@@ -8,8 +8,11 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
-import { TmdbSeason, TmdbShow } from '@type/Tmdb';
+import { EpisodeFull } from '@type/trakt/episode';
+import { ShowProgress } from '@type/trakt/progress';
+import { Show, ShowWatched } from '@type/trakt/show';
+import { TmdbSeason } from '@type/tmdb/episode';
+import { TmdbShow } from '@type/tmdb/show';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
 import { isEpisodeUrl } from '@helper/episodeUrl';

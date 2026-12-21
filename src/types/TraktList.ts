@@ -1,5 +1,7 @@
 import * as z from '@shared/zod';
-import { idsSchema, showSchema, userSchema } from '@type/Trakt';
+import { idsSchema } from '@type/trakt/common';
+import { showSchema } from '@type/trakt/show';
+import { userSchema } from '@type/trakt/user';
 
 export const listIdsSchema = idsSchema.pick({ slug: true, trakt: true });
 export type ListIds = z.infer<typeof listIdsSchema>;

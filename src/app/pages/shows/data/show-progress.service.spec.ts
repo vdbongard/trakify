@@ -10,8 +10,9 @@ import { ConfigService } from '@services/config.service';
 import { LanguageShort } from '@type/Config';
 import { queryKeys } from '@shared/query-keys';
 import { makeShow } from '@shared/mocks/mockProgress';
-import type { EpisodeFull, ShowProgress, ShowProgressCompact } from '@type/Trakt';
-import type { TmdbSeason } from '@type/Tmdb';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { TmdbSeason } from '@type/tmdb/episode';
 
 describe('ShowProgressService', () => {
   let service: ShowProgressService;

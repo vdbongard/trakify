@@ -10,8 +10,9 @@ import { API } from '@shared/api';
 import { Config } from '@shared/config';
 import { queryKeys } from '@shared/query-keys';
 import type { TaggedQueryOptions } from '@type/Query';
-import type { Episode, EpisodeFull, Season, Show } from '@type/Trakt';
-import { episodeFullSchema, episodeSchema, seasonSchema } from '@type/Trakt';
+import type { Episode, EpisodeFull, Season } from '@type/trakt/episode';
+import type { Show } from '@type/trakt/show';
+import { episodeFullSchema, episodeSchema, seasonSchema } from '@type/trakt/episode';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
 
 @Injectable({

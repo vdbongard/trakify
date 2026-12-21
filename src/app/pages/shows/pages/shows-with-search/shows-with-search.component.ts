@@ -20,14 +20,14 @@ import { ShowApiService } from '../../data/show.api.service';
 import type { ExecuteService } from '@services/execute.service';
 import type { ShowInfo } from '@type/Show';
 import { Chip, ShowMeta, ShowWithMeta } from '@type/Chip';
+import { Period } from '@type/trakt/common';
 import {
   AnticipatedShow,
-  Period,
   RecommendedShow,
-  Show,
   ShowWatchedOrPlayedAll,
   TrendingShow,
-} from '@type/Trakt';
+} from '@type/trakt/discovery';
+import { Show } from '@type/trakt/show';
 import { AuthService } from '@services/auth.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';

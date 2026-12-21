@@ -1,5 +1,7 @@
-import { type Cast, type TmdbShow, tmdbShowSchema } from '@type/Tmdb';
-import { type EpisodeFull, episodeFullSchema, showSchema } from '@type/Trakt';
+import { type Cast } from '@type/tmdb/credits';
+import { type TmdbShow, tmdbShowSchema } from '@type/tmdb/show';
+import { type EpisodeFull, episodeFullSchema } from '@type/trakt/episode';
+import { showSchema } from '@type/trakt/show';
 import type { ShowInfo } from '@type/Show';
 
 export const dataModes = [

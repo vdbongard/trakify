@@ -15,17 +15,9 @@ import { hasProgressSummaryChanged, isNextEpisodeOrLater } from '@helper/shows';
 import { sum } from '@helper/sum';
 import { isFuture } from 'date-fns';
 import { LocalStorage } from '@type/Enum';
-import type {
-  Episode,
-  EpisodeFull,
-  EpisodeProgress,
-  SeasonProgress,
-  Show,
-  ShowHidden,
-  ShowProgress,
-  ShowProgressCompact,
-  ShowWatched,
-} from '@type/Trakt';
+import type { Episode, EpisodeFull, EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { Show, ShowHidden, ShowWatched } from '@type/trakt/show';
 import { createLocalStorageArraySignal } from '@helper/localStorageSignal';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ShowCastComponent } from './show-cast.component';
-import type { Cast } from '@type/Tmdb';
+import type { Cast } from '@type/tmdb/credits';
 
 describe('ShowCastComponent', () => {
   let fixture: ComponentFixture<ShowCastComponent>;

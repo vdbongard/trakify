@@ -1,6 +1,7 @@
 import { EPISODE_URL } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
-import type { Episode, Show } from '@type/Trakt';
+import type { Episode } from '@type/trakt/episode';
+import type { Show } from '@type/trakt/show';
 
 export interface EpisodeUrlTarget {
   showSlug: string;

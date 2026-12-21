@@ -13,16 +13,9 @@ import { isDefaultLanguage, translated } from '@helper/translation';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import type { TaggedQueryOptions } from '@type/Query';
-import {
-  TmdbEpisode,
-  tmdbEpisodeSchema,
-  TmdbSeason,
-  tmdbSeasonSchema,
-  TmdbShow,
-  TmdbShowDetail,
-  tmdbShowSchema,
-} from '@type/Tmdb';
-import type { Show } from '@type/Trakt';
+import { TmdbEpisode, tmdbEpisodeSchema, TmdbSeason, tmdbSeasonSchema } from '@type/tmdb/episode';
+import { TmdbShow, TmdbShowDetail, tmdbShowSchema } from '@type/tmdb/show';
+import type { Show } from '@type/trakt/show';
 import {
   parseTmdbSeason,
   parseTmdbShowDetail,

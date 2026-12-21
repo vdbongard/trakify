@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatProgressBarHarness } from '@angular/material/progress-bar/testing';
 import { SeasonHeaderComponent } from './season-header.component';
 import { provideRouter } from '@angular/router';
-import type { SeasonProgress, Season } from '@type/Trakt';
+import type { SeasonProgress, Season } from '@type/trakt/episode';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { provideAppIcons } from '@shared/app-icons';
 

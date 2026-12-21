@@ -3,7 +3,8 @@ import { ShowService } from '../../shows/data/show.service';
 import { sum } from '@helper/sum';
 import type { ProgressEntry } from '@type/ShowProgress';
 import type { EpisodeStats, ShowStats } from '@type/Stats';
-import type { ShowHidden, ShowProgressCompact } from '@type/Trakt';
+import type { ShowProgressCompact } from '@type/trakt/progress';
+import type { ShowHidden } from '@type/trakt/show';
 
 @Injectable({
   providedIn: 'root',

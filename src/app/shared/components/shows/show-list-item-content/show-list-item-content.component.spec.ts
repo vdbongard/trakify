@@ -1,8 +1,10 @@
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { ShowListItemContentComponent } from './show-list-item-content.component';
 import { mockShow } from '@shared/mocks/mockShow';
-import type { EpisodeFull, ShowProgress, ShowWatched } from '@type/Trakt';
-import type { TmdbShow } from '@type/Tmdb';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { ShowWatched } from '@type/trakt/show';
+import type { TmdbShow } from '@type/tmdb/show';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { provideAppIcons } from '@shared/app-icons';
 

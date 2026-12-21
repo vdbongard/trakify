@@ -8,7 +8,9 @@ import type {
   NextEpisodeState,
   SeasonProgressSummary,
 } from '@type/ShowProgress';
-import type { EpisodeFull, SeasonProgress, Show, ShowProgress } from '@type/Trakt';
+import type { EpisodeFull, SeasonProgress } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show } from '@type/trakt/show';
 import { EpisodeService } from './episode.service';
 import { ShowService } from './show.service';
 import { TmdbService } from './tmdb.service';

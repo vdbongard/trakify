@@ -2,7 +2,8 @@ import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
-import type { Show, ShowProgress, ShowWatched } from '@type/Trakt';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show, ShowWatched } from '@type/trakt/show';
 
 @Component({
   selector: 't-show-list-item-actions',

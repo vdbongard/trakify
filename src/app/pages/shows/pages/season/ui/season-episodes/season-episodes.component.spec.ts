@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SeasonEpisodesComponent } from './season-episodes.component';
 import { provideRouter } from '@angular/router';
 import { mockShow } from '@shared/mocks/mockShow';
-import type { EpisodeFull, SeasonProgress } from '@type/Trakt';
+import type { EpisodeFull, SeasonProgress } from '@type/trakt/episode';
 
 describe('SeasonEpisodesComponent', () => {
   let fixture: ComponentFixture<SeasonEpisodesComponent>;

@@ -23,7 +23,7 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { createPagedSlice } from '@helper/pagedSlice';
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 
 @Component({
   selector: 't-search',

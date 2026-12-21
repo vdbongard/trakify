@@ -10,8 +10,9 @@ import { LanguageShort } from '@type/Config';
 import { HISTORY_PAGE_SIZE } from '@constants';
 import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
-import type { HistoryPlay } from '@type/Trakt';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
+import type { HistoryPlay } from '@type/trakt/show';
 
 const tmdbShow: TmdbShow = {
   id: 1399,

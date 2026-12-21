@@ -1,5 +1,6 @@
 import { mockShow } from './mockShow';
-import type { Show, ShowProgressCompact } from '@type/Trakt';
+import type { ShowProgressCompact } from '@type/trakt/progress';
+import type { Show } from '@type/trakt/show';
 
 export function makeShow(id: number, title: string): Show {
   return {

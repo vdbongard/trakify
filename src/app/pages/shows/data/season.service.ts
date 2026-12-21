@@ -1,5 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
-import type { Season, SeasonProgress, Show, ShowProgress } from '@type/Trakt';
+import type { Season, SeasonProgress } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show } from '@type/trakt/show';
 import { SeasonApiService } from './season.api.service';
 
 @Injectable({

@@ -1,7 +1,10 @@
 import { Component, computed, input, output } from '@angular/core';
 import { DecimalPipe, formatDate } from '@angular/common';
-import { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
-import { TmdbSeason, TmdbShow } from '@type/Tmdb';
+import { EpisodeFull } from '@type/trakt/episode';
+import { ShowProgress } from '@type/trakt/progress';
+import { Show, ShowWatched } from '@type/trakt/show';
+import { TmdbSeason } from '@type/tmdb/episode';
+import { TmdbShow } from '@type/tmdb/show';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';

@@ -2,7 +2,7 @@ import { formatDate } from '@angular/common';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { isDefaultLanguage } from '@helper/translation';
 import { queryKeys } from '@shared/query-keys';
-import type { EpisodeAiring } from '@type/Trakt';
+import type { EpisodeAiring } from '@type/trakt/show';
 
 export function uniqueTranslations(airings: EpisodeAiring[], language: string): EpisodeAiring[] {
   if (isDefaultLanguage(language)) return [];

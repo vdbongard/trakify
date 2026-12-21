@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ShowLinksComponent } from './show-links.component';
-import { Show } from '@type/Trakt';
-import { TmdbShow } from '@type/Tmdb';
+import { Show } from '@type/trakt/show';
+import { TmdbShow } from '@type/tmdb/show';
 
 describe('ShowLinksComponent', () => {
   let fixture: ComponentFixture<ShowLinksComponent>;

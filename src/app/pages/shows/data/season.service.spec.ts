@@ -7,7 +7,8 @@ import { SeasonApiService } from './season.api.service';
 import { ShowService } from './show.service';
 import { ConfigService } from '@services/config.service';
 import { mockShow } from '@shared/mocks/mockShow';
-import type { Episode, EpisodeFull, Season, SeasonProgress, ShowProgress } from '@type/Trakt';
+import type { Episode, EpisodeFull, Season, SeasonProgress } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
 
 describe('SeasonService', () => {
   let service: SeasonService;

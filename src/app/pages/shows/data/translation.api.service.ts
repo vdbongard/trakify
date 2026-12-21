@@ -10,8 +10,8 @@ import { rateLimit } from '@operator/rateLimit';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import type { TaggedQueryOptions } from '@type/Query';
-import type { Translation } from '@type/Trakt';
-import { translationSchema } from '@type/Trakt';
+import type { Translation } from '@type/trakt/common';
+import { translationSchema } from '@type/trakt/common';
 import type { TranslationEntry } from './translation.types';
 
 @Injectable({

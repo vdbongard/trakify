@@ -4,7 +4,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { ShowHeaderComponent } from './show-header.component';
 import { page } from 'vitest/browser';
 import { mockShow } from '@shared/mocks/mockShow';
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { provideAppIcons } from '@shared/app-icons';
 

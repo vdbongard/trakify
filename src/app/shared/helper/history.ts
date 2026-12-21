@@ -6,7 +6,7 @@ import { episodeUrlTarget } from '@helper/episodeUrl';
 import { getShowSlug } from '@helper/getShowSlug';
 import { toEpisodeId } from '@helper/toShowId';
 import { queryKeys } from '@shared/query-keys';
-import type { HistoryPlay, Show } from '@type/Trakt';
+import type { HistoryPlay, Show } from '@type/trakt/show';
 
 export interface HistoryDayGroup {
   label: string;

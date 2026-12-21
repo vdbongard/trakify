@@ -28,7 +28,9 @@ import { LEGACY_SERVER_CACHE_STORAGE_KEYS, QUERY_CACHE_DB_NAME } from '@constant
 import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persistence';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';
-import type { LastActivity, Show, ShowProgress, ShowWatched } from '@type/Trakt';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show, ShowWatched } from '@type/trakt/show';
+import type { LastActivity } from '@type/trakt/user';
 
 function makeLastActivity(
   date: string,

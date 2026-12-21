@@ -1,7 +1,7 @@
 import { booleanAttribute, Component, input, output } from '@angular/core';
 import type { MatMenu } from '@angular/material/menu';
 import type { ShowInfo } from '@type/Show';
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 import { TransitionGroupDirective } from '../../directives/transition-group.directive';
 import { TransitionGroupItemDirective } from '../../directives/transition-group-item.directive';
 import { ShowListItemWrapperComponent } from '@shared/components/shows/show-list-item-wrapper/show-list-item-wrapper.component';

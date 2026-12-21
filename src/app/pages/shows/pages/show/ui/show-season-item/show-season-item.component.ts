@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
-import type { ShowProgress } from '@type/Trakt';
+import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowProgressSummary } from '@type/ShowProgress';
-import type { TmdbShowSeason } from '@type/Tmdb';
+import type { TmdbShowSeason } from '@type/tmdb/show';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { seasonTitle } from '@helper/seasonTitle';
 

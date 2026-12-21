@@ -10,7 +10,8 @@ import { queryKeys } from '@shared/query-keys';
 import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
 import { Filter, Sort } from '@type/Enum';
 import { FilterCategory } from '@type/Config';
-import type { EpisodeFull, ShowHidden, ShowWatched } from '@type/Trakt';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowHidden, ShowWatched } from '@type/trakt/show';
 
 describe('InfoService', () => {
   async function setup(): Promise<{

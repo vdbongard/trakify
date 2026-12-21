@@ -1,11 +1,6 @@
-import {
-  Episode,
-  EpisodeFull,
-  SeasonProgress,
-  ShowProgress,
-  ShowProgressCompact,
-} from '@type/Trakt';
-import { TmdbSeason } from '@type/Tmdb';
+import { Episode, EpisodeFull, SeasonProgress } from '@type/trakt/episode';
+import { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import { TmdbSeason } from '@type/tmdb/episode';
 import { isPast } from 'date-fns';
 import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import { isNextEpisodeOrLater } from '@helper/shows';

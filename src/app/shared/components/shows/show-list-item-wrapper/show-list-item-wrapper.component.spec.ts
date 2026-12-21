@@ -5,7 +5,7 @@ import { mockShowInfo } from '@shared/mocks/mockShowInfo';
 import { mockShow } from '@shared/mocks/mockShow';
 import { provideRouter } from '@angular/router';
 import type { ShowInfo } from '@type/Show';
-import type { EpisodeFull } from '@type/Trakt';
+import type { EpisodeFull } from '@type/trakt/episode';
 
 describe('ShowListItemWrapperComponent', () => {
   let fixture: ComponentFixture<ShowListItemWrapperComponent>;

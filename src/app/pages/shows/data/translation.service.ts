@@ -7,7 +7,8 @@ import { isHttpNotFound } from '@helper/queryRetry';
 import { toEpisodeId } from '@helper/toShowId';
 import { isDefaultLanguage, translated } from '@helper/translation';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
-import type { Show, Translation } from '@type/Trakt';
+import type { Translation } from '@type/trakt/common';
+import type { Show } from '@type/trakt/show';
 import { TranslationApiService } from './translation.api.service';
 import type { TranslationEntry } from './translation.types';
 

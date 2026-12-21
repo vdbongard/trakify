@@ -16,14 +16,9 @@ import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persist
 import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';
-import type {
-  Episode,
-  Show,
-  ShowHidden,
-  ShowProgress,
-  ShowProgressCompact,
-  ShowWatched,
-} from '@type/Trakt';
+import type { Episode } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { Show, ShowHidden, ShowWatched } from '@type/trakt/show';
 import { mockShow } from '@shared/mocks/mockShow';
 
 function makeShow(traktId: number, title: string, slug = `show-${traktId}`): Show {

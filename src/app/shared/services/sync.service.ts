@@ -19,8 +19,8 @@ import { AuthService } from './auth.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
-import type { LastActivity } from '@type/Trakt';
-import { lastActivitySchema } from '@type/Trakt';
+import type { LastActivity } from '@type/trakt/user';
+import { lastActivitySchema } from '@type/trakt/user';
 import type { WatchlistItem } from '@type/TraktList';
 import type {
   StageCommit,

@@ -1,4 +1,5 @@
-import { Ids, Show } from '@type/Trakt';
+import { Ids } from '@type/trakt/common';
+import { Show } from '@type/trakt/show';
 
 export const mockIds: Ids = {
   trakt: 123456,

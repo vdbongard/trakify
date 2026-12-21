@@ -15,8 +15,10 @@ import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
-import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
-import type { Show, ShowProgress } from '@type/Trakt';
+import type { TmdbEpisode, TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show } from '@type/trakt/show';
 
 describe('TmdbService', () => {
   let service: TmdbService;

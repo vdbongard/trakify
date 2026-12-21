@@ -18,15 +18,9 @@ import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
 import type { TaggedInfiniteQueryOptions, TaggedQueryOptions } from '@type/Query';
-import type { TmdbShow } from '@type/Tmdb';
-import {
-  Episode,
-  EpisodeAiring,
-  episodeAiringSchema,
-  EpisodeFull,
-  episodeFullSchema,
-  Show,
-} from '@type/Trakt';
+import type { TmdbShow } from '@type/tmdb/show';
+import { Episode, EpisodeFull, episodeFullSchema } from '@type/trakt/episode';
+import { EpisodeAiring, episodeAiringSchema, Show } from '@type/trakt/show';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
 import { formatForTraktApi } from '../pages/upcoming/upcoming.helpers';
 

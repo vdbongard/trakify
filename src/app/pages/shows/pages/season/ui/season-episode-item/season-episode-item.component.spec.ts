@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { SeasonEpisodeItemComponent } from './season-episode-item.component';
-import type { EpisodeFull, SeasonProgress } from '@type/Trakt';
+import type { EpisodeFull, SeasonProgress } from '@type/trakt/episode';
 
 describe('SeasonEpisodeItemComponent', () => {
   let fixture: ComponentFixture<SeasonEpisodeItemComponent>;

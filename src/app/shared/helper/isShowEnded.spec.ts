@@ -1,5 +1,5 @@
 import { isShowEnded } from './isShowEnded';
-import { TmdbShow } from '@type/Tmdb';
+import { TmdbShow } from '@type/tmdb/show';
 
 describe('isShowEnded', () => {
   it('should return true if status is Ended or Canceled', () => {

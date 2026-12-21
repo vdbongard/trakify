@@ -2,8 +2,10 @@ import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testin
 import { ShowListItemComponent } from './show-list-item.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import { page } from 'vitest/browser';
-import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
-import type { EpisodeFull, ShowProgress } from '@type/Trakt';
+import type { TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';

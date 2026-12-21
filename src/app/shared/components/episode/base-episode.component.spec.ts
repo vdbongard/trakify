@@ -3,8 +3,9 @@ import { By } from '@angular/platform-browser';
 import { BaseEpisodeComponent } from './base-episode.component';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
 import { provideRouter } from '@angular/router';
-import type { EpisodeFull, EpisodeProgress, Show } from '@type/Trakt';
-import type { TmdbEpisode } from '@type/Tmdb';
+import type { EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
+import type { Show } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
 
 describe('BaseEpisodeComponent', () => {
   let fixture: ComponentFixture<BaseEpisodeComponent>;

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EpisodeCountComponent } from './episode-count.component';
 import type { ShowProgressSummary } from '@type/ShowProgress';
-import type { EpisodeFull } from '@type/Trakt';
+import type { EpisodeFull } from '@type/trakt/episode';
 
 describe('EpisodeCountComponent', () => {
   let component: EpisodeCountComponent;

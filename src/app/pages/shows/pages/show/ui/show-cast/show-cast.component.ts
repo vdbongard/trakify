@@ -1,6 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { Cast } from '@type/Tmdb';
+import { Cast } from '@type/tmdb/credits';
 import { IMAGE_PREFIX_W185 } from '@constants';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { getTraktSlug } from '@helper/getTraktSlug';

@@ -38,10 +38,6 @@ export class HeaderComponent {
   guestMenuActivated = signal(false);
   guestMenuAutoOpen = signal(false);
 
-  preloadGuestMenu(): void {
-    this.guestMenuActivated.set(true);
-  }
-
   openGuestMenu(): void {
     this.guestMenuAutoOpen.set(true);
     this.guestMenuActivated.set(true);

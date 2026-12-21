@@ -52,13 +52,17 @@ describe('HeaderComponent', () => {
     const fixture = TestBed.createComponent(HeaderComponent);
     fixture.componentRef.setInput('isLoggedIn', isLoggedIn);
     fixture.detectChanges();
-    await renderAllDeferBlocks(fixture);
+    if (isLoggedIn) {
+      await renderAllDeferBlocks(fixture);
+    }
 
     if (url) {
       const router = TestBed.inject(Router);
       await router.navigateByUrl(url);
       fixture.detectChanges();
-      await renderAllDeferBlocks(fixture);
+      if (isLoggedIn) {
+        await renderAllDeferBlocks(fixture);
+      }
     }
 
     return fixture;
@@ -109,16 +113,23 @@ describe('HeaderComponent', () => {
       expect(search).toBeNull();
     });
 
-    it('should render menu trigger button and open deferred guest menu on click', async () => {
+    it('should render menu trigger button, preserve focus on it, and open deferred guest menu on click', async () => {
       const fixture = await createComponent(false);
-      const menu = fixture.nativeElement.querySelector('button[aria-label="Open menu"]');
+      const menu = fixture.nativeElement.querySelector(
+        'button[aria-label="Open menu"]',
+      ) as HTMLButtonElement | null;
       expect(menu).toBeTruthy();
       expect(fixture.nativeElement.querySelector('mat-menu')).toBeNull();
+
+      menu!.focus();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(menu);
 
       await page.getByRole('button', { name: 'Open menu' }).click();
       await renderAllDeferBlocks(fixture);
 
       await expect.element(page.getByRole('menuitem', { name: 'Login' })).toBeVisible();
+      expect(fixture.componentInstance.guestMenuAutoOpen()).toBe(false);
     });
   });
 

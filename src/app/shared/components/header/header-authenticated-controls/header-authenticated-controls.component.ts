@@ -48,6 +48,10 @@ export class HeaderAuthenticatedControlsComponent {
     return show ? this.showService.isHidden(show) : false;
   });
   hasLists = computed(() => this.lists() && this.lists()!.length > 0);
+  activeListSlug = computed(() => {
+    this.url();
+    return this.getQueryParams().slug;
+  });
 
   getQueryParams(): HeaderQueryParams {
     const queryParams = this.router.parseUrl(this.router.url).queryParams;

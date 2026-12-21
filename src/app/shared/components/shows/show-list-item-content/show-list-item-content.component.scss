@@ -49,10 +49,9 @@
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .title:hover {
-    cursor: pointer;
-  }
+.title,
+.title.ticker:hover {
+  cursor: pointer;
 }
 
 .top-subtitle,

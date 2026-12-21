@@ -14,20 +14,21 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
   selector: '[tTransitionGroup]',
 })
 export class TransitionGroupDirective implements AfterViewInit {
+  transitionDisabled = input<boolean>();
+
   destroyRef = inject(DestroyRef);
 
-  transitionDisabled = input<boolean>();
+  items = contentChildren(TransitionGroupItemDirective);
+
+  itemsChanges = toObservable(this.items);
+
+  moveClass = 'move';
   private isScrolling = false;
   private positionsRefreshedAfterScroll = false;
   private initFrameId: number | null = null;
   private measureFrameId: number | null = null;
   private transitionFrameId: number | null = null;
   private pendingItems: TransitionGroupItemDirective[] = [];
-
-  items = contentChildren(TransitionGroupItemDirective);
-
-  itemsChanges = toObservable(this.items);
-  moveClass = 'move';
 
   constructor() {
     this.destroyRef.onDestroy(() => {

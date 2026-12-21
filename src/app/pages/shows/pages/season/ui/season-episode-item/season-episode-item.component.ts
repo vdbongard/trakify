@@ -19,8 +19,6 @@ export class SeasonEpisodeItemComponent {
   add = output<EpisodeFull>();
   remove = output<EpisodeFull>();
 
-  currentDate = new Date();
-
   episodeProgress = computed(() => {
     if (!this.seasonProgress() || !this.episode()) return;
     return this.seasonProgress()?.episodes.find((episodeProgress) => {
@@ -39,6 +37,8 @@ export class SeasonEpisodeItemComponent {
       ? episode.title + ' (' + episode.number + ')'
       : 'Episode ' + ((episode?.number ?? i) + 1);
   });
+
+  currentDate = new Date();
 
   onClick(event: Event): void {
     event.stopPropagation();

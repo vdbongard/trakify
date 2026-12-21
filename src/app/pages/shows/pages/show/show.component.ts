@@ -69,6 +69,8 @@ import { NextEpisode } from '@type/Episode';
   providers: [QueryErrorNoticeService],
 })
 export default class ShowComponent implements OnDestroy {
+  show = input<string>('');
+
   showService = inject(ShowService);
   showApi = inject(ShowApiService);
   tmdbService = inject(TmdbService);
@@ -89,21 +91,81 @@ export default class ShowComponent implements OnDestroy {
   translationService = inject(TranslationService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  show = input<string>('');
-
   private readonly showMutationsPending = injectIsMutating(() => ({
     mutationKey: mutationKeys.progress(),
     predicate: (mutation): boolean =>
       getMutationShowId(mutation.state.variables) === this.showData()?.ids.trakt,
   }));
-  isSeenLoading = computed(() => this.showMutationsPending() > 0);
+
+  showQuery = injectQuery(() => ({
+    ...this.showApi.showQueryOptions(this.show()),
+    placeholderData: this.info()?.show,
+  }));
+
+  showPeopleQuery = injectQuery(() =>
+    this.showApi.showPeopleQueryOptions(this.showData()?.ids.trakt),
+  );
+
+  showProgressQuery = injectQuery(() =>
+    this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt),
+  );
+
+  tmdbShowQuery = injectQuery(() =>
+    this.tmdbApi.tmdbShowDetailQueryOptions(this.showData(), this.language()),
+  );
+
+  nextEpisodeQuery = injectQuery(() => {
+    const show = this.showData();
+    const numbers = this.nextEpisodeNumbers();
+    const options = this.episodeApi.episodeQueryOptions(
+      show?.ids.trakt,
+      numbers?.season,
+      numbers?.episode,
+    );
+    return {
+      ...options,
+      placeholderData: keepPreviousData,
+      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
+    };
+  });
+
+  tmdbEpisodeQuery = injectQuery(() => {
+    const show = this.showData();
+    const numbers = this.nextEpisodeNumbers();
+    const options = this.tmdbApi.tmdbEpisodeQueryOptions(
+      show?.ids.tmdb,
+      numbers?.season,
+      numbers?.episode,
+    );
+    return {
+      ...options,
+      placeholderData: keepPreviousData,
+      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
+    };
+  });
+
+  tmdbSeasonQuery = injectQuery(() => {
+    const show = this.showData();
+    const numbers = this.nextEpisodeNumbers();
+    const options = this.tmdbApi.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
+    return {
+      ...options,
+      placeholderData: keepPreviousData,
+      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
+    };
+  });
+
+  episodesQuery = injectQuery(() =>
+    this.episodeApi.showEpisodesQueryOptions(this.tmdbShow(), this.showData()),
+  );
+
   seenFeedbackEpisodeId = signal<number | undefined>(undefined);
-  private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
-  back = history.state?.back;
-  lightbox?: ArtworkLightbox;
-  private readonly initialNavigationInfo = this.router.currentNavigation()?.extras.info as
-    | ShowInfo
-    | undefined;
+
+  isSmall = toSignal(
+    this.observer.observe([`(max-width: ${SM})`]).pipe(map((breakpoint) => breakpoint.matches)),
+  );
+
+  isSeenLoading = computed(() => this.showMutationsPending() > 0);
 
   info = computed<ShowInfo | undefined>(() => {
     const showSlug = this.show().trim();
@@ -114,43 +176,12 @@ export default class ShowComponent implements OnDestroy {
     );
   });
 
-  previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
-
-  private matchingShowInfo(
-    candidate: ShowInfo | undefined,
-    showSlug: string,
-  ): ShowInfo | undefined {
-    if (!candidate?.show) return undefined;
-    return candidate.show.ids.slug === showSlug || String(candidate.show.ids.trakt) === showSlug
-      ? candidate
-      : undefined;
-  }
-
-  constructor() {
-    afterNextRender(() => {
-      this.lightbox = createArtworkLightbox(this.host.nativeElement, 'poster');
-    });
-  }
-
-  isSmall = toSignal(
-    this.observer.observe([`(max-width: ${SM})`]).pipe(map((breakpoint) => breakpoint.matches)),
-  );
-
-  showQuery = injectQuery(() => ({
-    ...this.showApi.showQueryOptions(this.show()),
-    placeholderData: this.info()?.show,
-  }));
-
   isError = computed(() => this.showQuery.isError());
 
   showData = computed(() => {
     const show = this.showQuery.data() ?? this.info()?.show;
     return show ? this.translationService.translateShow(show) : undefined;
   });
-
-  showPeopleQuery = injectQuery(() =>
-    this.showApi.showPeopleQueryOptions(this.showData()?.ids.trakt),
-  );
 
   traktPersonSlugs = computed(() =>
     Object.fromEntries(
@@ -176,10 +207,6 @@ export default class ShowComponent implements OnDestroy {
       this.info()?.showWatched
     );
   });
-
-  showProgressQuery = injectQuery(() =>
-    this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt),
-  );
 
   showProgress = computed(() => {
     const show = this.showData();
@@ -209,22 +236,6 @@ export default class ShowComponent implements OnDestroy {
   });
 
   language = computed(() => this.configService.config.s().language);
-
-  tmdbShowQuery = injectQuery(() =>
-    this.tmdbApi.tmdbShowDetailQueryOptions(this.showData(), this.language()),
-  );
-
-  private readonly refreshErrorNotice = effect(() => {
-    if (!this.showData()) return;
-    noticeRefreshErrors(
-      this.queryErrorNotice,
-      [this.showQuery.error(), this.tmdbShowQuery.error()],
-      () => {
-        if (this.showQuery.error()) void this.showQuery.refetch();
-        if (this.tmdbShowQuery.error()) void this.tmdbShowQuery.refetch();
-      },
-    );
-  });
 
   private readonly tmdbShowSummary = linkedSignal<
     { showId: number | null | undefined; language: string; summary: TmdbShow | undefined },
@@ -276,6 +287,7 @@ export default class ShowComponent implements OnDestroy {
     }
     return showWithSpecialsSeasonAtEnd;
   });
+
   cast = computed(() => this.tmdbShow()?.aggregate_credits?.cast);
 
   posterPath = computed<string | undefined>(() => {
@@ -341,47 +353,6 @@ export default class ShowComponent implements OnDestroy {
     return { season, episode };
   });
 
-  nextEpisodeQuery = injectQuery(() => {
-    const show = this.showData();
-    const numbers = this.nextEpisodeNumbers();
-    const options = this.episodeApi.episodeQueryOptions(
-      show?.ids.trakt,
-      numbers?.season,
-      numbers?.episode,
-    );
-    return {
-      ...options,
-      placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
-    };
-  });
-
-  tmdbEpisodeQuery = injectQuery(() => {
-    const show = this.showData();
-    const numbers = this.nextEpisodeNumbers();
-    const options = this.tmdbApi.tmdbEpisodeQueryOptions(
-      show?.ids.tmdb,
-      numbers?.season,
-      numbers?.episode,
-    );
-    return {
-      ...options,
-      placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
-    };
-  });
-
-  tmdbSeasonQuery = injectQuery(() => {
-    const show = this.showData();
-    const numbers = this.nextEpisodeNumbers();
-    const options = this.tmdbApi.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
-    return {
-      ...options,
-      placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!this.showProgress() && !!numbers,
-    };
-  });
-
   nextEpisode = computed<NextEpisode | undefined>(() => {
     const show = this.showData();
     if (!show) return;
@@ -435,11 +406,28 @@ export default class ShowComponent implements OnDestroy {
     () => this.tmdbSeasonQuery.data() ?? this.info()?.tmdbSeason ?? undefined,
   );
 
-  episodesQuery = injectQuery(() =>
-    this.episodeApi.showEpisodesQueryOptions(this.tmdbShow(), this.showData()),
-  );
-
   episodes = computed(() => this.episodesQuery.data());
+
+  back = history.state?.back;
+  lightbox?: ArtworkLightbox;
+  previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
+  private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
+
+  private readonly initialNavigationInfo = this.router.currentNavigation()?.extras.info as
+    | ShowInfo
+    | undefined;
+
+  private readonly refreshErrorNotice = effect(() => {
+    if (!this.showData()) return;
+    noticeRefreshErrors(
+      this.queryErrorNotice,
+      [this.showQuery.error(), this.tmdbShowQuery.error()],
+      () => {
+        if (this.showQuery.error()) void this.showQuery.refetch();
+        if (this.tmdbShowQuery.error()) void this.tmdbShowQuery.refetch();
+      },
+    );
+  });
 
   readonly cacheSeasonEpisodes = effect(() => {
     const show = this.showData();
@@ -460,6 +448,12 @@ export default class ShowComponent implements OnDestroy {
     }
   });
 
+  constructor() {
+    afterNextRender(() => {
+      this.lightbox = createArtworkLightbox(this.host.nativeElement, 'poster');
+    });
+  }
+
   ngOnDestroy(): void {
     this.lightbox?.destroy();
     this.showService.activeShow.set(undefined);
@@ -477,5 +471,15 @@ export default class ShowComponent implements OnDestroy {
     } catch (error) {
       onError(error, this.snackBar);
     }
+  }
+
+  private matchingShowInfo(
+    candidate: ShowInfo | undefined,
+    showSlug: string,
+  ): ShowInfo | undefined {
+    if (!candidate?.show) return undefined;
+    return candidate.show.ids.slug === showSlug || String(candidate.show.ids.trakt) === showSlug
+      ? candidate
+      : undefined;
   }
 }

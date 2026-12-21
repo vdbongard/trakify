@@ -33,6 +33,8 @@ export class BaseEpisodeComponent {
   seenFeedbackEpisodeId = input<number>();
   withLink = input(false, { transform: booleanAttribute });
   episodeInfo = input<EpisodeInfo>();
+  transitionName = input<string>();
+  transitionTarget = input(false, { transform: booleanAttribute });
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
@@ -43,10 +45,6 @@ export class BaseEpisodeComponent {
   seenAction = signal<'seen' | 'unseen' | undefined>(undefined);
 
   showSlug = computed(() => getShowSlug(this.show()));
-
-  transitionName = input<string>();
-
-  transitionTarget = input(false, { transform: booleanAttribute });
 
   isSeenFeedback = computed(
     () =>
@@ -75,6 +73,8 @@ export class BaseEpisodeComponent {
     return new Date(dateString) > new Date();
   });
 
+  back = history.state?.back;
+
   onStillClick(event: MouseEvent): void {
     if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
       return;
@@ -102,6 +102,4 @@ export class BaseEpisodeComponent {
     this.seenClickBurst.set(false);
     this.seenBurstFinished.emit();
   }
-
-  back = history.state?.back;
 }

@@ -21,19 +21,23 @@ import { queryKeys } from '../query-keys';
   providedIn: 'root',
 })
 export class QueryPersistenceService {
-  private readonly persister =
-    inject(QUERY_PERSISTER, { optional: true }) ?? createIndexedDbPersister();
   private readonly queryClient = inject(QueryClient, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isRestoring = injectIsRestoring();
+
   private readonly outcome = signal<QueryRestorationStatus>(
     this.isRestoring() ? 'restoring' : 'restored',
   );
+
   readonly status = computed<QueryRestorationStatus>(() =>
     this.isRestoring() ? 'restoring' : this.outcome(),
   );
+
   readonly isRestored = computed<boolean>(() => !this.isRestoring());
+
+  private readonly persister =
+    inject(QUERY_PERSISTER, { optional: true }) ?? createIndexedDbPersister();
 
   private resolveRestored!: () => void;
   private readonly restoredPromise: Promise<void>;

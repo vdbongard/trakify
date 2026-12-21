@@ -38,10 +38,6 @@ export class TmdbService {
     this.destroyRef.onDestroy(unsubscribe);
   }
 
-  private currentLanguage(): string {
-    return this.configService.config.s().language;
-  }
-
   ensureTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
     return this.queryClient.query({
@@ -176,5 +172,9 @@ export class TmdbService {
         return { ...showInfos, show, tmdbShow };
       });
     });
+  }
+
+  private currentLanguage(): string {
+    return this.configService.config.s().language;
   }
 }

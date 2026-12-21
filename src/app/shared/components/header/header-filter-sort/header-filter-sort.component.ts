@@ -22,12 +22,12 @@ import type { Config, Filter } from '@type/Config';
   styleUrl: './header-filter-sort.component.scss',
 })
 export class HeaderFilterSortComponent {
-  configService = inject(ConfigService);
-
   hasFilter = input<boolean>(false);
   hasSort = input<boolean>(false);
   url = input.required<string>();
   config = input<Config>();
+
+  configService = inject(ConfigService);
 
   activeFilters = computed(() => {
     const config = this.config();
@@ -36,6 +36,7 @@ export class HeaderFilterSortComponent {
     if (this.url() === '/shows/upcoming') return config.upcomingFilters;
     return [];
   });
+
   hideFilters = computed(() => this.activeFilters().filter((v) => v.category === 'hide'));
   showFilters = computed(() => this.activeFilters().filter((v) => v.category === 'show'));
 

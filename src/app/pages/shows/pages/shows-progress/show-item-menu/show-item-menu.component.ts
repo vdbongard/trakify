@@ -13,12 +13,12 @@ import { Show } from '@type/Trakt';
   imports: [MatMenuItem],
 })
 export class ShowItemMenuComponent extends MatMenu {
+  show = input.required<Show>();
+  isFavorite = input.required<boolean>();
+  isHidden = input.required<boolean>();
+
   dialogService = inject(DialogService);
   listService = inject(ListService);
   executeService = inject(ExecuteService);
   showService = inject(ShowService);
-
-  show = input.required<Show>();
-  isFavorite = input.required<boolean>();
-  isHidden = input.required<boolean>();
 }

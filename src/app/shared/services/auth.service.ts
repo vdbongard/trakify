@@ -45,6 +45,28 @@ export class AuthService {
     }
   }
 
+  async logout(): Promise<void> {
+    for (const key of Object.values(LocalStorage)) {
+      if ([LocalStorage.CONFIG].includes(key)) continue;
+      localStorage.removeItem(key);
+    }
+    cleanupLegacyServerCacheStorage();
+
+    const storedConfig = localStorage.getItem(LocalStorage.CONFIG);
+    if (storedConfig) {
+      const config = JSON.parse(storedConfig) as Config;
+      if (config.lastFetchedAt) {
+        config.lastFetchedAt.sync = null;
+        localStorage.setItem(LocalStorage.CONFIG, JSON.stringify(config));
+      }
+    }
+
+    this.oauthService.logOut();
+    this.isLoggedIn.set(false);
+    await this.router.navigateByUrl('/login');
+    await this.queryPersistence.clearCache();
+  }
+
   private armRefreshTimer(): void {
     this.clearRefreshTimer();
     const expiresAt = this.oauthService.getAccessTokenExpiration();
@@ -101,27 +123,5 @@ export class AuthService {
     localStorage.setItem('expires_at', String(now + response.expires_in * 1000));
     const scopes = (response.scope ?? '').split(' ').filter(Boolean);
     localStorage.setItem('granted_scopes', JSON.stringify(scopes));
-  }
-
-  async logout(): Promise<void> {
-    for (const key of Object.values(LocalStorage)) {
-      if ([LocalStorage.CONFIG].includes(key)) continue;
-      localStorage.removeItem(key);
-    }
-    cleanupLegacyServerCacheStorage();
-
-    const storedConfig = localStorage.getItem(LocalStorage.CONFIG);
-    if (storedConfig) {
-      const config = JSON.parse(storedConfig) as Config;
-      if (config.lastFetchedAt) {
-        config.lastFetchedAt.sync = null;
-        localStorage.setItem(LocalStorage.CONFIG, JSON.stringify(config));
-      }
-    }
-
-    this.oauthService.logOut();
-    this.isLoggedIn.set(false);
-    await this.router.navigateByUrl('/login');
-    await this.queryPersistence.clearCache();
   }
 }

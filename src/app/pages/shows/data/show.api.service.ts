@@ -212,15 +212,6 @@ export class ShowApiService {
     );
   }
 
-  private async fetchWrappedShowsPage<T extends { show: Show }>(
-    url: string,
-    schema: ZodType<T[]>,
-  ): Promise<T[]> {
-    const shows = await fetchParsed(this.http.get<T[]>(url), schema);
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
-    return shows;
-  }
-
   fetchSearchForShows(query: string, page: number, limit: number): Promise<ShowSearch[]> {
     return this.fetchWrappedShowsPage(
       toUrl(API.showSearch, [query, page, limit]),
@@ -310,6 +301,15 @@ export class ShowApiService {
     return this.http.post<RemoveFromUsersResponse>(API.showRemoveHidden, {
       shows: [show],
     });
+  }
+
+  private async fetchWrappedShowsPage<T extends { show: Show }>(
+    url: string,
+    schema: ZodType<T[]>,
+  ): Promise<T[]> {
+    const shows = await fetchParsed(this.http.get<T[]>(url), schema);
+    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
+    return shows;
   }
 
   private requestShowProgress(showIdTrakt: number): Promise<ShowProgress> {

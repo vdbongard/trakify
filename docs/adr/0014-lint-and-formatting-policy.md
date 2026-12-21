@@ -23,6 +23,17 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   guard/interceptor/resolver types) may only contain a single top-level class or function
   declaration. Move closely related helpers, constants, or types into a sibling file, or general
   reusable ones into `@helper/*`, `@constants`, `@type/*`, or `@shared/*`.
+- `trakify/member-ordering` (`eslint-rules/member-ordering.js`) is an error on non-spec, non-`.d.ts`
+  `src/**/*.ts` files. It enforces Angular-semantic member ordering on decorated Angular classes
+  (`@Component`, `@Directive`, `@Injectable`, `@Pipe`, `@NgModule`) and standard visibility/kind
+  ordering on plain classes in one rule — avoiding conflicts with `@typescript-eslint/member-ordering`
+  (which cannot distinguish signal/DI fields from plain fields) and without external plugin
+  dependencies. Plain instance fields intentionally sit after derived signals (`computed`,
+  `linkedSignal`, `toObservable`) and Angular semantic tiers preserve declaration order (no
+  visibility sub-sorting inside them) so synchronous ES2022 class-field initializers such as
+  `linkedSignal({ source: this.someComputed })`, `createPagedSlice(this.showsInfos)`, and
+  `this.signal.asReadonly()` remain runtime-safe. The rule is diagnostic-only (no `--fix`) for the
+  same ES2022 initializer-safety reason as `@typescript-eslint/member-ordering`.
 
 ## Naming
 

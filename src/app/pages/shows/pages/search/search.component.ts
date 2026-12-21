@@ -39,18 +39,17 @@ import { Show } from '@type/Trakt';
   styleUrl: './search.component.scss',
 })
 export default class SearchComponent {
+  q = input<string>();
+
   showService = inject(ShowService);
   tmdbService = inject(TmdbService);
   router = inject(Router);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 
-  q = input<string>();
-
   searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   searchValue = linkedSignal(() => this.q());
-
   normalizedQuery = computed(() => this.q()?.trim() ?? '');
 
   searchedShows = computed<Show[]>(() => {
@@ -69,15 +68,15 @@ export default class SearchComponent {
         this.syncService.isSyncingTarget('watchlist')),
   );
 
+  showsInfosWithoutTmdb: Signal<ShowInfo[]> = computed(() =>
+    this.pagedShows.items().map((show) => ({ show })),
+  );
+
   pagedShows = createPagedSlice(this.searchedShows, {
     resetOn: () => this.normalizedQuery(),
   });
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.pagedShows.items);
-
-  showsInfosWithoutTmdb: Signal<ShowInfo[]> = computed(() =>
-    this.pagedShows.items().map((show) => ({ show })),
-  );
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
     this.tmdbShowQueries,

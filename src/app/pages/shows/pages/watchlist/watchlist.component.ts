@@ -43,9 +43,6 @@ export default class WatchlistComponent {
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 
-  private watchlistItems = this.listService.watchlistItems;
-  private episodes = this.episodeService.episodes;
-
   private showsInfosWithoutTmdb = computed<ShowInfo[]>(() => {
     const items = this.watchlistItems();
     const episodes = this.episodes();
@@ -61,8 +58,6 @@ export default class WatchlistComponent {
 
   private shows = computed(() => this.showsInfosWithoutTmdb().map((s) => s.show));
 
-  private tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
-
   isPending = computed(() => {
     if (this.queryPersistence?.isRestoring()) return true;
     if (this.watchlistItems().length === 0 && this.syncService.isSyncingTarget('watchlist')) {
@@ -71,21 +66,6 @@ export default class WatchlistComponent {
     const queries = this.tmdbShowQueries();
     return queries.length > 0 && queries.some((q) => q.status() === 'pending');
   });
-
-  private readonly tmdbErrorNotice = effect(() => {
-    const queries = this.tmdbShowQueries();
-    if (queries.length === 0 || !queries.every((query) => query.status() === 'error')) return;
-    const error = queries.find((query) => query.error())?.error();
-    if (!error) return;
-    this.queryErrorNotice.show(error, () => {
-      for (const query of queries) void query.refetch();
-    });
-  });
-
-  private showsInfosWithTmdb = this.tmdbService.getShowsInfosWithTmdb(
-    this.tmdbShowQueries,
-    this.showsInfosWithoutTmdb,
-  );
 
   showsInfos = computed<ShowInfo[]>(() =>
     this.showsInfosWithTmdb()
@@ -97,4 +77,22 @@ export default class WatchlistComponent {
   );
 
   pagedShowsInfos = createPagedSlice(this.showsInfos);
+  private watchlistItems = this.listService.watchlistItems;
+  private episodes = this.episodeService.episodes;
+  private tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
+
+  private showsInfosWithTmdb = this.tmdbService.getShowsInfosWithTmdb(
+    this.tmdbShowQueries,
+    this.showsInfosWithoutTmdb,
+  );
+
+  private readonly tmdbErrorNotice = effect(() => {
+    const queries = this.tmdbShowQueries();
+    if (queries.length === 0 || !queries.every((query) => query.status() === 'error')) return;
+    const error = queries.find((query) => query.error())?.error();
+    if (!error) return;
+    this.queryErrorNotice.show(error, () => {
+      for (const query of queries) void query.refetch();
+    });
+  });
 }

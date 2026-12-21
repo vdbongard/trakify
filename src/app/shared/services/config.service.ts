@@ -11,6 +11,7 @@ import { createLocalStorageObjectSignal } from '@helper/localStorageSignal';
 })
 export class ConfigService {
   config = createLocalStorageObjectSignal<Config>(LocalStorage.CONFIG, defaultConfig());
+
   private readonly theme = computed(() => this.config.s().theme);
 
   readonly syncTheme = effect((onCleanup) => {
@@ -42,6 +43,16 @@ export class ConfigService {
     this.config.s().theme = theme;
     this.config.sync();
     this.applyTheme(theme, this.resolveActiveTheme(theme));
+  }
+
+  setLanguage(language: LanguageShort): void {
+    this.config.s().language = language;
+    this.config.sync();
+  }
+
+  setViewTransitions(enabled: boolean): void {
+    this.config.s().viewTransitions = enabled;
+    this.config.sync();
   }
 
   private resolveActiveTheme(theme: Theme): Theme.LIGHT | Theme.DARK {
@@ -89,15 +100,5 @@ export class ConfigService {
         meta.setAttribute('content', activeColor);
       }
     });
-  }
-
-  setLanguage(language: LanguageShort): void {
-    this.config.s().language = language;
-    this.config.sync();
-  }
-
-  setViewTransitions(enabled: boolean): void {
-    this.config.s().viewTransitions = enabled;
-    this.config.sync();
   }
 }

@@ -9,11 +9,17 @@ import { LazySnackBarService } from '@services/lazy-snack-bar.service';
 export class QueryErrorNoticeService implements OnDestroy {
   private readonly lazySnackBar = inject(LazySnackBarService);
   private readonly destroyRef = inject(DestroyRef);
+
   private openRef?: MatSnackBarRef<TextOnlySnackBar>;
   private lastMessage?: string;
   private lastShownAt = 0;
   private destroyed = false;
   private showToken = 0;
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.openRef?.dismiss();
+  }
 
   show(error: unknown, retry: () => void): void {
     const message = getErrorMessage(error);
@@ -49,10 +55,5 @@ export class QueryErrorNoticeService implements OnDestroy {
           });
       })
       .catch(() => undefined);
-  }
-
-  ngOnDestroy(): void {
-    this.destroyed = true;
-    this.openRef?.dismiss();
   }
 }

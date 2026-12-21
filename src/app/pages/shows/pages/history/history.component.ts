@@ -56,50 +56,9 @@ export default class HistoryComponent {
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
-  playsQuery = injectInfiniteQuery(() => this.historyApi.playsQueryOptions());
-
-  plays = computed<HistoryPlay[]>(() => this.playsQuery.data()?.pages.flat() ?? []);
-  groups = computed(() => groupHistoryByDay(this.plays()));
-
-  private readonly refreshErrorNotice = effect(() => {
-    if (!this.playsQuery.data()) return;
-    noticeRefreshErrors(this.queryErrorNotice, [this.playsQuery.error()], () =>
-      this.retryPlaysQuery(),
-    );
-  });
-
-  retryPlaysQuery(): void {
-    if (this.playsQuery.isFetchNextPageError()) {
-      void this.playsQuery.fetchNextPage();
-    } else {
-      void this.playsQuery.refetch();
-    }
-  }
-
-  private indexByPlayId = computed(
-    () => new Map(this.plays().map((play, index) => [play.id, index])),
-  );
-
-  private namedRow?: HistoryItemComponent;
-
   private rows = viewChildren(HistoryItemComponent);
 
-  private previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
-
-  private uniqueShows = computed(() =>
-    dedupeByKey(
-      this.plays().map((play) => play.show),
-      (show) => show.ids.trakt,
-    ),
-  );
-
-  private uniqueShowsWithTmdb = computed(() => uniqueShowsWithTmdb(this.plays()));
-
-  private uniqueEpisodes = computed(() => dedupeByKey(this.plays(), (play) => playKey(play)));
-
-  private uniqueEpisodesWithTmdb = computed(() =>
-    this.uniqueEpisodes().filter((play) => play.show.ids.tmdb != null),
-  );
+  playsQuery = injectInfiniteQuery(() => this.historyApi.playsQueryOptions());
 
   private showQueries = injectQueries(() => ({
     queries: this.uniqueShowsWithTmdb().map((show) =>
@@ -147,13 +106,26 @@ export default class HistoryComponent {
     };
   });
 
-  private isQueryLoadingWithoutData(query: {
-    isPending: () => boolean;
-    data: () => unknown;
-    isFetching: () => boolean;
-  }): boolean {
-    return query.isPending() || (query.data() === undefined && query.isFetching());
-  }
+  plays = computed<HistoryPlay[]>(() => this.playsQuery.data()?.pages.flat() ?? []);
+  groups = computed(() => groupHistoryByDay(this.plays()));
+
+  private indexByPlayId = computed(
+    () => new Map(this.plays().map((play, index) => [play.id, index])),
+  );
+
+  private uniqueShows = computed(() =>
+    dedupeByKey(
+      this.plays().map((play) => play.show),
+      (show) => show.ids.trakt,
+    ),
+  );
+
+  private uniqueShowsWithTmdb = computed(() => uniqueShowsWithTmdb(this.plays()));
+  private uniqueEpisodes = computed(() => dedupeByKey(this.plays(), (play) => playKey(play)));
+
+  private uniqueEpisodesWithTmdb = computed(() =>
+    this.uniqueEpisodes().filter((play) => play.show.ids.tmdb != null),
+  );
 
   private hasPendingPlayMetadata = computed(
     () =>
@@ -197,8 +169,26 @@ export default class HistoryComponent {
     );
   });
 
+  private namedRow?: HistoryItemComponent;
+  private previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
+
+  private readonly refreshErrorNotice = effect(() => {
+    if (!this.playsQuery.data()) return;
+    noticeRefreshErrors(this.queryErrorNotice, [this.playsQuery.error()], () =>
+      this.retryPlaysQuery(),
+    );
+  });
+
   constructor() {
     afterNextRender(() => this.nameRowReturnedFrom());
+  }
+
+  retryPlaysQuery(): void {
+    if (this.playsQuery.isFetchNextPageError()) {
+      void this.playsQuery.fetchNextPage();
+    } else {
+      void this.playsQuery.refetch();
+    }
   }
 
   tmdbShowFor(play: HistoryPlay): TmdbShow | undefined {
@@ -216,6 +206,26 @@ export default class HistoryComponent {
     row.prepareViewTransition();
   }
 
+  playIndex(play: HistoryPlay): number | undefined {
+    return this.indexByPlayId().get(play.id);
+  }
+
+  tmdbEpisodeFor(play: HistoryPlay): TmdbEpisode | null | undefined {
+    return this.tmdbEpisodesByKey().get(playKey(play));
+  }
+
+  async loadNextPage(): Promise<void> {
+    await this.playsQuery.fetchNextPage().catch(() => undefined);
+  }
+
+  private isQueryLoadingWithoutData(query: {
+    isPending: () => boolean;
+    data: () => unknown;
+    isFetching: () => boolean;
+  }): boolean {
+    return query.isPending() || (query.data() === undefined && query.isFetching());
+  }
+
   private nameRowReturnedFrom(): void {
     const url = this.previousUrl;
     if (!url) return;
@@ -228,18 +238,6 @@ export default class HistoryComponent {
     void this.viewTransition.whenFinished().then(() => {
       if (this.namedRow === row) this.namedRow.clearViewTransition();
     });
-  }
-
-  playIndex(play: HistoryPlay): number | undefined {
-    return this.indexByPlayId().get(play.id);
-  }
-
-  tmdbEpisodeFor(play: HistoryPlay): TmdbEpisode | null | undefined {
-    return this.tmdbEpisodesByKey().get(playKey(play));
-  }
-
-  async loadNextPage(): Promise<void> {
-    await this.playsQuery.fetchNextPage().catch(() => undefined);
   }
 
   private language(): string {

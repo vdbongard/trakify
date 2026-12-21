@@ -21,12 +21,12 @@ export default class StatisticsComponent {
   statsService = inject(StatsService);
   queryErrorNotice = inject(QueryErrorNoticeService);
 
-  showStats = this.statsService.getShowStats();
-  episodeStats = this.statsService.getEpisodeStats();
-
   statsQuery = injectQuery(() => this.statsApi.statsQueryOptions());
 
   daysWatched = computed(() => minutesToDays(this.statsQuery.data()?.episodes?.minutes ?? 0));
+
+  showStats = this.statsService.getShowStats();
+  episodeStats = this.statsService.getEpisodeStats();
 
   private readonly refreshErrorNotice = effect(() => {
     if (!this.statsQuery.data()) return;

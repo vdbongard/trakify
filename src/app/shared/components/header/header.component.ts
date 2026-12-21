@@ -28,16 +28,17 @@ import { HeaderGuestMenuComponent } from './header-guest-menu/header-guest-menu.
   styleUrl: './header.component.scss',
 })
 export class HeaderComponent {
-  router = inject(Router);
-  private readonly lazySnackBar = inject(LazySnackBarService);
-
   config = input<Config>();
   isLoggedIn = input<boolean>();
   state = input<State>();
 
-  url = getUrl(this.router);
+  router = inject(Router);
+  private readonly lazySnackBar = inject(LazySnackBarService);
+
   guestMenuActivated = signal(false);
   guestMenuAutoOpen = signal(false);
+
+  url = getUrl(this.router);
 
   openGuestMenu(): void {
     this.guestMenuAutoOpen.set(true);

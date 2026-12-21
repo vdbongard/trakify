@@ -5,8 +5,6 @@ import { Directive, inject, input, OnDestroy, OnInit, output, DOCUMENT } from '@
   standalone: true,
 })
 export class SwipeDirective implements OnInit, OnDestroy {
-  document = inject(DOCUMENT);
-
   swipeThresholdPx = input(40);
   swipeTimeoutMs = input(200);
 
@@ -14,6 +12,8 @@ export class SwipeDirective implements OnInit, OnDestroy {
   swipeRight = output<Event>();
   swipeUp = output<Event>();
   swipeDown = output<Event>();
+
+  document = inject(DOCUMENT);
 
   xDown: number | null = null;
   yDown: number | null = null;

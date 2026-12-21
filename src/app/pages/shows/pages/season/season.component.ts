@@ -27,6 +27,9 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
   providers: [QueryErrorNoticeService],
 })
 export default class SeasonComponent implements OnDestroy {
+  show = input<string>('');
+  season = input<string>('');
+
   showService = inject(ShowService);
   showApi = inject(ShowApiService);
   seasonService = inject(SeasonService);
@@ -38,21 +41,24 @@ export default class SeasonComponent implements OnDestroy {
   authService = inject(AuthService);
   queryErrorNotice = inject(QueryErrorNoticeService);
 
-  show = input<string>('');
-  season = input<string>('');
+  showQuery = injectQuery(() => this.showApi.showQueryOptions(this.show()));
+
+  showProgressQuery = injectQuery(() =>
+    this.showApi.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
+  );
+
+  seasonsQuery = injectQuery(() => this.seasonApi.seasonsQueryOptions(this.showQuery.data()));
+
+  seasonEpisodesQuery = injectQuery(() =>
+    this.seasonApi.seasonEpisodesQueryOptions(this.showQuery.data(), parseInt(this.season())),
+  );
 
   breadcrumbParts = signal<BreadcrumbPart[]>([]);
-
-  showQuery = injectQuery(() => this.showApi.showQueryOptions(this.show()));
 
   showData = computed(() => {
     const show = this.showQuery.data();
     return show ? this.translationService.translateShow(show) : undefined;
   });
-
-  showProgressQuery = injectQuery(() =>
-    this.showApi.showProgressQueryOptions(this.showQuery.data()?.ids.trakt),
-  );
 
   seasonProgress = computed<SeasonProgress | undefined>(() => {
     return this.showProgressQuery
@@ -64,12 +70,6 @@ export default class SeasonComponent implements OnDestroy {
     const show = this.showData();
     return show ? this.showProgressService.progress(show)() : undefined;
   });
-
-  seasonsQuery = injectQuery(() => this.seasonApi.seasonsQueryOptions(this.showQuery.data()));
-
-  seasonEpisodesQuery = injectQuery(() =>
-    this.seasonApi.seasonEpisodesQueryOptions(this.showQuery.data(), parseInt(this.season())),
-  );
 
   private readonly refreshErrorNotice = effect(() => {
     noticeRefreshErrors(

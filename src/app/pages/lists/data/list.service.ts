@@ -96,17 +96,6 @@ export class ListService {
     await this.queryClient.query({ ...queryOpts, staleTime: 'static' });
   }
 
-  private forceFetch<TData, TKey extends readonly unknown[]>(
-    queryOpts: UnusedSkipTokenOptions<TData, Error, TData, TKey>,
-  ): Promise<TData> {
-    void this.queryClient.invalidateQueries({
-      queryKey: queryOpts.queryKey,
-      exact: true,
-      refetchType: 'none',
-    });
-    return this.queryClient.query(queryOpts);
-  }
-
   hasCachedWatchlist(): boolean {
     return this.queryClient.getQueryData<WatchlistItem[]>(queryKeys.watchlist()) !== undefined;
   }
@@ -179,5 +168,16 @@ export class ListService {
     this.queryClient.removeQueries({ queryKey: queryKeys.watchlist() });
     this.queryClient.removeQueries({ queryKey: queryKeys.lists() });
     this.queryClient.removeQueries({ queryKey: queryKeys.listItemsAll() });
+  }
+
+  private forceFetch<TData, TKey extends readonly unknown[]>(
+    queryOpts: UnusedSkipTokenOptions<TData, Error, TData, TKey>,
+  ): Promise<TData> {
+    void this.queryClient.invalidateQueries({
+      queryKey: queryOpts.queryKey,
+      exact: true,
+      refetchType: 'none',
+    });
+    return this.queryClient.query(queryOpts);
   }
 }

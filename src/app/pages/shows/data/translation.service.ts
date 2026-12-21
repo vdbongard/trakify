@@ -49,10 +49,6 @@ export class TranslationService {
     this.destroyRef.onDestroy(unsubscribe);
   }
 
-  private currentLanguage(): string {
-    return this.configService.config.s().language;
-  }
-
   getShowTranslation(show: Show, language = this.currentLanguage()): Translation | undefined {
     this.showCacheVersion();
     if (isDefaultLanguage(language)) return undefined;
@@ -116,22 +112,6 @@ export class TranslationService {
       ),
       options?.force,
     );
-  }
-
-  private async ensureTranslation<TKey extends readonly unknown[]>(
-    queryOpts: UnusedSkipTokenOptions<TranslationEntry, Error, TranslationEntry, TKey>,
-    force?: boolean,
-  ): Promise<Translation | undefined> {
-    try {
-      const result = await this.queryClient.query({
-        ...queryOpts,
-        staleTime: force ? 0 : 'static',
-      });
-      return result ?? undefined;
-    } catch (error) {
-      if (isHttpNotFound(error)) return undefined;
-      throw error;
-    }
   }
 
   async ensureShowsTranslations(
@@ -234,5 +214,25 @@ export class TranslationService {
   clearCache(): void {
     this.queryClient.removeQueries({ queryKey: queryKeys.showTranslations() });
     this.queryClient.removeQueries({ queryKey: queryKeys.episodeTranslations() });
+  }
+
+  private currentLanguage(): string {
+    return this.configService.config.s().language;
+  }
+
+  private async ensureTranslation<TKey extends readonly unknown[]>(
+    queryOpts: UnusedSkipTokenOptions<TranslationEntry, Error, TranslationEntry, TKey>,
+    force?: boolean,
+  ): Promise<Translation | undefined> {
+    try {
+      const result = await this.queryClient.query({
+        ...queryOpts,
+        staleTime: force ? 0 : 'static',
+      });
+      return result ?? undefined;
+    } catch (error) {
+      if (isHttpNotFound(error)) return undefined;
+      throw error;
+    }
   }
 }

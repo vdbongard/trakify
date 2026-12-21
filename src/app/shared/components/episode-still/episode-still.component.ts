@@ -31,23 +31,25 @@ export class EpisodeStillComponent {
 
   imageElement = viewChild<ElementRef<HTMLImageElement>>('imageElement');
 
+  stillWidth = signal<number | undefined>(undefined);
+  stillHeight = signal<number | undefined>(undefined);
+
   stillSrc = computed(() => {
     const stillPath = this.tmdbEpisode()?.still_path;
     return stillPath ? IMAGE_PREFIX_ORIGINAL + stillPath : undefined;
   });
 
-  stillWidth = signal<number | undefined>(undefined);
-  stillHeight = signal<number | undefined>(undefined);
   stillLoaded = computed(() => {
     const src = this.stillSrc();
     return src !== undefined && paintedStills().has(src);
   });
 
-  back = history.state?.back;
   stateWithBack = computed<Record<string, unknown>>(() => ({
     back: this.back,
     episodeInfo: this.episodeInfo(),
   }));
+
+  back = history.state?.back;
   protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
 
   onStillImageLoad(): void {

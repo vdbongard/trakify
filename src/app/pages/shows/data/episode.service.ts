@@ -34,7 +34,40 @@ export class EpisodeService {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly cacheVersion = signal(0);
+
+  episodes = computed<Record<string, EpisodeFull | undefined>>(() => {
+    const cachedEpisodes = this.getCachedEpisodes();
+
+    return Object.fromEntries(
+      Object.entries(cachedEpisodes).map(([episodeId, episode]) => {
+        if (!episode) return [episodeId, undefined];
+        const showIdTrakt = Number(episodeId.split('-')[0]);
+        const translation = Number.isNaN(showIdTrakt)
+          ? undefined
+          : this.translationService.getEpisodeTranslation(
+              showIdTrakt,
+              episode.season,
+              episode.number,
+            );
+        return [episodeId, translatedOrUndefined(episode, translation)];
+      }),
+    );
+  });
+
   private destroyed = false;
+
+  private readonly episodeBatch = new EpisodeBatchQueue<AddToHistoryResponse>((episodes) => {
+    const watchedAt = episodes[episodes.length - 1].watchedAt;
+    if (!watchedAt) return throwError(() => new Error('watchedAt is undefined'));
+    return this.episodeApi.addEpisodes(
+      episodes.map((entry) => entry.episode),
+      watchedAt,
+    );
+  });
+
+  private readonly removeBatch = new EpisodeBatchQueue<RemoveFromHistoryResponse>((episodes) =>
+    this.episodeApi.removeEpisodes(episodes.map((entry) => entry.episode)),
+  );
 
   constructor() {
     const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
@@ -63,64 +96,6 @@ export class EpisodeService {
     }
   }
 
-  private setEpisodeQueryTier(query: Query, tier: PersistenceTier): void {
-    const gcTime = tier === 1 ? Infinity : TIER_2_GC_TIME;
-    const expectedTier = tier === 1 ? 1 : undefined;
-    if (query.gcTime === gcTime && query.meta?.['tier'] === expectedTier) {
-      return;
-    }
-
-    const meta = tier === 1 ? { persist: true, tier: 1 } : { persist: true };
-    const data = query.state.data;
-    const dataUpdatedAt = query.state.dataUpdatedAt;
-
-    if (query.getObserversCount() === 0 && data !== undefined) {
-      const queryCache = this.queryClient.getQueryCache();
-      queryCache.remove(query);
-      queryCache.build(
-        this.queryClient,
-        { ...query.options, queryKey: query.queryKey, gcTime, meta },
-        { ...query.state },
-      );
-      this.queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
-      return;
-    }
-
-    query.gcTime = gcTime;
-    query.setOptions({ ...query.options, gcTime, meta });
-    if (data !== undefined) {
-      this.queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
-    }
-  }
-
-  private ensureRawEpisode(
-    showIdTrakt: number,
-    seasonNumber: number,
-    episodeNumber: number,
-    options?: { force?: boolean; tier?: PersistenceTier },
-  ): Promise<EpisodeFull> {
-    const queryOpts = this.episodeApi.episodeQueryOptions(
-      showIdTrakt,
-      seasonNumber,
-      episodeNumber,
-      {
-        tier: options?.tier,
-        warmTranslation: false,
-      },
-    );
-    if (queryOpts.meta?.['tier'] === 1) {
-      const existing = this.queryClient.getQueryCache().find({ queryKey: queryOpts.queryKey });
-      if (existing) {
-        this.setEpisodeQueryTier(existing, 1);
-      }
-    }
-
-    return this.queryClient.query({
-      ...queryOpts,
-      staleTime: options?.force ? 0 : 'static',
-    });
-  }
-
   async syncEpisode(
     showIdTrakt: number,
     seasonNumber: number,
@@ -138,19 +113,6 @@ export class EpisodeService {
   addMissingShowProgress(): void {
     this.showService.reconcileAiredEntries(this.getCachedEpisodes());
   }
-
-  private readonly episodeBatch = new EpisodeBatchQueue<AddToHistoryResponse>((episodes) => {
-    const watchedAt = episodes[episodes.length - 1].watchedAt;
-    if (!watchedAt) return throwError(() => new Error('watchedAt is undefined'));
-    return this.episodeApi.addEpisodes(
-      episodes.map((entry) => entry.episode),
-      watchedAt,
-    );
-  });
-
-  private readonly removeBatch = new EpisodeBatchQueue<RemoveFromHistoryResponse>((episodes) =>
-    this.episodeApi.removeEpisodes(episodes.map((entry) => entry.episode)),
-  );
 
   addEpisode(
     episode: Episode,
@@ -231,25 +193,6 @@ export class EpisodeService {
     return result;
   }
 
-  episodes = computed<Record<string, EpisodeFull | undefined>>(() => {
-    const cachedEpisodes = this.getCachedEpisodes();
-
-    return Object.fromEntries(
-      Object.entries(cachedEpisodes).map(([episodeId, episode]) => {
-        if (!episode) return [episodeId, undefined];
-        const showIdTrakt = Number(episodeId.split('-')[0]);
-        const translation = Number.isNaN(showIdTrakt)
-          ? undefined
-          : this.translationService.getEpisodeTranslation(
-              showIdTrakt,
-              episode.season,
-              episode.number,
-            );
-        return [episodeId, translatedOrUndefined(episode, translation)];
-      }),
-    );
-  });
-
   removeShowsEpisodes(show: Show | number): void {
     const showIdTrakt = typeof show === 'number' ? show : show.ids.trakt;
     this.queryClient.removeQueries({
@@ -319,5 +262,63 @@ export class EpisodeService {
     );
     const fallback = translated(nextEpisode, translation);
     return fallback as EpisodeFull;
+  }
+
+  private setEpisodeQueryTier(query: Query, tier: PersistenceTier): void {
+    const gcTime = tier === 1 ? Infinity : TIER_2_GC_TIME;
+    const expectedTier = tier === 1 ? 1 : undefined;
+    if (query.gcTime === gcTime && query.meta?.['tier'] === expectedTier) {
+      return;
+    }
+
+    const meta = tier === 1 ? { persist: true, tier: 1 } : { persist: true };
+    const data = query.state.data;
+    const dataUpdatedAt = query.state.dataUpdatedAt;
+
+    if (query.getObserversCount() === 0 && data !== undefined) {
+      const queryCache = this.queryClient.getQueryCache();
+      queryCache.remove(query);
+      queryCache.build(
+        this.queryClient,
+        { ...query.options, queryKey: query.queryKey, gcTime, meta },
+        { ...query.state },
+      );
+      this.queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
+      return;
+    }
+
+    query.gcTime = gcTime;
+    query.setOptions({ ...query.options, gcTime, meta });
+    if (data !== undefined) {
+      this.queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
+    }
+  }
+
+  private ensureRawEpisode(
+    showIdTrakt: number,
+    seasonNumber: number,
+    episodeNumber: number,
+    options?: { force?: boolean; tier?: PersistenceTier },
+  ): Promise<EpisodeFull> {
+    const queryOpts = this.episodeApi.episodeQueryOptions(
+      showIdTrakt,
+      seasonNumber,
+      episodeNumber,
+      {
+        tier: options?.tier,
+        warmTranslation: false,
+      },
+    );
+    if (queryOpts.meta?.['tier'] === 1) {
+      const existing = this.queryClient.getQueryCache().find({ queryKey: queryOpts.queryKey });
+      if (existing) {
+        this.setEpisodeQueryTier(existing, 1);
+      }
+    }
+
+    return this.queryClient.query({
+      ...queryOpts,
+      staleTime: options?.force ? 0 : 'static',
+    });
   }
 }

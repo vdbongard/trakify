@@ -20,6 +20,11 @@ import { HeaderFilterSortComponent } from '../header-filter-sort/header-filter-s
   styleUrl: './header-authenticated-controls.component.scss',
 })
 export class HeaderAuthenticatedControlsComponent {
+  url = input.required<string>();
+  config = input<Config>();
+
+  share = output<void>();
+
   executeService = inject(ExecuteService);
   listService = inject(ListService);
   authService = inject(AuthService);
@@ -28,30 +33,30 @@ export class HeaderAuthenticatedControlsComponent {
   dialogService = inject(DialogService);
   showService = inject(ShowService);
 
-  url = input.required<string>();
-  config = input<Config>();
-  share = output<void>();
-
-  lists = this.listService.lists;
-
   isList = computed(() => this.url().startsWith('/lists'));
   hasFilter = computed(() => ['/shows/progress', '/shows/upcoming'].includes(this.url()));
   hasSort = computed(() => ['/shows/progress'].includes(this.url()));
   isShow = computed(() => this.url().startsWith('/shows/s/'));
   isSeason = computed(() => this.url().startsWith('/shows/s/') && this.url().includes('/season/'));
+
   isFavoriteShow = computed(() => {
     const show = this.showService.activeShow();
     return show ? this.showService.isFavorite(show) : false;
   });
+
   isHiddenShow = computed(() => {
     const show = this.showService.activeShow();
     return show ? this.showService.isHidden(show) : false;
   });
+
   hasLists = computed(() => this.lists() && this.lists()!.length > 0);
+
   activeListSlug = computed(() => {
     this.url();
     return this.getQueryParams().slug;
   });
+
+  lists = this.listService.lists;
 
   getQueryParams(): HeaderQueryParams {
     const queryParams = this.router.parseUrl(this.router.url).queryParams;

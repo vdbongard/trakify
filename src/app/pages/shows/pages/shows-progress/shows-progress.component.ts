@@ -43,15 +43,9 @@ export default class ShowsProgressComponent {
 
   isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
-  showsInfosWithoutTmdb = this.infoService.getShowsFilteredAndSorted();
-
   private readonly paginationResetKey = computed(() => {
     const { filters, sort, sortOptions } = this.configService.config.s();
     return JSON.stringify({ filters, sort, sortOptions });
-  });
-
-  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
-    resetOn: () => this.paginationResetKey(),
   });
 
   isPending = computed(
@@ -61,6 +55,12 @@ export default class ShowsProgressComponent {
   );
 
   shows = computed(() => this.pagedShowsInfosWithoutTmdb.items().map((showInfo) => showInfo.show));
+
+  showsInfosWithoutTmdb = this.infoService.getShowsFilteredAndSorted();
+
+  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
+    resetOn: () => this.paginationResetKey(),
+  });
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 

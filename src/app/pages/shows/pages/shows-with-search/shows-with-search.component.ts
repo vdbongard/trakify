@@ -63,6 +63,9 @@ import { SHOWS_PAGE_SIZE } from '@constants';
   providers: [QueryErrorNoticeService],
 })
 export default class ShowsWithSearchComponent {
+  slug = input<string>('watched');
+  q = input<string>();
+
   showApi = inject(ShowApiService);
   tmdbService = inject(TmdbService);
   router = inject(Router);
@@ -70,6 +73,14 @@ export default class ShowsWithSearchComponent {
   configService = inject(ConfigService);
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly environmentInjector = inject(EnvironmentInjector);
+
+  searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
+
+  searchedShowsQuery = injectInfiniteQuery(() =>
+    this.showApi.searchedShowsQueryOptions(this.q(), (searchTerm, page) =>
+      this.searchForShow(searchTerm, page),
+    ),
+  );
 
   private readonly authenticatedServices = toSignal(
     toObservable(this.authService.isLoggedIn).pipe(
@@ -80,39 +91,24 @@ export default class ShowsWithSearchComponent {
     { initialValue: null },
   );
 
-  searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
+  showsQuery = computed<CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>>>(() => {
+    if (this.q()) return this.searchedShowsQuery;
+    const chip = this.chips.find((chip) => chip.slug === this.slug());
+    return chip?.query ?? this.chips[0].query;
+  });
 
-  constructor() {
-    const navigation = this.router.currentNavigation();
-    const shouldFocusSearch =
-      navigation?.trigger === 'imperative' && navigation.extras.info === 'focusSearch';
+  showsWithMeta = computed(() => this.showsQuery().data()?.pages.flat() ?? []);
+  isShowsQueryPending = computed(() => this.showsQuery().isPending());
+  showsQueryError = computed(() => this.showsQuery().error());
+  hasShowsQueryData = computed(() => this.showsQuery().data() !== undefined);
 
-    afterNextRender(() => {
-      if (shouldFocusSearch) {
-        this.searchInput().nativeElement.focus();
-      }
-    });
-  }
+  shows = computed(() => {
+    return this.showsWithMeta().map((showWithMeta) => showWithMeta.show);
+  });
 
-  private async loadAuthenticatedServices(): Promise<{
-    showService: ShowService;
-    listService: ListService;
-    executeService: ExecuteService;
-  }> {
-    const [showModule, listModule, executeModule] = await Promise.all([
-      import('../../data/show.service'),
-      import('../../../lists/data/list.service'),
-      import('@services/execute.service'),
-    ]);
-    return {
-      showService: this.environmentInjector.get(showModule.ShowService),
-      listService: this.environmentInjector.get(listModule.ListService),
-      executeService: this.environmentInjector.get(executeModule.ExecuteService),
-    };
-  }
-
-  slug = input<string>('watched');
-  q = input<string>();
+  showsInfosWithoutTmdb = computed(() => {
+    return this.showsWithMeta().map((s) => this.getShowInfo(s));
+  });
 
   chips: Chip[] = [
     {
@@ -147,19 +143,12 @@ export default class ShowsWithSearchComponent {
     },
   ];
 
-  showsQuery = computed<CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>>>(() => {
-    if (this.q()) return this.searchedShowsQuery;
-    const chip = this.chips.find((chip) => chip.slug === this.slug());
-    return chip?.query ?? this.chips[0].query;
-  });
+  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
-  showsWithMeta = computed(() => this.showsQuery().data()?.pages.flat() ?? []);
-
-  isShowsQueryPending = computed(() => this.showsQuery().isPending());
-
-  showsQueryError = computed(() => this.showsQuery().error());
-
-  hasShowsQueryData = computed(() => this.showsQuery().data() !== undefined);
+  showInfos = this.tmdbService.getShowsInfosWithTmdb(
+    this.tmdbShowQueries,
+    this.showsInfosWithoutTmdb,
+  );
 
   private readonly refreshErrorNotice = effect(() => {
     if (!this.hasShowsQueryData()) return;
@@ -167,6 +156,18 @@ export default class ShowsWithSearchComponent {
       this.retryShowsQuery(),
     );
   });
+
+  constructor() {
+    const navigation = this.router.currentNavigation();
+    const shouldFocusSearch =
+      navigation?.trigger === 'imperative' && navigation.extras.info === 'focusSearch';
+
+    afterNextRender(() => {
+      if (shouldFocusSearch) {
+        this.searchInput().nativeElement.focus();
+      }
+    });
+  }
 
   retryShowsQuery(): void {
     const query = this.showsQuery();
@@ -177,39 +178,8 @@ export default class ShowsWithSearchComponent {
     }
   }
 
-  shows = computed(() => {
-    return this.showsWithMeta().map((showWithMeta) => showWithMeta.show);
-  });
-
-  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
-
-  showsInfosWithoutTmdb = computed(() => {
-    return this.showsWithMeta().map((s) => this.getShowInfo(s));
-  });
-
-  showInfos = this.tmdbService.getShowsInfosWithTmdb(
-    this.tmdbShowQueries,
-    this.showsInfosWithoutTmdb,
-  );
-
-  searchedShowsQuery = injectInfiniteQuery(() =>
-    this.showApi.searchedShowsQueryOptions(this.q(), (searchTerm, page) =>
-      this.searchForShow(searchTerm, page),
-    ),
-  );
-
   loadNextPage(): void {
     void this.showsQuery().fetchNextPage();
-  }
-
-  private createDiscoveryShowsQuery(
-    queryKey: readonly string[],
-    enabled: () => boolean,
-    fetchPage: (page: number) => Promise<ShowWithMeta[]>,
-  ): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return injectInfiniteQuery(() =>
-      this.showApi.discoveryShowsQueryOptions(queryKey, enabled(), fetchPage),
-    );
   }
 
   getWatchedShowsQuery(period: Period): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
@@ -369,5 +339,32 @@ export default class ShowsWithSearchComponent {
   formatDate(date?: string | null): string {
     if (!date) return '';
     return formatDate(date, 'd. MMM. yyyy', 'en-US');
+  }
+
+  private async loadAuthenticatedServices(): Promise<{
+    showService: ShowService;
+    listService: ListService;
+    executeService: ExecuteService;
+  }> {
+    const [showModule, listModule, executeModule] = await Promise.all([
+      import('../../data/show.service'),
+      import('../../../lists/data/list.service'),
+      import('@services/execute.service'),
+    ]);
+    return {
+      showService: this.environmentInjector.get(showModule.ShowService),
+      listService: this.environmentInjector.get(listModule.ListService),
+      executeService: this.environmentInjector.get(executeModule.ExecuteService),
+    };
+  }
+
+  private createDiscoveryShowsQuery(
+    queryKey: readonly string[],
+    enabled: () => boolean,
+    fetchPage: (page: number) => Promise<ShowWithMeta[]>,
+  ): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
+    return injectInfiniteQuery(() =>
+      this.showApi.discoveryShowsQueryOptions(queryKey, enabled(), fetchPage),
+    );
   }
 }

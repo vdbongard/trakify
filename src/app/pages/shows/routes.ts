@@ -2,11 +2,12 @@ import { Routes } from '@angular/router';
 import { loggedIn } from '@shared/guards/logged-in';
 import { loggedOut } from '@shared/guards/logged-out';
 import { historyReturn } from './pages/history/history-return';
+import ShowsWithSearchComponent from './pages/shows-with-search/shows-with-search.component';
 
 const routes: Routes = [
   {
     path: 'shows',
-    loadComponent: () => import('./pages/shows-with-search/shows-with-search.component'),
+    component: ShowsWithSearchComponent,
     canActivate: [loggedOut],
     title: 'Shows - Trakify',
   },
@@ -18,7 +19,7 @@ const routes: Routes = [
   },
   {
     path: 'shows/add-show',
-    loadComponent: () => import('./pages/shows-with-search/shows-with-search.component'),
+    component: ShowsWithSearchComponent,
     title: 'Shows - Trakify',
     canActivate: [loggedIn],
   },

@@ -71,6 +71,7 @@ describe('firebase.json Hosting Cache-Control headers', () => {
     '/favicon/favicon-32x32.png',
     '/favicon/favicon.ico',
     '/manifest/icon-maskable-192x192.png',
+    '/prefetch-shows.js',
   ])(
     'serves static branding/favicon asset %s with a multi-day non-immutable cache lifetime',
     (pathname) => {

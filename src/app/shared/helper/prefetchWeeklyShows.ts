@@ -8,7 +8,24 @@ interface PrefetchedRequest {
   promise: Promise<unknown>;
 }
 
+declare global {
+  interface Window {
+    trakifyWeeklyShowsPrefetch?: PrefetchedRequest;
+  }
+}
+
 let inflightPrefetch: PrefetchedRequest | undefined;
+
+function readWindowPrefetch(): PrefetchedRequest | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return window.trakifyWeeklyShowsPrefetch;
+}
+
+function clearWindowPrefetch(): void {
+  if (typeof window !== 'undefined') {
+    delete window.trakifyWeeklyShowsPrefetch;
+  }
+}
 
 function hasStoredAccessToken(): boolean {
   try {
@@ -33,6 +50,7 @@ export function prefetchWeeklyShows(
   pathname = globalThis.location?.pathname ?? '',
   search = globalThis.location?.search ?? '',
 ): void {
+  if (readWindowPrefetch()) return;
   if (typeof fetchFn !== 'function') return;
   if (!shouldPrefetchWeeklyShows(pathname, search)) return;
 
@@ -47,6 +65,11 @@ export function prefetchWeeklyShows(
 }
 
 export function consumePrefetchedWeeklyShows(url: string): Promise<unknown> | undefined {
+  const windowPrefetch = readWindowPrefetch();
+  if (windowPrefetch && windowPrefetch.url === url) {
+    clearWindowPrefetch();
+    return windowPrefetch.promise;
+  }
   if (!inflightPrefetch || inflightPrefetch.url !== url) return undefined;
   const { promise } = inflightPrefetch;
   inflightPrefetch = undefined;
@@ -55,4 +78,5 @@ export function consumePrefetchedWeeklyShows(url: string): Promise<unknown> | un
 
 export function resetPrefetchedWeeklyShows(): void {
   inflightPrefetch = undefined;
+  clearWindowPrefetch();
 }

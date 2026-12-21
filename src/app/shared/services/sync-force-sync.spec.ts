@@ -8,6 +8,7 @@ import { SyncService } from './sync.service';
 import { ConfigService } from './config.service';
 import { AuthService } from './auth.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
@@ -21,7 +22,7 @@ import { resetRateLimit } from '@operator/rateLimit';
 describe('SyncService force sync', () => {
   let syncService: SyncService;
   let infoService: InfoService;
-  let showService: ShowService;
+  let showProgressCache: ShowProgressCacheService;
   let queryClient: QueryClient;
 
   const freshNext = {
@@ -86,13 +87,13 @@ describe('SyncService force sync', () => {
     });
     syncService = TestBed.inject(SyncService);
     infoService = TestBed.inject(InfoService);
-    showService = TestBed.inject(ShowService);
+    showProgressCache = TestBed.inject(ShowProgressCacheService);
   });
 
   it('keeps the freshly synced next episode instead of evicting it as an orphan', async () => {
     await syncService.sync({} as never, { force: true });
 
-    const progress = showService.getShowProgressOverview(mockShow.ids.trakt);
+    const progress = showProgressCache.getShowProgressOverview(mockShow.ids.trakt);
     expect(progress?.next_episode).toMatchObject({ season: 2, number: 4 });
   });
 
@@ -128,9 +129,11 @@ describe('SyncService force sync', () => {
 
     await syncService.sync({} as never, { force: true });
 
-    expect(showService.getShowProgressOverview(orphanId)).toBeUndefined();
-    expect(showService.getCachedShowProgress(orphanId)).toBeUndefined();
-    expect(showService.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toMatchObject({
+    expect(showProgressCache.getShowProgressOverview(orphanId)).toBeUndefined();
+    expect(showProgressCache.getCachedShowProgress(orphanId)).toBeUndefined();
+    expect(
+      showProgressCache.getShowProgressOverview(mockShow.ids.trakt)?.next_episode,
+    ).toMatchObject({
       season: 2,
       number: 4,
     });

@@ -7,6 +7,7 @@ import type { Show } from '@type/trakt/show';
 import { ListService } from '../../../pages/lists/data/list.service';
 import { EpisodeService } from '../../../pages/shows/data/episode.service';
 import { ShowService } from '../../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../../pages/shows/data/show-progress-cache.service';
 import { TmdbService } from '../../../pages/shows/data/tmdb.service';
 import type { AddEpisodeOptimisticResult, EpisodeCoordinates } from '../execute.types';
 
@@ -16,6 +17,7 @@ import type { AddEpisodeOptimisticResult, EpisodeCoordinates } from '../execute.
 export class EpisodeOptimisticService {
   private readonly tmdbService = inject(TmdbService);
   private readonly showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly configService = inject(ConfigService);
   private readonly listService = inject(ListService);
   private readonly episodeService = inject(EpisodeService);
@@ -32,10 +34,10 @@ export class EpisodeOptimisticService {
       this.showService.moveShowWatchedToFront(showWatchedIndex);
     }
 
-    const preMarkProgress = this.showService.getShowProgress(show);
+    const preMarkProgress = this.showProgressCache.getShowProgress(show);
     const showIsNew = !showWatched && !!preMarkProgress && preMarkProgress.completed === 0;
-    const advanceNeeded = this.showService.markEpisodeSeen(show, episode);
-    const showProgress = this.showService.getShowProgress(show);
+    const advanceNeeded = this.showProgressCache.markEpisodeSeen(show, episode);
+    const showProgress = this.showProgressCache.getShowProgress(show);
 
     const nextEpisodeNumbers =
       showProgress && advanceNeeded && show.ids.tmdb != null
@@ -61,7 +63,7 @@ export class EpisodeOptimisticService {
   }
 
   removeEpisodeOptimistically(episode: Episode, show: Show): void {
-    this.showService.unmarkEpisodeSeen(show, episode);
+    this.showProgressCache.unmarkEpisodeSeen(show, episode);
   }
 
   private async resolveNextEpisodeNumbers(
@@ -88,11 +90,11 @@ export class EpisodeOptimisticService {
       (season) => season.season_number === episode.season + 1,
     );
     if (!nextSeasonTmdb?.episode_count) {
-      this.showService.clearNextEpisode(show);
+      this.showProgressCache.clearNextEpisode(show);
       return undefined;
     }
 
-    this.showService.setNextEpisode(show, {
+    this.showProgressCache.setNextEpisode(show, {
       ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
       number: 1,
       season: nextSeasonTmdb.season_number,
@@ -110,13 +112,13 @@ export class EpisodeOptimisticService {
         .fetchEpisode(show, targetNext.season, targetNext.number)
         .then((fetchedEpisode) => {
           const nextEpisodeCompact = this.episodeService.getEpisodeFromEpisodeFull(fetchedEpisode);
-          const currentNext = this.showService.getShowProgress(show)?.next_episode;
+          const currentNext = this.showProgressCache.getShowProgress(show)?.next_episode;
           const isAhead =
             currentNext != null &&
             (currentNext.season > targetNext.season ||
               (currentNext.season === targetNext.season && currentNext.number > targetNext.number));
           if (!isAhead) {
-            this.showService.setNextEpisode(show, nextEpisodeCompact);
+            this.showProgressCache.setNextEpisode(show, nextEpisodeCompact);
           }
         }),
       this.syncService.syncEpisode(

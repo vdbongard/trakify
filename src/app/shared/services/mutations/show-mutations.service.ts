@@ -14,6 +14,7 @@ import { ListService } from '../../../pages/lists/data/list.service';
 import { EpisodeService } from '../../../pages/shows/data/episode.service';
 import { ShowApiService } from '../../../pages/shows/data/show.api.service';
 import { ShowService } from '../../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../../pages/shows/data/show-progress-cache.service';
 import { TmdbService } from '../../../pages/shows/data/tmdb.service';
 import { TranslationService } from '../../../pages/shows/data/translation.service';
 import type { AddShowContext, RemoveShowContext } from '../execute.types';
@@ -32,6 +33,7 @@ import {
 export class ShowMutationsService {
   private readonly tmdbService = inject(TmdbService);
   private readonly showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly showApi = inject(ShowApiService);
   private readonly listService = inject(ListService);
   private readonly episodeService = inject(EpisodeService);
@@ -151,7 +153,7 @@ export class ShowMutationsService {
       (item) => item.show.ids.trakt === showId,
     );
 
-    this.showService.markShowSeen(show);
+    this.showProgressCache.markShowSeen(show);
     this.showService.markShowWatched(show);
     this.listService.removeFromWatchlistOptimistically(show);
 
@@ -171,7 +173,7 @@ export class ShowMutationsService {
     const wasFavorite = this.showService.isFavorite(show);
 
     this.showService.removeShowWatched(show);
-    this.showService.removeShowProgress(showId);
+    this.showProgressCache.removeShowProgress(showId);
     this.showService.removeFavorite(show);
 
     return { ...snapshots, previousWatched, wasFavorite };

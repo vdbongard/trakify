@@ -6,6 +6,7 @@ import { SyncStepsService } from './sync-steps.service';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ConfigService } from './config.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
@@ -148,6 +149,7 @@ describe('SyncStepsService', () => {
         provideTanStackQuery(() => queryClient),
         { provide: TmdbService, useValue: tmdbServiceMock },
         { provide: ShowService, useValue: showServiceMock },
+        { provide: ShowProgressCacheService, useValue: showServiceMock },
         {
           provide: ConfigService,
           useValue: { config: { signal: configSignal, sync: vi.fn(() => Promise.resolve()) } },

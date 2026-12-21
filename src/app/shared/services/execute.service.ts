@@ -3,6 +3,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { injectMutation } from '@tanstack/angular-query';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import { ConfigService } from './config.service';
 import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
@@ -26,6 +27,7 @@ import type { PendingEpisodeBatch } from './execute.types';
 export class ExecuteService {
   tmdbService = inject(TmdbService);
   showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   configService = inject(ConfigService);
   snackBar = inject(MatSnackBar);
   dialogService = inject(DialogService);
@@ -214,7 +216,7 @@ export class ExecuteService {
 
     try {
       await Promise.all([
-        this.showService.syncShowProgress(show.ids.trakt, { force: true }),
+        this.showProgressCache.syncShowProgress(show.ids.trakt, { force: true }),
         ...(show.ids.tmdb ? [this.tmdbService.refreshTmdbShow(show)] : []),
         this.syncService.syncShowTranslation(show.ids.trakt, language, options),
       ]);

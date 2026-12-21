@@ -16,7 +16,8 @@ import { catchError, filter, from, of, switchMap, take } from 'rxjs';
 import type { ListService } from '../../../lists/data/list.service';
 import { TmdbService } from '../../data/tmdb.service';
 import type { ShowService } from '../../data/show.service';
-import { ShowApiService } from '../../data/show.api.service';
+import type { ShowProgressCacheService } from '../../data/show-progress-cache.service';
+import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
 import type { ExecuteService } from '@services/execute.service';
 import type { ShowInfo } from '@type/Show';
 import { Chip, ShowMeta, ShowWithMeta } from '@type/Chip';
@@ -66,7 +67,7 @@ export default class ShowsWithSearchComponent {
   slug = input<string>('watched');
   q = input<string>();
 
-  showApi = inject(ShowApiService);
+  showDiscoveryApi = inject(ShowDiscoveryApiService);
   tmdbService = inject(TmdbService);
   router = inject(Router);
   authService = inject(AuthService);
@@ -77,7 +78,7 @@ export default class ShowsWithSearchComponent {
   searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
 
   searchedShowsQuery = injectInfiniteQuery(() =>
-    this.showApi.searchedShowsQueryOptions(this.q(), (searchTerm, page) =>
+    this.showDiscoveryApi.searchedShowsQueryOptions(this.q(), (searchTerm, page) =>
       this.searchForShow(searchTerm, page),
     ),
   );
@@ -191,7 +192,7 @@ export default class ShowsWithSearchComponent {
   }
 
   async fetchWatchedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showApi.fetchWatchedShows(period, page, SHOWS_PAGE_SIZE);
+    const shows = await this.showDiscoveryApi.fetchWatchedShows(period, page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getWatchedShowMeta(show) }));
   }
 
@@ -209,7 +210,7 @@ export default class ShowsWithSearchComponent {
   }
 
   async fetchAnticipatedShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showApi.fetchAnticipatedShows(page, SHOWS_PAGE_SIZE);
+    const shows = await this.showDiscoveryApi.fetchAnticipatedShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getAnticipatedShowMeta(show) }));
   }
 
@@ -228,7 +229,7 @@ export default class ShowsWithSearchComponent {
   }
 
   async fetchTrendingShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showApi.fetchTrendingShows(page, SHOWS_PAGE_SIZE);
+    const shows = await this.showDiscoveryApi.fetchTrendingShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getTrendingShowMeta(show) }));
   }
 
@@ -245,7 +246,7 @@ export default class ShowsWithSearchComponent {
   }
 
   async fetchPopularShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showApi.fetchPopularShows(page, SHOWS_PAGE_SIZE);
+    const shows = await this.showDiscoveryApi.fetchPopularShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ show, meta: [] }));
   }
 
@@ -258,7 +259,7 @@ export default class ShowsWithSearchComponent {
   }
 
   async fetchRecommendedShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showApi.fetchRecommendedShows(page, SHOWS_PAGE_SIZE);
+    const shows = await this.showDiscoveryApi.fetchRecommendedShows(page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getRecommendedShowMeta(show) }));
   }
 
@@ -275,7 +276,7 @@ export default class ShowsWithSearchComponent {
   }
 
   async fetchPlayedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showApi.fetchPlayedShows(period, page, SHOWS_PAGE_SIZE);
+    const shows = await this.showDiscoveryApi.fetchPlayedShows(period, page, SHOWS_PAGE_SIZE);
     return shows.map((show) => ({ ...show, meta: this.getPlayedShowMeta(show) }));
   }
 
@@ -285,12 +286,12 @@ export default class ShowsWithSearchComponent {
   }
 
   searchForShow(searchValue: string, page = 1): Promise<ShowWithMeta[]> {
-    return this.showApi.fetchSearchForShows(searchValue, page, SHOWS_PAGE_SIZE);
+    return this.showDiscoveryApi.fetchSearchForShows(searchValue, page, SHOWS_PAGE_SIZE);
   }
 
   getShowInfo(showWithMeta: ShowWithMeta): ShowInfo {
     const services = this.authenticatedServices();
-    const showsProgress = services?.showService.showsProgressOverview();
+    const showsProgress = services?.showProgressCache.showsProgressOverview();
     const showsWatched = services?.showService.showsWatchedTranslated();
     const show = showWithMeta.show;
     return {
@@ -343,16 +344,21 @@ export default class ShowsWithSearchComponent {
 
   private async loadAuthenticatedServices(): Promise<{
     showService: ShowService;
+    showProgressCache: ShowProgressCacheService;
     listService: ListService;
     executeService: ExecuteService;
   }> {
-    const [showModule, listModule, executeModule] = await Promise.all([
+    const [showModule, showProgressCacheModule, listModule, executeModule] = await Promise.all([
       import('../../data/show.service'),
+      import('../../data/show-progress-cache.service'),
       import('../../../lists/data/list.service'),
       import('@services/execute.service'),
     ]);
     return {
       showService: this.environmentInjector.get(showModule.ShowService),
+      showProgressCache: this.environmentInjector.get(
+        showProgressCacheModule.ShowProgressCacheService,
+      ),
       listService: this.environmentInjector.get(listModule.ListService),
       executeService: this.environmentInjector.get(executeModule.ExecuteService),
     };
@@ -364,7 +370,7 @@ export default class ShowsWithSearchComponent {
     fetchPage: (page: number) => Promise<ShowWithMeta[]>,
   ): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
     return injectInfiniteQuery(() =>
-      this.showApi.discoveryShowsQueryOptions(queryKey, enabled(), fetchPage),
+      this.showDiscoveryApi.discoveryShowsQueryOptions(queryKey, enabled(), fetchPage),
     );
   }
 }

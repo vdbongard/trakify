@@ -7,7 +7,7 @@ import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { firstValueFrom } from 'rxjs';
 import { EpisodeService } from './episode.service';
 import { EpisodeApiService } from './episode.api.service';
-import { ShowService } from './show.service';
+import { ShowProgressCacheService } from './show-progress-cache.service';
 import { TranslationService } from './translation.service';
 import { SeasonApiService } from './season.api.service';
 import { ListService } from '../../lists/data/list.service';
@@ -28,7 +28,6 @@ describe('EpisodeService', () => {
   let api: EpisodeApiService;
   let httpTesting: HttpTestingController;
   let queryClient: QueryClient;
-  let showService: ShowService;
   let translationService: TranslationService;
   let listService: ListService;
   let configService: ConfigService;
@@ -77,7 +76,6 @@ describe('EpisodeService', () => {
     service = TestBed.inject(EpisodeService);
     api = TestBed.inject(EpisodeApiService);
     httpTesting = TestBed.inject(HttpTestingController);
-    showService = TestBed.inject(ShowService);
     translationService = TestBed.inject(TranslationService);
     listService = TestBed.inject(ListService);
     configService = TestBed.inject(ConfigService);
@@ -722,7 +720,10 @@ describe('EpisodeService', () => {
 
   describe('addMissingShowProgress', () => {
     it('delegates aired-entry reconciliation to ShowService using cached episodes', () => {
-      const reconcileSpy = vi.spyOn(showService, 'reconcileAiredEntries');
+      const reconcileSpy = vi.spyOn(
+        TestBed.inject(ShowProgressCacheService),
+        'reconcileAiredEntries',
+      );
       queryClient.setQueryData(queryKeys.episode(showId, 1, 2), episode2Full);
       queryClient.setQueryData(queryKeys.showsProgressOverview(), {
         [String(showId)]: {

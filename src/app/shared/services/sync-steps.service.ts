@@ -15,6 +15,7 @@ import type { WatchlistItem } from '@type/TraktList';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { TranslationService } from '../../pages/shows/data/translation.service';
 import {
@@ -30,6 +31,7 @@ import {
 export class SyncStepsService {
   private readonly tmdbService = inject(TmdbService);
   private readonly showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly configService = inject(ConfigService);
   private readonly listService = inject(ListService);
   private readonly episodeService = inject(EpisodeService);
@@ -148,13 +150,13 @@ export class SyncStepsService {
     notifyManager.batch(() => {
       this.translationService.removeOrphanedTranslations(showsTraktIds);
       this.episodeService.removeOrphanedEpisodes(showsTraktIds, watchlistTraktIds);
-      this.showService.removeOrphanedProgress(showsTraktIds);
+      this.showProgressCache.removeOrphanedProgress(showsTraktIds);
     });
     return Promise.resolve();
   }
 
   async syncShowsProgress(options?: StageSyncOptions): Promise<void> {
-    await this.showService.syncShowsProgress(options);
+    await this.showProgressCache.syncShowsProgress(options);
   }
 
   async syncShowsTranslations(options?: SyncOptions): Promise<number> {
@@ -249,7 +251,7 @@ export class SyncStepsService {
     options?: SyncOptions,
   ): Promise<void>[] {
     if (isDefaultLanguage(language)) return [];
-    const entries = Object.entries(this.showService.showsProgressOverview());
+    const entries = Object.entries(this.showProgressCache.showsProgressOverview());
     const tasks: Promise<void>[] = [];
     for (const [traktShowId, showProgress] of entries) {
       const nextEpisode = showProgress?.next_episode;

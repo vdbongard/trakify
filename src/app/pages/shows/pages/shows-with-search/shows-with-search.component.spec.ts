@@ -7,7 +7,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowService } from '../../data/show.service';
-import { ShowApiService } from '../../data/show.api.service';
+import { ShowProgressCacheService } from '../../data/show-progress-cache.service';
+import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
 import { TmdbService } from '../../data/tmdb.service';
 import { ListService } from '../../../lists/data/list.service';
 import { ExecuteService } from '@services/execute.service';
@@ -131,6 +132,7 @@ describe('ShowsWithSearchComponent', () => {
         provideOAuthClient(),
         { provide: Router, useValue: routerMock },
         { provide: ShowService, useValue: showServiceMock },
+        { provide: ShowProgressCacheService, useValue: showServiceMock },
         {
           provide: TmdbService,
           useValue: {
@@ -183,26 +185,26 @@ describe('ShowsWithSearchComponent', () => {
     });
     await TestBed.compileComponents();
 
-    const showApi = TestBed.inject(ShowApiService);
-    vi.spyOn(showApi, 'fetchSearchForShows').mockImplementation(
+    const showDiscoveryApi = TestBed.inject(ShowDiscoveryApiService);
+    vi.spyOn(showDiscoveryApi, 'fetchSearchForShows').mockImplementation(
       showServiceMock.fetchSearchForShows as never,
     );
-    vi.spyOn(showApi, 'fetchWatchedShows').mockImplementation(
+    vi.spyOn(showDiscoveryApi, 'fetchWatchedShows').mockImplementation(
       showServiceMock.fetchWatchedShows as never,
     );
-    vi.spyOn(showApi, 'fetchAnticipatedShows').mockImplementation(
+    vi.spyOn(showDiscoveryApi, 'fetchAnticipatedShows').mockImplementation(
       showServiceMock.fetchAnticipatedShows as never,
     );
-    vi.spyOn(showApi, 'fetchTrendingShows').mockImplementation(
+    vi.spyOn(showDiscoveryApi, 'fetchTrendingShows').mockImplementation(
       showServiceMock.fetchTrendingShows as never,
     );
-    vi.spyOn(showApi, 'fetchPopularShows').mockImplementation(
+    vi.spyOn(showDiscoveryApi, 'fetchPopularShows').mockImplementation(
       showServiceMock.fetchPopularShows as never,
     );
-    vi.spyOn(showApi, 'fetchRecommendedShows').mockImplementation(
+    vi.spyOn(showDiscoveryApi, 'fetchRecommendedShows').mockImplementation(
       showServiceMock.fetchRecommendedShows as never,
     );
-    vi.spyOn(showApi, 'fetchPlayedShows').mockImplementation(
+    vi.spyOn(showDiscoveryApi, 'fetchPlayedShows').mockImplementation(
       showServiceMock.fetchPlayedShows as never,
     );
 

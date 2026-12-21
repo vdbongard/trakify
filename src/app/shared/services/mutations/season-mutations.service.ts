@@ -9,7 +9,7 @@ import { mutationKeys } from '@shared/query-keys';
 import type { KeyedMutationOptions } from '@type/Query';
 import { SeasonApiService } from '../../../pages/shows/data/season.api.service';
 import { SeasonService } from '../../../pages/shows/data/season.service';
-import { ShowService } from '../../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../../pages/shows/data/show-progress-cache.service';
 import type {
   AddSeasonVariables,
   RemoveSeasonVariables,
@@ -28,7 +28,7 @@ import {
   providedIn: 'root',
 })
 export class SeasonMutationsService {
-  private readonly showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly seasonService = inject(SeasonService);
   private readonly seasonApi = inject(SeasonApiService);
   private readonly syncService = inject(SyncService);
@@ -48,7 +48,7 @@ export class SeasonMutationsService {
         const snapshots = snapshotShowProgress(context.client, showId);
         const seasonNumber =
           typeof seasonOrNumber === 'number' ? seasonOrNumber : seasonOrNumber.number;
-        this.showService.markSeasonSeen(show, seasonNumber);
+        this.showProgressCache.markSeasonSeen(show, seasonNumber);
         return snapshots;
       },
       mutationFn: async ({ seasonOrNumber, show }): Promise<void> => {
@@ -97,7 +97,7 @@ export class SeasonMutationsService {
         const showId = show.ids.trakt;
         await cancelShowProgressQueries(context.client, showId);
         const snapshots = snapshotShowProgress(context.client, showId);
-        this.showService.unmarkSeasonSeen(show, season.number);
+        this.showProgressCache.unmarkSeasonSeen(show, season.number);
         return snapshots;
       },
       mutationFn: async ({ season }): Promise<void> => {

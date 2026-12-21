@@ -1,6 +1,6 @@
 import { episodeTitle } from './episodeTitle';
-import { Episode } from '@type/Trakt';
-import { TmdbEpisode } from '@type/Tmdb';
+import { Episode } from '@type/trakt/episode';
+import { TmdbEpisode } from '@type/tmdb/episode';
 
 describe('episodeTitle', () => {
   it('should return episode title if present', () => {

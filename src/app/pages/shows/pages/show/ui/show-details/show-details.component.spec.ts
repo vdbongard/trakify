@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ShowDetailsComponent } from './show-details.component';
-import type { TmdbShow } from '@type/Tmdb';
+import type { TmdbShow } from '@type/tmdb/show';
 
 describe('ShowDetailsComponent', () => {
   let fixture: ComponentFixture<ShowDetailsComponent>;

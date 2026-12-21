@@ -12,7 +12,7 @@ import { TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
 import { UpcomingFilter } from '@type/Enum';
 import { format, formatForTraktApi } from './upcoming.helpers';
 import { mockShow } from '@shared/mocks/mockShow';
-import type { EpisodeAiring } from '@type/Trakt';
+import type { EpisodeAiring } from '@type/trakt/show';
 import { type Config, FilterCategory } from '@type/Config';
 import { EpisodeApiService } from '../../data/episode.api.service';
 import { TranslationService } from '../../data/translation.service';

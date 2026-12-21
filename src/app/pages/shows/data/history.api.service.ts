@@ -9,7 +9,7 @@ import { uniqueEpisodePlays, uniqueShowsWithTmdb } from '@helper/history';
 import { toUrl } from '@helper/toUrl';
 import { queryKeys } from '@shared/query-keys';
 import type { TaggedInfiniteQueryOptions } from '@type/Query';
-import { HistoryPlay, historyPlaySchema } from '@type/Trakt';
+import { HistoryPlay, historyPlaySchema } from '@type/trakt/show';
 import { TmdbService } from './tmdb.service';
 import { TmdbApiService } from './tmdb.api.service';
 import { TranslationService } from './translation.service';

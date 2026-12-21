@@ -15,7 +15,7 @@ import { mutationKeys, queryKeys } from '@shared/query-keys';
 import type { KeyedMutationOptions } from '@type/Query';
 import type { AddToListResponse, RemoveFromListResponse } from '@type/TraktResponse';
 import type { List, ListItem } from '@type/TraktList';
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 import type {
   AddListContext,
   ManageListItemsContext,

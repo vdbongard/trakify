@@ -22,11 +22,11 @@ import { queryKeys } from '@shared/query-keys';
 import { provideAppIcons } from '@shared/app-icons';
 import { createShowQueryOptionsStub } from '@shared/mocks/mockQueryOptions';
 import { TIER_2_GC_TIME } from '@constants';
-import { EpisodeFull } from '@type/Trakt';
+import { EpisodeFull } from '@type/trakt/episode';
 
 const mockSeasons = [
   { number: 1, ids: { trakt: 1, tmdb: 1, tvdb: 1, tvrage: 1 } },
-] as import('@type/Trakt').Season[];
+] as import('@type/trakt/episode').Season[];
 
 describe('SeasonComponent', () => {
   let component: SeasonComponent;

@@ -27,14 +27,9 @@ import { setTimeoutMin } from '@helper/setTimeoutMin';
 import { SNACK_BAR_MIN_DURATION_MS, SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import { mutationKeys, queryKeys } from '@shared/query-keys';
 import type { KeyedMutationOptions } from '@type/Query';
-import type {
-  Episode,
-  Show,
-  ShowHidden,
-  ShowProgress,
-  ShowProgressCompact,
-  ShowWatched,
-} from '@type/Trakt';
+import type { Episode } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { Show, ShowHidden, ShowWatched } from '@type/trakt/show';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import type {
   AddEpisodeContext,

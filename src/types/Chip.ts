@@ -1,5 +1,5 @@
-import { TmdbShow } from './Tmdb';
-import { Show } from './Trakt';
+import { TmdbShow } from '@type/tmdb/show';
+import { Show } from '@type/trakt/show';
 import type { CreateInfiniteQueryResult, InfiniteData } from '@tanstack/angular-query';
 
 export interface Chip {

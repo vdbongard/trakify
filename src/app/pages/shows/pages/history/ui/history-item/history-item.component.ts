@@ -13,8 +13,9 @@ import { episodeTitle as toEpisodeTitle } from '@helper/episodeTitle';
 import { translated } from '@helper/translation';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { TranslationService } from '../../../../data/translation.service';
-import type { HistoryPlay } from '@type/Trakt';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
+import type { HistoryPlay } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 
 @Component({
   selector: 't-history-item',

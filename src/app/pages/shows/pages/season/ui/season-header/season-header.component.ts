@@ -1,6 +1,6 @@
 import { Component, computed, ElementRef, input, viewChild } from '@angular/core';
 import { BreadcrumbPart } from '@type/Breadcrumb';
-import { Season, SeasonProgress } from '@type/Trakt';
+import { Season, SeasonProgress } from '@type/trakt/episode';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { BreadcrumbComponent } from '@shared/components/breadcrumb/breadcrumb.component';
 import { MatButtonModule } from '@angular/material/button';

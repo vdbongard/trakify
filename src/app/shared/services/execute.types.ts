@@ -1,14 +1,8 @@
 import type { MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import type { ArrayItemSnapshot, MapEntrySnapshot } from '@helper/queryCache';
-import type {
-  Episode,
-  Season,
-  Show,
-  ShowHidden,
-  ShowProgress,
-  ShowProgressCompact,
-  ShowWatched,
-} from '@type/Trakt';
+import type { Episode, Season } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { Show, ShowHidden, ShowWatched } from '@type/trakt/show';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 
 export interface AddEpisodeOptimisticResult {

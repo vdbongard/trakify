@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 import { queryKeys } from '@shared/query-keys';
-import type { Stats } from '@type/Trakt';
+import type { Stats } from '@type/trakt/user';
 
 describe('StatisticsComponent', () => {
   let component: StatisticsComponent;

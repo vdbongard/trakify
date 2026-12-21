@@ -1,5 +1,6 @@
-import { Episode, EpisodeFull, EpisodeProgress, Show } from '@type/Trakt';
-import { TmdbEpisode } from '@type/Tmdb';
+import { Episode, EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
+import { Show } from '@type/trakt/show';
+import { TmdbEpisode } from '@type/tmdb/episode';
 
 export type NextEpisode = [EpisodeFull | null, TmdbEpisode | null, EpisodeProgress | null];
 

@@ -1,4 +1,4 @@
-import { TmdbShow, Video } from '@type/Tmdb';
+import { TmdbShow, Video } from '@type/tmdb/show';
 
 export function getTrailer(tmdbShow: TmdbShow | undefined): Video | undefined {
   if (!tmdbShow?.videos) return;

@@ -17,8 +17,8 @@ import { provideAppIcons } from '@shared/app-icons';
 import { mockShow } from '@shared/mocks/mockShow';
 import { makeShow } from '@shared/mocks/mockProgress';
 import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
-import type { ShowWatched } from '@type/Trakt';
-import type { TmdbShow } from '@type/Tmdb';
+import type { ShowWatched } from '@type/trakt/show';
+import type { TmdbShow } from '@type/tmdb/show';
 
 describe('ShowsProgressComponent', () => {
   let fixture: ComponentFixture<ShowsProgressComponent>;

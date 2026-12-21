@@ -12,8 +12,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { TmdbShow, Video } from '@type/Tmdb';
-import { Show, ShowWatched } from '@type/Trakt';
+import { TmdbShow, Video } from '@type/tmdb/show';
+import { Show, ShowWatched } from '@type/trakt/show';
 import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';

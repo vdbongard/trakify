@@ -1,6 +1,6 @@
 import { Component, computed, ElementRef, input, viewChild } from '@angular/core';
 import { BreadcrumbPart } from '@type/Breadcrumb';
-import { Episode, EpisodeFull, EpisodeProgress } from '@type/Trakt';
+import { Episode, EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
 import { BreadcrumbComponent } from '@shared/components/breadcrumb/breadcrumb.component';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,7 +10,7 @@ import { onKeyArrow } from '@helper/onKeyArrow';
 import { SwipeDirective } from '@shared/directives/swipe.directive';
 import { clamp } from '@helper/clamp';
 import { episodeTitle } from '@helper/episodeTitle';
-import { TmdbEpisode } from '@type/Tmdb';
+import { TmdbEpisode } from '@type/tmdb/episode';
 
 @Component({
   selector: 't-episode-header',

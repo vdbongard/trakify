@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { EpisodeStillComponent } from './episode-still.component';
 import { resetPaintedStills } from './episode-still-cache';
 import { provideRouter } from '@angular/router';
-import type { TmdbEpisode } from '@type/Tmdb';
+import type { TmdbEpisode } from '@type/tmdb/episode';
 
 describe('EpisodeStillComponent', () => {
   let component: EpisodeStillComponent;

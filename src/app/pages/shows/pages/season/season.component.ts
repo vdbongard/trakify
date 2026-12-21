@@ -7,7 +7,7 @@ import { SeasonService } from '../../data/season.service';
 import { SeasonApiService } from '../../data/season.api.service';
 import { TranslationService } from '../../data/translation.service';
 import { ExecuteService } from '@services/execute.service';
-import { SeasonProgress } from '@type/Trakt';
+import { SeasonProgress } from '@type/trakt/episode';
 import { AuthService } from '@services/auth.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';

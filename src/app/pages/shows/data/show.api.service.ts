@@ -23,31 +23,35 @@ import { queryKeys } from '@shared/query-keys';
 import type { ShowWithMeta } from '@type/Chip';
 import type { TaggedInfiniteQueryOptions, TaggedQueryOptions } from '@type/Query';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
+import { Period } from '@type/trakt/common';
 import {
   AnticipatedShow,
   anticipatedShowSchema,
-  Period,
   RecommendedShow,
   recommendedShowSchema,
+  ShowSearch,
+  showSearchSchema,
+  ShowWatchedOrPlayedAll,
+  showWatchedOrPlayedAllSchema,
+  TrendingShow,
+  trendingShowSchema,
+} from '@type/trakt/discovery';
+import {
+  ShowProgress,
+  ShowProgressOverview,
+  showProgressOverviewSchema,
+  showProgressSchema,
+} from '@type/trakt/progress';
+import {
   Show,
   ShowHidden,
   showHiddenSchema,
   ShowPeople,
   showPeopleSchema,
-  ShowProgress,
-  ShowProgressOverview,
-  showProgressOverviewSchema,
-  showProgressSchema,
   showSchema,
-  ShowSearch,
-  showSearchSchema,
   ShowWatched,
-  ShowWatchedOrPlayedAll,
-  showWatchedOrPlayedAllSchema,
   showWatchedSchema,
-  TrendingShow,
-  trendingShowSchema,
-} from '@type/Trakt';
+} from '@type/trakt/show';
 import type {
   AddToHistoryResponse,
   AddToUsersResponse,

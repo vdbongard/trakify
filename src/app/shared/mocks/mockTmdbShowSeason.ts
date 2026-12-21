@@ -1,4 +1,4 @@
-import type { TmdbShowSeason } from '@type/Tmdb';
+import type { TmdbShowSeason } from '@type/tmdb/show';
 
 export const mockTmdbShowSeason: TmdbShowSeason = {
   season_number: 1,

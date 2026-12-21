@@ -11,14 +11,9 @@ import { TIER_2_GC_TIME } from '@constants';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
 import { isHttpNotFound } from '@helper/queryRetry';
-import type {
-  Episode,
-  EpisodeFull,
-  EpisodeProgress,
-  SeasonProgress,
-  Show,
-  ShowProgress,
-} from '@type/Trakt';
+import type { Episode, EpisodeFull, EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show } from '@type/trakt/show';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
 import { EpisodeBatchQueue } from './episode-batch-queue';
 

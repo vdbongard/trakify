@@ -1,6 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 import { ListItem } from '@type/TraktList';
 import { isInList } from '@helper/isInList';
 

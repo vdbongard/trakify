@@ -29,8 +29,9 @@ import { ExecuteService } from '@services/execute.service';
 import { AuthService } from '@services/auth.service';
 import { Title } from '@angular/platform-browser';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { EpisodeFull, ShowProgress } from '@type/Trakt';
-import { TmdbEpisode } from '@type/Tmdb';
+import { EpisodeFull } from '@type/trakt/episode';
+import { ShowProgress } from '@type/trakt/progress';
+import { TmdbEpisode } from '@type/tmdb/episode';
 
 const mockEpisode = {
   season: 1,
@@ -60,7 +61,7 @@ const mockShowProgress = {
 
 const mockSeasons = [
   { number: 1, ids: { trakt: 1, tmdb: 1, tvdb: 1, tvrage: 1 } },
-] as import('@type/Trakt').Season[];
+] as import('@type/trakt/episode').Season[];
 
 describe('EpisodeComponent', () => {
   let component: EpisodeComponent;

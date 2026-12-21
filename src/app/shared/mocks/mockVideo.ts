@@ -1,4 +1,4 @@
-import { Video } from '@type/Tmdb';
+import { Video } from '@type/tmdb/show';
 
 export const mockVideo: Video = {
   id: '12345',

@@ -12,8 +12,10 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { resetRateLimit } from '@operator/rateLimit';
 import { queryKeys } from '@shared/query-keys';
 import { HISTORY_PAGE_SIZE } from '@constants';
-import type { HistoryPlay, Translation } from '@type/Trakt';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
+import type { Translation } from '@type/trakt/common';
+import type { HistoryPlay } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 

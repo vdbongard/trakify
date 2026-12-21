@@ -10,7 +10,7 @@ import { onError } from '@helper/error';
 import type { ConfirmDialogData, ListItemsDialogData, ListsDialogData } from '@type/Dialog';
 import { VideoDialogData } from '@type/Dialog';
 import type { List } from '@type/TraktList';
-import { Video } from '@type/Tmdb';
+import { Video } from '@type/tmdb/show';
 
 @Injectable({
   providedIn: 'root',

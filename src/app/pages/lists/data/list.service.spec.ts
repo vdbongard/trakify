@@ -20,7 +20,7 @@ import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 
 describe('ListService', () => {
   let service: ListService;

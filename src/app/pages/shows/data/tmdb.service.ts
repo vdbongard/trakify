@@ -8,8 +8,10 @@ import { isHttpNotFound } from '@helper/queryRetry';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { translated } from '@helper/translation';
 import type { ShowInfo } from '@type/Show';
-import type { TmdbEpisode, TmdbSeason, TmdbShow } from '@type/Tmdb';
-import type { Show, ShowProgress } from '@type/Trakt';
+import type { TmdbEpisode, TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show } from '@type/trakt/show';
 
 @Injectable({
   providedIn: 'root',

@@ -1,5 +1,5 @@
 import { getTrailer } from './getTrailer';
-import { TmdbShow } from '@type/Tmdb';
+import { TmdbShow } from '@type/tmdb/show';
 
 describe('getTrailer', () => {
   it('should return undefined if tmdbShow or videos is missing', () => {

@@ -6,8 +6,10 @@ import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { ViewTransitionService } from '@services/view-transition.service';
 import type { NextEpisode } from '@type/Episode';
 import type { ShowProgressSummary } from '@type/ShowProgress';
-import type { ShowProgress, ShowWatched } from '@type/Trakt';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { ShowWatched } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 
 describe('ShowNextEpisodeComponent', () => {
   let fixture: ComponentFixture<ShowNextEpisodeComponent>;

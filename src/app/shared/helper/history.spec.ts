@@ -5,7 +5,7 @@ import {
   uniqueEpisodePlays,
   uniqueShowsWithTmdb,
 } from './history';
-import type { HistoryPlay } from '@type/Trakt';
+import type { HistoryPlay } from '@type/trakt/show';
 
 const NOW = new Date('2026-10-15T12:00:00');
 

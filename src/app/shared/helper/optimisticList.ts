@@ -1,4 +1,4 @@
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 import type { List, ListItem } from '@type/TraktList';
 
 export function toOptimisticSlug(name: string | undefined, tmpId: number): string {

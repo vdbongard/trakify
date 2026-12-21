@@ -10,8 +10,11 @@ import {
   viewChild,
 } from '@angular/core';
 import type { MatMenu } from '@angular/material/menu';
-import type { EpisodeFull, Show, ShowProgress, ShowWatched } from '@type/Trakt';
-import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { Show, ShowWatched } from '@type/trakt/show';
+import type { TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 import { IMAGE_PREFIX_W185 } from '@constants';
 import { NgOptimizedImage } from '@angular/common';
 import { ShowListItemContentComponent } from '@shared/components/shows/show-list-item-content/show-list-item-content.component';

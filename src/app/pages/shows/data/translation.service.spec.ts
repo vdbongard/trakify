@@ -18,7 +18,8 @@ import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
-import type { Show, Translation } from '@type/Trakt';
+import type { Translation } from '@type/trakt/common';
+import type { Show } from '@type/trakt/show';
 
 describe('TranslationService', () => {
   let service: TranslationService;

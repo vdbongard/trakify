@@ -20,7 +20,8 @@ import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LanguageShort } from '@type/Config';
-import type { Episode, EpisodeFull, SeasonProgress, ShowProgress } from '@type/Trakt';
+import type { Episode, EpisodeFull, SeasonProgress } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
 
 describe('EpisodeService', () => {
   let service: EpisodeService;

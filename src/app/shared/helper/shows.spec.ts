@@ -1,14 +1,9 @@
 import { isShowFiltered, sortShows, isNextEpisodeOrLater } from './shows';
 import { Filter, Sort, SortOptions } from '@type/Enum';
 import { Config } from '@type/Config';
-import {
-  Episode,
-  EpisodeFull,
-  Show,
-  ShowHidden,
-  ShowProgress,
-  ShowProgressCompact,
-} from '@type/Trakt';
+import { Episode, EpisodeFull } from '@type/trakt/episode';
+import { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import { Show, ShowHidden } from '@type/trakt/show';
 import { ShowInfo } from '@type/Show';
 import { toEpisodeId } from './toShowId';
 

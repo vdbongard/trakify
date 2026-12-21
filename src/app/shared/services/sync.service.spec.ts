@@ -16,7 +16,7 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { queryKeys } from '@shared/query-keys';
 import { LEGACY_SERVER_CACHE_STORAGE_KEYS } from '@constants';
 import { LocalStorage } from '@type/Enum';
-import type { LastActivity } from '@type/Trakt';
+import type { LastActivity } from '@type/trakt/user';
 
 describe('SyncService', () => {
   let service: SyncService;

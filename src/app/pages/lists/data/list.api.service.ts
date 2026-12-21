@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { lastValueFrom, Observable } from 'rxjs';
 import { queryOptions } from '@tanstack/angular-query';
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import { listItemSchema, listSchema, watchlistItemSchema } from '@type/TraktList';
 import type {

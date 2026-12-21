@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
-import { Show } from '@type/Trakt';
-import { TmdbShow } from '@type/Tmdb';
+import { Show } from '@type/trakt/show';
+import { TmdbShow } from '@type/tmdb/show';
 import { MatButtonModule } from '@angular/material/button';
 
 @Component({

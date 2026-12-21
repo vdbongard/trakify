@@ -1,5 +1,6 @@
 import { getShowId, getShowWithEpisodeId } from './IdGetters';
-import { Show, EpisodeFull } from '@type/Trakt';
+import { EpisodeFull } from '@type/trakt/episode';
+import { Show } from '@type/trakt/show';
 
 describe('IdGetters', () => {
   describe('getShowId', () => {

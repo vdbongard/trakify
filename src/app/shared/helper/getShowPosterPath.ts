@@ -1,4 +1,5 @@
-import type { TmdbSeason, TmdbShow } from '@type/Tmdb';
+import type { TmdbSeason } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 
 export function getShowPosterPath(
   tmdbShow?: TmdbShow | null,

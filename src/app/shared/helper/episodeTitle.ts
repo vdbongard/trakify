@@ -1,5 +1,5 @@
-import { Episode } from '@type/Trakt';
-import { TmdbEpisode } from '@type/Tmdb';
+import { Episode } from '@type/trakt/episode';
+import { TmdbEpisode } from '@type/tmdb/episode';
 
 export function episodeTitle(
   episode?: Episode | null,

@@ -11,7 +11,7 @@ import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { IMAGE_PREFIX_ORIGINAL, IMAGE_PREFIX_W300 } from '@constants';
 import type { EpisodeInfo } from '@type/Episode';
-import type { TmdbEpisode } from '@type/Tmdb';
+import type { TmdbEpisode } from '@type/tmdb/episode';
 import { paintedStills } from './episode-still-cache';
 
 @Component({

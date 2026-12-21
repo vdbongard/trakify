@@ -26,8 +26,9 @@ import {
   uniqueShowsWithTmdb,
 } from '@helper/history';
 import { dedupeByKey } from '@helper/dedupeByKey';
-import type { HistoryPlay } from '@type/Trakt';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
+import type { HistoryPlay } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 
 @Component({
   selector: 't-history',

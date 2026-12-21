@@ -6,7 +6,7 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { queryKeys } from '@shared/query-keys';
 import { makeCompact, makeShow } from '@shared/mocks/mockProgress';
-import type { ShowHidden, ShowWatched } from '@type/Trakt';
+import type { ShowHidden, ShowWatched } from '@type/trakt/show';
 
 describe('StatsService', () => {
   async function setup(): Promise<{ service: StatsService; queryClient: QueryClient }> {

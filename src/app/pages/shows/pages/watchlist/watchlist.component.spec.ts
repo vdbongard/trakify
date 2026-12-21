@@ -14,8 +14,9 @@ import { SyncService } from '@services/sync.service';
 import { createMockSyncService, type MockSyncService } from '@shared/mocks/mockSyncService';
 import type { SyncTarget } from '@type/Sync';
 import { queryKeys } from '@shared/query-keys';
-import type { EpisodeFull } from '@type/Trakt';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 import type { WatchlistItem } from '@type/TraktList';
 import WatchlistComponent from './watchlist.component';
 

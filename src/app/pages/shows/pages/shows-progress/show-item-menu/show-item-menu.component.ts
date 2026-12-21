@@ -4,7 +4,7 @@ import { DialogService } from '@services/dialog.service';
 import { ListService } from '../../../../lists/data/list.service';
 import { ExecuteService } from '@services/execute.service';
 import { ShowService } from '../../../data/show.service';
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 
 @Component({
   selector: 't-show-item-menu',

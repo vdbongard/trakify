@@ -17,7 +17,7 @@ import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { List, ListItem } from '@type/TraktList';
 import type { ShowInfo } from '@type/Show';
-import type { Show } from '@type/Trakt';
+import type { Show } from '@type/trakt/show';
 import { mockShow } from '@shared/mocks/mockShow';
 import { mockSnackBarProvider } from '@shared/mocks/mockSnackBar';
 import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';

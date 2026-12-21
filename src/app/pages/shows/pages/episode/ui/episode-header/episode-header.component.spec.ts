@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EpisodeHeaderComponent } from './episode-header.component';
 import { provideRouter } from '@angular/router';
 import { page } from 'vitest/browser';
-import type { EpisodeFull, Episode } from '@type/Trakt';
-import type { TmdbEpisode } from '@type/Tmdb';
+import type { EpisodeFull, Episode } from '@type/trakt/episode';
+import type { TmdbEpisode } from '@type/tmdb/episode';
 import { provideAppIcons } from '@shared/app-icons';
 
 describe('EpisodeHeaderComponent', () => {

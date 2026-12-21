@@ -1,4 +1,5 @@
-import { EpisodeFull, Show } from '@type/Trakt';
+import { EpisodeFull } from '@type/trakt/episode';
+import { Show } from '@type/trakt/show';
 
 export function getShowId(show?: Show): string {
   return 'show-' + (show?.ids.slug ?? '');

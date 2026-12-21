@@ -7,7 +7,7 @@ import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@constants';
 import type { TaggedQueryOptions } from '@type/Query';
-import { type Stats, statsSchema } from '@type/Trakt';
+import { type Stats, statsSchema } from '@type/trakt/user';
 
 @Injectable({
   providedIn: 'root',

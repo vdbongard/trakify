@@ -1,5 +1,5 @@
 import { getShowSlug } from './getShowSlug';
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 
 describe('getShowSlug', () => {
   it('should return empty string if show is empty', () => {

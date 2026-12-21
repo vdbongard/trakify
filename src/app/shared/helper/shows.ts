@@ -1,7 +1,9 @@
 import { toEpisodeId } from './toShowId';
 import { Filter, Sort, SortOptions } from '@type/Enum';
-import type { EpisodeFull, Show, ShowHidden, ShowProgress, ShowProgressCompact } from '@type/Trakt';
-import { Episode } from '@type/Trakt';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { Show, ShowHidden } from '@type/trakt/show';
+import { Episode } from '@type/trakt/episode';
 import type { ShowInfo } from '@type/Show';
 import type { Config } from '@type/Config';
 import type { MarkWatchedProgress } from '@helper/episodes';

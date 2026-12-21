@@ -1,5 +1,6 @@
-import type { EpisodeFull, ShowProgress, ShowProgressCompact } from './Trakt';
-import type { TmdbSeason } from './Tmdb';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { TmdbSeason } from '@type/tmdb/episode';
 
 export type ShowsProgressOverviewMap = Record<string, ShowProgressCompact | undefined>;
 

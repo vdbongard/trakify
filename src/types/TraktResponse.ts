@@ -1,4 +1,4 @@
-import { Ids } from './Trakt';
+import { Ids } from '@type/trakt/common';
 
 export interface AddToHistoryResponse {
   added: Count1;

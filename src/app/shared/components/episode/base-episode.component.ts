@@ -1,6 +1,7 @@
 import { booleanAttribute, Component, computed, input, output, signal } from '@angular/core';
-import type { EpisodeFull, EpisodeProgress, Show } from '@type/Trakt';
-import type { TmdbEpisode } from '@type/Tmdb';
+import type { EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
+import type { Show } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
 import type { EpisodeInfo } from '@type/Episode';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterModule } from '@angular/router';

@@ -2,8 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { HistoryItemComponent } from './history-item.component';
 import { TranslationService } from '../../../../data/translation.service';
-import type { HistoryPlay, Translation } from '@type/Trakt';
-import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
+import type { Translation } from '@type/trakt/common';
+import type { HistoryPlay } from '@type/trakt/show';
+import type { TmdbEpisode } from '@type/tmdb/episode';
+import type { TmdbShow } from '@type/tmdb/show';
 
 const play: HistoryPlay = {
   action: 'watch',

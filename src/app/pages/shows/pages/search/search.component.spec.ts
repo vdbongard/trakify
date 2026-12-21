@@ -16,7 +16,7 @@ import {
   stubIntersectionObserver,
   type MockIntersectionObserver,
 } from '@shared/mocks/mockIntersectionObserver';
-import type { Show, ShowWatched } from '@type/Trakt';
+import type { Show, ShowWatched } from '@type/trakt/show';
 import type { WatchlistItem } from '@type/TraktList';
 
 function makeShowWatched(show: Show): ShowWatched {

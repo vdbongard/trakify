@@ -1,6 +1,6 @@
 import type { ShowInfo } from '@type/Show';
-import type { TmdbShow } from '@type/Tmdb';
-import type { EpisodeFull } from '@type/Trakt';
+import type { TmdbShow } from '@type/tmdb/show';
+import type { EpisodeFull } from '@type/trakt/episode';
 
 export function toFirstEpisodeFromTmdb(
   tmdbShow: TmdbShow | null | undefined,

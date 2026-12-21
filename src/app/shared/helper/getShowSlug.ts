@@ -1,4 +1,4 @@
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 
 export function getShowSlug(show?: Show): string {
   if (!show) return '';

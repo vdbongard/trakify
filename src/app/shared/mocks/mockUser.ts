@@ -1,4 +1,4 @@
-import { User } from '@type/Trakt';
+import { User } from '@type/trakt/user';
 
 export const mockUser: User = {
   ids: {

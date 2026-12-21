@@ -20,7 +20,8 @@ import {
 } from '@shared/mocks/mockIntersectionObserver';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import type { ShowWithMeta } from '@type/Chip';
-import type { Show, ShowWatchedOrPlayedAll } from '@type/Trakt';
+import type { ShowWatchedOrPlayedAll } from '@type/trakt/discovery';
+import type { Show } from '@type/trakt/show';
 import type { WatchlistItem } from '@type/TraktList';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EMPTY, Subject } from 'rxjs';

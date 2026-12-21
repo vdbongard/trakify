@@ -8,14 +8,9 @@ import {
   markEpisodeWatched,
   unmarkEpisodeWatched,
 } from './episodes';
-import {
-  ShowProgress,
-  ShowProgressCompact,
-  EpisodeFull,
-  SeasonProgress,
-  Episode,
-} from '@type/Trakt';
-import { TmdbSeason } from '@type/Tmdb';
+import { EpisodeFull, SeasonProgress, Episode } from '@type/trakt/episode';
+import { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import { TmdbSeason } from '@type/tmdb/episode';
 
 describe('episodes helper', () => {
   describe('isDetailedProgress', () => {

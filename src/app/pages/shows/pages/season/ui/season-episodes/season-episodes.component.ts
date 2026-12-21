@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
-import { Episode, EpisodeFull, SeasonProgress, Show } from '@type/Trakt';
+import { Episode, EpisodeFull, SeasonProgress } from '@type/trakt/episode';
+import { Show } from '@type/trakt/show';
 import { MatListModule } from '@angular/material/list';
 import { MatRippleModule } from '@angular/material/core';
 import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-scroll.directive';

@@ -16,7 +16,9 @@ import { queryKeys } from '@shared/query-keys';
 import { API } from '@shared/api';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
-import type { Episode, HistoryPlay, Show, ShowProgress, ShowWatched } from '@type/Trakt';
+import type { Episode } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { HistoryPlay, Show, ShowWatched } from '@type/trakt/show';
 
 function makeShow(traktId: number, tmdbId: number | null = traktId * 10): Show {
   return {

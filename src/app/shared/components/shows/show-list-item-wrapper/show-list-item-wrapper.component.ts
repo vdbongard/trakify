@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-scroll.directive';
 import { ShowInfo } from '@type/Show';
 import type { MatMenu } from '@angular/material/menu';
-import { Show } from '@type/Trakt';
+import { Show } from '@type/trakt/show';
 import { getShowSlug } from '@helper/getShowSlug';
 
 @Component({

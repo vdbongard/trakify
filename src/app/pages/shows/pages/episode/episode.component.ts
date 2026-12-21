@@ -34,7 +34,7 @@ import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.co
 import { seasonTitle } from '@helper/seasonTitle';
 import { episodeTitle } from '@helper/episodeTitle';
 import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
-import { EpisodeProgress, SeasonProgress } from '@type/Trakt';
+import { EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';

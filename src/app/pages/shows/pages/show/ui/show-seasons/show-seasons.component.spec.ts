@@ -3,7 +3,7 @@ import { ShowSeasonsComponent } from './show-seasons.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import { mockTmdbShowSeason } from '@shared/mocks/mockTmdbShowSeason';
 import { provideRouter } from '@angular/router';
-import type { TmdbShow } from '@type/Tmdb';
+import type { TmdbShow } from '@type/tmdb/show';
 
 describe('ShowSeasonsComponent', () => {
   let fixture: ComponentFixture<ShowSeasonsComponent>;

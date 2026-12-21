@@ -19,7 +19,8 @@ import { SeasonService } from '../../pages/shows/data/season.service';
 import { SeasonApiService } from '../../pages/shows/data/season.api.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
-import type { Episode, ShowProgress } from '@type/Trakt';
+import type { Episode } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
 
 describe('ExecuteService', () => {
   let service: ExecuteService;

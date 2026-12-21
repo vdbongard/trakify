@@ -1,25 +1,25 @@
-import { computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { QueryClient } from '@tanstack/angular-query';
 import { catchError, delay, finalize, from, Observable, of, switchMap, tap } from 'rxjs';
-import { fetchParsed } from '@helper/fetchParsed';
-import { onError } from '@helper/error';
 import { ALL_SYNC_TARGETS, EMPTY_SYNC_TARGETS, TIER_1_QUERY_DEFAULTS } from '@constants';
-import { shouldSyncOnLogin } from '@helper/sync';
+import { onError } from '@helper/error';
+import { fetchParsed } from '@helper/fetchParsed';
 import { getQueryParameter } from '@helper/getQueryParameter';
-import { ConfigService } from './config.service';
-import { AuthService } from './auth.service';
-import { SyncStepsService } from './sync-steps.service';
-import { ShowService } from '../../pages/shows/data/show.service';
-import type { LastActivity } from '@type/trakt/user';
-import { lastActivitySchema } from '@type/trakt/user';
-import type { SyncEpisodeOptions, SyncFailures, SyncOptions, SyncTarget } from '@type/Sync';
-import { API } from '../api';
+import { shouldSyncOnLogin } from '@helper/sync';
+import { QueryPersistenceService } from '@services/query-persistence.service';
+import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { cleanupLegacyServerCacheStorage } from '@shared/query-persistence';
-import { QueryPersistenceService } from '@services/query-persistence.service';
+import type { SyncEpisodeOptions, SyncFailures, SyncOptions, SyncTarget } from '@type/Sync';
+import type { LastActivity } from '@type/trakt/user';
+import { lastActivitySchema } from '@type/trakt/user';
+import { ShowService } from '../../pages/shows/data/show.service';
+import { AuthService } from './auth.service';
+import { ConfigService } from './config.service';
+import { SyncStepsService } from './sync-steps.service';
 import {
   collectSyncFailures,
   completeSyncBookkeeping,
@@ -41,6 +41,7 @@ export class SyncService {
   queryClient = inject(QueryClient);
   queryPersistence = inject(QueryPersistenceService, { optional: true });
   injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly steps = inject(SyncStepsService);
 
   isSyncing = signal(false);
@@ -111,9 +112,7 @@ export class SyncService {
       handedOffToSync = true;
       void this.sync(lastActivity, options);
     } finally {
-      if (!handedOffToSync) {
-        this.endSync();
-      }
+      if (!handedOffToSync) this.endSync();
     }
   }
 
@@ -156,6 +155,7 @@ export class SyncService {
       .pipe(
         delay(100),
         switchMap((isLoggedIn) => this.handleLoginStateChange(isLoggedIn)),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (lastActivity: LastActivity | undefined) => {
@@ -189,13 +189,11 @@ export class SyncService {
   }
 
   private triggerLoginActivityFetch(): Observable<LastActivity | undefined> {
-    if (
-      this.isSyncing() ||
-      !shouldSyncOnLogin(
-        this.configService.config.signal().lastFetchedAt.sync,
-        this.showService.hasShowsWatchedCache(),
-      )
-    ) {
+    const needsSync = shouldSyncOnLogin(
+      this.configService.config.signal().lastFetchedAt.sync,
+      this.showService.hasShowsWatchedCache(),
+    );
+    if (this.isSyncing() || !needsSync) {
       this.loginSyncSettled.set(true);
       return of(undefined);
     }
@@ -242,17 +240,12 @@ export class SyncService {
     this.activeTargets.update((current) => removeSyncTargets(current, ['watchlist', 'lists']));
 
     const detailStage = createStageCollector();
-    collectSyncFailures(
-      failures,
-      await runSyncStep(
-        [
-          this.steps.syncShowsProgress({ stage: detailStage.stage }),
-          this.steps.syncShowsTranslations(optionsInternal),
-          this.steps.syncListItems({ ...optionsInternal, force: diff.lists }),
-        ],
-        '2/5',
-      ),
-    );
+    const detailTasks = [
+      this.steps.syncShowsProgress({ stage: detailStage.stage }),
+      this.steps.syncShowsTranslations(optionsInternal),
+      this.steps.syncListItems({ ...optionsInternal, force: diff.lists }),
+    ];
+    collectSyncFailures(failures, await runSyncStep(detailTasks, '2/5'));
     detailStage.flush();
     this.activeTargets.update((current) => removeSyncTargets(current, ['progress', 'listItems']));
 
@@ -260,17 +253,17 @@ export class SyncService {
       failures,
       await runSyncStep([this.steps.syncShowsNextEpisodes(optionsInternal)], '3/5'),
     );
-    this.steps.addMissingShowProgress();
+    this.steps.reconcileEpisodesAfterSync();
     collectSyncFailures(failures, await runSyncStep([this.steps.removeUnused()], '4/5'));
 
-    completeSyncBookkeeping(
-      this.queryClient,
-      this.configService.config,
+    completeSyncBookkeeping({
+      queryClient: this.queryClient,
+      config: this.configService.config,
       lastActivity,
       syncAll,
-      diff.showsWatched || syncAll,
+      episodesWatchedChanged: diff.showsWatched || syncAll,
       failures,
-    );
+    });
     return failures;
   }
 

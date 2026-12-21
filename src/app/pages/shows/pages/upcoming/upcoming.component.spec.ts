@@ -10,7 +10,13 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { addDays, isPast } from 'date-fns';
 import { TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
 import { UpcomingFilter } from '@type/Enum';
-import { format, formatForTraktApi } from './upcoming.helpers';
+import {
+  format,
+  formatForTraktApi,
+  isUpcomingSpecialHidden,
+  isUpcomingWatchlistHidden,
+  toUpcomingShowInfo,
+} from './upcoming.helpers';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { EpisodeAiring } from '@type/trakt/show';
 import { type Config, FilterCategory } from '@type/Config';
@@ -70,8 +76,6 @@ describe('UpcomingComponent', () => {
       ({ upcomingFilters: filters }) as Config;
 
     it('hides specials based on config filters', () => {
-      const component = Object.create(UpcomingComponent.prototype) as UpcomingComponent;
-
       const specialShowInfo = { nextEpisode: { season: 0 } } as never;
       const regularShowInfo = { nextEpisode: { season: 1 } } as never;
 
@@ -82,25 +86,23 @@ describe('UpcomingComponent', () => {
         { category: 'show', name: UpcomingFilter.SPECIALS, value: true },
       ] as never);
 
-      expect(component.isSpecial(specialShowInfo, hideSpecials)).toBe(true);
-      expect(component.isSpecial(regularShowInfo, hideSpecials)).toBe(false);
-      expect(component.isSpecial(regularShowInfo, showOnlySpecials)).toBe(true);
+      expect(isUpcomingSpecialHidden(specialShowInfo, hideSpecials)).toBe(true);
+      expect(isUpcomingSpecialHidden(regularShowInfo, hideSpecials)).toBe(false);
+      expect(isUpcomingSpecialHidden(regularShowInfo, showOnlySpecials)).toBe(true);
     });
 
     it('hides watchlist items based on watchlist filter behavior', () => {
-      const component = Object.create(UpcomingComponent.prototype) as UpcomingComponent;
-      component.listService = {
-        isWatchlistItem: vi.fn(() => true),
-      } as never;
-
+      const isWatchlistItem = vi.fn(() => true);
       const config = createConfig([
         { category: 'hide', name: UpcomingFilter.WATCHLIST_ITEM, value: true },
       ] as never);
 
       const showInfo = { show: mockShow } as never;
 
-      expect(component.isWatchlistItem(showInfo, config)).toBe(true);
-      expect(component.isWatchlistItem({ show: undefined } as never, config)).toBe(true);
+      expect(isUpcomingWatchlistHidden(showInfo, config, isWatchlistItem)).toBe(true);
+      expect(isUpcomingWatchlistHidden({ show: undefined } as never, config, isWatchlistItem)).toBe(
+        true,
+      );
     });
 
     it('formats dates for UI and trakt api', () => {
@@ -322,10 +324,8 @@ describe('UpcomingComponent', () => {
     }
 
     it('builds a show info with translated show and episode', () => {
-      const component = Object.create(UpcomingComponent.prototype) as UpcomingComponent;
-
       const airing = createAiring(1, '2030-01-01T00:00:00.000Z');
-      const info = component.toShowInfo(
+      const info = toUpcomingShowInfo(
         airing,
         { title: 'Localized show' },
         { title: 'Localized episode' },

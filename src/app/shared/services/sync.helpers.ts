@@ -115,8 +115,8 @@ export function runIsolated(promises: Promise<unknown>[]): Promise<number> {
   ).then((counts) => sum(counts));
 }
 
-export function completeSyncBookkeeping(
-  queryClient: QueryClient,
+export interface SyncCompletionOptions {
+  queryClient: QueryClient;
   config: {
     signal: () => {
       lastFetchedAt: {
@@ -126,12 +126,15 @@ export function completeSyncBookkeeping(
       };
     };
     sync: () => void;
-  },
-  lastActivity: LastActivity | undefined,
-  syncAll: boolean,
-  episodesWatchedChanged: boolean,
-  failures: SyncFailures,
-): void {
+  };
+  lastActivity: LastActivity | undefined;
+  syncAll: boolean;
+  episodesWatchedChanged: boolean;
+  failures: SyncFailures;
+}
+
+export function completeSyncBookkeeping(options: SyncCompletionOptions): void {
+  const { queryClient, config, lastActivity, syncAll, episodesWatchedChanged, failures } = options;
   if (failures.blocking > 0) return;
 
   notifyManager.batch(() => {

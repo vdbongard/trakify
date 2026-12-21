@@ -1,36 +1,39 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { injectInfiniteQuery, injectQueries, QueryClient } from '@tanstack/angular-query';
-import { EpisodeApiService } from '../../data/episode.api.service';
-import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
-import { ShowsComponent } from '@shared/components/shows/shows.component';
-import { Router } from '@angular/router';
-import { Translation } from '@type/trakt/common';
-import { EpisodeFull } from '@type/trakt/episode';
-import { EpisodeAiring } from '@type/trakt/show';
-import { ShowInfo } from '@type/Show';
-import { TmdbApiService } from '../../data/tmdb.api.service';
-import { translated } from '@helper/translation';
-import { TranslationService } from '../../data/translation.service';
-import { TranslationApiService } from '../../data/translation.api.service';
-import type { TranslationEntry } from '../../data/translation.types';
-import type { TaggedQueryOptions } from '@type/Query';
-import type { queryKeys } from '@shared/query-keys';
-import { TmdbShow } from '@type/tmdb/show';
-import { addDays } from 'date-fns';
 import { MatButton } from '@angular/material/button';
-import { UpcomingFilter } from '@type/Enum';
+import { Router } from '@angular/router';
+import { injectInfiniteQuery, injectQueries, QueryClient } from '@tanstack/angular-query';
+import { UPCOMING_PAGES_TO_FETCH } from '@constants';
+import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { ConfigService } from '@services/config.service';
-import { ListService } from '../../../lists/data/list.service';
-import { Config, FilterCategory } from '@type/Config';
-import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
-import { noticeRefreshErrors } from '@helper/queryErrorNotice';
-import { UPCOMING_DAYS, UPCOMING_PAGES_TO_FETCH } from '@constants';
+import { ErrorText } from '@shared/components/error-text/error-text.component';
+import { ShowsComponent } from '@shared/components/shows/shows.component';
+import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
+import type { queryKeys } from '@shared/query-keys';
+import { Config, FilterCategory } from '@type/Config';
+import { UpcomingFilter } from '@type/Enum';
+import type { TaggedQueryOptions } from '@type/Query';
+import type { ShowInfo } from '@type/Show';
+import type { TmdbShow } from '@type/tmdb/show';
+import type { Translation } from '@type/trakt/common';
+import type { EpisodeFull } from '@type/trakt/episode';
+import type { EpisodeAiring } from '@type/trakt/show';
+import { ListService } from '../../../lists/data/list.service';
+import { EpisodeApiService } from '../../data/episode.api.service';
+import { TmdbApiService } from '../../data/tmdb.api.service';
+import { TranslationApiService } from '../../data/translation.api.service';
+import { TranslationService } from '../../data/translation.service';
+import type { TranslationEntry } from '../../data/translation.types';
 import {
-  format,
+  buildNextButtonText,
+  computePageOffsets,
+  isUpcomingSpecialHidden,
+  isUpcomingWatchlistHidden,
   tmdbKey,
+  toUpcomingEpisode,
+  toUpcomingShowInfo,
   translationKey,
   uniqueTmdbShows,
   uniqueTranslations,
@@ -109,45 +112,35 @@ export default class UpcomingComponent {
     );
 
     return pages.map((page) =>
-      page.map((airing) => {
-        const info = this.toShowInfo(
+      page.map((airing) =>
+        this.toShowInfo(
           airing,
           this.translationService.getShowTranslation(airing.show),
           translationsByKey.get(translationKey(airing, language)),
           tmdbByKey.get(tmdbKey(airing, language)) ?? null,
-        );
-        return info;
-      }),
+        ),
+      ),
     );
   });
 
   filteredEpisodePages = computed(() => {
     const episodePages = this.showInfos();
     if (!episodePages) return;
-
     const config = this.configService.config.signal();
 
-    return episodePages.map((showInfos) => {
-      return showInfos.filter(
+    return episodePages.map((showInfos) =>
+      showInfos.filter(
         (showInfo: ShowInfo) =>
           !this.isWatchlistItem(showInfo, config) && !this.isSpecial(showInfo, config),
-      );
-    });
+      ),
+    );
   });
 
   hasVisibleEpisodes = computed(() =>
     (this.filteredEpisodePages() ?? []).some((page) => page.length > 0),
   );
 
-  pageOffsets = computed(() => {
-    const pages = this.filteredEpisodePages() ?? [];
-    let offset = 0;
-    return pages.map((page) => {
-      const start = offset;
-      offset += page.length;
-      return start;
-    });
-  });
+  pageOffsets = computed(() => computePageOffsets(this.filteredEpisodePages() ?? []));
 
   private readonly hasShowWatchlistFilter = computed(() =>
     this.configService.config
@@ -170,17 +163,12 @@ export default class UpcomingComponent {
 
   nextButtonDisabled = computed(() => !this.hasNextPage() || this.isFetchingNextPage());
 
-  nextButtonText = computed(() => {
-    const pageLoadCount = this.upcomingEpisodesQuery.data()?.pageParams.length;
-    const startDaysToAdd = (pageLoadCount ?? 1) * UPCOMING_DAYS;
-    const startDate = format(addDays(new Date(), startDaysToAdd));
-
-    if (this.isFetchingNextPage()) return `Loading... (${startDate})`;
-
-    const endDaysToAdd = startDaysToAdd + UPCOMING_DAYS - 1;
-    const endDate = format(addDays(new Date(), endDaysToAdd));
-    return `Load more (${startDate} - ${endDate})`;
-  });
+  nextButtonText = computed(() =>
+    buildNextButtonText(
+      this.upcomingEpisodesQuery.data()?.pageParams.length,
+      this.isFetchingNextPage(),
+    ),
+  );
 
   hasNextPage = this.upcomingEpisodesQuery.hasNextPage;
   isFetchingNextPage = this.upcomingEpisodesQuery.isFetchingNextPage;
@@ -221,23 +209,13 @@ export default class UpcomingComponent {
   }
 
   isSpecial(showInfo: ShowInfo, config: Config): boolean {
-    const isSpecial = showInfo.nextEpisode?.season === 0;
-    const isHidden = config.upcomingFilters.some((upcomingFilter) => {
-      if (upcomingFilter.name !== UpcomingFilter.SPECIALS || !upcomingFilter.value) return false;
-      return upcomingFilter.category === 'hide' ? isSpecial : !isSpecial;
-    });
-    return isHidden;
+    return isUpcomingSpecialHidden(showInfo, config);
   }
 
   isWatchlistItem(showInfo: ShowInfo, config: Config): boolean {
-    if (!showInfo.show) return true;
-    const isWatchlistItem = this.listService.isWatchlistItem(showInfo.show);
-    const isHidden = config.upcomingFilters.some((upcomingFilter) => {
-      if (upcomingFilter.name !== UpcomingFilter.WATCHLIST_ITEM || !upcomingFilter.value)
-        return false;
-      return upcomingFilter.category === 'hide' ? isWatchlistItem : !isWatchlistItem;
-    });
-    return isHidden;
+    return isUpcomingWatchlistHidden(showInfo, config, (show) =>
+      this.listService.isWatchlistItem(show),
+    );
   }
 
   toShowInfo(
@@ -246,20 +224,14 @@ export default class UpcomingComponent {
     episodeTranslation: Translation | undefined,
     tmdbShow: TmdbShow | null,
   ): ShowInfo {
-    return {
-      show: translated(airing.show, showTranslation),
-      nextEpisode: this.getEpisode(airing, episodeTranslation),
-      tmdbShow,
-    };
+    return toUpcomingShowInfo(airing, showTranslation, episodeTranslation, tmdbShow);
   }
 
   getEpisode(
     episodeAiring: EpisodeAiring,
     episodesTranslation: Translation | undefined,
   ): EpisodeFull {
-    const episode: Partial<EpisodeFull> = translated(episodeAiring.episode, episodesTranslation);
-    episode.first_aired = episodeAiring.first_aired;
-    return episode as EpisodeFull;
+    return toUpcomingEpisode(episodeAiring, episodesTranslation);
   }
 
   private episodeTranslationOptions(

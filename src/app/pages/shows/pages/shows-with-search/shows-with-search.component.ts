@@ -10,43 +10,34 @@ import {
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { formatDate } from '@angular/common';
-import { Router } from '@angular/router';
-import { catchError, filter, from, of, switchMap, take } from 'rxjs';
-import type { ListService } from '../../../lists/data/list.service';
-import { TmdbService } from '../../data/tmdb.service';
-import type { ShowService } from '../../data/show.service';
-import type { ShowProgressCacheService } from '../../data/show-progress-cache.service';
-import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
-import type { ExecuteService } from '@services/execute.service';
-import type { ShowInfo } from '@type/Show';
-import { Chip, ShowMeta, ShowWithMeta } from '@type/Chip';
-import { Period } from '@type/trakt/common';
-import {
-  AnticipatedShow,
-  RecommendedShow,
-  ShowWatchedOrPlayedAll,
-  TrendingShow,
-} from '@type/trakt/discovery';
-import { Show } from '@type/trakt/show';
-import { AuthService } from '@services/auth.service';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatChipsModule } from '@angular/material/chips';
-import { ShowsComponent } from '@shared/components/shows/shows.component';
-import { ConfigService } from '@services/config.service';
+import { Router } from '@angular/router';
 import {
   type CreateInfiniteQueryResult,
   type InfiniteData,
   injectInfiniteQuery,
 } from '@tanstack/angular-query';
-import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
-import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
-import { ErrorText } from '@shared/components/error-text/error-text.component';
-import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { catchError, filter, from, of, switchMap, take } from 'rxjs';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
+import { AuthService } from '@services/auth.service';
+import type { ExecuteService } from '@services/execute.service';
+import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { ErrorText } from '@shared/components/error-text/error-text.component';
+import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
+import { ShowsComponent } from '@shared/components/shows/shows.component';
+import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { queryKeys } from '@shared/query-keys';
-import { SHOWS_PAGE_SIZE } from '@constants';
+import type { Chip, ShowWithMeta } from '@type/Chip';
+import type { ShowInfo } from '@type/Show';
+import type { Show } from '@type/trakt/show';
+import type { ListService } from '../../../lists/data/list.service';
+import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
+import type { ShowProgressCacheService } from '../../data/show-progress-cache.service';
+import type { ShowService } from '../../data/show.service';
+import { TmdbService } from '../../data/tmdb.service';
+import { ShowsDiscoveryService } from './shows-discovery.service';
 
 @Component({
   selector: 't-add-show',
@@ -68,10 +59,10 @@ export default class ShowsWithSearchComponent {
   q = input<string>();
 
   showDiscoveryApi = inject(ShowDiscoveryApiService);
+  private readonly discovery = inject(ShowsDiscoveryService);
   tmdbService = inject(TmdbService);
   router = inject(Router);
   authService = inject(AuthService);
-  configService = inject(ConfigService);
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly environmentInjector = inject(EnvironmentInjector);
 
@@ -79,7 +70,7 @@ export default class ShowsWithSearchComponent {
 
   searchedShowsQuery = injectInfiniteQuery(() =>
     this.showDiscoveryApi.searchedShowsQueryOptions(this.q(), (searchTerm, page) =>
-      this.searchForShow(searchTerm, page),
+      this.discovery.searchForShow(searchTerm, page),
     ),
   );
 
@@ -103,44 +94,66 @@ export default class ShowsWithSearchComponent {
   showsQueryError = computed(() => this.showsQuery().error());
   hasShowsQueryData = computed(() => this.showsQuery().data() !== undefined);
 
-  shows = computed(() => {
-    return this.showsWithMeta().map((showWithMeta) => showWithMeta.show);
-  });
+  shows = computed(() => this.showsWithMeta().map((showWithMeta) => showWithMeta.show));
 
-  showsInfosWithoutTmdb = computed(() => {
-    return this.showsWithMeta().map((s) => this.getShowInfo(s));
-  });
+  showsInfosWithoutTmdb = computed(() =>
+    this.showsWithMeta().map((showWithMeta) => this.getShowInfo(showWithMeta)),
+  );
 
   chips: Chip[] = [
     {
       name: 'Weekly',
       slug: 'watched',
-      query: this.getWatchedShowsQuery('weekly'),
+      query: this.createDiscoveryShowsQuery(
+        queryKeys.watchedShows(),
+        () => !this.q() && (this.slug() === 'watched' || !this.slug()),
+        (page) => this.discovery.fetchWatchedShows('weekly', page),
+      ),
     },
     {
       name: 'Anticipated',
       slug: 'anticipated',
-      query: this.getAnticipatedShowsQuery(),
+      query: this.createDiscoveryShowsQuery(
+        queryKeys.anticipatedShows(),
+        () => !this.q() && this.slug() === 'anticipated',
+        (page) => this.discovery.fetchAnticipatedShows(page),
+      ),
     },
     {
       name: 'Trending',
       slug: 'trending',
-      query: this.getTrendingShowsQuery(),
+      query: this.createDiscoveryShowsQuery(
+        queryKeys.trendingShows(),
+        () => !this.q() && this.slug() === 'trending',
+        (page) => this.discovery.fetchTrendingShows(page),
+      ),
     },
     {
       name: 'Popular',
       slug: 'popular',
-      query: this.getPopularShowsQuery(),
+      query: this.createDiscoveryShowsQuery(
+        queryKeys.popularShows(),
+        () => !this.q() && this.slug() === 'popular',
+        (page) => this.discovery.fetchPopularShows(page),
+      ),
     },
     {
       name: 'Recommended',
       slug: 'recommended',
-      query: this.getRecommendedShowsQuery(),
+      query: this.createDiscoveryShowsQuery(
+        queryKeys.recommendedShows(),
+        () => !this.q() && this.slug() === 'recommended',
+        (page) => this.discovery.fetchRecommendedShows(page),
+      ),
     },
     {
       name: 'Played',
       slug: 'played',
-      query: this.getPlayedShowsQuery('weekly'),
+      query: this.createDiscoveryShowsQuery(
+        queryKeys.playedShows(),
+        () => !this.q() && this.slug() === 'played',
+        (page) => this.discovery.fetchPlayedShows('weekly', page),
+      ),
     },
   ];
 
@@ -183,112 +196,6 @@ export default class ShowsWithSearchComponent {
     void this.showsQuery().fetchNextPage();
   }
 
-  getWatchedShowsQuery(period: Period): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return this.createDiscoveryShowsQuery(
-      queryKeys.watchedShows(),
-      () => !this.q() && (this.slug() === 'watched' || !this.slug()),
-      (page) => this.fetchWatchedShows(period, page),
-    );
-  }
-
-  async fetchWatchedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showDiscoveryApi.fetchWatchedShows(period, page, SHOWS_PAGE_SIZE);
-    return shows.map((show) => ({ ...show, meta: this.getWatchedShowMeta(show) }));
-  }
-
-  getWatchedShowMeta(show: ShowWatchedOrPlayedAll): ShowMeta[] {
-    if (show.watcher_count === null) return [];
-    return [{ name: `${this.formatNumber(show.watcher_count)} watched` }];
-  }
-
-  getAnticipatedShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return this.createDiscoveryShowsQuery(
-      queryKeys.anticipatedShows(),
-      () => !this.q() && this.slug() === 'anticipated',
-      (page) => this.fetchAnticipatedShows(page),
-    );
-  }
-
-  async fetchAnticipatedShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showDiscoveryApi.fetchAnticipatedShows(page, SHOWS_PAGE_SIZE);
-    return shows.map((show) => ({ ...show, meta: this.getAnticipatedShowMeta(show) }));
-  }
-
-  getAnticipatedShowMeta(show: AnticipatedShow): ShowMeta[] {
-    const listCount = this.formatNumber(show.list_count);
-    const firstAired = this.formatDate(show.show.first_aired);
-    return [{ name: `${listCount} lists • ${firstAired}` }];
-  }
-
-  getTrendingShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return this.createDiscoveryShowsQuery(
-      queryKeys.trendingShows(),
-      () => !this.q() && this.slug() === 'trending',
-      (page) => this.fetchTrendingShows(page),
-    );
-  }
-
-  async fetchTrendingShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showDiscoveryApi.fetchTrendingShows(page, SHOWS_PAGE_SIZE);
-    return shows.map((show) => ({ ...show, meta: this.getTrendingShowMeta(show) }));
-  }
-
-  getTrendingShowMeta(show: TrendingShow): ShowMeta[] {
-    return [{ name: `${this.formatNumber(show.watchers)} watchers` }];
-  }
-
-  getPopularShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return this.createDiscoveryShowsQuery(
-      queryKeys.popularShows(),
-      () => !this.q() && this.slug() === 'popular',
-      (page) => this.fetchPopularShows(page),
-    );
-  }
-
-  async fetchPopularShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showDiscoveryApi.fetchPopularShows(page, SHOWS_PAGE_SIZE);
-    return shows.map((show) => ({ show, meta: [] }));
-  }
-
-  getRecommendedShowsQuery(): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return this.createDiscoveryShowsQuery(
-      queryKeys.recommendedShows(),
-      () => !this.q() && this.slug() === 'recommended',
-      (page) => this.fetchRecommendedShows(page),
-    );
-  }
-
-  async fetchRecommendedShows(page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showDiscoveryApi.fetchRecommendedShows(page, SHOWS_PAGE_SIZE);
-    return shows.map((show) => ({ ...show, meta: this.getRecommendedShowMeta(show) }));
-  }
-
-  getRecommendedShowMeta(show: RecommendedShow): ShowMeta[] {
-    return [{ name: `Score ${show.user_count}` }];
-  }
-
-  getPlayedShowsQuery(period: Period): CreateInfiniteQueryResult<InfiniteData<ShowWithMeta[]>> {
-    return this.createDiscoveryShowsQuery(
-      queryKeys.playedShows(),
-      () => !this.q() && this.slug() === 'played',
-      (page) => this.fetchPlayedShows(period, page),
-    );
-  }
-
-  async fetchPlayedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
-    const shows = await this.showDiscoveryApi.fetchPlayedShows(period, page, SHOWS_PAGE_SIZE);
-    return shows.map((show) => ({ ...show, meta: this.getPlayedShowMeta(show) }));
-  }
-
-  getPlayedShowMeta(show: ShowWatchedOrPlayedAll): ShowMeta[] {
-    if (show.play_count === null) return [];
-    return [{ name: `${this.formatNumber(show.play_count)} played` }];
-  }
-
-  searchForShow(searchValue: string, page = 1): Promise<ShowWithMeta[]> {
-    return this.showDiscoveryApi.fetchSearchForShows(searchValue, page, SHOWS_PAGE_SIZE);
-  }
-
   getShowInfo(showWithMeta: ShowWithMeta): ShowInfo {
     const services = this.authenticatedServices();
     const showsProgress = services?.showProgressCache.showsProgressOverview();
@@ -321,7 +228,6 @@ export default class ShowsWithSearchComponent {
     input?.blur();
 
     const searchValue = input?.value;
-
     this.router.navigate([], { queryParams: searchValue ? { q: searchValue } : undefined });
   }
 
@@ -330,16 +236,6 @@ export default class ShowsWithSearchComponent {
       queryParamsHandling: 'merge',
       queryParams: { slug: chip.slug },
     });
-  }
-
-  formatNumber(value: number): string {
-    const language = this.configService.config.signal().language;
-    return new Intl.NumberFormat(language, { maximumFractionDigits: 0 }).format(value);
-  }
-
-  formatDate(date?: string | null): string {
-    if (!date) return '';
-    return formatDate(date, 'd. MMM. yyyy', 'en-US');
   }
 
   private async loadAuthenticatedServices(): Promise<{

@@ -1,0 +1,32 @@
+@use '../../../../styles/variables' as vars;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.show-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+
+  @media (min-width: vars.$breakpoint-sm) {
+    gap: 0.5rem;
+  }
+}
+
+.next-episode-date,
+.first-air-date,
+.show-status,
+.show-meta {
+  color: var(--text-color-dim);
+}
+
+.next-episode-text,
+.next-episode-date,
+.first-air-date,
+.show-meta,
+.show-status {
+  margin: 0;
+}

@@ -1,5 +1,5 @@
 import { API } from '@shared/api';
-import { SHOWS_PAGE_SIZE } from '@constants';
+import { SHOWS_PAGE_SIZE, TRAKT_CLIENT_ID } from '@constants';
 import { toUrl } from '@helper/toUrl';
 import {
   consumePrefetchedWeeklyShows,
@@ -72,5 +72,30 @@ describe('prefetchWeeklyShows', () => {
     });
     prefetchWeeklyShows(rejectedFetch as unknown as typeof fetch, '/shows', '');
     await expect(consumePrefetchedWeeklyShows(weeklyUrl)).resolves.toBeUndefined();
+  });
+
+  it('prefers an already-started window prefetch and skips issuing a duplicate request', async () => {
+    const payload = [{ watcher_count: 42 }];
+    window.trakifyWeeklyShowsPrefetch = {
+      url: weeklyUrl,
+      promise: Promise.resolve(payload),
+    };
+    const fetchMock = vi.fn();
+
+    prefetchWeeklyShows(fetchMock as unknown as typeof fetch, '/shows', '');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const consumed = consumePrefetchedWeeklyShows(weeklyUrl);
+    expect(consumed).toBeDefined();
+    await expect(consumed).resolves.toEqual(payload);
+    expect(window.trakifyWeeklyShowsPrefetch).toBeUndefined();
+  });
+
+  it('keeps public/prefetch-shows.js aligned with TRAKT_CLIENT_ID and the weekly discovery URL', async () => {
+    const response = await fetch('/prefetch-shows.js');
+    expect(response.ok).toBe(true);
+    const script = await response.text();
+    expect(script).toContain(weeklyUrl);
+    expect(script).toContain(TRAKT_CLIENT_ID);
   });
 });

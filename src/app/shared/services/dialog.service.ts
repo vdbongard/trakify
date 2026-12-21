@@ -5,7 +5,8 @@ import { injectMutation } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
-import { DialogApiService } from './dialog.api.service';
+import { ListItemsMutationsService } from '@services/mutations/list-items-mutations.service';
+import { ListMutationsService } from '@services/mutations/list-mutations.service';
 import { onError } from '@helper/error';
 import type { ConfirmDialogData, ListItemsDialogData, ListsDialogData } from '@type/Dialog';
 import { VideoDialogData } from '@type/Dialog';
@@ -20,16 +21,19 @@ export class DialogService {
   showService = inject(ShowService);
   listService = inject(ListService);
   snackBar = inject(MatSnackBar);
-  private readonly dialogApi = inject(DialogApiService);
+  private readonly listMutations = inject(ListMutationsService);
+  private readonly listItemsMutations = inject(ListItemsMutationsService);
 
-  private readonly addListMutation = injectMutation(() => this.dialogApi.addListMutationOptions());
+  private readonly addListMutation = injectMutation(() =>
+    this.listMutations.addListMutationOptions(),
+  );
 
   private readonly manageListsMutation = injectMutation(() =>
-    this.dialogApi.manageListsMutationOptions(),
+    this.listItemsMutations.manageListsMutationOptions(),
   );
 
   private readonly manageListItemsMutation = injectMutation(() =>
-    this.dialogApi.manageListItemsMutationOptions(),
+    this.listItemsMutations.manageListItemsMutationOptions(),
   );
 
   async manageLists(showId: number): Promise<void> {

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { ExecuteService } from './execute.service';
-import { ExecuteApiService } from './execute.api.service';
+import { EpisodeOptimisticService } from '@services/mutations/episode-optimistic.service';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ShowService } from '../../pages/shows/data/show.service';
 import { ShowApiService } from '../../pages/shows/data/show.api.service';
@@ -24,7 +24,7 @@ import type { ShowProgress } from '@type/trakt/progress';
 
 describe('ExecuteService', () => {
   let service: ExecuteService;
-  let executeApi: ExecuteApiService;
+  let episodeOptimistic: EpisodeOptimisticService;
 
   let queryClient: QueryClient;
   let invalidateQueriesSpy: ReturnType<typeof vi.spyOn>;
@@ -244,7 +244,7 @@ describe('ExecuteService', () => {
     });
 
     service = TestBed.inject(ExecuteService);
-    executeApi = TestBed.inject(ExecuteApiService);
+    episodeOptimistic = TestBed.inject(EpisodeOptimisticService);
   });
 
   afterEach(() => {
@@ -325,7 +325,7 @@ describe('ExecuteService', () => {
   describe('addEpisode', () => {
     it('should return true when add succeeds', async () => {
       const optimisticSpy = vi
-        .spyOn(executeApi, 'addEpisodeOptimistically')
+        .spyOn(episodeOptimistic, 'addEpisodeOptimistically')
         .mockResolvedValue(undefined);
 
       const result = await service.addEpisode(episode, show);
@@ -338,7 +338,7 @@ describe('ExecuteService', () => {
     it('tracks pending mutation in QueryClient until the add history request succeeds', async () => {
       const response = new Subject<{ not_found: { episodes: never[] } }>();
       episodeServiceMock.addEpisode.mockReturnValue(response);
-      vi.spyOn(executeApi, 'addEpisodeOptimistically').mockResolvedValue(undefined);
+      vi.spyOn(episodeOptimistic, 'addEpisodeOptimistically').mockResolvedValue(undefined);
 
       const promise = service.addEpisode(episode, show);
 
@@ -355,7 +355,7 @@ describe('ExecuteService', () => {
 
   describe('history invalidation', () => {
     it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as seen', async () => {
-      vi.spyOn(executeApi, 'addEpisodeOptimistically').mockResolvedValue(undefined);
+      vi.spyOn(episodeOptimistic, 'addEpisodeOptimistically').mockResolvedValue(undefined);
 
       await service.addEpisode(episode, show);
 
@@ -370,7 +370,7 @@ describe('ExecuteService', () => {
 
     it('keeps History and Stats untouched when Trakt does not know the Episode', async () => {
       episodeServiceMock.addEpisode.mockReturnValueOnce(of({ not_found: { episodes: [episode] } }));
-      vi.spyOn(executeApi, 'addEpisodeOptimistically').mockResolvedValue(undefined);
+      vi.spyOn(episodeOptimistic, 'addEpisodeOptimistically').mockResolvedValue(undefined);
 
       await service.addEpisode(episode, show);
 
@@ -378,7 +378,9 @@ describe('ExecuteService', () => {
     });
 
     it('invalidates History (trimmed to page 1) and Stats after an Episode is marked as unseen', async () => {
-      vi.spyOn(executeApi, 'removeEpisodeOptimistically').mockImplementation(() => undefined);
+      vi.spyOn(episodeOptimistic, 'removeEpisodeOptimistically').mockImplementation(
+        () => undefined,
+      );
 
       await service.removeEpisode(episode, show);
 
@@ -395,7 +397,7 @@ describe('ExecuteService', () => {
   describe('removeEpisode', () => {
     it('should call remove endpoint and optimistic updater', async () => {
       const optimisticSpy = vi
-        .spyOn(executeApi, 'removeEpisodeOptimistically')
+        .spyOn(episodeOptimistic, 'removeEpisodeOptimistically')
         .mockImplementation(() => undefined);
 
       const result = await service.removeEpisode(episode, show);

@@ -5,6 +5,11 @@ import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
 import type { Show, ShowHidden, ShowWatched } from '@type/trakt/show';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 
+export interface EpisodeCoordinates {
+  season: number;
+  number: number;
+}
+
 export interface AddEpisodeOptimisticResult {
   withSync: boolean;
   showNewShowSnackBar: boolean;

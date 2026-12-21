@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, Observable } from 'rxjs';
+import { lastValueFrom, Observable, of } from 'rxjs';
 import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/angular-query';
 import type { ZodType } from '@shared/zod';
 import { TranslationService } from './translation.service';
@@ -267,8 +267,12 @@ export class ShowApiService {
     const prefetched = consumePrefetchedWeeklyShows(url);
     if (prefetched) {
       const raw = await prefetched;
-      if (raw !== undefined) {
-        const shows = showWatchedOrPlayedAllSchema.array().parse(raw);
+      if (Array.isArray(raw)) {
+        const shows = await lastValueFrom(
+          of(raw as ShowWatchedOrPlayedAll[]).pipe(
+            parseResponse(showWatchedOrPlayedAllSchema.array()),
+          ),
+        );
         await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
         return shows;
       }

@@ -6,24 +6,29 @@ import { toUrl } from '@helper/toUrl';
 interface PrefetchedRequest {
   url: string;
   promise: Promise<unknown>;
+  startedAt?: number;
 }
+
+const PREFETCH_TTL_MS = 30_000;
 
 declare global {
   interface Window {
-    trakifyWeeklyShowsPrefetch?: PrefetchedRequest;
+    trakifyWeeklyShowsPrefetch?: PrefetchedRequest | null;
   }
 }
 
-let inflightPrefetch: PrefetchedRequest | undefined;
+function hasWindowSlot(): boolean {
+  return typeof window !== 'undefined' && 'trakifyWeeklyShowsPrefetch' in window;
+}
 
 function readWindowPrefetch(): PrefetchedRequest | undefined {
   if (typeof window === 'undefined') return undefined;
-  return window.trakifyWeeklyShowsPrefetch;
+  return window.trakifyWeeklyShowsPrefetch ?? undefined;
 }
 
-function clearWindowPrefetch(): void {
+function markWindowPrefetchConsumed(): void {
   if (typeof window !== 'undefined') {
-    delete window.trakifyWeeklyShowsPrefetch;
+    window.trakifyWeeklyShowsPrefetch = null;
   }
 }
 
@@ -50,7 +55,7 @@ export function prefetchWeeklyShows(
   pathname = globalThis.location?.pathname ?? '',
   search = globalThis.location?.search ?? '',
 ): void {
-  if (readWindowPrefetch()) return;
+  if (hasWindowSlot()) return;
   if (typeof fetchFn !== 'function') return;
   if (!shouldPrefetchWeeklyShows(pathname, search)) return;
 
@@ -61,22 +66,27 @@ export function prefetchWeeklyShows(
     .then((response) => (response.ok ? response.json() : undefined))
     .catch(() => undefined);
 
-  inflightPrefetch = { url, promise };
+  if (typeof window !== 'undefined') {
+    window.trakifyWeeklyShowsPrefetch = { url, promise, startedAt: Date.now() };
+  }
 }
 
-export function consumePrefetchedWeeklyShows(url: string): Promise<unknown> | undefined {
-  const windowPrefetch = readWindowPrefetch();
-  if (windowPrefetch && windowPrefetch.url === url) {
-    clearWindowPrefetch();
-    return windowPrefetch.promise;
+export function consumePrefetchedWeeklyShows(
+  url: string,
+  now = Date.now(),
+): Promise<unknown> | undefined {
+  const prefetched = readWindowPrefetch();
+  if (!prefetched || prefetched.url !== url) return undefined;
+
+  markWindowPrefetchConsumed();
+  if (prefetched.startedAt !== undefined && now - prefetched.startedAt > PREFETCH_TTL_MS) {
+    return undefined;
   }
-  if (!inflightPrefetch || inflightPrefetch.url !== url) return undefined;
-  const { promise } = inflightPrefetch;
-  inflightPrefetch = undefined;
-  return promise;
+  return prefetched.promise;
 }
 
 export function resetPrefetchedWeeklyShows(): void {
-  inflightPrefetch = undefined;
-  clearWindowPrefetch();
+  if (typeof window !== 'undefined') {
+    delete window.trakifyWeeklyShowsPrefetch;
+  }
 }

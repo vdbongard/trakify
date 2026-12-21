@@ -1,5 +1,6 @@
 (function () {
   try {
+    if ('trakifyWeeklyShowsPrefetch' in window) return;
     var path = window.location.pathname;
     if (path !== '/' && path !== '/shows') return;
     if (window.localStorage && window.localStorage.getItem('access_token')) return;
@@ -20,7 +21,11 @@
       .catch(function () {
         return undefined;
       });
-    window.trakifyWeeklyShowsPrefetch = { url: url, promise: promise };
+    window.trakifyWeeklyShowsPrefetch = {
+      url: url,
+      promise: promise,
+      startedAt: Date.now(),
+    };
   } catch (_) {
     // Ignore storage/fetch errors and let Angular HttpClient fetch normally.
   }

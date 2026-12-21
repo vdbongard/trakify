@@ -664,7 +664,9 @@ describe('UpcomingComponent', () => {
       errorFixture.detectChanges();
 
       expect(errorFixture.nativeElement.querySelector('t-shows')).toBeTruthy();
-      expect(snackBar.open).toHaveBeenCalledWith('page 2 down', 'Retry', { duration: 8000 });
+      await vi.waitFor(() => {
+        expect(snackBar.open).toHaveBeenCalledWith('page 2 down', 'Retry', { duration: 8000 });
+      });
       expect(errorFixture.nativeElement.querySelector('t-error-text')).toBeNull();
     });
   });

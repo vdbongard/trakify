@@ -365,7 +365,6 @@ test.describe('Document preconnect hints', () => {
     );
 
     expect(preconnectLinks).toEqual([
-      { href: 'https://fonts.googleapis.com', hasCrossorigin: false },
       { href: 'https://fonts.gstatic.com', hasCrossorigin: true },
       { href: 'https://image.tmdb.org', hasCrossorigin: false },
       { href: 'https://api.trakt.tv', hasCrossorigin: true },

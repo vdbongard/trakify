@@ -10,7 +10,7 @@ import type {
   ShowWatchedOrPlayedAll,
   TrendingShow,
 } from '@type/trakt/discovery';
-import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
+import { ShowDiscoveryApiService } from './show-discovery.api.service';
 
 @Injectable({
   providedIn: 'root',

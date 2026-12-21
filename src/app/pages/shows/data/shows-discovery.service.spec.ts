@@ -7,7 +7,7 @@ import { mockShow } from '@shared/mocks/mockShow';
 import type { ShowWithMeta } from '@type/Chip';
 import type { ShowWatchedOrPlayedAll } from '@type/trakt/discovery';
 import type { Show } from '@type/trakt/show';
-import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
+import { ShowDiscoveryApiService } from './show-discovery.api.service';
 import { ShowsDiscoveryService } from './shows-discovery.service';
 
 describe('ShowsDiscoveryService', () => {

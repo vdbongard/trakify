@@ -11,13 +11,11 @@ import type { KeyedMutationOptions } from '@type/Query';
 import type { Show, ShowWatched } from '@type/trakt/show';
 import type { WatchlistItem } from '@type/TraktList';
 import { ListService } from '../../../pages/lists/data/list.service';
-import { EpisodeService } from '../../../pages/shows/data/episode.service';
 import { ShowApiService } from '../../../pages/shows/data/show.api.service';
 import { ShowService } from '../../../pages/shows/data/show.service';
 import { ShowProgressCacheService } from '../../../pages/shows/data/show-progress-cache.service';
-import { TmdbService } from '../../../pages/shows/data/tmdb.service';
-import { TranslationService } from '../../../pages/shows/data/translation.service';
-import type { AddShowContext, RemoveShowContext } from '../execute.types';
+import type { AddShowContext, RemoveShowContext } from '@services/execute.types';
+import { ShowCacheCleanupService } from './show-cache-cleanup.service';
 import {
   cancelShowProgressQueries,
   handleShowProgressError,
@@ -31,13 +29,11 @@ import {
   providedIn: 'root',
 })
 export class ShowMutationsService {
-  private readonly tmdbService = inject(TmdbService);
   private readonly showService = inject(ShowService);
   private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly showApi = inject(ShowApiService);
   private readonly listService = inject(ListService);
-  private readonly episodeService = inject(EpisodeService);
-  private readonly translationService = inject(TranslationService);
+  private readonly showCacheCleanup = inject(ShowCacheCleanupService);
   private readonly syncService = inject(SyncService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly queryClient = inject(QueryClient);
@@ -102,10 +98,7 @@ export class ShowMutationsService {
       },
       onSuccess: (_data, show): void => {
         invalidateHistoryAndStats(this.queryClient);
-        if (show.ids.tmdb != null) this.tmdbService.removeShow(show.ids.tmdb);
-        this.translationService.removeShowTranslation(show.ids.trakt);
-        this.episodeService.removeShowsEpisodes(show);
-        this.translationService.removeShowsEpisodesTranslation(show);
+        this.showCacheCleanup.evictRemovedShow(show);
       },
       onError: (error, show, onMutateResult, context): void => {
         const showId = show.ids.trakt;

@@ -12,8 +12,8 @@ import type { KeyedMutationOptions } from '@type/Query';
 import type { List, ListItem } from '@type/TraktList';
 import { ListApiService } from '../../../pages/lists/data/list.api.service';
 import { ListService } from '../../../pages/lists/data/list.service';
-import type { AddListContext } from '../dialog.types';
-import type { RemoveListContext } from '../execute.types';
+import type { AddListContext } from '@services/dialog.types';
+import type { RemoveListContext } from '@services/execute.types';
 import { markListsStaleIfConcurrent, syncListsIfSettled } from './list-mutation.helpers';
 
 @Injectable({

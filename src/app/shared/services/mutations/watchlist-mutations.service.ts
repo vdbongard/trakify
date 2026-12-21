@@ -13,10 +13,9 @@ import type { Show } from '@type/trakt/show';
 import type { WatchlistItem } from '@type/TraktList';
 import { ListApiService } from '../../../pages/lists/data/list.api.service';
 import { ListService } from '../../../pages/lists/data/list.service';
-import { EpisodeService } from '../../../pages/shows/data/episode.service';
 import { TmdbService } from '../../../pages/shows/data/tmdb.service';
-import { TranslationService } from '../../../pages/shows/data/translation.service';
-import type { WatchlistContext } from '../execute.types';
+import type { WatchlistContext } from '@services/execute.types';
+import { ShowCacheCleanupService } from './show-cache-cleanup.service';
 
 @Injectable({
   providedIn: 'root',
@@ -27,8 +26,7 @@ export class WatchlistMutationsService {
   private readonly snackBar = inject(MatSnackBar);
   private readonly listService = inject(ListService);
   private readonly listApi = inject(ListApiService);
-  private readonly episodeService = inject(EpisodeService);
-  private readonly translationService = inject(TranslationService);
+  private readonly showCacheCleanup = inject(ShowCacheCleanupService);
   private readonly syncService = inject(SyncService);
 
   addToWatchlistMutationOptions(): KeyedMutationOptions<void, Show, WatchlistContext> {
@@ -80,10 +78,7 @@ export class WatchlistMutationsService {
         }
       },
       onSuccess: (_data, show, _onMutateResult, context): void => {
-        if (show.ids.tmdb != null) this.tmdbService.removeShow(show.ids.tmdb);
-        this.translationService.removeShowTranslation(show.ids.trakt);
-        this.episodeService.removeShowsEpisodes(show);
-        this.translationService.removeShowsEpisodesTranslation(show);
+        this.showCacheCleanup.evictRemovedShow(show);
         this.markWatchlistStaleIfConcurrent(context.client);
       },
       onError: (error, show, onMutateResult, context): void =>

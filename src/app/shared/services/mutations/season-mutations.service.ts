@@ -14,7 +14,7 @@ import type {
   AddSeasonVariables,
   RemoveSeasonVariables,
   ShowProgressSnapshots,
-} from '../execute.types';
+} from '@services/execute.types';
 import {
   cancelShowProgressQueries,
   handleShowProgressError,

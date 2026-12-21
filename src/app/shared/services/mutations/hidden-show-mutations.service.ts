@@ -11,7 +11,7 @@ import type { KeyedMutationOptions } from '@type/Query';
 import type { Show, ShowHidden } from '@type/trakt/show';
 import { ShowApiService } from '../../../pages/shows/data/show.api.service';
 import { ShowService } from '../../../pages/shows/data/show.service';
-import type { HiddenShowContext } from '../execute.types';
+import type { HiddenShowContext } from '@services/execute.types';
 
 @Injectable({
   providedIn: 'root',

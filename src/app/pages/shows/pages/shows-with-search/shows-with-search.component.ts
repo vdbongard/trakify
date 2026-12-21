@@ -37,7 +37,7 @@ import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
 import type { ShowProgressCacheService } from '../../data/show-progress-cache.service';
 import type { ShowService } from '../../data/show.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { ShowsDiscoveryService } from './shows-discovery.service';
+import { ShowsDiscoveryService } from '../../data/shows-discovery.service';
 
 @Component({
   selector: 't-add-show',

@@ -20,7 +20,7 @@ import type {
   ManageListItemsVariables,
   ManageListsContext,
   ManageListsVariables,
-} from '../dialog.types';
+} from '@services/dialog.types';
 import {
   applyOptimisticListItemsChange,
   assertNoNotFoundShows,
@@ -61,15 +61,9 @@ export class ListItemsMutationsService {
         markListsStaleIfConcurrent(context.client);
       },
       onError: (error, { showId }, onMutateResult, context): void => {
-        if (context.client.isMutating({ mutationKey: mutationKeys.lists() }) === 1) {
-          restoreShowAcrossListSnapshots(context.client, showId, onMutateResult?.snapshots ?? []);
-        } else {
-          void context.client.invalidateQueries({
-            queryKey: queryKeys.lists(),
-            refetchType: 'none',
-          });
-        }
-        onError(error, this.snackBar);
+        this.handleListItemsError(context.client, error, () =>
+          restoreShowAcrossListSnapshots(context.client, showId, onMutateResult?.snapshots ?? []),
+        );
       },
       onSettled: async (_data, error, _variables, _onMutateResult, context): Promise<void> => {
         await this.settleListSync(context.client, error);
@@ -102,15 +96,9 @@ export class ListItemsMutationsService {
         markListsStaleIfConcurrent(context.client);
       },
       onError: (error, { listId }, onMutateResult, context): void => {
-        if (context.client.isMutating({ mutationKey: mutationKeys.lists() }) === 1) {
-          restoreListItemSnapshots(context.client, listId, onMutateResult?.snapshots ?? []);
-        } else {
-          void context.client.invalidateQueries({
-            queryKey: queryKeys.lists(),
-            refetchType: 'none',
-          });
-        }
-        onError(error, this.snackBar);
+        this.handleListItemsError(context.client, error, () =>
+          restoreListItemSnapshots(context.client, listId, onMutateResult?.snapshots ?? []),
+        );
       },
       onSettled: async (_data, error, _variables, _onMutateResult, context): Promise<void> => {
         await this.settleListSync(context.client, error);
@@ -183,6 +171,22 @@ export class ListItemsMutationsService {
     );
 
     return { snapshots };
+  }
+
+  private handleListItemsError(
+    client: QueryClient,
+    error: Error,
+    restoreSnapshots: () => void,
+  ): void {
+    if (client.isMutating({ mutationKey: mutationKeys.lists() }) === 1) {
+      restoreSnapshots();
+    } else {
+      void client.invalidateQueries({
+        queryKey: queryKeys.lists(),
+        refetchType: 'none',
+      });
+    }
+    onError(error, this.snackBar);
   }
 
   private async settleListSync(client: QueryClient, error: Error | null): Promise<void> {

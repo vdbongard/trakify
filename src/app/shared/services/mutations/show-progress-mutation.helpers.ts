@@ -8,7 +8,7 @@ import { setTimeoutMin } from '@helper/setTimeoutMin';
 import { SNACK_BAR_MIN_DURATION_MS } from '@constants';
 import { queryKeys } from '@shared/query-keys';
 import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
-import type { ShowProgressSnapshots, SnackBarHandle } from '../execute.types';
+import type { ShowProgressSnapshots, SnackBarHandle } from '@services/execute.types';
 
 export function openProgressSnackBar(snackBar: MatSnackBar, message: string): SnackBarHandle {
   return {

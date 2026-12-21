@@ -18,7 +18,7 @@ import type {
   AddEpisodeOptimisticResult,
   EpisodeMutationVariables,
   ShowProgressSnapshots,
-} from '../execute.types';
+} from '@services/execute.types';
 import { EpisodeOptimisticService } from './episode-optimistic.service';
 import {
   cancelShowProgressQueries,

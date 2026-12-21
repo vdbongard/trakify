@@ -9,7 +9,7 @@ import { EpisodeService } from '../../../pages/shows/data/episode.service';
 import { ShowService } from '../../../pages/shows/data/show.service';
 import { ShowProgressCacheService } from '../../../pages/shows/data/show-progress-cache.service';
 import { TmdbService } from '../../../pages/shows/data/tmdb.service';
-import type { AddEpisodeOptimisticResult, EpisodeCoordinates } from '../execute.types';
+import type { AddEpisodeOptimisticResult, EpisodeCoordinates } from '@services/execute.types';
 
 @Injectable({
   providedIn: 'root',

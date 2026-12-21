@@ -30,26 +30,15 @@ const titles = [
 const descriptions =
   'The crew follows the river through Austria, Germany and the Netherlands, meeting the people who keep its communities connected. ';
 
-export function makeStressShow(index: number, mode: DataMode): ShowInfo {
-  const unusual = mode !== 'demo' && mode !== 'one';
-  const id = 900000 + index;
-  const title = unusual ? titles[index % titles.length] : 'Breaking Bad';
-  const show = showSchema.parse({
-    ids: { trakt: id, tmdb: id, slug: `ui-stress-${index}` },
-    title,
-    year: index === 2 ? null : 2024,
-  });
-  const nextEpisode: EpisodeFull = episodeFullSchema.parse({
-    ids: { trakt: id + 10000 },
-    season: index === 1 ? 26 : 1,
-    number: index === 1 ? 1284 : 1,
-    title: index === 2 ? null : unusual ? title : 'Pilot',
-    first_aired:
-      index === 3 ? null : index === 4 ? '2030-01-01T00:00:00Z' : '2025-12-31T23:30:00-08:00',
-    overview: index === 2 ? null : unusual ? descriptions.repeat(16) : descriptions,
-  });
-  const episodes = mode === 'one' ? 1 : index === 1 ? 1284 : 12;
-  const tmdbShow: TmdbShow = tmdbShowSchema.parse({
+function makeStressTmdbShow(
+  id: number,
+  index: number,
+  mode: DataMode,
+  title: string,
+  episodes: number,
+  unusual: boolean,
+): TmdbShow {
+  return tmdbShowSchema.parse({
     id,
     name: title,
     overview: index === 2 ? '' : unusual ? descriptions.repeat(16) : descriptions,
@@ -90,6 +79,28 @@ export function makeStressShow(index: number, mode: DataMode): ShowInfo {
     vote_count: mode === 'one' ? 1 : 1284567,
     videos: { results: [] },
   });
+}
+
+export function makeStressShow(index: number, mode: DataMode): ShowInfo {
+  const unusual = mode !== 'demo' && mode !== 'one';
+  const id = 900000 + index;
+  const title = unusual ? titles[index % titles.length] : 'Breaking Bad';
+  const show = showSchema.parse({
+    ids: { trakt: id, tmdb: id, slug: `ui-stress-${index}` },
+    title,
+    year: index === 2 ? null : 2024,
+  });
+  const nextEpisode: EpisodeFull = episodeFullSchema.parse({
+    ids: { trakt: id + 10000 },
+    season: index === 1 ? 26 : 1,
+    number: index === 1 ? 1284 : 1,
+    title: index === 2 ? null : unusual ? title : 'Pilot',
+    first_aired:
+      index === 3 ? null : index === 4 ? '2030-01-01T00:00:00Z' : '2025-12-31T23:30:00-08:00',
+    overview: index === 2 ? null : unusual ? descriptions.repeat(16) : descriptions,
+  });
+  const episodes = mode === 'one' ? 1 : index === 1 ? 1284 : 12;
+  const tmdbShow = makeStressTmdbShow(id, index, mode, title, episodes, unusual);
   const completed = mode === 'one' ? 1 : 6;
   return {
     show,

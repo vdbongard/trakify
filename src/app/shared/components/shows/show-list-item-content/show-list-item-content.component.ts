@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { DecimalPipe, formatDate } from '@angular/common';
+import { formatDate } from '@angular/common';
 import { EpisodeFull } from '@type/trakt/episode';
 import { ShowProgress } from '@type/trakt/progress';
 import { Show, ShowWatched } from '@type/trakt/show';
@@ -10,6 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
 import { ShowProgressBarComponent } from './show-progress-bar/show-progress-bar.component';
+import { ShowListItemDetailsComponent } from './show-list-item-details/show-list-item-details.component';
 import { isShowEnded } from '@helper/isShowEnded';
 import { getRelativeDate } from '@helper/getRelativeDate';
 import { ShowMeta } from '@type/Chip';
@@ -18,12 +19,12 @@ import type { ShowProgressSummary } from '@type/ShowProgress';
 @Component({
   selector: 't-show-list-item-content',
   imports: [
-    DecimalPipe,
     TickerComponent,
     MatButtonModule,
     MatIconModule,
     EpisodeCountComponent,
     ShowProgressBarComponent,
+    ShowListItemDetailsComponent,
   ],
   templateUrl: './show-list-item-content.component.html',
   styleUrl: './show-list-item-content.component.scss',
@@ -56,7 +57,7 @@ export class ShowListItemContentComponent {
     if (!progressView || !progressView.aired || progressView.aired <= 0) return 0;
     return ((progressView.completed ?? 0) / progressView.aired) * 100;
   });
-  isShowEnded = computed(() => this.tmdbShow() && isShowEnded(this.tmdbShow()!));
+  isShowEnded = computed(() => Boolean(this.tmdbShow() && isShowEnded(this.tmdbShow()!)));
   private airDate = computed(() => {
     const episodeFirstAired = this.episode()?.first_aired;
     if (episodeFirstAired) return episodeFirstAired;

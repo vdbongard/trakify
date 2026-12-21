@@ -6,6 +6,13 @@ export interface ArtworkLightbox {
   destroy(): void;
 }
 
+interface LinkReadyOpener {
+  open(index: number): void;
+  openWhenReady(): void;
+  cancel(): void;
+  disconnect(): void;
+}
+
 function routeUrl(): string {
   return `${location.pathname}${location.search}`;
 }
@@ -15,6 +22,10 @@ function artworkNameFromUrl(): string | undefined {
     ? location.hash.slice(ARTWORK_OPEN_HASH.length)
     : '';
   return name || undefined;
+}
+
+function entryIndex(): number {
+  return typeof history.state?.pswp === 'number' ? history.state.pswp : 0;
 }
 
 let stylesheetPromise: Promise<void> | undefined;
@@ -41,6 +52,45 @@ function loadPhotoSwipeStylesheet(): Promise<void> {
   return stylesheetPromise;
 }
 
+function createLinkReadyOpener(
+  gallery: HTMLElement,
+  lightbox: PhotoSwipeLightbox,
+): LinkReadyOpener {
+  let pendingIndex: number | undefined;
+  let artworkWatch: MutationObserver | undefined;
+
+  const openWhenReady = (): void => {
+    if (pendingIndex === undefined || window.pswp) return;
+    if (!gallery.querySelector(ARTWORK_LINK)) {
+      artworkWatch ??= new MutationObserver(() => {
+        if (!gallery.querySelector(ARTWORK_LINK)) return;
+        artworkWatch?.disconnect();
+        artworkWatch = undefined;
+        openWhenReady();
+      });
+      artworkWatch.observe(gallery, { childList: true, subtree: true });
+      return;
+    }
+    const index = pendingIndex;
+    pendingIndex = undefined;
+    lightbox.loadAndOpen(index);
+  };
+
+  return {
+    open: (index: number): void => {
+      pendingIndex = index;
+      openWhenReady();
+    },
+    openWhenReady,
+    cancel: (): void => {
+      pendingIndex = undefined;
+    },
+    disconnect: (): void => {
+      artworkWatch?.disconnect();
+    },
+  };
+}
+
 export function createArtworkLightbox(
   gallery: HTMLElement,
   artworkName: ArtworkName,
@@ -55,12 +105,8 @@ export function createArtworkLightbox(
   });
 
   let closeAfterOpening = false;
-  let pendingIndex: number | undefined;
-  let artworkWatch: MutationObserver | undefined;
-
-  function namesViewer(): boolean {
-    return artworkNameFromUrl() === artworkName;
-  }
+  const opener = createLinkReadyOpener(gallery, lightbox);
+  const namesViewer = (): boolean => artworkNameFromUrl() === artworkName;
 
   lightbox.on('beforeOpen', () => {
     closeAfterOpening = false;
@@ -79,7 +125,7 @@ export function createArtworkLightbox(
 
   lightbox.on('close', () => {
     closeAfterOpening = false;
-    pendingIndex = undefined;
+    opener.cancel();
     if (typeof history.state?.pswp === 'number') {
       history.back();
     } else if (namesViewer()) {
@@ -87,54 +133,28 @@ export function createArtworkLightbox(
     }
   });
 
+  lightbox.on('destroy', () => {
+    queueMicrotask(() => opener.openWhenReady());
+  });
+
   const onPopState = (): void => {
     if (namesViewer()) {
-      open(entryIndex());
+      opener.open(entryIndex());
     } else if (lightbox.pswp) {
       closeAfterOpening = true;
       lightbox.pswp.close();
     }
   };
 
-  function entryIndex(): number {
-    return typeof history.state?.pswp === 'number' ? history.state.pswp : 0;
-  }
-
-  function open(index: number): void {
-    pendingIndex = index;
-    openWhenReady();
-  }
-
-  function openWhenReady(): void {
-    if (pendingIndex === undefined || window.pswp) return;
-    if (!gallery.querySelector(ARTWORK_LINK)) {
-      artworkWatch ??= new MutationObserver(() => {
-        if (!gallery.querySelector(ARTWORK_LINK)) return;
-        artworkWatch?.disconnect();
-        artworkWatch = undefined;
-        openWhenReady();
-      });
-      artworkWatch.observe(gallery, { childList: true, subtree: true });
-      return;
-    }
-    const index = pendingIndex;
-    pendingIndex = undefined;
-    lightbox.loadAndOpen(index);
-  }
-
-  lightbox.on('destroy', () => {
-    queueMicrotask(openWhenReady);
-  });
-
   window.addEventListener('popstate', onPopState);
   lightbox.init();
 
-  if (namesViewer()) open(entryIndex());
+  if (namesViewer()) opener.open(entryIndex());
 
   return {
     destroy: (): void => {
       window.removeEventListener('popstate', onPopState);
-      artworkWatch?.disconnect();
+      opener.disconnect();
       lightbox.destroy();
     },
   };

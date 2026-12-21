@@ -1,0 +1,81 @@
+import { isShowEnded } from '@helper/isShowEnded';
+import type { ShowInfo } from '@type/Show';
+import type { EpisodeProgress } from '@type/trakt/episode';
+import type { ShowProgress } from '@type/trakt/progress';
+import type { ShowPeople, ShowWatched } from '@type/trakt/show';
+import type { TmdbShow, TmdbShowDetail } from '@type/tmdb/show';
+
+export interface NextEpisodeCoordinates {
+  season: number;
+  episode: number;
+}
+
+export function matchingShowInfo(
+  candidate: ShowInfo | undefined,
+  showSlug: string,
+): ShowInfo | undefined {
+  if (!candidate?.show) return undefined;
+  return candidate.show.ids.slug === showSlug || String(candidate.show.ids.trakt) === showSlug
+    ? candidate
+    : undefined;
+}
+
+export function mapTraktPersonSlugs(cast: ShowPeople['cast']): Record<number, string> {
+  return Object.fromEntries(
+    (cast ?? []).flatMap(({ person }) =>
+      person.ids.tmdb != null ? [[person.ids.tmdb, person.ids.slug]] : [],
+    ),
+  );
+}
+
+export function orderTmdbShowSeasons(
+  summary: TmdbShow,
+  detail: TmdbShowDetail | undefined,
+  hasProgress: boolean,
+): TmdbShow {
+  let tmdbShow: TmdbShow = detail ? { ...summary, ...detail } : summary;
+  if (hasProgress) {
+    tmdbShow = { ...tmdbShow, seasons: [...tmdbShow.seasons].reverse() };
+  }
+
+  const seasons = [...tmdbShow.seasons];
+  const season0Index = seasons.findIndex((season) => season.season_number === 0);
+  if (season0Index >= 0) {
+    seasons.push(seasons.splice(season0Index, 1)[0]);
+  }
+  return { ...tmdbShow, seasons };
+}
+
+export function resolveNextEpisodeCoordinates(
+  showProgress: ShowProgress | undefined,
+  tmdbShow: TmdbShow | undefined,
+  showWatched: ShowWatched | undefined,
+): NextEpisodeCoordinates | null {
+  if (showProgress && showProgress.next_episode != null) {
+    if (showProgress.next_episode.season === 0) return null;
+    return {
+      season: showProgress.next_episode.season,
+      episode: showProgress.next_episode.number,
+    };
+  }
+
+  if (showProgress?.next_episode === null) return null;
+
+  if (tmdbShow && isShowEnded(tmdbShow) && showWatched) {
+    return null;
+  }
+
+  return { season: 1, episode: 1 };
+}
+
+export function findEpisodeProgress(
+  showProgress: ShowProgress | undefined,
+  seasonNumber: number,
+  episodeNumber: number,
+): EpisodeProgress | null {
+  return (
+    showProgress?.seasons
+      ?.find((season) => season.number === seasonNumber)
+      ?.episodes.find((episode) => episode.number === episodeNumber) ?? null
+  );
+}

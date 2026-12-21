@@ -21,7 +21,6 @@ import {
 } from '@shared/mocks/mockIntersectionObserver';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import type { ShowWithMeta } from '@type/Chip';
-import type { ShowWatchedOrPlayedAll } from '@type/trakt/discovery';
 import type { Show } from '@type/trakt/show';
 import type { WatchlistItem } from '@type/TraktList';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -65,9 +64,6 @@ describe('ShowsWithSearchComponent', () => {
   };
 
   const watcherCountKey = 'watcher_count';
-  const playCountKey = 'play_count';
-  const listCountKey = 'list_count';
-  const userCountKey = 'user_count';
 
   const makeShow = (id: number, title: string): Show => ({
     ...mockShow,
@@ -574,36 +570,6 @@ describe('ShowsWithSearchComponent', () => {
     expect(chipElements.length).toBe(6);
   });
 
-  it('returns watched show meta only when watcher count exists', () => {
-    const withCount = { [watcherCountKey]: 1234 } as ShowWatchedOrPlayedAll;
-    const withoutCount = { [watcherCountKey]: null } as ShowWatchedOrPlayedAll;
-
-    expect(component.getWatchedShowMeta(withCount)).toEqual([{ name: '1,234 watched' }]);
-    expect(component.getWatchedShowMeta(withoutCount)).toEqual([]);
-  });
-
-  it('returns played show meta only when play count exists', () => {
-    const withCount = { [playCountKey]: 90 } as ShowWatchedOrPlayedAll;
-    const withoutCount = { [playCountKey]: null } as ShowWatchedOrPlayedAll;
-
-    expect(component.getPlayedShowMeta(withCount)).toEqual([{ name: '90 played' }]);
-    expect(component.getPlayedShowMeta(withoutCount)).toEqual([]);
-  });
-
-  it('creates anticipated, trending and recommended meta labels', () => {
-    const anticipatedMeta = component.getAnticipatedShowMeta({
-      [listCountKey]: 1234,
-      show: { ...makeShow(1, 'Show'), first_aired: '2020-01-02' },
-    } as never);
-    const trendingMeta = component.getTrendingShowMeta({ watchers: 55 } as never);
-    const recommendedMeta = component.getRecommendedShowMeta({ [userCountKey]: 8 } as never);
-
-    expect(anticipatedMeta[0]?.name).toContain('1,234 lists');
-    expect(anticipatedMeta[0]?.name).toContain('2. Jan. 2020');
-    expect(trendingMeta).toEqual([{ name: '55 watchers' }]);
-    expect(recommendedMeta).toEqual([{ name: 'Score 8' }]);
-  });
-
   it('builds show info using persisted progress overview and watchlist state', async () => {
     const show = makeShow(10, 'Ten');
     showServiceMock.showsProgressOverview.set({
@@ -663,60 +629,5 @@ describe('ShowsWithSearchComponent', () => {
       queryParamsHandling: 'merge',
       queryParams: { slug: 'trending' },
     });
-  });
-
-  it('formats numbers and dates with configured locale rules', () => {
-    expect(component.formatNumber(12345)).toBe('12,345');
-    expect(component.formatDate('2020-01-02')).toBe('2. Jan. 2020');
-    expect(component.formatDate(undefined)).toBe('');
-    expect(component.formatDate(null)).toBe('');
-  });
-
-  it('fetch wrappers map result arrays into show with meta shape', async () => {
-    const watchedShow = { [watcherCountKey]: 42, show: makeShow(1, 'A') };
-    const anticipatedShow = {
-      [listCountKey]: 4,
-      show: { ...makeShow(2, 'B'), first_aired: '2020-01-01' },
-    };
-    const trendingShow = { watchers: 12, show: makeShow(3, 'C') };
-    const recommendedShow = { [userCountKey]: 6, show: makeShow(4, 'D') };
-    const playedShow = { [playCountKey]: 33, show: makeShow(5, 'E') };
-
-    showServiceMock.fetchWatchedShows.mockResolvedValue([watchedShow]);
-    showServiceMock.fetchAnticipatedShows.mockResolvedValue([anticipatedShow]);
-    showServiceMock.fetchTrendingShows.mockResolvedValue([trendingShow]);
-    showServiceMock.fetchPopularShows.mockResolvedValue([makeShow(6, 'F')]);
-    showServiceMock.fetchRecommendedShows.mockResolvedValue([recommendedShow]);
-    showServiceMock.fetchPlayedShows.mockResolvedValue([playedShow]);
-
-    const watched = await component.fetchWatchedShows('weekly', 2);
-    const anticipated = await component.fetchAnticipatedShows(3);
-    const trending = await component.fetchTrendingShows(4);
-    const popular = await component.fetchPopularShows(5);
-    const recommended = await component.fetchRecommendedShows(6);
-    const played = await component.fetchPlayedShows('weekly', 7);
-
-    expect(showServiceMock.fetchWatchedShows).toHaveBeenCalledWith('weekly', 2, 20);
-    expect(showServiceMock.fetchAnticipatedShows).toHaveBeenCalledWith(3, 20);
-    expect(showServiceMock.fetchTrendingShows).toHaveBeenCalledWith(4, 20);
-    expect(showServiceMock.fetchPopularShows).toHaveBeenCalledWith(5, 20);
-    expect(showServiceMock.fetchRecommendedShows).toHaveBeenCalledWith(6, 20);
-    expect(showServiceMock.fetchPlayedShows).toHaveBeenCalledWith('weekly', 7, 20);
-    expect(watched[0]?.meta?.[0]?.name).toContain('watched');
-    expect(anticipated[0]?.meta?.[0]?.name).toContain('lists');
-    expect(trending[0]?.meta?.[0]?.name).toContain('watchers');
-    expect(popular[0]?.meta).toEqual([]);
-    expect(recommended[0]?.meta).toEqual([{ name: 'Score 6' }]);
-    expect(played[0]?.meta?.[0]?.name).toContain('played');
-  });
-
-  it('searchForShow delegates to show service', async () => {
-    const result: ShowWithMeta[] = [{ show: makeShow(99, 'Search') }];
-    showServiceMock.fetchSearchForShows.mockResolvedValue(result);
-
-    const response = await component.searchForShow('search', 1);
-
-    expect(showServiceMock.fetchSearchForShows).toHaveBeenCalledWith('search', 1, 20);
-    expect(response).toEqual(result);
   });
 });

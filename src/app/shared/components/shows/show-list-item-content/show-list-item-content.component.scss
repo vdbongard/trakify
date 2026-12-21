@@ -25,8 +25,7 @@
   height: 4px;
 }
 
-.show-summary,
-.show-details {
+.show-summary {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -54,24 +53,12 @@
   cursor: pointer;
 }
 
-.top-subtitle,
-.next-episode-date,
-.first-air-date,
-.show-status,
-.show-meta {
-  color: var(--text-color-dim);
-}
-
 .top-subtitle {
+  color: var(--text-color-dim);
   min-block-size: 1lh;
 }
 
 .top-subtitle,
-.next-episode-text,
-.next-episode-date,
-.first-air-date,
-.show-meta,
-.show-status,
 .title {
   margin: 0;
 }

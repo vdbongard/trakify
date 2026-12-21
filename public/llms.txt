@@ -1,0 +1,12 @@
+# Trakify
+
+> Trakify is a single-page web application for discovering and tracking TV shows using Trakt and TMDB.
+
+Trakify lets visitors browse popular, trending, anticipated, and watched TV shows without signing in, and lets authenticated Trakt users track show progress, upcoming episodes, watchlists, viewing history, custom lists, and watch statistics.
+
+## Public Pages
+
+- [Discover Shows](https://trakify-3fd19.web.app/shows): Browse weekly watched, anticipated, trending, popular, recommended, and played TV shows, or search by title.
+- [Settings](https://trakify-3fd19.web.app/settings): Configure theme, display language, and view transition preferences.
+- [About](https://trakify-3fd19.web.app/about): Project overview, source links, and Trakt/TMDB attribution.
+- [Login](https://trakify-3fd19.web.app/login): Sign in with a Trakt account to sync progress, watchlists, history, and custom lists.

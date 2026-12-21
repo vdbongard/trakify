@@ -1,5 +1,5 @@
 <div class="search-controls" [class.search-controls--searching]="q()">
-  <form class="search-form" (ngSubmit)="searchSubmitted($event)">
+  <form class="search-form" (submit)="searchSubmitted($event)">
     <mat-form-field class="form-field" appearance="fill" subscriptSizing="dynamic">
       <mat-label>Search shows...</mat-label>
       <input

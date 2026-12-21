@@ -25,7 +25,6 @@ import {
   TrendingShow,
 } from '@type/Trakt';
 import { AuthService } from '@services/auth.service';
-import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatChipsModule } from '@angular/material/chips';
@@ -47,7 +46,6 @@ import { SHOWS_PAGE_SIZE } from '@constants';
 @Component({
   selector: 't-add-show',
   imports: [
-    FormsModule,
     MatFormFieldModule,
     MatInputModule,
     MatChipsModule,
@@ -309,6 +307,7 @@ export default class ShowsWithSearchComponent {
   }
 
   searchSubmitted(event: SubmitEvent): void {
+    event.preventDefault?.();
     const target = event.target as HTMLElement;
     const input = target.querySelector('input[type="search"]') as HTMLInputElement | undefined;
     input?.blur();

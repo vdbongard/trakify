@@ -124,19 +124,25 @@ describe('AppStatusService', () => {
     });
 
     describe('version updates', () => {
-      it('should show snackbar on VERSION_READY', () => {
+      it('should show snackbar on VERSION_READY', async () => {
         const snackBar = TestBed.inject(MatSnackBar);
         const openSpy = vi.spyOn(snackBar, 'open');
         versionUpdates$.next({ type: 'VERSION_READY' });
-        expect(openSpy).toHaveBeenCalledWith('New version available', 'Update', { duration: 6000 });
+        await vi.waitFor(() => {
+          expect(openSpy).toHaveBeenCalledWith('New version available', 'Update', {
+            duration: 6000,
+          });
+        });
       });
 
-      it('should show snackbar on VERSION_INSTALLATION_FAILED', () => {
+      it('should show snackbar on VERSION_INSTALLATION_FAILED', async () => {
         const snackBar = TestBed.inject(MatSnackBar);
         const openSpy = vi.spyOn(snackBar, 'open');
         versionUpdates$.next({ type: 'VERSION_INSTALLATION_FAILED' });
-        expect(openSpy).toHaveBeenCalledWith('Failed to install app version', undefined, {
-          duration: 2000,
+        await vi.waitFor(() => {
+          expect(openSpy).toHaveBeenCalledWith('Failed to install app version', undefined, {
+            duration: 2000,
+          });
         });
       });
 
@@ -150,11 +156,13 @@ describe('AppStatusService', () => {
     });
 
     describe('unrecoverable error', () => {
-      it('should show snackbar with reload action', () => {
+      it('should show snackbar with reload action', async () => {
         const snackBar = TestBed.inject(MatSnackBar);
         const openSpy = vi.spyOn(snackBar, 'open');
         unrecoverable$.next({});
-        expect(openSpy).toHaveBeenCalledWith('An error occurred', 'Reload');
+        await vi.waitFor(() => {
+          expect(openSpy).toHaveBeenCalledWith('An error occurred', 'Reload');
+        });
       });
     });
   });

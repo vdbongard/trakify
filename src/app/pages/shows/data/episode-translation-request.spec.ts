@@ -48,11 +48,11 @@ describe('EpisodeService mark-as-seen translation request', () => {
 
     httpMock = {
       get: vi.fn((url: unknown) => {
-        const u = String(url);
-        if (u.includes('/translations/')) {
+        const urlString = String(url);
+        if (urlString.includes('/translations/')) {
           return delayedResponse([{ title: 'Die Folge' }], 30, translationTracking);
         }
-        if (u.includes('/episodes/')) {
+        if (urlString.includes('/episodes/')) {
           return delayedResponse(episodeFullFixture, 30, { inFlight: 0, maxInFlight: 0 });
         }
         return of({});
@@ -62,12 +62,12 @@ describe('EpisodeService mark-as-seen translation request', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTanStackQuery(() => queryClient),
-        { provide: ConfigService, useValue: { config: { s: configSignal } } },
+        { provide: ConfigService, useValue: { config: { signal: configSignal } } },
         { provide: HttpClient, useValue: httpMock },
         {
           provide: ShowService,
           useValue: {
-            showsProgress: { s: signal({}) },
+            showsProgress: { signal: signal({}) },
             reconcileAiredEntries: vi.fn(),
             updateShowsProgress: vi.fn(),
           },

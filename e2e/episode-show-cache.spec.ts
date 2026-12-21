@@ -52,8 +52,8 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
     page,
   }) => {
     const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'The Next' });
-    const ep1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
-    const ep2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
+    const episode1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
+    const episode2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
     const progress = makeShowProgress(breakingBad, {
       completed: 1,
       aired: 2,
@@ -71,7 +71,10 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
     await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons`), [
       { number: 1, ids: { trakt: 100, tmdb: 100, tvdb: 100, tvrage: 100 } },
     ]);
-    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [ep1, ep2]);
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [
+      episode1,
+      episode2,
+    ]);
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
@@ -111,7 +114,7 @@ test.describe('Trakt Episode and Show detail IndexedDB cache', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(ep2),
+          body: JSON.stringify(episode2),
         });
       },
     );

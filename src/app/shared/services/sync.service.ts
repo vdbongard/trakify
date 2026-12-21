@@ -405,7 +405,7 @@ export class SyncService {
   }
 
   async syncShowsTranslations(options?: SyncOptions): Promise<number> {
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     this.translationService.evictOutdatedTranslations(language);
     if (isDefaultLanguage(language)) return 0;
     const shows = this.showService.shows();
@@ -432,7 +432,7 @@ export class SyncService {
   }
 
   async syncShowsNextEpisodes(options?: SyncOptions): Promise<number> {
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
 
     const showsProgress = this.showService.showsProgressOverview();
     const nextEpisodes = isDefaultLanguage(language)
@@ -521,7 +521,7 @@ export class SyncService {
   }
 
   private shouldRunLoginSync(): boolean {
-    const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
+    const lastSyncedAt = this.configService.config.signal().lastFetchedAt.sync;
     const hasCachedData = this.showService.hasShowsWatchedCache();
     return shouldSyncOnLogin(lastSyncedAt, hasCachedData);
   }
@@ -605,7 +605,7 @@ export class SyncService {
       }
     });
 
-    const lastFetchedAt = this.configService.config.s().lastFetchedAt;
+    const lastFetchedAt = this.configService.config.signal().lastFetchedAt;
     const currentDateString = new Date().toISOString();
     lastFetchedAt.sync = currentDateString;
 

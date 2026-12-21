@@ -11,7 +11,7 @@ import type { Position } from '@type/Number';
   },
 })
 export class HideRippleOnScrollDirective implements OnInit, OnDestroy {
-  ref = inject(ElementRef);
+  elementRef = inject(ElementRef);
   matRipple = inject(MatRipple);
 
   private readonly destroy$ = new Subject<void>();
@@ -85,25 +85,25 @@ export class HideRippleOnScrollDirective implements OnInit, OnDestroy {
 
   private registerEvents(eventTypes: string[]): void {
     eventTypes.forEach((type) => {
-      this.ref.nativeElement.addEventListener(type, this, { passive: true });
+      this.elementRef.nativeElement.addEventListener(type, this, { passive: true });
     });
   }
 
   private removeEvents(): void {
-    if (this.ref) {
+    if (this.elementRef) {
       this.pointerDownEvents.forEach((type) => {
-        this.ref.nativeElement.removeEventListener(type, this, { passive: true });
+        this.elementRef.nativeElement.removeEventListener(type, this, { passive: true });
       });
 
       if (this.pointerUpEventsRegistered) {
         this.pointerUpEvents.forEach((type) => {
-          this.ref.nativeElement.removeEventListener(type, this, { passive: true });
+          this.elementRef.nativeElement.removeEventListener(type, this, { passive: true });
         });
       }
 
       if (this.pointerMoveEventsRegistered) {
         this.pointerMoveEvents.forEach((type) => {
-          this.ref.nativeElement.removeEventListener(type, this, { passive: true });
+          this.elementRef.nativeElement.removeEventListener(type, this, { passive: true });
         });
       }
     }

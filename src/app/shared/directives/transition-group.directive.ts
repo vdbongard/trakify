@@ -99,9 +99,9 @@ export class TransitionGroupDirective implements AfterViewInit {
 
         const willMoveSome = items.some((item) => {
           if (!item.previousPosition || !item.newPosition) return false;
-          const dx = item.previousPosition.left - item.newPosition.left;
-          const dy = item.previousPosition.top - item.newPosition.top;
-          return !!dx || !!dy;
+          const deltaX = item.previousPosition.left - item.newPosition.left;
+          const deltaY = item.previousPosition.top - item.newPosition.top;
+          return !!deltaX || !!deltaY;
         });
 
         if (willMoveSome) {
@@ -135,20 +135,20 @@ export class TransitionGroupDirective implements AfterViewInit {
     );
   }
 
-  refreshPosition(prop: 'previousPosition' | 'newPosition'): void {
+  refreshPosition(property: 'previousPosition' | 'newPosition'): void {
     this.items()?.forEach((item) => {
-      item[prop] = item.element.getBoundingClientRect();
+      item[property] = item.element.getBoundingClientRect();
     });
   }
 
   applyTranslation(item: TransitionGroupItemDirective): void {
     item.moved = false;
     if (!item.previousPosition || !item.newPosition) return;
-    const dx = item.previousPosition.left - item.newPosition.left;
-    const dy = item.previousPosition.top - item.newPosition.top;
-    if (dx || dy) {
+    const deltaX = item.previousPosition.left - item.newPosition.left;
+    const deltaY = item.previousPosition.top - item.newPosition.top;
+    if (deltaX || deltaY) {
       item.moved = true;
-      item.element.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      item.element.style.transform = 'translate(' + deltaX + 'px,' + deltaY + 'px)';
       item.element.style.transitionDuration = '0s';
     }
   }

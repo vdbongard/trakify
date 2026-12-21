@@ -20,13 +20,13 @@ const ANGULAR_FUNCTION_TYPES = new Set([
  * @returns {string | null}
  */
 function getDecoratorName(decorator) {
-  const expr = decorator?.expression;
-  if (!expr) return null;
-  if (expr.type === 'CallExpression' && expr.callee?.type === 'Identifier') {
-    return expr.callee.name;
+  const expression = decorator?.expression;
+  if (!expression) return null;
+  if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
+    return expression.callee.name;
   }
-  if (expr.type === 'Identifier') {
-    return expr.name;
+  if (expression.type === 'Identifier') {
+    return expression.name;
   }
   return null;
 }
@@ -99,19 +99,19 @@ function isPrimaryCandidate(statement) {
   if (statement.type === 'ExportAllDeclaration') return false;
   if (statement.type === 'ExportNamedDeclaration' && !statement.declaration) return false;
 
-  const decl = unwrapExport(statement);
-  if (!decl) return false;
+  const declaration = unwrapExport(statement);
+  if (!declaration) return false;
 
-  if (decl.type === 'ClassDeclaration' || decl.type === 'FunctionDeclaration') {
+  if (declaration.type === 'ClassDeclaration' || declaration.type === 'FunctionDeclaration') {
     return true;
   }
 
-  if (decl.type === 'VariableDeclaration' && decl.declarations.length === 1) {
-    const init = decl.declarations[0].init;
+  if (declaration.type === 'VariableDeclaration' && declaration.declarations.length === 1) {
+    const initializer = declaration.declarations[0].init;
     return (
-      init !== null &&
-      init !== undefined &&
-      (init.type === 'ArrowFunctionExpression' || init.type === 'FunctionExpression')
+      initializer !== null &&
+      initializer !== undefined &&
+      (initializer.type === 'ArrowFunctionExpression' || initializer.type === 'FunctionExpression')
     );
   }
 
@@ -130,14 +130,14 @@ function describeStatement(statement) {
     return 're-export';
   }
 
-  const decl = unwrapExport(statement);
-  switch (decl?.type) {
+  const declaration = unwrapExport(statement);
+  switch (declaration?.type) {
     case 'ClassDeclaration':
       return 'class';
     case 'FunctionDeclaration':
       return 'function';
     case 'VariableDeclaration':
-      return decl.kind;
+      return declaration.kind;
     case 'TSTypeAliasDeclaration':
       return 'type';
     case 'TSInterfaceDeclaration':
@@ -182,8 +182,8 @@ const singleAngularDeclaration = {
         const isAngularFile =
           ANGULAR_FILE_PATTERN.test(filename) ||
           statements.some((statement) => {
-            const decl = unwrapExport(statement);
-            return hasAngularDecorator(decl) || hasAngularFunctionType(decl);
+            const declaration = unwrapExport(statement);
+            return hasAngularDecorator(declaration) || hasAngularFunctionType(declaration);
           });
 
         if (!isAngularFile) return;

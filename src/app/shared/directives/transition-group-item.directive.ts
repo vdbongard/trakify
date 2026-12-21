@@ -5,7 +5,7 @@ import { Directive, ElementRef, inject } from '@angular/core';
   standalone: true,
 })
 export class TransitionGroupItemDirective {
-  ref = inject(ElementRef);
+  elementRef = inject(ElementRef);
 
   previousPosition?: DOMRect;
   newPosition?: DOMRect;
@@ -14,6 +14,6 @@ export class TransitionGroupItemDirective {
   onMove?: ((event?: TransitionEvent) => void) | null;
 
   constructor() {
-    this.element = this.ref.nativeElement as HTMLElement;
+    this.element = this.elementRef.nativeElement as HTMLElement;
   }
 }

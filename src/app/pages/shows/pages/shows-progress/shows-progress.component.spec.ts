@@ -162,11 +162,11 @@ describe('ShowsProgressComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
       expect(fixture.nativeElement.querySelector('.page-sentinel')).toBeNull();
 
-      configService.config.s.update((current) => ({ ...current, theme: Theme.DARK }));
+      configService.config.signal.update((current) => ({ ...current, theme: Theme.DARK }));
       await fixture.whenStable();
       expect(fixture.nativeElement.querySelectorAll('t-show-list-item')).toHaveLength(25);
 
-      configService.config.s.update((current) => ({
+      configService.config.signal.update((current) => ({
         ...current,
         sort: { ...current.sort, by: 'title' },
       }));

@@ -104,10 +104,10 @@ describe('EpisodeService', () => {
 
       const promise = queryClient.query(options);
       await Promise.resolve();
-      const req = httpTesting.expectOne(
+      const request = httpTesting.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2?extended=full`,
       );
-      req.flush({ ...episode2Full, extraField: 'stripped' });
+      request.flush({ ...episode2Full, extraField: 'stripped' });
 
       const result = await promise;
       expect(result).toEqual(episode2Full);
@@ -151,14 +151,14 @@ describe('EpisodeService', () => {
 
       const promise = queryClient.query(api.episodeQueryOptions(showId, 1, 2));
       await Promise.resolve();
-      const episodeReq = httpTesting.expectOne(
+      const episodeRequest = httpTesting.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2?extended=full`,
       );
-      const translationReq = httpTesting.expectOne(
+      const translationRequest = httpTesting.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2/translations/de`,
       );
-      episodeReq.flush(episode2Full);
-      translationReq.flush([{ title: 'Folge 2' }]);
+      episodeRequest.flush(episode2Full);
+      translationRequest.flush([{ title: 'Folge 2' }]);
 
       const raw = await promise;
       expect(raw.title).toBe('Episode 2');
@@ -750,13 +750,13 @@ describe('EpisodeService', () => {
       } as Episode;
 
       const resultPromise = firstValueFrom(service.addEpisode(episode));
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({
         episodes: [{ ids: episodeFull.ids }],
         watched_at: expect.any(String),
       });
-      req.flush({ not_found: { episodes: [] } });
+      request.flush({ not_found: { episodes: [] } });
 
       expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
     });
@@ -778,12 +778,12 @@ describe('EpisodeService', () => {
       );
 
       vi.advanceTimersByTime(1200);
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      expect(req.request.body).toEqual({
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history');
+      expect(request.request.body).toEqual({
         episodes: [{ ids: episodeFull.ids }],
         watched_at: expect.any(String),
       });
-      req.flush({ not_found: { episodes: [] } });
+      request.flush({ not_found: { episodes: [] } });
 
       expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
       vi.useRealTimers();
@@ -805,12 +805,12 @@ describe('EpisodeService', () => {
       );
       vi.advanceTimersByTime(1200);
 
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      expect(req.request.body).toEqual({
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history');
+      expect(request.request.body).toEqual({
         episodes: [{ ids: firstEpisode.ids }, { ids: secondEpisode.ids }],
         watched_at: expect.any(String),
       });
-      req.flush({ not_found: { episodes: [] } });
+      request.flush({ not_found: { episodes: [] } });
       await Promise.all([firstRequest, secondRequest]);
       vi.useRealTimers();
     });
@@ -832,8 +832,8 @@ describe('EpisodeService', () => {
       vi.advanceTimersByTime(1200);
       vi.useRealTimers();
 
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history');
-      req.flush({ not_found: { episodes: [] } });
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history');
+      request.flush({ not_found: { episodes: [] } });
 
       await expect(firstValueFrom(response$)).resolves.toEqual({ not_found: { episodes: [] } });
     });
@@ -854,8 +854,8 @@ describe('EpisodeService', () => {
       vi.advanceTimersByTime(1200);
       vi.useRealTimers();
 
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
-      req.flush({ not_found: { episodes: [] } });
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
+      request.flush({ not_found: { episodes: [] } });
 
       await expect(firstValueFrom(response$)).resolves.toEqual({ not_found: { episodes: [] } });
     });
@@ -869,12 +869,12 @@ describe('EpisodeService', () => {
       } as Episode;
 
       const resultPromise = firstValueFrom(service.removeEpisode(episode));
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({
         episodes: [{ ids: episodeFull.ids }],
       });
-      req.flush({ not_found: { episodes: [] } });
+      request.flush({ not_found: { episodes: [] } });
 
       expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
     });
@@ -895,11 +895,11 @@ describe('EpisodeService', () => {
       );
 
       vi.advanceTimersByTime(1200);
-      const req = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
-      expect(req.request.body).toEqual({
+      const request = httpTesting.expectOne('https://api.trakt.tv/sync/history/remove');
+      expect(request.request.body).toEqual({
         episodes: [{ ids: episodeFull.ids }],
       });
-      req.flush({ not_found: { episodes: [] } });
+      request.flush({ not_found: { episodes: [] } });
 
       expect(await resultPromise).toEqual({ not_found: { episodes: [] } });
       vi.useRealTimers();

@@ -95,7 +95,7 @@ describe('SeasonService', () => {
           provide: ShowService,
           useValue: {
             showsProgress: {
-              s: showProgressSignal,
+              signal: showProgressSignal,
             },
           },
         },
@@ -103,7 +103,7 @@ describe('SeasonService', () => {
           provide: ConfigService,
           useValue: {
             config: {
-              s: signal({ language: 'de-DE' }),
+              signal: signal({ language: 'de-DE' }),
             },
           },
         },

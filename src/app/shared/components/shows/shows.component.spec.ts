@@ -74,7 +74,7 @@ describe('ShowsComponent', () => {
     fixture.componentRef.setInput('offset', 10);
     fixture.detectChanges();
 
-    expect(wrappers(fixture).map((wrapper) => wrapper.i())).toEqual([10, 11, 12]);
+    expect(wrappers(fixture).map((wrapper) => wrapper.index())).toEqual([10, 11, 12]);
   });
 
   it('passes the eagerly-loaded first page flag down to its rows', () => {

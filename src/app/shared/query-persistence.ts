@@ -129,13 +129,13 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
   const dbName = options.dbName ?? QUERY_CACHE_DB_NAME;
   const storeName = QUERY_CACHE_STORE_NAME;
   const key = QUERY_CACHE_KEY;
-  const idbFactory = resolveIndexedDb(options.indexedDB);
+  const indexedDbFactory = resolveIndexedDb(options.indexedDB);
 
   let dbPromise: Promise<IDBDatabase | null> | undefined;
   let queue: Promise<void> = Promise.resolve();
 
   const openDb = (): Promise<IDBDatabase | null> => {
-    if (!idbFactory) {
+    if (!indexedDbFactory) {
       return Promise.resolve(null);
     }
 
@@ -147,7 +147,7 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
       let settled = false;
       let request: IDBOpenDBRequest;
       try {
-        request = idbFactory.open(dbName, QUERY_CACHE_DB_VERSION);
+        request = indexedDbFactory.open(dbName, QUERY_CACHE_DB_VERSION);
       } catch {
         dbPromise = undefined;
         resolve(null);

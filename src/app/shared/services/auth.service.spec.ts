@@ -66,10 +66,10 @@ describe('AuthService', () => {
 
       service.setupAutoRefresh();
 
-      const req = httpMock.expectOne('https://api.trakt.tv/oauth/token');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
-      const body = req.request.body;
+      const request = httpMock.expectOne('https://api.trakt.tv/oauth/token');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
+      const body = request.request.body;
       expect(body).toContain('grant_type=refresh_token');
       expect(body).toContain('refresh_token=stale-refresh-token');
       expect(body).toContain(`client_id=${authCodeFlowConfig.clientId}`);
@@ -77,7 +77,7 @@ describe('AuthService', () => {
         `redirect_uri=${encodeURIComponent(authCodeFlowConfig.redirectUri ?? '')}`,
       );
 
-      req.flush({
+      request.flush({
         access_token: 'new-access-token',
         refresh_token: 'new-refresh-token',
         expires_in: 604800,
@@ -97,8 +97,8 @@ describe('AuthService', () => {
 
       service.setupAutoRefresh();
 
-      const req = httpMock.expectOne('https://api.trakt.tv/oauth/token');
-      req.flush(
+      const request = httpMock.expectOne('https://api.trakt.tv/oauth/token');
+      request.flush(
         { error: 'invalid_grant', error_description: 'session not found' },
         { status: 400, statusText: 'Bad Request' },
       );
@@ -259,8 +259,8 @@ describe('AuthService', () => {
 
       service.setupAutoRefresh();
 
-      const req = httpMock.expectOne('https://api.trakt.tv/oauth/token');
-      req.flush({
+      const request = httpMock.expectOne('https://api.trakt.tv/oauth/token');
+      request.flush({
         access_token: 'new-access-token',
         refresh_token: 'new-refresh-token',
         expires_in: 604800,
@@ -286,8 +286,8 @@ describe('AuthService', () => {
 
       service.setupAutoRefresh();
 
-      const req = httpMock.expectOne('https://api.trakt.tv/oauth/token');
-      req.flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
+      const request = httpMock.expectOne('https://api.trakt.tv/oauth/token');
+      request.flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(service.isLoggedIn()).toBe(false);

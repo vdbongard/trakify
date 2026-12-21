@@ -99,7 +99,7 @@ export class TmdbApiService {
   }
 
   private currentLanguage(): string {
-    return this.configService.config.s().language;
+    return this.configService.config.signal().language;
   }
 
   private createQueryOptions<TData, TKey extends readonly unknown[]>(

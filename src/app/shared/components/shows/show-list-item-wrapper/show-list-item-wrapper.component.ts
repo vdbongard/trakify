@@ -21,7 +21,7 @@ export class ShowListItemWrapperComponent {
   showInfo = input.required<ShowInfo>();
   back = input<string>();
   menu = input<MatMenu>();
-  i = input<number>();
+  index = input<number>();
   withEagerImage = input<boolean>();
   withLinkToEpisode = input<boolean>();
   isLoggedIn = input<boolean>();

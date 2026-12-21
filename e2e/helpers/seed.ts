@@ -64,8 +64,8 @@ export interface SeedData {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 function hashQueryKey(queryKey: readonly unknown[]): string {
@@ -133,12 +133,12 @@ async function ensureAppOrigin(page: Page): Promise<void> {
   }
 }
 
-async function runQueryCacheIdbOperation(
+async function runQueryCacheIndexedDbOperation(
   page: Page,
   operation: { mode: 'readonly' } | { mode: 'readwrite'; client: PersistedClient },
 ): Promise<PersistedClient | undefined> {
   return page.evaluate(
-    async ({ config, op }) => {
+    async ({ config, operation: evalOperation }) => {
       return new Promise<PersistedClient | undefined>((resolve, reject) => {
         const openRequest = indexedDB.open(config.dbName, config.dbVersion);
 
@@ -153,12 +153,12 @@ async function runQueryCacheIdbOperation(
 
         openRequest.onsuccess = (): void => {
           const db = openRequest.result;
-          const transaction = db.transaction(config.storeName, op.mode);
+          const transaction = db.transaction(config.storeName, evalOperation.mode);
           const store = transaction.objectStore(config.storeName);
           let value: PersistedClient | undefined;
 
-          if (op.mode === 'readwrite') {
-            store.put(op.client, config.key);
+          if (evalOperation.mode === 'readwrite') {
+            store.put(evalOperation.client, config.key);
           } else {
             const getRequest = store.get(config.key);
             getRequest.onsuccess = (): void => {
@@ -181,7 +181,7 @@ async function runQueryCacheIdbOperation(
         };
       });
     },
-    { config: QUERY_CACHE_STORE_CONFIG, op: operation },
+    { config: QUERY_CACHE_STORE_CONFIG, operation },
   );
 }
 
@@ -192,11 +192,11 @@ export async function seedQueryCache(
 ): Promise<void> {
   await ensureAppOrigin(page);
   const client = buildPersistedQueryClient(entries, options);
-  await runQueryCacheIdbOperation(page, { mode: 'readwrite', client });
+  await runQueryCacheIndexedDbOperation(page, { mode: 'readwrite', client });
 }
 
 export function readPersistedQueryCache(page: Page): Promise<PersistedClient | undefined> {
-  return runQueryCacheIdbOperation(page, { mode: 'readonly' });
+  return runQueryCacheIndexedDbOperation(page, { mode: 'readonly' });
 }
 
 export async function seedApp(

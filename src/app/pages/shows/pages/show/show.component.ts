@@ -235,7 +235,7 @@ export default class ShowComponent implements OnDestroy {
     return isLoading ? undefined : true;
   });
 
-  language = computed(() => this.configService.config.s().language);
+  language = computed(() => this.configService.config.signal().language);
 
   private readonly tmdbShowSummary = linkedSignal<
     { showId: number | null | undefined; language: string; summary: TmdbShow | undefined },

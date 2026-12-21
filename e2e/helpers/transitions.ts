@@ -13,18 +13,20 @@ export interface RecordedViewTransition {
 
 export async function recordViewTransitions(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const win = window as unknown as { recordedViewTransitions?: RecordedViewTransition[] };
-    win.recordedViewTransitions = [];
-    const doc = document as unknown as {
-      startViewTransition?: (cb: () => void | Promise<void>) => ViewTransition;
+    const transitionWindow = window as unknown as {
+      recordedViewTransitions?: RecordedViewTransition[];
     };
-    const original = doc.startViewTransition?.bind(document);
+    transitionWindow.recordedViewTransitions = [];
+    const transitionDocument = document as unknown as {
+      startViewTransition?: (callback: () => void | Promise<void>) => ViewTransition;
+    };
+    const original = transitionDocument.startViewTransition?.bind(document);
     if (!original) return;
 
-    doc.startViewTransition = (cb): ViewTransition => {
+    transitionDocument.startViewTransition = (callback): ViewTransition => {
       const entry: RecordedViewTransition = { skipped: false };
-      win.recordedViewTransitions?.push(entry);
-      const transition = original(cb);
+      transitionWindow.recordedViewTransitions?.push(entry);
+      const transition = original(callback);
       const originalSkip = transition.skipTransition.bind(transition);
       transition.skipTransition = (): void => {
         entry.skipped = true;
@@ -53,8 +55,10 @@ export function readRecordedViewTransitions(page: Page): Promise<RecordedViewTra
 
 export async function waitForViewTransition(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const doc = document as unknown as { activeViewTransition?: ViewTransition | null };
-    await doc.activeViewTransition?.finished.catch(() => undefined);
+    const transitionDocument = document as unknown as {
+      activeViewTransition?: ViewTransition | null;
+    };
+    await transitionDocument.activeViewTransition?.finished.catch(() => undefined);
   });
 }
 

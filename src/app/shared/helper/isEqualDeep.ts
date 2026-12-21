@@ -1,9 +1,9 @@
-export function isEqualDeep(a: unknown, b: unknown): boolean {
-  let a2 = a;
-  let b2 = b;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    a2 = [...a].sort();
-    b2 = [...b].sort();
+export function isEqualDeep(first: unknown, second: unknown): boolean {
+  let normalizedFirst = first;
+  let normalizedSecond = second;
+  if (Array.isArray(first) && Array.isArray(second)) {
+    normalizedFirst = [...first].sort();
+    normalizedSecond = [...second].sort();
   }
-  return JSON.stringify(a2) === JSON.stringify(b2);
+  return JSON.stringify(normalizedFirst) === JSON.stringify(normalizedSecond);
 }

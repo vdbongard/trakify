@@ -262,30 +262,30 @@ export function makeShowWatched(
 
 export function makeEpisode(
   show: Show,
-  params: { season: number; number: number; title: string },
+  options: { season: number; number: number; title: string },
 ): Episode {
   return {
     ids: { ...show.ids, tmdb: show.ids.tmdb ?? null },
-    season: params.season,
-    number: params.number,
-    title: params.title,
+    season: options.season,
+    number: options.number,
+    title: options.title,
   };
 }
 
 export function makeEpisodeFull(
   show: Show,
-  params: { season: number; number: number; title: string; firstAired?: string },
+  options: { season: number; number: number; title: string; firstAired?: string },
 ): EpisodeFull {
   return {
-    ...makeEpisode(show, { season: params.season, number: params.number, title: params.title }),
-    first_aired: params.firstAired ?? '2024-01-01T20:00:00.000Z',
+    ...makeEpisode(show, { season: options.season, number: options.number, title: options.title }),
+    first_aired: options.firstAired ?? '2024-01-01T20:00:00.000Z',
     overview: 'Fixture overview.',
   };
 }
 
 export function makeShowProgress(
   show: Show,
-  params: {
+  options: {
     completed?: number;
     aired?: number;
     nextEpisode?: Episode | null;
@@ -293,14 +293,14 @@ export function makeShowProgress(
     lastEpisodeNumber?: number;
   } = {},
 ): ShowProgress {
-  const completed = params.completed ?? 0;
-  const aired = params.aired ?? completed;
+  const completed = options.completed ?? 0;
+  const aired = options.aired ?? completed;
   const lastEpisode: Episode | null =
-    params.lastEpisodeSeason === undefined
+    options.lastEpisodeSeason === undefined
       ? null
       : makeEpisode(show, {
-          season: params.lastEpisodeSeason,
-          number: params.lastEpisodeNumber ?? 1,
+          season: options.lastEpisodeSeason,
+          number: options.lastEpisodeNumber ?? 1,
           title: 'Last watchee',
         });
 
@@ -315,7 +315,7 @@ export function makeShowProgress(
     last_episode: lastEpisode,
     last_watched_at: completed > 0 ? '2024-01-01T12:00:00.000Z' : null,
     next_episode:
-      params.nextEpisode ??
+      options.nextEpisode ??
       makeEpisode(show, { season: 1, number: completed + 1, title: 'Next episode' }),
     reset_at: null,
     seasons: [
@@ -332,21 +332,22 @@ export function makeShowProgress(
 
 export function makeShowProgressCompact(
   show: Show,
-  params: {
+  options: {
     completed?: number;
     aired?: number;
     next?: Episode | null;
   } = {},
 ): ShowProgressCompact {
-  const completed = params.completed ?? 0;
-  const aired = params.aired ?? completed;
+  const completed = options.completed ?? 0;
+  const aired = options.aired ?? completed;
   return {
     aired,
     completed,
     last_episode: makeEpisode(show, { season: 1, number: 1, title: 'Last watchee' }),
     last_watched_at: completed > 0 ? '2024-01-01T12:00:00.000Z' : null,
     next_episode:
-      params.next ?? makeEpisode(show, { season: 1, number: completed + 1, title: 'Next episode' }),
+      options.next ??
+      makeEpisode(show, { season: 1, number: completed + 1, title: 'Next episode' }),
     reset_at: null,
   };
 }
@@ -449,7 +450,7 @@ export interface HistoryPlay {
 
 export function makeHistoryPlay(
   show: Show,
-  params: {
+  options: {
     id?: number;
     season?: number;
     number?: number;
@@ -457,25 +458,25 @@ export function makeHistoryPlay(
     watchedAt?: string;
   } = {},
 ): HistoryPlay {
-  const number = params.number ?? 1;
+  const number = options.number ?? 1;
   return {
     action: 'watch',
     episode: {
       ids: { ...show.ids, tmdb: show.ids.tmdb ?? null },
       number,
-      season: params.season ?? 1,
-      title: params.title ?? `Episode ${number}`,
+      season: options.season ?? 1,
+      title: options.title ?? `Episode ${number}`,
     },
-    id: params.id ?? number,
+    id: options.id ?? number,
     show,
     type: 'episode',
-    watched_at: params.watchedAt ?? '2024-01-01T20:00:00.000Z',
+    watched_at: options.watchedAt ?? '2024-01-01T20:00:00.000Z',
   };
 }
 
 export function makeTmdbShow(
   show: Show,
-  params: {
+  options: {
     name?: string;
     status?: string;
     seasons?: TmdbSeason[];
@@ -485,13 +486,13 @@ export function makeTmdbShow(
 ): TmdbShow {
   return {
     id: show.ids.tmdb ?? 0,
-    name: params.name ?? show.title,
+    name: options.name ?? show.title,
     overview: 'Fixture TMDB overview.',
     homepage: 'https://example.com',
-    poster_path: params.posterPath ?? null,
-    seasons: params.seasons ?? [],
-    status: params.status ?? 'Returning Series',
-    first_air_date: params.firstAirDate ?? '2008-01-20',
+    poster_path: options.posterPath ?? null,
+    seasons: options.seasons ?? [],
+    status: options.status ?? 'Returning Series',
+    first_air_date: options.firstAirDate ?? '2008-01-20',
     vote_average: 8,
     vote_count: 100,
     number_of_episodes: 10,
@@ -523,15 +524,15 @@ export function makeTmdbEpisode(
 
 export function makeTmdbSeason(
   tmdbId: number,
-  params: { seasonNumber?: number; episodes?: TmdbEpisode[]; name?: string } = {},
+  options: { seasonNumber?: number; episodes?: TmdbEpisode[]; name?: string } = {},
 ): TmdbSeason {
-  const seasonNumber = params.seasonNumber ?? 1;
+  const seasonNumber = options.seasonNumber ?? 1;
   return {
     id: tmdbId + seasonNumber,
-    name: params.name ?? `Season ${seasonNumber}`,
+    name: options.name ?? `Season ${seasonNumber}`,
     poster_path: null,
     season_number: seasonNumber,
-    episodes: params.episodes ?? ([] as TmdbEpisode[]),
+    episodes: options.episodes ?? ([] as TmdbEpisode[]),
   };
 }
 
@@ -552,7 +553,7 @@ export function makeTmdbShowSeason(
 
 export function makeList(
   show: Show,
-  params: { id?: number; slug?: string; name?: string } = {},
+  options: { id?: number; slug?: string; name?: string } = {},
 ): List {
   return {
     allow_comments: false,
@@ -560,10 +561,10 @@ export function makeList(
     created_at: '2024-01-01T12:00:00.000Z',
     description: null,
     display_numbers: false,
-    ids: { slug: params.slug ?? show.ids.slug, trakt: params.id ?? show.ids.trakt },
+    ids: { slug: options.slug ?? show.ids.slug, trakt: options.id ?? show.ids.trakt },
     item_count: 0,
     likes: 0,
-    name: params.name ?? `${show.title}, favorites`,
+    name: options.name ?? `${show.title}, favorites`,
     privacy: 'private',
     sort_by: 'rank',
     sort_how: 'asc',

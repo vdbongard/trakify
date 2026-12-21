@@ -194,7 +194,7 @@ export class ExecuteService {
   }
 
   async refreshShow(show: Show): Promise<void> {
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     const options: SyncOptions = { force: true };
 
     try {

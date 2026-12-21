@@ -8,7 +8,7 @@ export async function historyReturn(): Promise<void> {
   if (!url || !episodeUrlTarget(url)) return;
 
   const injector = inject(EnvironmentInjector);
-  const language = inject(ConfigService).config.s().language;
+  const language = inject(ConfigService).config.signal().language;
   const { HistoryService } = await import('../../data/history.service');
   await injector.get(HistoryService).warmFirstPage(language);
 }

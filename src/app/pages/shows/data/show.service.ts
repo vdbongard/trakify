@@ -198,9 +198,9 @@ export class ShowService {
     showIdTrakt: number,
     options?: { force?: boolean },
   ): Promise<ShowProgress> {
-    const queryOpts = this.showApi.showProgressQueryOptions(showIdTrakt);
+    const queryOptions = this.showApi.showProgressQueryOptions(showIdTrakt);
     const progress = await this.queryClient.query({
-      ...queryOpts,
+      ...queryOptions,
       staleTime: options?.force ? 0 : 'static',
     });
 
@@ -223,7 +223,7 @@ export class ShowService {
   }
 
   isFavorite(show: Show): boolean {
-    return this.favorites.s().includes(show.ids.trakt);
+    return this.favorites.signal().includes(show.ids.trakt);
   }
 
   isHidden(show: Show): boolean {
@@ -231,16 +231,16 @@ export class ShowService {
   }
 
   addFavorite(show: Show): void {
-    const favorites = this.favorites.s();
+    const favorites = this.favorites.signal();
     if (favorites.includes(show.ids.trakt)) return;
-    this.favorites.s.set([...favorites, show.ids.trakt]);
+    this.favorites.signal.set([...favorites, show.ids.trakt]);
     this.favorites.sync();
   }
 
   removeFavorite(show: Show): void {
-    const favorites = this.favorites.s();
+    const favorites = this.favorites.signal();
     if (!favorites.includes(show.ids.trakt)) return;
-    this.favorites.s.set(favorites.filter((favorite) => favorite !== show.ids.trakt));
+    this.favorites.signal.set(favorites.filter((favorite) => favorite !== show.ids.trakt));
     this.favorites.sync();
   }
 

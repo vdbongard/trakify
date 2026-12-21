@@ -84,10 +84,17 @@ export class SeasonApiService {
     extended = true,
     withTranslation = true,
   ): Promise<T[]> {
-    const language = withTranslation ? this.configService.config.s().language.substring(0, 2) : '';
+    const language = withTranslation
+      ? this.configService.config.signal().language.substring(0, 2)
+      : '';
 
-    const res = await this.fetchSeasonEpisodes<T>(show.ids.trakt, seasonNumber, language, extended);
-    return res.map((episode) => {
+    const episodes = await this.fetchSeasonEpisodes<T>(
+      show.ids.trakt,
+      seasonNumber,
+      language,
+      extended,
+    );
+    return episodes.map((episode) => {
       if (!withTranslation || !episode?.translations?.length) return episode;
       return translated(episode, episode.translations?.[0]);
     });

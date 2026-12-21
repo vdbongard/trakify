@@ -49,7 +49,7 @@ describe('TranslationService', () => {
           provide: ConfigService,
           useValue: {
             config: {
-              s: configSignal,
+              signal: configSignal,
             },
           },
         },
@@ -71,24 +71,24 @@ describe('TranslationService', () => {
 
   describe('Tier 1 query options', () => {
     it('configures Tier 1 persistence options with language in query keys', () => {
-      const showOpts = api.showTranslationQueryOptions(showId, 'de-DE');
-      const episodeOpts = api.episodeTranslationQueryOptions(showId, 1, 2, 'de-DE');
+      const showOptions = api.showTranslationQueryOptions(showId, 'de-DE');
+      const episodeOptions = api.episodeTranslationQueryOptions(showId, 1, 2, 'de-DE');
 
-      expect(showOpts.queryKey).toEqual(queryKeys.showTranslation(showId, 'de-DE'));
-      expect(showOpts.staleTime).toBe(Infinity);
-      expect(showOpts.gcTime).toBe(Infinity);
-      expect(showOpts.refetchOnWindowFocus).toBe(false);
-      expect(showOpts.retry).toBe(false);
-      expect(showOpts.meta).toEqual({ persist: true });
-      expect(showOpts.enabled).toBe(true);
+      expect(showOptions.queryKey).toEqual(queryKeys.showTranslation(showId, 'de-DE'));
+      expect(showOptions.staleTime).toBe(Infinity);
+      expect(showOptions.gcTime).toBe(Infinity);
+      expect(showOptions.refetchOnWindowFocus).toBe(false);
+      expect(showOptions.retry).toBe(false);
+      expect(showOptions.meta).toEqual({ persist: true });
+      expect(showOptions.enabled).toBe(true);
 
-      expect(episodeOpts.queryKey).toEqual(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'));
-      expect(episodeOpts.staleTime).toBe(Infinity);
-      expect(episodeOpts.gcTime).toBe(Infinity);
-      expect(episodeOpts.refetchOnWindowFocus).toBe(false);
-      expect(episodeOpts.retry).toBe(false);
-      expect(episodeOpts.meta).toEqual({ persist: true });
-      expect(episodeOpts.enabled).toBe(true);
+      expect(episodeOptions.queryKey).toEqual(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'));
+      expect(episodeOptions.staleTime).toBe(Infinity);
+      expect(episodeOptions.gcTime).toBe(Infinity);
+      expect(episodeOptions.refetchOnWindowFocus).toBe(false);
+      expect(episodeOptions.retry).toBe(false);
+      expect(episodeOptions.meta).toEqual({ persist: true });
+      expect(episodeOptions.enabled).toBe(true);
     });
 
     it('disables translation queries for en-US or missing identifiers', () => {
@@ -201,8 +201,8 @@ describe('TranslationService', () => {
       const pending = service.ensureShowTranslation(mockShow);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(`https://api.trakt.tv/shows/${showId}/translations/de`);
-      req.flush([{ title: 'Breaking Bad (DE)', overview: 'Beschreibung', language: 'de' }]);
+      const request = httpMock.expectOne(`https://api.trakt.tv/shows/${showId}/translations/de`);
+      request.flush([{ title: 'Breaking Bad (DE)', overview: 'Beschreibung', language: 'de' }]);
 
       const translation = await pending;
       expect(translation).toEqual({
@@ -225,10 +225,10 @@ describe('TranslationService', () => {
       const pending = service.ensureEpisodeTranslation(mockShow, 2, 5);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(
+      const request = httpMock.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/2/episodes/5/translations/de`,
       );
-      req.flush([{ title: 'Bruch (DE)', language: 'de' }]);
+      request.flush([{ title: 'Bruch (DE)', language: 'de' }]);
 
       const translation = await pending;
       expect(translation).toEqual({ title: 'Bruch (DE)', language: 'de' });
@@ -248,10 +248,10 @@ describe('TranslationService', () => {
       const second = service.ensureEpisodeTranslation(mockShow, 1, 2);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(
+      const request = httpMock.expectOne(
         `https://api.trakt.tv/shows/${showId}/seasons/1/episodes/2/translations/de`,
       );
-      req.flush([{ title: 'Deduped (DE)' }]);
+      request.flush([{ title: 'Deduped (DE)' }]);
 
       await expect(Promise.all([first, second])).resolves.toEqual([
         { title: 'Deduped (DE)' },
@@ -545,7 +545,7 @@ describe('TranslationService', () => {
             () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
             withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
           ),
-          { provide: ConfigService, useValue: { config: { s: firstConfig } } },
+          { provide: ConfigService, useValue: { config: { signal: firstConfig } } },
         ],
       });
 
@@ -594,7 +594,7 @@ describe('TranslationService', () => {
             () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
             withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
           ),
-          { provide: ConfigService, useValue: { config: { s: secondConfig } } },
+          { provide: ConfigService, useValue: { config: { signal: secondConfig } } },
         ],
       });
 
@@ -666,7 +666,7 @@ describe('TranslationService', () => {
             () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
             withPersistQueryClient(() => inject(QueryPersistenceService).createPersistOptions()),
           ),
-          { provide: ConfigService, useValue: { config: { s: englishConfig } } },
+          { provide: ConfigService, useValue: { config: { signal: englishConfig } } },
         ],
       });
 

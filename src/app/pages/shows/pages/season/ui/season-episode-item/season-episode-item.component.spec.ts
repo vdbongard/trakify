@@ -16,13 +16,13 @@ describe('SeasonEpisodeItemComponent', () => {
   } as unknown as EpisodeFull;
 
   function createComponent(overrides?: {
-    i?: number;
+    index?: number;
     episode?: EpisodeFull;
     isLoggedIn?: boolean;
     seasonProgress?: SeasonProgress;
   }): void {
     fixture = TestBed.createComponent(SeasonEpisodeItemComponent);
-    if (overrides?.i !== undefined) fixture.componentRef.setInput('i', overrides.i);
+    if (overrides?.index !== undefined) fixture.componentRef.setInput('index', overrides.index);
     if (overrides?.episode !== undefined)
       fixture.componentRef.setInput('episode', overrides.episode);
     if (overrides?.isLoggedIn !== undefined)
@@ -53,12 +53,12 @@ describe('SeasonEpisodeItemComponent', () => {
     expect(title.textContent.trim()).toBe('Episode 6');
   });
 
-  it('should render fallback title using i when episode has no number', () => {
+  it('should render fallback title using index when episode has no number', () => {
     const episode: Partial<EpisodeFull> = { ...baseEpisode, title: '' };
     delete (episode as { number?: unknown }).number;
     createComponent({
       episode: episode as EpisodeFull,
-      i: 2,
+      index: 2,
     });
     const title = fixture.nativeElement.querySelector('h3.title');
     expect(title.textContent.trim()).toBe('Episode 3');

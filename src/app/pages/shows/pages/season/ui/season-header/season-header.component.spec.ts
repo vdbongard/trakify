@@ -80,8 +80,8 @@ describe('SeasonHeaderComponent', () => {
       { number: 2, ids: { trakt: 2, tmdb: 2, tvdb: 2, tvrage: 2 } },
     ] as Season[];
     createComponent({ seasonNumber: '1', seasons });
-    const prev = fixture.nativeElement.querySelector('a[aria-label="Previous season"]');
-    expect(prev.getAttribute('aria-disabled')).toBe('true');
+    const previous = fixture.nativeElement.querySelector('a[aria-label="Previous season"]');
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('should disable next button on last season', () => {

@@ -3,7 +3,7 @@ import type { ListItem } from '@type/TraktList';
 
 export interface AddListContext {
   hadCache: boolean;
-  tempId: number;
+  tmpId: number;
 }
 
 export interface ManageListsVariables {

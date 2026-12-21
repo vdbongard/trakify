@@ -26,15 +26,15 @@ export class HistoryItemComponent {
   play = input.required<HistoryPlay>();
   tmdbShow = input<TmdbShow>();
   tmdbEpisode = input<TmdbEpisode | null>();
-  i = input<number>();
+  index = input<number>();
 
   translationService = inject(TranslationService);
 
-  thumbImage = viewChild<ElementRef<HTMLImageElement>>('thumbImage');
+  thumbnailImage = viewChild<ElementRef<HTMLImageElement>>('thumbnailImage');
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
-    source: () => this.i(),
-    computation: (i, previous) => previous?.value ?? i,
+    source: () => this.index(),
+    computation: (index, previous) => previous?.value ?? index,
   });
 
   isPriority = computed(() => (this.initialIndex() ?? Infinity) <= 4);
@@ -63,13 +63,13 @@ export class HistoryItemComponent {
   protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
 
   prepareViewTransition(): void {
-    this.thumbImage()?.nativeElement.style.setProperty(
+    this.thumbnailImage()?.nativeElement.style.setProperty(
       'view-transition-name',
       EPISODE_STILL_TRANSITION_NAME,
     );
   }
 
   clearViewTransition(): void {
-    this.thumbImage()?.nativeElement.style.removeProperty('view-transition-name');
+    this.thumbnailImage()?.nativeElement.style.removeProperty('view-transition-name');
   }
 }

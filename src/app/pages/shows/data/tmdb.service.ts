@@ -71,10 +71,10 @@ export class TmdbService {
     episodeNumber: number,
     options?: { force?: boolean },
   ): Promise<void> {
-    const queryOpts = this.tmdbApi.tmdbEpisodeQueryOptions(tmdbId, seasonNumber, episodeNumber);
+    const queryOptions = this.tmdbApi.tmdbEpisodeQueryOptions(tmdbId, seasonNumber, episodeNumber);
     try {
       await this.queryClient.query({
-        ...queryOpts,
+        ...queryOptions,
         staleTime: options?.force ? 0 : 'static',
       });
     } catch (error) {
@@ -175,6 +175,6 @@ export class TmdbService {
   }
 
   private currentLanguage(): string {
-    return this.configService.config.s().language;
+    return this.configService.config.signal().language;
   }
 }

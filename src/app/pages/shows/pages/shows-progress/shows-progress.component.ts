@@ -44,7 +44,7 @@ export default class ShowsProgressComponent {
   isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
   private readonly paginationResetKey = computed(() => {
-    const { filters, sort, sortOptions } = this.configService.config.s();
+    const { filters, sort, sortOptions } = this.configService.config.signal();
     return JSON.stringify({ filters, sort, sortOptions });
   });
 

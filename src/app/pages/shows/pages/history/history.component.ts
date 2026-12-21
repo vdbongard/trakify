@@ -241,6 +241,6 @@ export default class HistoryComponent {
   }
 
   private language(): string {
-    return this.configService.config.s().language;
+    return this.configService.config.signal().language;
   }
 }

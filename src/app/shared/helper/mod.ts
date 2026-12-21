@@ -1,4 +1,4 @@
-export function mod(n: number | undefined, m: number | undefined): number {
-  if (n === undefined || m === undefined) return 0;
-  return ((n % m) + m) % m;
+export function mod(dividend: number | undefined, divisor: number | undefined): number {
+  if (dividend === undefined || divisor === undefined) return 0;
+  return ((dividend % divisor) + divisor) % divisor;
 }

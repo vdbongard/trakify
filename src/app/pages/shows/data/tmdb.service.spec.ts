@@ -109,7 +109,7 @@ describe('TmdbService', () => {
           provide: ConfigService,
           useValue: {
             config: {
-              s: (): { language: string } => ({ language: languageSignal() }),
+              signal: (): { language: string } => ({ language: languageSignal() }),
             },
           },
         },
@@ -127,38 +127,38 @@ describe('TmdbService', () => {
 
   describe('unified query options', () => {
     it('configures Tier 2 persistence options for TMDB Show summary, detail, Season, and Episode queries', () => {
-      const showOpts = api.tmdbShowQueryOptions(mockShow, 'en-US');
-      const showDetailOpts = api.tmdbShowDetailQueryOptions(mockShow, 'en-US');
-      const seasonOpts = api.tmdbSeasonQueryOptions(showId, 1);
-      const episodeOpts = api.tmdbEpisodeQueryOptions(showId, 1, 2);
+      const showOptions = api.tmdbShowQueryOptions(mockShow, 'en-US');
+      const showDetailOptions = api.tmdbShowDetailQueryOptions(mockShow, 'en-US');
+      const seasonOptions = api.tmdbSeasonQueryOptions(showId, 1);
+      const episodeOptions = api.tmdbEpisodeQueryOptions(showId, 1, 2);
 
-      expect(showOpts.queryKey).toEqual(queryKeys.tmdbShow(showId, 'en-US'));
-      expect(showOpts.meta).toEqual({ persist: true });
-      expect(showOpts.gcTime).toBe(TIER_2_GC_TIME);
-      expect(showOpts.staleTime).toBe(Infinity);
-      expect(showOpts.refetchOnWindowFocus).toBe(false);
-      expect(showOpts.enabled).toBe(true);
+      expect(showOptions.queryKey).toEqual(queryKeys.tmdbShow(showId, 'en-US'));
+      expect(showOptions.meta).toEqual({ persist: true });
+      expect(showOptions.gcTime).toBe(TIER_2_GC_TIME);
+      expect(showOptions.staleTime).toBe(Infinity);
+      expect(showOptions.refetchOnWindowFocus).toBe(false);
+      expect(showOptions.enabled).toBe(true);
 
-      expect(showDetailOpts.queryKey).toEqual(queryKeys.tmdbShowDetail(showId, 'en-US'));
-      expect(showDetailOpts.meta).toEqual({ persist: true });
-      expect(showDetailOpts.gcTime).toBe(TIER_2_GC_TIME);
-      expect(showDetailOpts.staleTime).toBe(Infinity);
-      expect(showDetailOpts.refetchOnWindowFocus).toBe(false);
-      expect(showDetailOpts.enabled).toBe(true);
+      expect(showDetailOptions.queryKey).toEqual(queryKeys.tmdbShowDetail(showId, 'en-US'));
+      expect(showDetailOptions.meta).toEqual({ persist: true });
+      expect(showDetailOptions.gcTime).toBe(TIER_2_GC_TIME);
+      expect(showDetailOptions.staleTime).toBe(Infinity);
+      expect(showDetailOptions.refetchOnWindowFocus).toBe(false);
+      expect(showDetailOptions.enabled).toBe(true);
 
-      expect(seasonOpts.queryKey).toEqual(queryKeys.tmdbSeason(showId, 1));
-      expect(seasonOpts.meta).toEqual({ persist: true });
-      expect(seasonOpts.gcTime).toBe(TIER_2_GC_TIME);
-      expect(seasonOpts.staleTime).toBe(Infinity);
-      expect(seasonOpts.refetchOnWindowFocus).toBe(false);
-      expect(seasonOpts.enabled).toBe(true);
+      expect(seasonOptions.queryKey).toEqual(queryKeys.tmdbSeason(showId, 1));
+      expect(seasonOptions.meta).toEqual({ persist: true });
+      expect(seasonOptions.gcTime).toBe(TIER_2_GC_TIME);
+      expect(seasonOptions.staleTime).toBe(Infinity);
+      expect(seasonOptions.refetchOnWindowFocus).toBe(false);
+      expect(seasonOptions.enabled).toBe(true);
 
-      expect(episodeOpts.queryKey).toEqual(queryKeys.tmdbEpisode(showId, 1, 2));
-      expect(episodeOpts.meta).toEqual({ persist: true });
-      expect(episodeOpts.gcTime).toBe(TIER_2_GC_TIME);
-      expect(episodeOpts.staleTime).toBe(Infinity);
-      expect(episodeOpts.refetchOnWindowFocus).toBe(false);
-      expect(episodeOpts.enabled).toBe(true);
+      expect(episodeOptions.queryKey).toEqual(queryKeys.tmdbEpisode(showId, 1, 2));
+      expect(episodeOptions.meta).toEqual({ persist: true });
+      expect(episodeOptions.gcTime).toBe(TIER_2_GC_TIME);
+      expect(episodeOptions.staleTime).toBe(Infinity);
+      expect(episodeOptions.refetchOnWindowFocus).toBe(false);
+      expect(episodeOptions.enabled).toBe(true);
     });
 
     it('disables queries when TMDB id or season/episode numbers are missing', () => {
@@ -178,8 +178,8 @@ describe('TmdbService', () => {
       const resultPromise = service.ensureTmdbShow(mockShow);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
-      req.flush({
+      const request = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
+      request.flush({
         ...tmdbShow,
         backdrop_path: '/ignored-backdrop.jpg',
         next_episode_to_air: {
@@ -225,8 +225,10 @@ describe('TmdbService', () => {
       });
       await Promise.resolve();
 
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`);
-      req.flush({
+      const request = httpMock.expectOne(
+        `https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`,
+      );
+      request.flush({
         ...tmdbShow,
         backdrop_path: '/ignored-backdrop.jpg',
         next_episode_to_air: {
@@ -344,8 +346,8 @@ describe('TmdbService', () => {
       const resultPromise = service.ensureTmdbShow(mockShow);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
-      req.flush(tmdbShow);
+      const request = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`);
+      request.flush(tmdbShow);
 
       const result = await resultPromise;
 
@@ -360,8 +362,8 @@ describe('TmdbService', () => {
       const resultPromise = service.ensureTmdbSeason(showId, 1);
       await Promise.resolve();
 
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1`);
-      req.flush({
+      const request = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}/season/1`);
+      request.flush({
         ...tmdbSeason,
         overview: 'Dropped season overview',
         episodes: [
@@ -392,10 +394,10 @@ describe('TmdbService', () => {
       });
       await Promise.resolve();
 
-      const req = httpMock.expectOne(
+      const request = httpMock.expectOne(
         `https://api.themoviedb.org/3/tv/${showId}/season/1/episode/1`,
       );
-      req.flush({
+      request.flush({
         ...tmdbEpisode,
         overview: 'Dropped episode overview',
         runtime: 50,
@@ -447,8 +449,10 @@ describe('TmdbService', () => {
 
       const refreshPromise = service.refreshTmdbShow(mockShow);
       await Promise.resolve();
-      const req = httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`);
-      req.flush({
+      const request = httpMock.expectOne(
+        `https://api.themoviedb.org/3/tv/${showId}${extendedSuffix}`,
+      );
+      request.flush({
         ...tmdbShow,
         poster_path: '/refreshed-poster.jpg',
         external_ids: {

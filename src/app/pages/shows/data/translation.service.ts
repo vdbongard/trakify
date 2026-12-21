@@ -217,16 +217,16 @@ export class TranslationService {
   }
 
   private currentLanguage(): string {
-    return this.configService.config.s().language;
+    return this.configService.config.signal().language;
   }
 
   private async ensureTranslation<TKey extends readonly unknown[]>(
-    queryOpts: UnusedSkipTokenOptions<TranslationEntry, Error, TranslationEntry, TKey>,
+    queryOptions: UnusedSkipTokenOptions<TranslationEntry, Error, TranslationEntry, TKey>,
     force?: boolean,
   ): Promise<Translation | undefined> {
     try {
       const result = await this.queryClient.query({
-        ...queryOpts,
+        ...queryOptions,
         staleTime: force ? 0 : 'static',
       });
       return result ?? undefined;

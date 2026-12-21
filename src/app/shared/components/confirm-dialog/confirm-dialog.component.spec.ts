@@ -45,11 +45,11 @@ describe('ConfirmDialogComponent', () => {
   });
 
   it('should render dialog data (title, message, button label) correctly', async () => {
-    const titleEl = nativeElement.querySelector('h1[mat-dialog-title]');
-    expect(titleEl?.textContent?.trim()).toBe('Delete Item');
+    const titleElement = nativeElement.querySelector('h1[mat-dialog-title]');
+    expect(titleElement?.textContent?.trim()).toBe('Delete Item');
 
-    const contentEl = nativeElement.querySelector('div[mat-dialog-content]');
-    expect(contentEl?.textContent?.trim()).toBe(
+    const contentElement = nativeElement.querySelector('div[mat-dialog-content]');
+    expect(contentElement?.textContent?.trim()).toBe(
       'Are you sure you want to delete this item permanently?',
     );
 

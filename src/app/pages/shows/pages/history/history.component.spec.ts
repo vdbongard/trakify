@@ -75,7 +75,7 @@ interface SetupOptions {
 
 describe('HistoryComponent', () => {
   async function setup(
-    fetchPlaysImpl: (page: number) => Promise<HistoryPlay[]>,
+    fetchPlays: (page: number) => Promise<HistoryPlay[]>,
     options: SetupOptions = {},
   ): Promise<{
     fixture: ComponentFixture<HistoryComponent>;
@@ -138,7 +138,7 @@ describe('HistoryComponent', () => {
         { provide: HttpClient, useValue: { get: httpGet } },
         {
           provide: ConfigService,
-          useValue: { config: { s: signal({ language: options.language ?? 'en-US' }) } },
+          useValue: { config: { signal: signal({ language: options.language ?? 'en-US' }) } },
         },
         ...(options.isRestoring
           ? [{ provide: QueryPersistenceService, useValue: { isRestoring: options.isRestoring } }]
@@ -148,7 +148,7 @@ describe('HistoryComponent', () => {
     }).compileComponents();
 
     const historyApi = TestBed.inject(HistoryApiService);
-    vi.spyOn(historyApi, 'fetchPlays').mockImplementation(fetchPlaysImpl);
+    vi.spyOn(historyApi, 'fetchPlays').mockImplementation(fetchPlays);
 
     const fixture = TestBed.createComponent(HistoryComponent);
     fixture.detectChanges();

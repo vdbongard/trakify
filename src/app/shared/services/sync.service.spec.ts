@@ -247,7 +247,7 @@ describe('SyncService', () => {
 
     const configServiceMock = {
       config: {
-        s: configSignal,
+        signal: configSignal,
         sync: configSyncMock,
       },
     };
@@ -426,7 +426,7 @@ describe('SyncService', () => {
             provide: ConfigService,
             useValue: {
               config: {
-                s: configSignal,
+                signal: configSignal,
                 sync: configSyncMock,
               },
             },
@@ -899,7 +899,7 @@ describe('SyncService', () => {
           { provide: ShowService, useValue: showServiceMock },
           {
             provide: ConfigService,
-            useValue: { config: { s: configSignal, sync: configSyncMock } },
+            useValue: { config: { signal: configSignal, sync: configSyncMock } },
           },
           { provide: ListService, useValue: listServiceMock },
           { provide: EpisodeService, useValue: episodeServiceMock },
@@ -949,7 +949,10 @@ describe('SyncService', () => {
             provide: ConfigService,
             useValue: {
               config: {
-                s: signal({ language: 'en-US', lastFetchedAt: { sync: null, showProgress: {} } }),
+                signal: signal({
+                  language: 'en-US',
+                  lastFetchedAt: { sync: null, showProgress: {} },
+                }),
                 sync: configSyncMock,
               },
             },

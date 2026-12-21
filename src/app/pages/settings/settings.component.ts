@@ -33,9 +33,9 @@ export default class SettingsComponent {
   private readonly appStatus = inject(AppStatusService);
   private readonly reloadApp = inject(RELOAD_APP);
 
-  readonly theme = computed(() => this.configService.config.s().theme);
-  readonly language = computed(() => this.configService.config.s().language);
-  readonly viewTransitions = computed(() => this.configService.config.s().viewTransitions);
+  readonly theme = computed(() => this.configService.config.signal().theme);
+  readonly language = computed(() => this.configService.config.signal().language);
+  readonly viewTransitions = computed(() => this.configService.config.signal().viewTransitions);
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly isSyncing = this.syncService.isSyncing;
   readonly isUpdateCheckEnabled = this.appStatus.isUpdateCheckEnabled;

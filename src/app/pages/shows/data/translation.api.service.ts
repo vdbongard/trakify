@@ -50,7 +50,7 @@ export class TranslationApiService {
   }
 
   private currentLanguage(): string {
-    return this.configService.config.s().language;
+    return this.configService.config.signal().language;
   }
 
   private createQueryOptions<TKey extends readonly unknown[]>(

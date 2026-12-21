@@ -11,7 +11,7 @@ import { DatePipe } from '@angular/common';
   styleUrl: './season-episode-item.component.scss',
 })
 export class SeasonEpisodeItemComponent {
-  i = input(0);
+  index = input(0);
   seasonProgress = input<SeasonProgress>();
   episode = input<EpisodeFull>();
   isLoggedIn = input(false);
@@ -32,10 +32,10 @@ export class SeasonEpisodeItemComponent {
 
   episodeTitle = computed(() => {
     const episode = this.episode();
-    const i = this.i();
+    const index = this.index();
     return episode?.title && episode?.number !== undefined
       ? episode.title + ' (' + episode.number + ')'
-      : 'Episode ' + ((episode?.number ?? i) + 1);
+      : 'Episode ' + ((episode?.number ?? index) + 1);
   });
 
   currentDate = new Date();

@@ -88,12 +88,12 @@ export class ListService {
   }
 
   async syncListItems(listId: number, options?: { force?: boolean }): Promise<void> {
-    const queryOpts = this.listApi.listItemsQueryOptions(listId);
+    const queryOptions = this.listApi.listItemsQueryOptions(listId);
     if (options?.force) {
-      await this.forceFetch(queryOpts);
+      await this.forceFetch(queryOptions);
       return;
     }
-    await this.queryClient.query({ ...queryOpts, staleTime: 'static' });
+    await this.queryClient.query({ ...queryOptions, staleTime: 'static' });
   }
 
   hasCachedWatchlist(): boolean {
@@ -171,13 +171,13 @@ export class ListService {
   }
 
   private forceFetch<TData, TKey extends readonly unknown[]>(
-    queryOpts: UnusedSkipTokenOptions<TData, Error, TData, TKey>,
+    queryOptions: UnusedSkipTokenOptions<TData, Error, TData, TKey>,
   ): Promise<TData> {
     void this.queryClient.invalidateQueries({
-      queryKey: queryOpts.queryKey,
+      queryKey: queryOptions.queryKey,
       exact: true,
       refetchType: 'none',
     });
-    return this.queryClient.query(queryOpts);
+    return this.queryClient.query(queryOptions);
   }
 }

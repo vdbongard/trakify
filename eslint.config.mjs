@@ -4,6 +4,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import angular from 'angular-eslint';
 import singleAngularDeclaration from './eslint-rules/single-angular-declaration.js';
+import memberOrdering from './eslint-rules/member-ordering.js';
 
 export default defineConfig([
   {
@@ -121,16 +122,18 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
+    ignores: ['**/*.spec.ts', '**/*.d.ts'],
     plugins: {
       trakify: {
         rules: {
           'single-angular-declaration': singleAngularDeclaration,
+          'member-ordering': memberOrdering,
         },
       },
     },
     rules: {
       'trakify/single-angular-declaration': 'error',
+      'trakify/member-ordering': 'error',
       '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
     },
   },

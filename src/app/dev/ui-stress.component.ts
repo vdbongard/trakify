@@ -64,26 +64,32 @@ import { StressStats } from './stress-stats.service';
   templateUrl: './ui-stress.component.html',
 })
 export default class UiStressComponent {
+  data = input<string>('demo');
+  surface = input<string>('shows');
+
   router = inject(Router);
+  stats = inject(StressStats);
+
   isSmall = toSignal(
     inject(BreakpointObserver)
       .observe('(max-width: ' + SM + ')')
       .pipe(map((state) => state.matches)),
   );
-  stats = inject(StressStats);
-  data = input<string>('demo');
-  surface = input<string>('shows');
+
   mode = computed<DataMode>(() => dataModes.find((mode) => mode === this.data()) ?? 'demo');
   rows = computed(() => stressShows(this.mode()));
   detail = computed(() => this.rows()[0] ?? makeStressShow(0, this.mode()));
   cast = computed(() => stressCast(this.mode()));
+
   episodes = computed(() =>
     this.rows().flatMap((row, index) =>
       row.nextEpisode ? [{ ...row.nextEpisode, season: 1, number: index + 1 }] : [],
     ),
   );
+
   modes = dataModes;
   surfaces = ['shows', 'show', 'season', 'episode', 'statistics', 'error'];
+
   labels: Record<DataMode, string> = {
     demo: 'Demo data',
     worst: 'Worst case',
@@ -93,6 +99,7 @@ export default class UiStressComponent {
     missingRole: 'Missing role',
     loading: 'Loading',
   };
+
   error = new Error(
     'Unable to load this show. Request to https://example.com/shows/donaudampfschifffahrtsgesellschaftskapitaen failed. Please try again.',
   );

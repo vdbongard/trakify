@@ -56,11 +56,14 @@ export class ShowHeaderComponent implements OnDestroy {
   showTrailer = output<Video>();
 
   private readonly viewTransition = inject(ViewTransitionService);
-  private collapsedOverviewHeightPx: number | undefined;
 
   posterThumbnail = viewChild<ElementRef<HTMLImageElement>>('posterThumbnail');
   overviewWrapper = viewChild<ElementRef<HTMLElement>>('overviewWrapper');
   overviewText = viewChild<ElementRef<HTMLElement>>('overviewText');
+
+  overviewOverflows = signal(false);
+  observer = signal<IntersectionObserver | undefined>(undefined);
+  posterLoaded = signal(false);
 
   private readonly overviewContent = computed(() => this.tmdbShow()?.overview);
 
@@ -68,10 +71,6 @@ export class ShowHeaderComponent implements OnDestroy {
     source: this.overviewContent,
     computation: () => false,
   });
-  overviewOverflows = signal(false);
-  styleSheet: HTMLStyleElement | undefined;
-  observer = signal<IntersectionObserver | undefined>(undefined);
-  posterLoaded = signal(false);
 
   showSubheading = computed(() => {
     const tmdbShow = this.tmdbShow();
@@ -82,15 +81,15 @@ export class ShowHeaderComponent implements OnDestroy {
   });
 
   trailer = computed(() => getTrailer(this.tmdbShow()));
-
   hasVideoData = computed(() => this.tmdbShow()?.videos !== undefined);
-
   isTrailerDisabled = computed(() => this.hasVideoData() && !this.trailer());
 
+  styleSheet: HTMLStyleElement | undefined;
+  readonly overviewId = nextShowOverviewId();
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
   protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
   protected readonly COLLAPSED_OVERVIEW_LINES = COLLAPSED_OVERVIEW_LINES;
-  readonly overviewId = nextShowOverviewId();
+  private collapsedOverviewHeightPx: number | undefined;
 
   readonly observeOverviewOverflow = afterRenderEffect({
     write: () => {

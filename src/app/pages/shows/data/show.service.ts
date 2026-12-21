@@ -40,13 +40,45 @@ export class ShowService {
   translationService = inject(TranslationService);
 
   activeShow = signal<Show | undefined>(undefined);
-
   favorites = createLocalStorageArraySignal<number>(LocalStorage.FAVORITES);
-
   private readonly showsWatchedVersion = signal(0);
   private readonly showsHiddenVersion = signal(0);
   private readonly showsProgressOverviewVersion = signal(0);
   private readonly showProgressVersion = signal(0);
+
+  readonly showsWatched = computed<ShowWatched[]>(() => {
+    this.showsWatchedVersion();
+    return this.queryClient.getQueryData<ShowWatched[]>(queryKeys.showsWatched()) ?? [];
+  });
+
+  readonly showsHidden = computed<ShowHidden[]>(() => {
+    this.showsHiddenVersion();
+    return this.queryClient.getQueryData<ShowHidden[]>(queryKeys.showsHidden()) ?? [];
+  });
+
+  readonly showsProgressOverview = computed<ShowsProgressOverviewMap>(() => {
+    this.showsProgressOverviewVersion();
+    return (
+      this.queryClient.getQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview()) ??
+      {}
+    );
+  });
+
+  showsWatchedTranslated = computed(() =>
+    this.showsWatched().map((showWatched) => ({
+      ...showWatched,
+      show: this.translationService.translateShow(showWatched.show),
+    })),
+  );
+
+  shows = computed(() => [
+    ...this.showsWatched().map((showWatched) => showWatched.show),
+    ...this.listService.watchlist().map((watchlistItem) => watchlistItem.show),
+  ]);
+
+  showsTranslated = computed(() =>
+    this.shows().map((show) => this.translationService.translateShow(show)),
+  );
 
   constructor() {
     this.registerQueryDefaults();
@@ -73,31 +105,6 @@ export class ShowService {
     });
     this.destroyRef.onDestroy(unsubscribe);
   }
-
-  private registerQueryDefaults(): void {
-    this.queryClient.setQueryDefaults(queryKeys.showsWatched(), TIER_1_QUERY_DEFAULTS);
-    this.queryClient.setQueryDefaults(queryKeys.showsHidden(), TIER_1_QUERY_DEFAULTS);
-    this.queryClient.setQueryDefaults(queryKeys.showsProgressOverview(), TIER_1_QUERY_DEFAULTS);
-    this.queryClient.setQueryDefaults(queryKeys.showProgresses(), TIER_2_QUERY_DEFAULTS);
-  }
-
-  readonly showsWatched = computed<ShowWatched[]>(() => {
-    this.showsWatchedVersion();
-    return this.queryClient.getQueryData<ShowWatched[]>(queryKeys.showsWatched()) ?? [];
-  });
-
-  readonly showsHidden = computed<ShowHidden[]>(() => {
-    this.showsHiddenVersion();
-    return this.queryClient.getQueryData<ShowHidden[]>(queryKeys.showsHidden()) ?? [];
-  });
-
-  readonly showsProgressOverview = computed<ShowsProgressOverviewMap>(() => {
-    this.showsProgressOverviewVersion();
-    return (
-      this.queryClient.getQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview()) ??
-      {}
-    );
-  });
 
   hasShowsWatchedCache(): boolean {
     this.showsWatchedVersion();
@@ -204,49 +211,6 @@ export class ShowService {
     return progress;
   }
 
-  private invalidateStaleShowProgressDetails(overview: ShowsProgressOverviewMap): void {
-    const detailQueries = this.queryClient
-      .getQueryCache()
-      .findAll({ queryKey: queryKeys.showProgresses() });
-
-    for (const query of detailQueries) {
-      const showId = query.queryKey[1];
-      if (typeof showId !== 'number') continue;
-      const detail = query.state.data as ShowProgress | undefined;
-      if (!detail) continue;
-
-      if (hasProgressSummaryChanged(overview[String(showId)], detail)) {
-        void this.queryClient.invalidateQueries({ queryKey: queryKeys.showProgress(showId) });
-      }
-    }
-  }
-
-  private setShowProgressOverviewEntry(showIdTrakt: number, entry: ShowProgressCompact): void {
-    this.queryClient.setQueryData<ShowsProgressOverviewMap>(
-      queryKeys.showsProgressOverview(),
-      (current) => ({
-        ...current,
-        [String(showIdTrakt)]: entry,
-      }),
-    );
-  }
-
-  private syncOverviewEntryFromDetail(showIdTrakt: number, detail: ShowProgress): void {
-    const existing = this.queryClient.getQueryData<ShowsProgressOverviewMap>(
-      queryKeys.showsProgressOverview(),
-    )?.[String(showIdTrakt)];
-    if (!existing) return;
-
-    this.setShowProgressOverviewEntry(showIdTrakt, {
-      ...existing,
-      aired: detail.aired,
-      completed: detail.completed,
-      last_episode: detail.last_episode,
-      last_watched_at: detail.last_watched_at ?? null,
-      next_episode: detail.next_episode ?? null,
-    });
-  }
-
   fetchShow(showId: number | string): Promise<Show> {
     return this.queryClient.query({
       ...this.showApi.showQueryOptions(String(showId)),
@@ -279,22 +243,6 @@ export class ShowService {
     this.favorites.s.set(favorites.filter((favorite) => favorite !== show.ids.trakt));
     this.favorites.sync();
   }
-
-  showsWatchedTranslated = computed(() =>
-    this.showsWatched().map((showWatched) => ({
-      ...showWatched,
-      show: this.translationService.translateShow(showWatched.show),
-    })),
-  );
-
-  shows = computed(() => [
-    ...this.showsWatched().map((showWatched) => showWatched.show),
-    ...this.listService.watchlist().map((watchlistItem) => watchlistItem.show),
-  ]);
-
-  showsTranslated = computed(() =>
-    this.shows().map((show) => this.translationService.translateShow(show)),
-  );
 
   searchForAddedShows(query: string): Show[] {
     const queryLowerCase = query.toLowerCase();
@@ -680,37 +628,6 @@ export class ShowService {
     }
   }
 
-  private completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
-    return {
-      ...season,
-      completed: Math.max(season.aired, season.episodes.length),
-      episodes: season.episodes.map((ep) => ({
-        ...ep,
-        completed: true,
-        last_watched_at: ep.last_watched_at ?? now,
-      })),
-    };
-  }
-
-  private findNextUnwatchedEpisode(
-    seasons: SeasonProgress[],
-    afterSeasonNumber: number,
-  ): Episode | null {
-    for (const season of seasons) {
-      if (season.number === 0 || season.number <= afterSeasonNumber) continue;
-      const unwatched = season.episodes.find((ep) => !ep.completed);
-      if (unwatched) {
-        return {
-          ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
-          season: season.number,
-          number: unwatched.number,
-          title: null,
-        };
-      }
-    }
-    return null;
-  }
-
   reconcileAiredEntries(showsEpisodes: Record<string, EpisodeFull | undefined>): void {
     const detailQueries = this.queryClient
       .getQueryCache()
@@ -785,5 +702,86 @@ export class ShowService {
         });
       }
     }
+  }
+
+  private registerQueryDefaults(): void {
+    this.queryClient.setQueryDefaults(queryKeys.showsWatched(), TIER_1_QUERY_DEFAULTS);
+    this.queryClient.setQueryDefaults(queryKeys.showsHidden(), TIER_1_QUERY_DEFAULTS);
+    this.queryClient.setQueryDefaults(queryKeys.showsProgressOverview(), TIER_1_QUERY_DEFAULTS);
+    this.queryClient.setQueryDefaults(queryKeys.showProgresses(), TIER_2_QUERY_DEFAULTS);
+  }
+
+  private invalidateStaleShowProgressDetails(overview: ShowsProgressOverviewMap): void {
+    const detailQueries = this.queryClient
+      .getQueryCache()
+      .findAll({ queryKey: queryKeys.showProgresses() });
+
+    for (const query of detailQueries) {
+      const showId = query.queryKey[1];
+      if (typeof showId !== 'number') continue;
+      const detail = query.state.data as ShowProgress | undefined;
+      if (!detail) continue;
+
+      if (hasProgressSummaryChanged(overview[String(showId)], detail)) {
+        void this.queryClient.invalidateQueries({ queryKey: queryKeys.showProgress(showId) });
+      }
+    }
+  }
+
+  private setShowProgressOverviewEntry(showIdTrakt: number, entry: ShowProgressCompact): void {
+    this.queryClient.setQueryData<ShowsProgressOverviewMap>(
+      queryKeys.showsProgressOverview(),
+      (current) => ({
+        ...current,
+        [String(showIdTrakt)]: entry,
+      }),
+    );
+  }
+
+  private syncOverviewEntryFromDetail(showIdTrakt: number, detail: ShowProgress): void {
+    const existing = this.queryClient.getQueryData<ShowsProgressOverviewMap>(
+      queryKeys.showsProgressOverview(),
+    )?.[String(showIdTrakt)];
+    if (!existing) return;
+
+    this.setShowProgressOverviewEntry(showIdTrakt, {
+      ...existing,
+      aired: detail.aired,
+      completed: detail.completed,
+      last_episode: detail.last_episode,
+      last_watched_at: detail.last_watched_at ?? null,
+      next_episode: detail.next_episode ?? null,
+    });
+  }
+
+  private completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
+    return {
+      ...season,
+      completed: Math.max(season.aired, season.episodes.length),
+      episodes: season.episodes.map((ep) => ({
+        ...ep,
+        completed: true,
+        last_watched_at: ep.last_watched_at ?? now,
+      })),
+    };
+  }
+
+  private findNextUnwatchedEpisode(
+    seasons: SeasonProgress[],
+    afterSeasonNumber: number,
+  ): Episode | null {
+    for (const season of seasons) {
+      if (season.number === 0 || season.number <= afterSeasonNumber) continue;
+      const unwatched = season.episodes.find((ep) => !ep.completed);
+      if (unwatched) {
+        return {
+          ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
+          season: season.number,
+          number: unwatched.number,
+          title: null,
+        };
+      }
+    }
+    return null;
   }
 }

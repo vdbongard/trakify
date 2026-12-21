@@ -26,8 +26,6 @@ import { ViewTransitionService } from '@services/view-transition.service';
   styleUrl: './show-next-episode.component.scss',
 })
 export class ShowNextEpisodeComponent {
-  private viewTransition = inject(ViewTransitionService);
-
   previousUrl = input<string>();
   nextEpisode = input<NextEpisode>();
   showProgress = input<ShowProgress>();
@@ -45,6 +43,11 @@ export class ShowNextEpisodeComponent {
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
 
+  private viewTransition = inject(ViewTransitionService);
+
+  private clickedStillTransitionName = signal<string | undefined>(undefined);
+  private returnMorphRan = signal(false);
+
   episodes = computed(() => this.tmdbShow()?.number_of_episodes ?? 0);
   nextTraktEpisode = computed(() => this.nextEpisode()?.[0] ?? undefined);
   nextTmdbEpisode = computed(() => this.nextEpisode()?.[1] ?? undefined);
@@ -53,10 +56,6 @@ export class ShowNextEpisodeComponent {
   private isReturningFromNextEpisode = computed(() =>
     isEpisodeUrl(this.previousUrl() ?? '', this.show(), this.nextTraktEpisode()),
   );
-
-  private clickedStillTransitionName = signal<string | undefined>(undefined);
-
-  private returnMorphRan = signal(false);
 
   private heldNextEpisode = linkedSignal<number | undefined, NextEpisode | undefined>({
     source: () => this.show()?.ids.trakt,
@@ -70,15 +69,9 @@ export class ShowNextEpisodeComponent {
   displayedNextEpisode = computed(() =>
     this.nextTraktEpisode() ? this.nextEpisode() : this.heldNextEpisode(),
   );
+
   displayedTraktEpisode = computed(() => this.displayedNextEpisode()?.[0] ?? undefined);
   displayedTmdbEpisode = computed(() => this.displayedNextEpisode()?.[1] ?? undefined);
-
-  constructor() {
-    afterNextRender(() => {
-      if (!this.isReturningFromNextEpisode()) return;
-      void this.viewTransition.whenFinished().then(() => this.returnMorphRan.set(true));
-    });
-  }
 
   stillTransitionName = computed(() =>
     !this.returnMorphRan() &&
@@ -94,6 +87,15 @@ export class ShowNextEpisodeComponent {
     return { show, tmdbEpisode: this.displayedTmdbEpisode() ?? undefined };
   });
 
+  isUnaired = computed(() => this.showProgress()?.aired === 0);
+
+  constructor() {
+    afterNextRender(() => {
+      if (!this.isReturningFromNextEpisode()) return;
+      void this.viewTransition.whenFinished().then(() => this.returnMorphRan.set(true));
+    });
+  }
+
   prepareStillTransition(): void {
     if (!this.nextTmdbEpisode()?.still_path) return;
     this.clickedStillTransitionName.set(EPISODE_STILL_TRANSITION_NAME);
@@ -107,6 +109,4 @@ export class ShowNextEpisodeComponent {
   onSeenBurstFinished(): void {
     this.heldNextEpisode.set(undefined);
   }
-
-  isUnaired = computed(() => this.showProgress()?.aired === 0);
 }

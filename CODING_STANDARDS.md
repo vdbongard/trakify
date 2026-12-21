@@ -30,6 +30,10 @@
 - Templates: native control flow `@if` / `@for` / `@switch`, never `*ngIf` / `*ngFor` / `*ngSwitch`.
 - Components: `input()` / `output()` functions, not decorators. Always use external `templateUrl` and `styleUrl` files — never inline `template` or `styles` in production components (enforced by `@angular-eslint/component-max-inline-declarations` and `angular.json` component schematics).
 - DI: `inject()` function, not constructor injection. Respect hierarchical injectors (`providers` vs `viewProviders`).
+- Class member ordering (enforced by `trakify/member-ordering` in `eslint.config.mjs`):
+  - Angular classes (`@Component`, `@Directive`, `@Injectable`, `@Pipe`): static fields → `input()` → `model()` → `output()` → `inject()` → `viewChild`/`viewChildren` → `contentChild`/`contentChildren` → TanStack Query (`injectQuery`/`injectQueries`/`injectInfiniteQuery`/`injectMutation`/`injectIsMutating`/`injectIsRestoring`) → reactive state (`signal`/`createLocalStorage*Signal`/`toSignal`/`form`) → derived signals (`computed`/`linkedSignal`/`toObservable`) → plain instance fields → `effect`/`afterRenderEffect` → `constructor` → lifecycle hooks (`ngOnInit` → … → `ngAfterViewInit` → `ngOnDestroy`) → getters/setters → static methods → instance methods.
+  - Plain classes: static fields → instance fields → `constructor` → getters/setters → static methods → instance methods.
+  - Visibility (`public` → `protected` → `private`/`#private`) applies within static/plain fields, accessors, and methods; Angular semantic tiers preserve declaration order to respect ES2022 initializer dependencies.
 - Subscriptions: `takeUntilDestroyed()` from `@angular/core/rxjs-interop`.
 - Pipes: prefer pipes in templates; outside templates reuse plain formatting functions, do not inject pipes to call `transform()`.
 

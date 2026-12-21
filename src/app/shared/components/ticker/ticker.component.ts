@@ -14,9 +14,9 @@ import { Component, ElementRef, inject, input, signal } from '@angular/core';
   },
 })
 export class TickerComponent {
-  element = inject(ElementRef);
-
   tickerIf = input(true);
+
+  element = inject(ElementRef);
 
   tickerActive = signal(false);
   tickerShifted = signal(false);

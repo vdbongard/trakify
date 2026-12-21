@@ -42,6 +42,8 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
   providers: [QueryErrorNoticeService],
 })
 export default class ListsComponent {
+  slug = input<string>();
+
   router = inject(Router);
   listService = inject(ListService);
   listApi = inject(ListApiService);
@@ -53,13 +55,13 @@ export default class ListsComponent {
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 
-  slug = input<string>();
-
   tabs = viewChild(MatTabNav);
 
-  isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
+  listItemsQuery = injectQuery(() =>
+    this.listApi.listItemsQueryOptions(this.activeList()?.ids.trakt),
+  );
 
-  lists = this.listService.lists;
+  isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
   isListsPending = computed(
     () =>
@@ -86,10 +88,6 @@ export default class ListsComponent {
     return this.lists()[index];
   });
 
-  listItemsQuery = injectQuery(() =>
-    this.listApi.listItemsQueryOptions(this.activeList()?.ids.trakt),
-  );
-
   showsInfosWithoutTmdb = computed<ShowInfo[]>(() => {
     const items = this.listItemsQuery.data() ?? [];
     return items
@@ -97,13 +95,7 @@ export default class ListsComponent {
       .sort((a, b) => (a.show?.title ?? '').localeCompare(b.show?.title ?? ''));
   });
 
-  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
-    resetOn: () => this.activeList()?.ids.trakt,
-  });
-
   shows = computed(() => this.pagedShowsInfosWithoutTmdb.items().map((s) => s.show));
-
-  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
   isTmdbPending = computed(() => {
     const queries = this.tmdbShowQueries();
@@ -123,6 +115,14 @@ export default class ListsComponent {
         (this.showsInfosWithoutTmdb().length === 0 &&
           this.syncService.isSyncingTarget('listItems'))),
   );
+
+  lists = this.listService.lists;
+
+  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
+    resetOn: () => this.activeList()?.ids.trakt,
+  });
+
+  tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);
 
   showsInfos = this.tmdbService.getShowsInfosWithTmdb(
     this.tmdbShowQueries,

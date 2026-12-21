@@ -53,6 +53,10 @@ import { EpisodeStillComponent } from '@shared/components/episode-still/episode-
   providers: [QueryErrorNoticeService],
 })
 export default class EpisodeComponent implements OnDestroy {
+  show = input<string>('');
+  season = input<string>('');
+  episode = input<string>('');
+
   tmdbService = inject(TmdbService);
   tmdbApi = inject(TmdbApiService);
   showService = inject(ShowService);
@@ -67,15 +71,48 @@ export default class EpisodeComponent implements OnDestroy {
   queryErrorNotice = inject(QueryErrorNoticeService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  show = input<string>('');
-  season = input<string>('');
-  episode = input<string>('');
+  private readonly episodeMutationsPending = injectIsMutating(() => ({
+    mutationKey: mutationKeys.progress(),
+    predicate: (mutation): boolean =>
+      getMutationShowId(mutation.state.variables) === this.untranslatedShow()?.ids.trakt,
+  }));
 
-  constructor() {
-    afterNextRender(() => {
-      this.lightbox = createArtworkLightbox(this.host.nativeElement, 'still');
-    });
-  }
+  showQuery = injectQuery(() => ({
+    ...this.showApi.showQueryOptions(this.show()),
+    placeholderData: this.episodeInfo()?.show,
+  }));
+
+  showProgressQuery = injectQuery(() =>
+    this.showApi.showProgressQueryOptions(this.untranslatedShow()?.ids.trakt),
+  );
+
+  seasonEpisodesQuery = injectQuery(() =>
+    this.seasonApi.seasonEpisodesQueryOptions(this.untranslatedShow(), parseInt(this.season())),
+  );
+
+  episodeQuery = injectQuery(() => {
+    const show = this.untranslatedShow();
+    const season = parseInt(this.season());
+    const episode = parseInt(this.episode());
+    const options = this.episodeApi.episodeQueryOptions(show?.ids.trakt, season, episode);
+    return {
+      ...options,
+      enabled: Boolean(options.enabled) && !!show,
+    };
+  });
+
+  tmdbEpisodeQuery = injectQuery(() => {
+    const show = this.untranslatedShow();
+    const season = parseInt(this.season());
+    const episode = parseInt(this.episode());
+    const options = this.tmdbApi.tmdbEpisodeQueryOptions(show?.ids.tmdb, season, episode);
+    return {
+      ...options,
+      enabled: Boolean(options.enabled) && !!show,
+    };
+  });
+
+  breadcrumbParts = signal<BreadcrumbPart[]>([]);
 
   private episodeKey = computed(() => `${this.show()}/${this.season()}/${this.episode()}`);
 
@@ -96,30 +133,13 @@ export default class EpisodeComponent implements OnDestroy {
     this.tmdbEpisodeQuery.data()?.still_path ? EPISODE_STILL_TRANSITION_NAME : undefined,
   );
 
-  private readonly episodeMutationsPending = injectIsMutating(() => ({
-    mutationKey: mutationKeys.progress(),
-    predicate: (mutation): boolean =>
-      getMutationShowId(mutation.state.variables) === this.untranslatedShow()?.ids.trakt,
-  }));
   isSeenLoading = computed(() => this.episodeMutationsPending() > 0);
-  breadcrumbParts = signal<BreadcrumbPart[]>([]);
-  lightbox?: ArtworkLightbox;
-
-  showQuery = injectQuery(() => ({
-    ...this.showApi.showQueryOptions(this.show()),
-    placeholderData: this.episodeInfo()?.show,
-  }));
-
   private untranslatedShow = computed(() => this.showQuery.data() ?? this.episodeInfo()?.show);
 
   showData = computed(() => {
     const show = this.untranslatedShow();
     return show ? this.translationService.translateShow(show) : undefined;
   });
-
-  showProgressQuery = injectQuery(() =>
-    this.showApi.showProgressQueryOptions(this.untranslatedShow()?.ids.trakt),
-  );
 
   seasonProgress = computed<SeasonProgress | undefined>(() => {
     return this.showProgressQuery
@@ -134,10 +154,6 @@ export default class EpisodeComponent implements OnDestroy {
     return episodeProgress ? { ...episodeProgress } : undefined;
   });
 
-  seasonEpisodesQuery = injectQuery(() =>
-    this.seasonApi.seasonEpisodesQueryOptions(this.untranslatedShow(), parseInt(this.season())),
-  );
-
   seasonEpisode = computed(() =>
     this.seasonEpisodesQuery
       .data()
@@ -147,33 +163,11 @@ export default class EpisodeComponent implements OnDestroy {
       ),
   );
 
-  episodeQuery = injectQuery(() => {
-    const show = this.untranslatedShow();
-    const season = parseInt(this.season());
-    const episode = parseInt(this.episode());
-    const options = this.episodeApi.episodeQueryOptions(show?.ids.trakt, season, episode);
-    return {
-      ...options,
-      enabled: Boolean(options.enabled) && !!show,
-    };
-  });
-
   episodeData = computed(() =>
     this.episodeService.translateEpisode(this.untranslatedShow(), this.episodeQuery.data()),
   );
 
   episodeForHeader = computed(() => this.episodeData() ?? this.seasonEpisode());
-
-  tmdbEpisodeQuery = injectQuery(() => {
-    const show = this.untranslatedShow();
-    const season = parseInt(this.season());
-    const episode = parseInt(this.episode());
-    const options = this.tmdbApi.tmdbEpisodeQueryOptions(show?.ids.tmdb, season, episode);
-    return {
-      ...options,
-      enabled: Boolean(options.enabled) && !!show,
-    };
-  });
 
   tmdbEpisode = computed(() =>
     this.tmdbService.translateTmdbEpisode(
@@ -183,6 +177,8 @@ export default class EpisodeComponent implements OnDestroy {
       this.tmdbEpisodeQuery.data(),
     ),
   );
+
+  lightbox?: ArtworkLightbox;
 
   private readonly refreshErrorNotice = effect(() => {
     const hasEpisode = this.episodeQuery.data() !== undefined;
@@ -242,6 +238,12 @@ export default class EpisodeComponent implements OnDestroy {
       },
     ]);
   });
+
+  constructor() {
+    afterNextRender(() => {
+      this.lightbox = createArtworkLightbox(this.host.nativeElement, 'still');
+    });
+  }
 
   ngOnDestroy(): void {
     this.lightbox?.destroy();

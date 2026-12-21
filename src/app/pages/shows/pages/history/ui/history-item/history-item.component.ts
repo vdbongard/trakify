@@ -23,27 +23,26 @@ import type { TmdbEpisode, TmdbShow } from '@type/Tmdb';
   styleUrl: './history-item.component.scss',
 })
 export class HistoryItemComponent {
-  translationService = inject(TranslationService);
-
   play = input.required<HistoryPlay>();
   tmdbShow = input<TmdbShow>();
   tmdbEpisode = input<TmdbEpisode | null>();
   i = input<number>();
 
-  protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
+  translationService = inject(TranslationService);
+
+  thumbImage = viewChild<ElementRef<HTMLImageElement>>('thumbImage');
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
     source: () => this.i(),
     computation: (i, previous) => previous?.value ?? i,
   });
 
-  thumbImage = viewChild<ElementRef<HTMLImageElement>>('thumbImage');
-
   isPriority = computed(() => (this.initialIndex() ?? Infinity) <= 4);
 
   private translatedShow = computed(() =>
     translated(this.play().show, this.translationService.getShowTranslation(this.play().show)),
   );
+
   private translatedEpisode = computed(() => {
     const { show, episode } = this.play();
     return translated(
@@ -53,11 +52,15 @@ export class HistoryItemComponent {
   });
 
   showName = computed(() => this.tmdbShow()?.name || this.translatedShow().title);
+
   episodeTitle = computed(() =>
     toEpisodeTitle(this.translatedEpisode(), this.play().episode.number, this.tmdbEpisode()),
   );
+
   stillPath = computed(() => this.tmdbEpisode()?.still_path);
   watchedAt = computed(() => formatDate(this.play().watched_at, 'HH:mm', 'en-US'));
+
+  protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
 
   prepareViewTransition(): void {
     this.thumbImage()?.nativeElement.style.setProperty(

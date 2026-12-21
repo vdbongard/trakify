@@ -25,9 +25,6 @@ export class ExecuteService {
   syncService = inject(SyncService);
   private readonly executeApi = inject(ExecuteApiService);
 
-  private readonly openAddBatches = new Map<number, PendingEpisodeBatch>();
-  private readonly openRemoveBatches = new Map<number, PendingEpisodeBatch>();
-
   private readonly addEpisodeMutation = injectMutation(() =>
     this.executeApi.addEpisodeMutationOptions(),
   );
@@ -70,6 +67,9 @@ export class ExecuteService {
     this.executeApi.removeSeasonMutationOptions(),
   );
 
+  private readonly openAddBatches = new Map<number, PendingEpisodeBatch>();
+  private readonly openRemoveBatches = new Map<number, PendingEpisodeBatch>();
+
   async addEpisode(episode: Episode, show: Show): Promise<boolean> {
     return this.addEpisodeMutation
       .mutateAsync({ episode, show })
@@ -104,55 +104,6 @@ export class ExecuteService {
       () => this.executeApi.removeEpisodeOptimistically(episode, show),
       (batch) => this.removeEpisodeMutation.mutateAsync({ episode, show, batch }),
     );
-  }
-
-  private enqueueEpisodeBatch(
-    batches: Map<number, PendingEpisodeBatch>,
-    episode: Episode,
-    show: Show,
-    applyOptimistic: () => void,
-    startMutation: (batch: PendingEpisodeBatch) => Promise<void>,
-  ): Promise<boolean> {
-    const showId = show.ids.trakt;
-    const existing = batches.get(showId);
-    if (existing) {
-      existing.episodes.push(episode);
-      if (existing.optimisticReady) {
-        applyOptimistic();
-      }
-      this.resetBatchTimer(batches, showId, existing);
-      return existing.promise;
-    }
-
-    let resolveFlush!: () => void;
-    const readyToSend = new Promise<void>((resolve) => {
-      resolveFlush = resolve;
-    });
-    const batch: PendingEpisodeBatch = {
-      episodes: [episode],
-      optimisticReady: false,
-      resolveFlush,
-      readyToSend,
-      promise: Promise.resolve(true),
-    };
-    batches.set(showId, batch);
-    this.resetBatchTimer(batches, showId, batch);
-    batch.promise = startMutation(batch)
-      .then(() => true)
-      .catch(() => false);
-    return batch.promise;
-  }
-
-  private resetBatchTimer(
-    batches: Map<number, PendingEpisodeBatch>,
-    showId: number,
-    batch: PendingEpisodeBatch,
-  ): void {
-    clearTimeout(batch.timer);
-    batch.timer = setTimeout(() => {
-      batches.delete(showId);
-      batch.resolveFlush();
-    }, EPISODE_BATCH_WINDOW_MS);
   }
 
   async addToWatchlist(show: Show): Promise<void> {
@@ -256,5 +207,54 @@ export class ExecuteService {
     } catch (error) {
       onError(error, this.snackBar);
     }
+  }
+
+  private enqueueEpisodeBatch(
+    batches: Map<number, PendingEpisodeBatch>,
+    episode: Episode,
+    show: Show,
+    applyOptimistic: () => void,
+    startMutation: (batch: PendingEpisodeBatch) => Promise<void>,
+  ): Promise<boolean> {
+    const showId = show.ids.trakt;
+    const existing = batches.get(showId);
+    if (existing) {
+      existing.episodes.push(episode);
+      if (existing.optimisticReady) {
+        applyOptimistic();
+      }
+      this.resetBatchTimer(batches, showId, existing);
+      return existing.promise;
+    }
+
+    let resolveFlush!: () => void;
+    const readyToSend = new Promise<void>((resolve) => {
+      resolveFlush = resolve;
+    });
+    const batch: PendingEpisodeBatch = {
+      episodes: [episode],
+      optimisticReady: false,
+      resolveFlush,
+      readyToSend,
+      promise: Promise.resolve(true),
+    };
+    batches.set(showId, batch);
+    this.resetBatchTimer(batches, showId, batch);
+    batch.promise = startMutation(batch)
+      .then(() => true)
+      .catch(() => false);
+    return batch.promise;
+  }
+
+  private resetBatchTimer(
+    batches: Map<number, PendingEpisodeBatch>,
+    showId: number,
+    batch: PendingEpisodeBatch,
+  ): void {
+    clearTimeout(batch.timer);
+    batch.timer = setTimeout(() => {
+      batches.delete(showId);
+      batch.resolveFlush();
+    }, EPISODE_BATCH_WINDOW_MS);
   }
 }

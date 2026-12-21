@@ -24,12 +24,12 @@ import { onKeyArrow } from '@helper/onKeyArrow';
   styleUrl: './authenticated-nav.component.scss',
 })
 export class AuthenticatedNavComponent {
-  router = inject(Router);
-
   isLoggedIn = input<boolean>();
   isDesktop = input(true);
   activeTabLink = input<Link>();
   tabLinks = input<Link[]>([]);
+
+  router = inject(Router);
 
   tabs = viewChild(MatTabNav);
 

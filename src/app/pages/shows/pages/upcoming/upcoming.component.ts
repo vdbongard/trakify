@@ -56,31 +56,6 @@ export default class UpcomingComponent {
 
   upcomingEpisodesQuery = injectInfiniteQuery(() => this.episodeApi.upcomingEpisodesQueryOptions());
 
-  airings = computed(() => this.upcomingEpisodesQuery.data()?.pages.flat() ?? []);
-
-  private readonly refreshErrorNotice = effect(() => {
-    if (!this.upcomingEpisodesQuery.data()) return;
-    noticeRefreshErrors(this.queryErrorNotice, [this.upcomingEpisodesQuery.error()], () =>
-      this.retryUpcomingQuery(),
-    );
-  });
-
-  retryUpcomingQuery(): void {
-    if (this.upcomingEpisodesQuery.isFetchNextPageError()) {
-      void this.upcomingEpisodesQuery.fetchNextPage();
-    } else {
-      void this.upcomingEpisodesQuery.refetch();
-    }
-  }
-
-  uniqueTranslationAirings = computed<EpisodeAiring[]>(() =>
-    uniqueTranslations(this.airings(), this.configService.config.s().language),
-  );
-
-  uniqueTmdbAirings = computed<EpisodeAiring[]>(() =>
-    uniqueTmdbShows(this.airings(), this.configService.config.s().language),
-  );
-
   episodeTranslationQueries = injectQueries(() => {
     const language = this.configService.config.s().language;
     return {
@@ -99,17 +74,17 @@ export default class UpcomingComponent {
     };
   });
 
-  private episodeTranslationOptions(
-    airing: EpisodeAiring,
-    language: string,
-  ): TaggedQueryOptions<TranslationEntry, ReturnType<typeof queryKeys.episodeTranslation>> {
-    return this.translationApi.episodeTranslationQueryOptions(
-      airing.show.ids.trakt,
-      airing.episode.season,
-      airing.episode.number,
-      language,
-    );
-  }
+  private readonly isFetchingInitialPages = signal(false);
+
+  airings = computed(() => this.upcomingEpisodesQuery.data()?.pages.flat() ?? []);
+
+  uniqueTranslationAirings = computed<EpisodeAiring[]>(() =>
+    uniqueTranslations(this.airings(), this.configService.config.s().language),
+  );
+
+  uniqueTmdbAirings = computed<EpisodeAiring[]>(() =>
+    uniqueTmdbShows(this.airings(), this.configService.config.s().language),
+  );
 
   showInfos = computed<ShowInfo[][] | undefined>(() => {
     const pages = this.upcomingEpisodesQuery.data()?.pages;
@@ -161,6 +136,7 @@ export default class UpcomingComponent {
   hasVisibleEpisodes = computed(() =>
     (this.filteredEpisodePages() ?? []).some((page) => page.length > 0),
   );
+
   pageOffsets = computed(() => {
     const pages = this.filteredEpisodePages() ?? [];
     let offset = 0;
@@ -170,11 +146,6 @@ export default class UpcomingComponent {
       return start;
     });
   });
-
-  hasNextPage = this.upcomingEpisodesQuery.hasNextPage;
-  isFetchingNextPage = this.upcomingEpisodesQuery.isFetchingNextPage;
-
-  private readonly isFetchingInitialPages = signal(false);
 
   private readonly hasShowWatchlistFilter = computed(() =>
     this.configService.config
@@ -196,6 +167,7 @@ export default class UpcomingComponent {
   );
 
   nextButtonDisabled = computed(() => !this.hasNextPage() || this.isFetchingNextPage());
+
   nextButtonText = computed(() => {
     const pageLoadCount = this.upcomingEpisodesQuery.data()?.pageParams.length;
     const startDaysToAdd = (pageLoadCount ?? 1) * UPCOMING_DAYS;
@@ -208,8 +180,26 @@ export default class UpcomingComponent {
     return `Load more (${startDate} - ${endDate})`;
   });
 
+  hasNextPage = this.upcomingEpisodesQuery.hasNextPage;
+  isFetchingNextPage = this.upcomingEpisodesQuery.isFetchingNextPage;
+
+  private readonly refreshErrorNotice = effect(() => {
+    if (!this.upcomingEpisodesQuery.data()) return;
+    noticeRefreshErrors(this.queryErrorNotice, [this.upcomingEpisodesQuery.error()], () =>
+      this.retryUpcomingQuery(),
+    );
+  });
+
   constructor() {
     this.fetchPages();
+  }
+
+  retryUpcomingQuery(): void {
+    if (this.upcomingEpisodesQuery.isFetchNextPageError()) {
+      void this.upcomingEpisodesQuery.fetchNextPage();
+    } else {
+      void this.upcomingEpisodesQuery.refetch();
+    }
   }
 
   async fetchPages(): Promise<void> {
@@ -226,29 +216,6 @@ export default class UpcomingComponent {
     } finally {
       this.isFetchingInitialPages.set(false);
     }
-  }
-
-  private async warmPage(airings: EpisodeAiring[]): Promise<void> {
-    if (airings.length === 0) return;
-
-    const language = this.configService.config.s().language;
-    const translations = uniqueTranslations(airings, language);
-    const tmdbShows = uniqueTmdbShows(airings, language);
-
-    await Promise.allSettled([
-      ...translations.map((airing) =>
-        this.queryClient.query({
-          ...this.episodeTranslationOptions(airing, language),
-          staleTime: 'static',
-        }),
-      ),
-      ...tmdbShows.map((airing) =>
-        this.queryClient.query({
-          ...this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
-          staleTime: 'static',
-        }),
-      ),
-    ]);
   }
 
   isSpecial(showInfo: ShowInfo, config: Config): boolean {
@@ -291,5 +258,40 @@ export default class UpcomingComponent {
     const episode: Partial<EpisodeFull> = translated(episodeAiring.episode, episodesTranslation);
     episode.first_aired = episodeAiring.first_aired;
     return episode as EpisodeFull;
+  }
+
+  private episodeTranslationOptions(
+    airing: EpisodeAiring,
+    language: string,
+  ): TaggedQueryOptions<TranslationEntry, ReturnType<typeof queryKeys.episodeTranslation>> {
+    return this.translationApi.episodeTranslationQueryOptions(
+      airing.show.ids.trakt,
+      airing.episode.season,
+      airing.episode.number,
+      language,
+    );
+  }
+
+  private async warmPage(airings: EpisodeAiring[]): Promise<void> {
+    if (airings.length === 0) return;
+
+    const language = this.configService.config.s().language;
+    const translations = uniqueTranslations(airings, language);
+    const tmdbShows = uniqueTmdbShows(airings, language);
+
+    await Promise.allSettled([
+      ...translations.map((airing) =>
+        this.queryClient.query({
+          ...this.episodeTranslationOptions(airing, language),
+          staleTime: 'static',
+        }),
+      ),
+      ...tmdbShows.map((airing) =>
+        this.queryClient.query({
+          ...this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
+          staleTime: 'static',
+        }),
+      ),
+    ]);
   }
 }

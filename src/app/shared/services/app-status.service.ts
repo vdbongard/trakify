@@ -13,8 +13,9 @@ export class AppStatusService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly lazySnackBar = inject(LazySnackBarService);
 
-  readonly isUpdateCheckEnabled = this.updates.isEnabled;
   private readonly checkingForUpdate = signal(false);
+
+  readonly isUpdateCheckEnabled = this.updates.isEnabled;
   readonly isCheckingForUpdate = this.checkingForUpdate.asReadonly();
 
   constructor() {
@@ -22,6 +23,29 @@ export class AppStatusService {
     this.handleVersionUpdates();
     this.handleError();
     this.initCheckForUpdates();
+  }
+
+  async checkForUpdate(): Promise<void> {
+    if (!this.updates.isEnabled || this.checkingForUpdate()) return;
+
+    this.checkingForUpdate.set(true);
+    try {
+      if (!(await this.updates.checkForUpdate())) {
+        await this.lazySnackBar
+          .open(`No new version available`, undefined, {
+            duration: 2000,
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      await this.lazySnackBar
+        .open(`Failed to check for updates`, undefined, {
+          duration: 2000,
+        })
+        .catch(() => undefined);
+    } finally {
+      this.checkingForUpdate.set(false);
+    }
   }
 
   private handleVersionUpdates(): void {
@@ -80,28 +104,5 @@ export class AppStatusService {
     everySixHoursOnceAppIsStable$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => void this.updates.checkForUpdate());
-  }
-
-  async checkForUpdate(): Promise<void> {
-    if (!this.updates.isEnabled || this.checkingForUpdate()) return;
-
-    this.checkingForUpdate.set(true);
-    try {
-      if (!(await this.updates.checkForUpdate())) {
-        await this.lazySnackBar
-          .open(`No new version available`, undefined, {
-            duration: 2000,
-          })
-          .catch(() => undefined);
-      }
-    } catch {
-      await this.lazySnackBar
-        .open(`Failed to check for updates`, undefined, {
-          duration: 2000,
-        })
-        .catch(() => undefined);
-    } finally {
-      this.checkingForUpdate.set(false);
-    }
   }
 }

@@ -53,7 +53,6 @@ export class SyncService {
   injector = inject(Injector);
 
   isSyncing = signal(false);
-
   private readonly activeTargets = signal<ReadonlySet<SyncTarget>>(EMPTY_SYNC_TARGETS);
   private readonly loginSyncSettled = signal(false);
 
@@ -145,22 +144,6 @@ export class SyncService {
         error: (error) =>
           onError(error, this.snackBar, undefined, 'An error occurred while fetching trakt'),
       });
-  }
-
-  private shouldRunLoginSync(): boolean {
-    const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
-    const hasCachedData = this.showService.hasShowsWatchedCache();
-    return shouldSyncOnLogin(lastSyncedAt, hasCachedData);
-  }
-
-  private beginSync(targets: ReadonlySet<SyncTarget>): void {
-    this.isSyncing.set(true);
-    this.activeTargets.set(targets);
-  }
-
-  private endSync(): void {
-    this.activeTargets.set(EMPTY_SYNC_TARGETS);
-    this.isSyncing.set(false);
   }
 
   isSyncingTarget(target: SyncTarget): boolean {
@@ -326,100 +309,6 @@ export class SyncService {
     } finally {
       this.endSync();
     }
-  }
-
-  private clearTargets(...settled: SyncTarget[]): void {
-    const current = this.activeTargets();
-    if (!settled.some((target) => current.has(target))) return;
-    const next = new Set(current);
-    for (const target of settled) {
-      next.delete(target);
-    }
-    this.activeTargets.set(next);
-  }
-
-  private flushCommits(commits: (() => void)[]): void {
-    if (commits.length === 0) return;
-    notifyManager.batch(() => {
-      for (const commit of commits) {
-        commit();
-      }
-    });
-  }
-
-  private collectFailures(total: SyncFailures, stepFailures: SyncFailures): void {
-    total.blocking += stepFailures.blocking;
-    total.items += stepFailures.items;
-  }
-
-  private async runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {
-    if (promises.length === 0) return { blocking: 0, items: 0 };
-
-    const results = await Promise.allSettled(promises);
-
-    const failures: SyncFailures = { blocking: 0, items: 0 };
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        failures.blocking += 1;
-      } else if (typeof result.value === 'number') {
-        failures.items += result.value;
-      }
-    }
-    return failures;
-  }
-
-  private async runSyncStep(
-    promises: Promise<void | number>[],
-    stepLabel: string,
-  ): Promise<SyncFailures> {
-    const failures = await this.runSyncBatch(promises);
-    console.debug(`Sync ${stepLabel}`);
-    return failures;
-  }
-
-  private completeSync(
-    lastActivity: LastActivity | undefined,
-    syncAll: boolean,
-    episodesWatchedChanged: boolean,
-    failures: SyncFailures,
-  ): void {
-    if (failures.blocking > 0) return;
-
-    notifyManager.batch(() => {
-      if (episodesWatchedChanged) {
-        void this.queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
-        invalidateHistoryQuery(this.queryClient);
-        void this.queryClient.invalidateQueries({ queryKey: queryKeys.showProgresses() });
-      }
-
-      if (lastActivity && failures.items === 0) {
-        this.queryClient.setQueryData(queryKeys.lastActivity(), lastActivity);
-      }
-    });
-
-    const lastFetchedAt = this.configService.config.s().lastFetchedAt;
-    const currentDateString = new Date().toISOString();
-    lastFetchedAt.sync = currentDateString;
-
-    if (syncAll) {
-      lastFetchedAt.progress = currentDateString;
-      lastFetchedAt.episodes = currentDateString;
-    }
-
-    this.configService.config.sync();
-  }
-
-  private isolateFailures(syncable: Promise<unknown>): Promise<number> {
-    return syncable.then(
-      () => 0,
-      () => 1,
-    );
-  }
-
-  private runIsolated(promises: Promise<unknown>[]): Promise<number> {
-    return Promise.all(promises.map((promise) => this.isolateFailures(promise))).then((counts) =>
-      sum(counts),
-    );
   }
 
   removeUnused(): Promise<void> {
@@ -629,5 +518,115 @@ export class SyncService {
     }
 
     await Promise.all(tasks);
+  }
+
+  private shouldRunLoginSync(): boolean {
+    const lastSyncedAt = this.configService.config.s().lastFetchedAt.sync;
+    const hasCachedData = this.showService.hasShowsWatchedCache();
+    return shouldSyncOnLogin(lastSyncedAt, hasCachedData);
+  }
+
+  private beginSync(targets: ReadonlySet<SyncTarget>): void {
+    this.isSyncing.set(true);
+    this.activeTargets.set(targets);
+  }
+
+  private endSync(): void {
+    this.activeTargets.set(EMPTY_SYNC_TARGETS);
+    this.isSyncing.set(false);
+  }
+
+  private clearTargets(...settled: SyncTarget[]): void {
+    const current = this.activeTargets();
+    if (!settled.some((target) => current.has(target))) return;
+    const next = new Set(current);
+    for (const target of settled) {
+      next.delete(target);
+    }
+    this.activeTargets.set(next);
+  }
+
+  private flushCommits(commits: (() => void)[]): void {
+    if (commits.length === 0) return;
+    notifyManager.batch(() => {
+      for (const commit of commits) {
+        commit();
+      }
+    });
+  }
+
+  private collectFailures(total: SyncFailures, stepFailures: SyncFailures): void {
+    total.blocking += stepFailures.blocking;
+    total.items += stepFailures.items;
+  }
+
+  private async runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {
+    if (promises.length === 0) return { blocking: 0, items: 0 };
+
+    const results = await Promise.allSettled(promises);
+
+    const failures: SyncFailures = { blocking: 0, items: 0 };
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        failures.blocking += 1;
+      } else if (typeof result.value === 'number') {
+        failures.items += result.value;
+      }
+    }
+    return failures;
+  }
+
+  private async runSyncStep(
+    promises: Promise<void | number>[],
+    stepLabel: string,
+  ): Promise<SyncFailures> {
+    const failures = await this.runSyncBatch(promises);
+    console.debug(`Sync ${stepLabel}`);
+    return failures;
+  }
+
+  private completeSync(
+    lastActivity: LastActivity | undefined,
+    syncAll: boolean,
+    episodesWatchedChanged: boolean,
+    failures: SyncFailures,
+  ): void {
+    if (failures.blocking > 0) return;
+
+    notifyManager.batch(() => {
+      if (episodesWatchedChanged) {
+        void this.queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+        invalidateHistoryQuery(this.queryClient);
+        void this.queryClient.invalidateQueries({ queryKey: queryKeys.showProgresses() });
+      }
+
+      if (lastActivity && failures.items === 0) {
+        this.queryClient.setQueryData(queryKeys.lastActivity(), lastActivity);
+      }
+    });
+
+    const lastFetchedAt = this.configService.config.s().lastFetchedAt;
+    const currentDateString = new Date().toISOString();
+    lastFetchedAt.sync = currentDateString;
+
+    if (syncAll) {
+      lastFetchedAt.progress = currentDateString;
+      lastFetchedAt.episodes = currentDateString;
+    }
+
+    this.configService.config.sync();
+  }
+
+  private isolateFailures(syncable: Promise<unknown>): Promise<number> {
+    return syncable.then(
+      () => 0,
+      () => 1,
+    );
+  }
+
+  private runIsolated(promises: Promise<unknown>[]): Promise<number> {
+    return Promise.all(promises.map((promise) => this.isolateFailures(promise))).then((counts) =>
+      sum(counts),
+    );
   }
 }

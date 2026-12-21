@@ -11,6 +11,7 @@ import { AuthenticatedNavComponent } from './authenticated-nav/authenticated-nav
 })
 export class NavComponent {
   isLoggedIn = input<boolean>();
+  isAuthRefreshing = input(false);
   isDesktop = input(true);
   activeTabLink = input<Link>();
   tabLinks = input<Link[]>([]);

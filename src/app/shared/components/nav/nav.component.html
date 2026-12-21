@@ -2,7 +2,7 @@
   <ng-content />
 </ng-template>
 
-@if (isLoggedIn() || activeTabLink()) {
+@if (isLoggedIn() || isAuthRefreshing() || activeTabLink()) {
   @defer (on immediate) {
     <t-authenticated-nav
       [isLoggedIn]="isLoggedIn()"

@@ -1,12 +1,13 @@
-import { DestroyRef, EnvironmentInjector, inject, Injectable, OnDestroy } from '@angular/core';
+import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
 import type { MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { QUERY_ERROR_NOTICE_DEDUPE_WINDOW_MS, QUERY_ERROR_NOTICE_DURATION_MS } from '@constants';
 import { getErrorMessage } from '@helper/error';
+import { LazySnackBarService } from '@services/lazy-snack-bar.service';
 
 @Injectable()
 export class QueryErrorNoticeService implements OnDestroy {
-  private readonly environmentInjector = inject(EnvironmentInjector);
+  private readonly lazySnackBar = inject(LazySnackBarService);
   private readonly destroyRef = inject(DestroyRef);
   private openRef?: MatSnackBarRef<TextOnlySnackBar>;
   private lastMessage?: string;
@@ -29,22 +30,25 @@ export class QueryErrorNoticeService implements OnDestroy {
     this.openRef?.dismiss();
     const token = ++this.showToken;
 
-    void import('@angular/material/snack-bar').then((snackBarModule) => {
-      if (this.destroyed || token !== this.showToken) return;
+    void this.lazySnackBar
+      .open(message, 'Retry', { duration: QUERY_ERROR_NOTICE_DURATION_MS })
+      .then((ref) => {
+        if (this.destroyed || token !== this.showToken) {
+          ref.dismiss();
+          return;
+        }
 
-      const ref = this.environmentInjector
-        .get(snackBarModule.MatSnackBar)
-        .open(message, 'Retry', { duration: QUERY_ERROR_NOTICE_DURATION_MS });
-      this.openRef = ref;
-      ref
-        .onAction()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => {
-          this.lastMessage = undefined;
-          this.openRef = undefined;
-          retry();
-        });
-    });
+        this.openRef = ref;
+        ref
+          .onAction()
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => {
+            this.lastMessage = undefined;
+            this.openRef = undefined;
+            retry();
+          });
+      })
+      .catch(() => undefined);
   }
 
   ngOnDestroy(): void {

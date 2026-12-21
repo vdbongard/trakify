@@ -77,4 +77,14 @@ describe('NavComponent', () => {
     expect(tabs[0].getAttribute('href')).toBe('/shows/progress');
     expect(tabs[1].getAttribute('href')).toBe('/shows/upcoming');
   });
+
+  it('keeps the authenticated nav shell mounted while an auth refresh is in progress', async () => {
+    fixture.componentRef.setInput('isLoggedIn', false);
+    fixture.componentRef.setInput('isAuthRefreshing', true);
+    fixture.detectChanges();
+    await renderDeferBlocks();
+
+    expect(nativeElement.querySelector('mat-sidenav-container')).toBeTruthy();
+    expect(nativeElement.querySelector('main.main-content')).toBeNull();
+  });
 });

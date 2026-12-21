@@ -1,8 +1,6 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { Router } from '@angular/router';
-import { injectInfiniteQuery, injectQueries, QueryClient } from '@tanstack/angular-query';
-import { UPCOMING_PAGES_TO_FETCH } from '@constants';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { ConfigService } from '@services/config.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
@@ -11,127 +9,45 @@ import { SyncService } from '@services/sync.service';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
-import type { queryKeys } from '@shared/query-keys';
-import { Config, FilterCategory } from '@type/Config';
+import { FilterCategory } from '@type/Config';
 import { UpcomingFilter } from '@type/Enum';
-import type { TaggedQueryOptions } from '@type/Query';
 import type { ShowInfo } from '@type/Show';
-import type { TmdbShow } from '@type/tmdb/show';
-import type { Translation } from '@type/trakt/common';
-import type { EpisodeFull } from '@type/trakt/episode';
-import type { EpisodeAiring } from '@type/trakt/show';
 import { ListService } from '../../../lists/data/list.service';
-import { EpisodeApiService } from '../../data/episode.api.service';
-import { TmdbApiService } from '../../data/tmdb.api.service';
-import { TranslationApiService } from '../../data/translation.api.service';
-import { TranslationService } from '../../data/translation.service';
-import type { TranslationEntry } from '../../data/translation.types';
 import {
   buildNextButtonText,
   computePageOffsets,
   isUpcomingSpecialHidden,
   isUpcomingWatchlistHidden,
-  tmdbKey,
-  toUpcomingEpisode,
-  toUpcomingShowInfo,
-  translationKey,
-  uniqueTmdbShows,
-  uniqueTranslations,
 } from './upcoming.helpers';
+import { UpcomingCalendarService } from './upcoming-calendar.service';
 
 @Component({
   selector: 't-upcoming',
   imports: [SpinnerComponent, ShowsComponent, MatButton, ErrorText],
   templateUrl: './upcoming.component.html',
   styleUrl: './upcoming.component.scss',
-  providers: [QueryErrorNoticeService],
+  providers: [QueryErrorNoticeService, UpcomingCalendarService],
 })
 export default class UpcomingComponent {
-  episodeApi = inject(EpisodeApiService);
-  tmdbApi = inject(TmdbApiService);
-  translationService = inject(TranslationService);
-  translationApi = inject(TranslationApiService);
   configService = inject(ConfigService);
   listService = inject(ListService);
   router = inject(Router);
-  queryClient = inject(QueryClient);
   queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly calendar = inject(UpcomingCalendarService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 
-  upcomingEpisodesQuery = injectInfiniteQuery(() => this.episodeApi.upcomingEpisodesQueryOptions());
-
-  episodeTranslationQueries = injectQueries(() => {
-    const language = this.configService.config.signal().language;
-    return {
-      queries: this.uniqueTranslationAirings().map((airing) =>
-        this.episodeTranslationOptions(airing, language),
-      ),
-    };
-  });
-
-  tmdbShowQueries = injectQueries(() => {
-    const language = this.configService.config.signal().language;
-    return {
-      queries: this.uniqueTmdbAirings().map((airing) =>
-        this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
-      ),
-    };
-  });
-
-  private readonly isFetchingInitialPages = signal(false);
-
-  airings = computed(() => this.upcomingEpisodesQuery.data()?.pages.flat() ?? []);
-
-  uniqueTranslationAirings = computed<EpisodeAiring[]>(() =>
-    uniqueTranslations(this.airings(), this.configService.config.signal().language),
-  );
-
-  uniqueTmdbAirings = computed<EpisodeAiring[]>(() =>
-    uniqueTmdbShows(this.airings(), this.configService.config.signal().language),
-  );
-
-  showInfos = computed<ShowInfo[][] | undefined>(() => {
-    const pages = this.upcomingEpisodesQuery.data()?.pages;
-    if (!pages) return undefined;
-    const language = this.configService.config.signal().language;
-    const translationResults = this.episodeTranslationQueries();
-    const translationsByKey = new Map(
-      this.uniqueTranslationAirings().map((airing, index) => [
-        translationKey(airing, language),
-        translationResults[index]?.data() ?? undefined,
-      ]),
-    );
-
-    const tmdbResults = this.tmdbShowQueries();
-    const tmdbByKey = new Map(
-      this.uniqueTmdbAirings().map((airing, index) => [
-        tmdbKey(airing, language),
-        tmdbResults[index]?.data(),
-      ]),
-    );
-
-    return pages.map((page) =>
-      page.map((airing) =>
-        this.toShowInfo(
-          airing,
-          this.translationService.getShowTranslation(airing.show),
-          translationsByKey.get(translationKey(airing, language)),
-          tmdbByKey.get(tmdbKey(airing, language)) ?? null,
-        ),
-      ),
-    );
-  });
-
   filteredEpisodePages = computed(() => {
-    const episodePages = this.showInfos();
+    const episodePages = this.calendar.showInfos();
     if (!episodePages) return;
     const config = this.configService.config.signal();
 
     return episodePages.map((showInfos) =>
       showInfos.filter(
         (showInfo: ShowInfo) =>
-          !this.isWatchlistItem(showInfo, config) && !this.isSpecial(showInfo, config),
+          !isUpcomingWatchlistHidden(showInfo, config, (show) =>
+            this.listService.isWatchlistItem(show),
+          ) && !isUpcomingSpecialHidden(showInfo, config),
       ),
     );
   });
@@ -155,117 +71,41 @@ export default class UpcomingComponent {
 
   isWaitingForEpisodes = computed(
     () =>
-      this.isFetchingInitialPages() ||
+      this.calendar.isFetchingInitialPages() ||
       (this.hasShowWatchlistFilter() &&
         ((this.queryPersistence?.isRestoring() ?? false) ||
           this.syncService.isSyncingTarget('watchlist'))),
   );
 
-  nextButtonDisabled = computed(() => !this.hasNextPage() || this.isFetchingNextPage());
+  nextButtonDisabled = computed(
+    () => !this.calendar.hasNextPage() || this.calendar.isFetchingNextPage(),
+  );
 
   nextButtonText = computed(() =>
     buildNextButtonText(
-      this.upcomingEpisodesQuery.data()?.pageParams.length,
-      this.isFetchingNextPage(),
+      this.calendar.upcomingEpisodesQuery.data()?.pageParams.length,
+      this.calendar.isFetchingNextPage(),
     ),
   );
 
-  hasNextPage = this.upcomingEpisodesQuery.hasNextPage;
-  isFetchingNextPage = this.upcomingEpisodesQuery.isFetchingNextPage;
+  upcomingEpisodesQuery = this.calendar.upcomingEpisodesQuery;
+  episodeTranslationQueries = this.calendar.episodeTranslationQueries;
+  tmdbShowQueries = this.calendar.tmdbShowQueries;
+  airings = this.calendar.airings;
+  showInfos = this.calendar.showInfos;
 
   private readonly refreshErrorNotice = effect(() => {
-    if (!this.upcomingEpisodesQuery.data()) return;
-    noticeRefreshErrors(this.queryErrorNotice, [this.upcomingEpisodesQuery.error()], () =>
+    if (!this.calendar.upcomingEpisodesQuery.data()) return;
+    noticeRefreshErrors(this.queryErrorNotice, [this.calendar.upcomingEpisodesQuery.error()], () =>
       this.retryUpcomingQuery(),
     );
   });
 
   constructor() {
-    this.fetchPages();
+    void this.calendar.fetchPages();
   }
 
   retryUpcomingQuery(): void {
-    if (this.upcomingEpisodesQuery.isFetchNextPageError()) {
-      void this.upcomingEpisodesQuery.fetchNextPage();
-    } else {
-      void this.upcomingEpisodesQuery.refetch();
-    }
-  }
-
-  async fetchPages(): Promise<void> {
-    const cachedPages = this.upcomingEpisodesQuery.data()?.pages.length ?? 0;
-    const pagesToLoad = UPCOMING_PAGES_TO_FETCH - cachedPages;
-    if (pagesToLoad <= 0) return;
-
-    this.isFetchingInitialPages.set(true);
-    try {
-      for (let page = 0; page < pagesToLoad; page++) {
-        const result = await this.upcomingEpisodesQuery.fetchNextPage();
-        if (!result.isError) await this.warmPage(result.data?.pages.at(-1) ?? []);
-      }
-    } finally {
-      this.isFetchingInitialPages.set(false);
-    }
-  }
-
-  isSpecial(showInfo: ShowInfo, config: Config): boolean {
-    return isUpcomingSpecialHidden(showInfo, config);
-  }
-
-  isWatchlistItem(showInfo: ShowInfo, config: Config): boolean {
-    return isUpcomingWatchlistHidden(showInfo, config, (show) =>
-      this.listService.isWatchlistItem(show),
-    );
-  }
-
-  toShowInfo(
-    airing: EpisodeAiring,
-    showTranslation: Translation | undefined,
-    episodeTranslation: Translation | undefined,
-    tmdbShow: TmdbShow | null,
-  ): ShowInfo {
-    return toUpcomingShowInfo(airing, showTranslation, episodeTranslation, tmdbShow);
-  }
-
-  getEpisode(
-    episodeAiring: EpisodeAiring,
-    episodesTranslation: Translation | undefined,
-  ): EpisodeFull {
-    return toUpcomingEpisode(episodeAiring, episodesTranslation);
-  }
-
-  private episodeTranslationOptions(
-    airing: EpisodeAiring,
-    language: string,
-  ): TaggedQueryOptions<TranslationEntry, ReturnType<typeof queryKeys.episodeTranslation>> {
-    return this.translationApi.episodeTranslationQueryOptions(
-      airing.show.ids.trakt,
-      airing.episode.season,
-      airing.episode.number,
-      language,
-    );
-  }
-
-  private async warmPage(airings: EpisodeAiring[]): Promise<void> {
-    if (airings.length === 0) return;
-
-    const language = this.configService.config.signal().language;
-    const translations = uniqueTranslations(airings, language);
-    const tmdbShows = uniqueTmdbShows(airings, language);
-
-    await Promise.allSettled([
-      ...translations.map((airing) =>
-        this.queryClient.query({
-          ...this.episodeTranslationOptions(airing, language),
-          staleTime: 'static',
-        }),
-      ),
-      ...tmdbShows.map((airing) =>
-        this.queryClient.query({
-          ...this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
-          staleTime: 'static',
-        }),
-      ),
-    ]);
+    this.calendar.retryUpcomingQuery();
   }
 }

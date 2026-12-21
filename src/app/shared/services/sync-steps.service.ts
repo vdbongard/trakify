@@ -82,27 +82,6 @@ export class SyncStepsService {
     return { tasks, diff };
   }
 
-  computeActiveTargets(
-    syncAll: boolean,
-    hasLastActivity: boolean,
-    diff: SyncActivityDiff,
-  ): Set<SyncTarget> {
-    return computeActiveSyncTargets({
-      syncAll,
-      hasLastActivity,
-      diff,
-      hasShowsWatchedCache: this.showService.hasShowsWatchedCache(),
-      hasShowsHiddenCache: this.showService.hasShowsHiddenCache(),
-      hasShowsWatchedEntries: this.showService.showsWatched().length > 0,
-      hasCachedWatchlist: this.listService.hasCachedWatchlist(),
-      hasCachedLists: this.listService.hasCachedLists(),
-    });
-  }
-
-  addMissingShowProgress(): void {
-    this.episodeService.addMissingShowProgress();
-  }
-
   syncEmpty(
     exclude: {
       showsWatched?: boolean;
@@ -244,6 +223,27 @@ export class SyncStepsService {
     }
 
     await Promise.all(tasks);
+  }
+
+  computeActiveTargets(
+    syncAll: boolean,
+    hasLastActivity: boolean,
+    diff: SyncActivityDiff,
+  ): Set<SyncTarget> {
+    return computeActiveSyncTargets({
+      syncAll,
+      hasLastActivity,
+      diff,
+      hasShowsWatchedCache: this.showService.hasShowsWatchedCache(),
+      hasShowsHiddenCache: this.showService.hasShowsHiddenCache(),
+      hasShowsWatchedEntries: this.showService.showsWatched().length > 0,
+      hasCachedWatchlist: this.listService.hasCachedWatchlist(),
+      hasCachedLists: this.listService.hasCachedLists(),
+    });
+  }
+
+  reconcileEpisodesAfterSync(): void {
+    this.episodeService.addMissingShowProgress();
   }
 
   private buildNextEpisodeTranslationTasks(

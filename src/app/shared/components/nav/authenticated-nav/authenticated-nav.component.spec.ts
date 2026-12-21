@@ -105,6 +105,18 @@ describe('AuthenticatedNavComponent', () => {
     expect(alignInkBar).toHaveBeenCalled();
   });
 
+  it('preserves focus on text inputs when sidenav opens', () => {
+    const activeInput = document.createElement('input');
+    const blur = vi.fn();
+    activeInput.blur = blur;
+
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(activeInput);
+
+    component.sidenavOpened();
+
+    expect(blur).not.toHaveBeenCalled();
+  });
+
   it('does not navigate in previous when tabs are unavailable', async () => {
     const navigateByUrl = vi.spyOn(component.router, 'navigateByUrl');
     component.tabs = (() => undefined) as never;

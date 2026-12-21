@@ -117,6 +117,22 @@ describe('AuthenticatedNavComponent', () => {
     expect(blur).not.toHaveBeenCalled();
   });
 
+  it('does not steal focus from an active input when sidenav auto-opens on login', async () => {
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+
+    try {
+      fixture.componentRef.setInput('isLoggedIn', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(input);
+    } finally {
+      input.remove();
+    }
+  });
+
   it('does not navigate in previous when tabs are unavailable', async () => {
     const navigateByUrl = vi.spyOn(component.router, 'navigateByUrl');
     component.tabs = (() => undefined) as never;

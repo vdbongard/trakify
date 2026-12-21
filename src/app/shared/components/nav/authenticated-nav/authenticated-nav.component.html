@@ -2,6 +2,7 @@
   <mat-sidenav
     class="sidenav"
     role="navigation"
+    [autoFocus]="false"
     [mode]="isDesktop() && isLoggedIn() ? 'side' : 'over'"
     [opened]="isLoggedIn()"
     (closedStart)="sidenavClosedStart()"

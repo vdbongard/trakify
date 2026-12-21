@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, Signal } from '@angular/core';
 import { ShowService } from '../../shows/data/show.service';
+import { ShowProgressCacheService } from '../../shows/data/show-progress-cache.service';
 import { sum } from '@helper/sum';
 import type { ProgressEntry } from '@type/ShowProgress';
 import type { EpisodeStats, ShowStats } from '@type/Stats';
@@ -11,10 +12,11 @@ import type { ShowHidden } from '@type/trakt/show';
 })
 export class StatsService {
   showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
 
   getEpisodeStats(): Signal<EpisodeStats> {
     return computed(() => {
-      const showsProgress = this.showService.showsProgressOverview();
+      const showsProgress = this.showProgressCache.showsProgressOverview();
       const showsHidden = this.showService.showsHidden();
 
       const allShowsProgress = Object.values(showsProgress).filter(

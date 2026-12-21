@@ -10,6 +10,7 @@ import { ConfigService } from './config.service';
 import { DialogService } from './dialog.service';
 import { SyncService } from './sync.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { ListService } from '../../pages/lists/data/list.service';
 import { queryKeys } from '@shared/query-keys';
@@ -88,6 +89,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
   let queryClient: QueryClient;
   let httpMock: HttpTestingController;
   let showService: ShowService;
+  let showProgressCache: ShowProgressCacheService;
   let listService: ListService;
   let snackBarMock: { open: ReturnType<typeof vi.fn> };
   let dialogServiceMock: { confirm: ReturnType<typeof vi.fn> };
@@ -144,6 +146,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     service = TestBed.inject(ExecuteService);
     httpMock = TestBed.inject(HttpTestingController);
     showService = TestBed.inject(ShowService);
+    showProgressCache = TestBed.inject(ShowProgressCacheService);
     listService = TestBed.inject(ListService);
   });
 
@@ -215,8 +218,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
     expect(queryClient.isMutating()).toBe(1);
 
-    const optimisticDetail = showService.getCachedShowProgress(1);
-    const optimisticOverview = showService.getShowProgressOverview(1);
+    const optimisticDetail = showProgressCache.getCachedShowProgress(1);
+    const optimisticOverview = showProgressCache.getShowProgressOverview(1);
     expect(optimisticDetail).not.toBe(initialDetail);
     expect(optimisticDetail?.completed).toBe(2);
     expect(optimisticDetail?.seasons?.[0].episodes[1].completed).toBe(true);
@@ -229,8 +232,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     expect(ok).toBe(false);
     expect(queryClient.isMutating()).toBe(0);
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
     expect(showService.showsWatched().map((item) => item.show.ids.trakt)).toEqual([2, 1]);
     expect(listService.watchlist()).toEqual(initialWatchlist);
     expect(snackBarMock.open).toHaveBeenCalledWith(
@@ -266,8 +269,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     request.flush({ added: { episodes: 0 }, not_found: { episodes: [{ ids: episode2.ids }] } });
     await promise;
 
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
     expect(queryClient.getQueryState(queryKeys.stats())?.isInvalidated).toBe(false);
     expect(snackBarMock.open).toHaveBeenCalledWith('Episode(s) not found (addEpisode)', 'Reload', {
       duration: 6000,
@@ -330,13 +333,13 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     const nextEpisodeRequest = await vi.waitFor(() =>
       httpMock.expectOne((request) => request.url.includes('/shows/1/seasons/1/episodes/3')),
     );
-    expect(showService.getCachedShowProgress(1)?.next_episode).toEqual({
+    expect(showProgressCache.getCachedShowProgress(1)?.next_episode).toEqual({
       ids: { trakt: 0 },
       season: 1,
       number: 3,
       title: null,
     });
-    expect(showService.getShowProgressOverview(1)?.next_episode?.ids.trakt).toBe(0);
+    expect(showProgressCache.getShowProgressOverview(1)?.next_episode?.ids.trakt).toBe(0);
 
     nextEpisodeRequest.flush({
       ids: { trakt: 103 },
@@ -352,13 +355,13 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     historyRequest.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
     await promise;
 
-    expect(showService.getCachedShowProgress(1)?.next_episode).toEqual({
+    expect(showProgressCache.getCachedShowProgress(1)?.next_episode).toEqual({
       ids: { trakt: 103 },
       season: 1,
       number: 3,
       title: 'Ep 3',
     });
-    expect(showService.getShowProgressOverview(1)?.next_episode?.ids.trakt).toBe(103);
+    expect(showProgressCache.getShowProgressOverview(1)?.next_episode?.ids.trakt).toBe(103);
     expect(
       queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history())?.pages,
     ).toHaveLength(1);
@@ -388,16 +391,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     const promise = service.removeEpisode(episode1, show);
 
     const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(0);
-    expect(showService.getCachedShowProgress(1)?.next_episode).toEqual(episode1);
-    expect(showService.getShowProgressOverview(1)?.completed).toBe(0);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(0);
+    expect(showProgressCache.getCachedShowProgress(1)?.next_episode).toEqual(episode1);
+    expect(showProgressCache.getShowProgressOverview(1)?.completed).toBe(0);
 
     request.flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
     const ok = await promise;
 
     expect(ok).toBe(false);
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
   });
 
   it('coalesces rapid batched addEpisode clicks into one Trakt POST and rolls all of them back on error', async () => {
@@ -432,12 +435,12 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     const promise1 = service.addEpisodeBatched(episode1, show);
     await vi.advanceTimersByTimeAsync(0);
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(1);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(1);
 
     const promise2 = service.addEpisodeBatched(episode2, show);
     await vi.advanceTimersByTimeAsync(0);
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(2);
-    expect(showService.getShowProgressOverview(1)?.completed).toBe(2);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(2);
+    expect(showProgressCache.getShowProgressOverview(1)?.completed).toBe(2);
 
     httpMock.expectNone(API.syncHistory);
 
@@ -449,8 +452,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     request.flush({ error: 'batch failed' }, { status: 500, statusText: 'Server Error' });
     await Promise.all([promise1, promise2]);
 
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
   });
 
   it('coalesces rapid batched removeEpisode clicks into one Trakt POST and rolls all of them back on error', async () => {
@@ -475,11 +478,11 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     const promise1 = service.removeEpisodeBatched(episode2, show);
     await vi.advanceTimersByTimeAsync(0);
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(1);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(1);
 
     const promise2 = service.removeEpisodeBatched(episode1, show);
     await vi.advanceTimersByTimeAsync(0);
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(0);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(0);
 
     httpMock.expectNone(API.syncHistoryRemove);
 
@@ -491,8 +494,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     request.flush({ error: 'remove batch failed' }, { status: 500, statusText: 'Server Error' });
     await Promise.all([promise1, promise2]);
 
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
   });
 
   it('restores to the first mutation state when the first succeeds and an overlapping second fails on the same Show', async () => {
@@ -525,8 +528,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     const promise1 = service.addEpisode(episode1, show);
     const request1 = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    const afterFirstDetail = showService.getCachedShowProgress(1);
-    const afterFirstOverview = showService.getShowProgressOverview(1);
+    const afterFirstDetail = showProgressCache.getCachedShowProgress(1);
+    const afterFirstOverview = showProgressCache.getShowProgressOverview(1);
     expect(afterFirstDetail?.completed).toBe(1);
 
     const promise2 = service.addEpisode(episode2, show);
@@ -535,15 +538,15 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
       expect(matched).toHaveLength(1);
       return matched[0];
     });
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(2);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(2);
 
     request1.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
     await promise1;
     request2.flush({ error: 'second failed' }, { status: 500, statusText: 'Server Error' });
     await promise2;
 
-    expect(showService.getCachedShowProgress(1)).toEqual(afterFirstDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(afterFirstOverview);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(afterFirstDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(afterFirstOverview);
   });
 
   it('isolates rollback per Show so a failing Show A mutation does not clobber Show B in showsProgressOverview', async () => {
@@ -605,10 +608,10 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     requests[0].flush({ error: 'fail A' }, { status: 500, statusText: 'Server Error' });
     await Promise.all([promiseA, promiseB]);
 
-    expect(showService.getShowProgressOverview(1)?.completed).toBe(1);
-    expect(showService.getShowProgressOverview(2)?.completed).toBe(2);
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(1);
-    expect(showService.getCachedShowProgress(2)?.completed).toBe(2);
+    expect(showProgressCache.getShowProgressOverview(1)?.completed).toBe(1);
+    expect(showProgressCache.getShowProgressOverview(2)?.completed).toBe(2);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(1);
+    expect(showProgressCache.getCachedShowProgress(2)?.completed).toBe(2);
   });
 
   it('rolls back watchlist add and remove on HTTP error and not_found', async () => {
@@ -831,17 +834,17 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     const promise = service.addShow(show, { showConfirm: false });
     const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
 
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(3);
-    expect(showService.getCachedShowProgress(1)?.next_episode).toBeNull();
-    expect(showService.getShowProgressOverview(1)?.completed).toBe(3);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(3);
+    expect(showProgressCache.getCachedShowProgress(1)?.next_episode).toBeNull();
+    expect(showProgressCache.getShowProgressOverview(1)?.completed).toBe(3);
     expect(showService.showsWatched().map((item) => item.show.ids.trakt)).toEqual([1]);
     expect(listService.watchlist()).toEqual([]);
 
     request.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await promise;
 
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
     expect(showService.showsWatched()).toEqual([]);
     expect(listService.watchlist()).toEqual(initialWatchlist);
   });
@@ -879,16 +882,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
 
     expect(showService.showsWatched()).toEqual([]);
-    expect(showService.getCachedShowProgress(1)).toBeUndefined();
-    expect(showService.getShowProgressOverview(1)).toBeUndefined();
+    expect(showProgressCache.getCachedShowProgress(1)).toBeUndefined();
+    expect(showProgressCache.getShowProgressOverview(1)).toBeUndefined();
     expect(showService.isFavorite(show)).toBe(false);
 
     request.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await promise;
 
     expect(showService.showsWatched()).toEqual(initialWatched);
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
     expect(showService.isFavorite(show)).toBe(true);
     showService.removeFavorite(show);
   });
@@ -913,26 +916,26 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     const addPromise = service.addSeason(season, show, { showConfirm: false });
     const addRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(3);
-    expect(showService.getCachedShowProgress(1)?.seasons?.[0].completed).toBe(3);
-    expect(showService.getShowProgressOverview(1)?.completed).toBe(3);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(3);
+    expect(showProgressCache.getCachedShowProgress(1)?.seasons?.[0].completed).toBe(3);
+    expect(showProgressCache.getShowProgressOverview(1)?.completed).toBe(3);
 
     addRequest.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await addPromise;
 
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
 
     const removePromise = service.removeSeason(season, show, { showConfirm: false });
     const removeRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
-    expect(showService.getCachedShowProgress(1)?.completed).toBe(0);
-    expect(showService.getCachedShowProgress(1)?.seasons?.[0].completed).toBe(0);
-    expect(showService.getShowProgressOverview(1)?.completed).toBe(0);
+    expect(showProgressCache.getCachedShowProgress(1)?.completed).toBe(0);
+    expect(showProgressCache.getCachedShowProgress(1)?.seasons?.[0].completed).toBe(0);
+    expect(showProgressCache.getShowProgressOverview(1)?.completed).toBe(0);
 
     removeRequest.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await removePromise;
 
-    expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
-    expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
+    expect(showProgressCache.getCachedShowProgress(1)).toEqual(initialDetail);
+    expect(showProgressCache.getShowProgressOverview(1)).toEqual(initialOverview['1']);
   });
 });

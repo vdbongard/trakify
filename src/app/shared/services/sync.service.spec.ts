@@ -9,6 +9,7 @@ import { SyncStepsService } from './sync-steps.service';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ConfigService } from './config.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import { AuthService } from './auth.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { EpisodeService } from '../../pages/shows/data/episode.service';
@@ -279,6 +280,7 @@ describe('SyncService', () => {
         { provide: QueryPersistenceService, useValue: queryPersistenceMock },
         { provide: TmdbService, useValue: tmdbServiceMock },
         { provide: ShowService, useValue: showServiceMock },
+        { provide: ShowProgressCacheService, useValue: showServiceMock },
         { provide: ConfigService, useValue: configServiceMock },
         { provide: ListService, useValue: listServiceMock },
         { provide: EpisodeService, useValue: episodeServiceMock },
@@ -372,6 +374,7 @@ describe('SyncService', () => {
           },
           { provide: TmdbService, useValue: tmdbServiceMock },
           { provide: ShowService, useValue: deferredShowServiceMock },
+          { provide: ShowProgressCacheService, useValue: deferredShowServiceMock },
           {
             provide: ConfigService,
             useValue: {
@@ -584,6 +587,7 @@ describe('SyncService', () => {
           { provide: QueryPersistenceService, useValue: queryPersistenceMock },
           { provide: TmdbService, useValue: tmdbServiceMock },
           { provide: ShowService, useValue: showServiceMock },
+          { provide: ShowProgressCacheService, useValue: showServiceMock },
           {
             provide: ConfigService,
             useValue: { config: { signal: configSignal, sync: configSyncMock } },
@@ -630,6 +634,10 @@ describe('SyncService', () => {
           { provide: TmdbService, useValue: tmdbServiceMock },
           {
             provide: ShowService,
+            useValue: { ...showServiceMock, ...options.showServiceOverrides },
+          },
+          {
+            provide: ShowProgressCacheService,
             useValue: { ...showServiceMock, ...options.showServiceOverrides },
           },
           {

@@ -12,7 +12,7 @@ import type { EpisodeFull, SeasonProgress } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
 import type { Show } from '@type/trakt/show';
 import { EpisodeService } from './episode.service';
-import { ShowService } from './show.service';
+import { ShowProgressCacheService } from './show-progress-cache.service';
 import { TmdbService } from './tmdb.service';
 import { TranslationService } from './translation.service';
 
@@ -20,7 +20,7 @@ import { TranslationService } from './translation.service';
   providedIn: 'root',
 })
 export class ShowProgressService {
-  private readonly showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly episodeService = inject(EpisodeService);
   private readonly tmdbService = inject(TmdbService);
   private readonly translationService = inject(TranslationService);
@@ -44,9 +44,9 @@ export class ShowProgressService {
   }
 
   private buildProgress(show: Show): ShowProgressSummary {
-    const overview = this.showService.getShowProgressOverview(show.ids.trakt);
-    const detail = this.showService.getCachedShowProgress(show.ids.trakt);
-    const detailInvalidated = this.showService.isShowProgressInvalidated(show.ids.trakt);
+    const overview = this.showProgressCache.getShowProgressOverview(show.ids.trakt);
+    const detail = this.showProgressCache.getCachedShowProgress(show.ids.trakt);
+    const detailInvalidated = this.showProgressCache.isShowProgressInvalidated(show.ids.trakt);
     const useOverviewSummary = !!overview && (!detail || detailInvalidated);
     const progress: ShowProgress | undefined = useOverviewSummary ? overview : (detail ?? overview);
     const seasonsSource = useOverviewSummary ? undefined : detail?.seasons;

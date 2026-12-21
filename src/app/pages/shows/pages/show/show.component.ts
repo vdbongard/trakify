@@ -21,6 +21,7 @@ import { ConfigService } from '@services/config.service';
 import { TmdbService } from '../../data/tmdb.service';
 import { TmdbApiService } from '../../data/tmdb.api.service';
 import { ShowService } from '../../data/show.service';
+import { ShowProgressCacheService } from '../../data/show-progress-cache.service';
 import { ShowApiService } from '../../data/show.api.service';
 import { TranslationService } from '../../data/translation.service';
 import { EpisodeService } from '../../data/episode.service';
@@ -75,6 +76,7 @@ export default class ShowComponent implements OnDestroy {
   show = input<string>('');
 
   showService = inject(ShowService);
+  showProgressCache = inject(ShowProgressCacheService);
   showApi = inject(ShowApiService);
   tmdbService = inject(TmdbService);
   tmdbApi = inject(TmdbApiService);
@@ -216,7 +218,7 @@ export default class ShowComponent implements OnDestroy {
     if (!show) return undefined;
     const showProgress: ShowProgress | undefined =
       this.showProgressQuery.data() ??
-      this.showService.getShowProgressOverview(show.ids.trakt) ??
+      this.showProgressCache.getShowProgressOverview(show.ids.trakt) ??
       this.info()?.showProgress;
     if (!showProgress) return undefined;
     return { ...showProgress, seasons: [...(showProgress.seasons ?? [])].reverse() };

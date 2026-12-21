@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, Signal } from '@angular/core';
 import { ShowService } from './show.service';
+import { ShowProgressCacheService } from './show-progress-cache.service';
 import { TmdbService } from './tmdb.service';
 import { ConfigService } from '@services/config.service';
 import { EpisodeService } from './episode.service';
@@ -12,6 +13,7 @@ import { ShowProgressService } from './show-progress.service';
 })
 export class InfoService {
   showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   tmdbService = inject(TmdbService);
   configService = inject(ConfigService);
   episodeService = inject(EpisodeService);
@@ -22,7 +24,7 @@ export class InfoService {
       const episodes = this.episodeService.episodes();
       const showsHidden = this.showService.showsHidden();
       const config = this.configService.config.signal();
-      const showsProgress = this.showService.showsProgressOverview();
+      const showsProgress = this.showProgressCache.showsProgressOverview();
 
       const showInfos = this.showService
         .showsWatchedTranslated()

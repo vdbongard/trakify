@@ -16,6 +16,7 @@ import type { TmdbShow } from '@type/tmdb/show';
 import { TmdbService } from '../../data/tmdb.service';
 import { TmdbApiService } from '../../data/tmdb.api.service';
 import { ShowService } from '../../data/show.service';
+import { ShowProgressCacheService } from '../../data/show-progress-cache.service';
 import { ShowApiService } from '../../data/show.api.service';
 import { EpisodeService } from '../../data/episode.service';
 import { EpisodeApiService } from '../../data/episode.api.service';
@@ -188,14 +189,19 @@ describe('ShowComponent', () => {
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
             showsWatched: signal([]),
-            showsProgressOverview: showsProgressOverviewSignal,
-            getShowProgressOverview: (traktId: number): unknown =>
-              showsProgressOverviewSignal()[String(traktId)],
             favorites: { signal: signal<number[]>([]) },
             isFavorite: vi.fn(() => false),
             activeShow: { set: vi.fn() },
             addFavorite: vi.fn(),
             removeFavorite: vi.fn(),
+          },
+        },
+        {
+          provide: ShowProgressCacheService,
+          useValue: {
+            showsProgressOverview: showsProgressOverviewSignal,
+            getShowProgressOverview: (traktId: number): unknown =>
+              showsProgressOverviewSignal()[String(traktId)],
           },
         },
         {
@@ -535,11 +541,16 @@ describe('ShowComponent', () => {
               fetchShow: vi.fn(() => Promise.resolve(mockShow)),
               fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
-              showsProgressOverview: signal({}),
-              getShowProgressOverview: vi.fn(() => undefined),
               favorites: { signal: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
+            },
+          },
+          {
+            provide: ShowProgressCacheService,
+            useValue: {
+              showsProgressOverview: signal({}),
+              getShowProgressOverview: vi.fn(() => undefined),
             },
           },
           {
@@ -831,13 +842,18 @@ describe('ShowComponent', () => {
               fetchShow,
               fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
-              showsProgressOverview: signal({}),
-              getShowProgressOverview: vi.fn(() => undefined),
               favorites: { signal: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
               addFavorite: vi.fn(),
               removeFavorite: vi.fn(),
+            },
+          },
+          {
+            provide: ShowProgressCacheService,
+            useValue: {
+              showsProgressOverview: signal({}),
+              getShowProgressOverview: vi.fn(() => undefined),
             },
           },
           {

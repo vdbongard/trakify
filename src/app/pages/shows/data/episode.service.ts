@@ -1,13 +1,12 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
-import { type Query, QueryClient } from '@tanstack/angular-query';
-import { ShowService } from './show.service';
+import { QueryClient } from '@tanstack/angular-query';
+import { ShowProgressCacheService } from './show-progress-cache.service';
 import { TranslationService } from './translation.service';
 import { EpisodeApiService } from './episode.api.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated, translatedOrUndefined } from '@helper/translation';
-import { TIER_2_GC_TIME } from '@constants';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
 import { isHttpNotFound } from '@helper/queryRetry';
@@ -16,13 +15,18 @@ import type { ShowProgress } from '@type/trakt/progress';
 import type { Show } from '@type/trakt/show';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
 import { EpisodeBatchQueue } from './episode-batch-queue';
+import {
+  collectCachedEpisodes,
+  removeOrphanedEpisodeQueries,
+  setEpisodeQueryTier,
+} from './episode-cache.helpers';
 
 @Injectable({
   providedIn: 'root',
 })
 export class EpisodeService {
-  showService = inject(ShowService);
   translationService = inject(TranslationService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly queryClient = inject(QueryClient);
   private readonly episodeApi = inject(EpisodeApiService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
@@ -106,7 +110,7 @@ export class EpisodeService {
   }
 
   addMissingShowProgress(): void {
-    this.showService.reconcileAiredEntries(this.getCachedEpisodes());
+    this.showProgressCache.reconcileAiredEntries(this.getCachedEpisodes());
   }
 
   addEpisode(
@@ -170,22 +174,7 @@ export class EpisodeService {
 
   getCachedEpisodes(): Record<string, EpisodeFull | undefined> {
     this.cacheVersion();
-    const result: Record<string, EpisodeFull | undefined> = {};
-    for (const query of this.queryClient
-      .getQueryCache()
-      .findAll({ queryKey: queryKeys.episodeDetails() })) {
-      const [, showId, seasonNumber, episodeNumber] = query.queryKey;
-      const episode = query.state.data as EpisodeFull | undefined;
-      if (
-        typeof showId === 'number' &&
-        typeof seasonNumber === 'number' &&
-        typeof episodeNumber === 'number' &&
-        episode
-      ) {
-        result[toEpisodeId(showId, seasonNumber, episodeNumber)] = episode;
-      }
-    }
-    return result;
+    return collectCachedEpisodes(this.queryClient);
   }
 
   removeShowsEpisodes(show: Show | number): void {
@@ -199,21 +188,7 @@ export class EpisodeService {
     activeShowIds: Iterable<number>,
     watchlistShowIds: Iterable<number>,
   ): void {
-    const activeIds = new Set(activeShowIds);
-    const watchlistIds = new Set(watchlistShowIds);
-    const queryCache = this.queryClient.getQueryCache();
-
-    for (const query of queryCache.findAll({ queryKey: queryKeys.episodeDetails() })) {
-      if (query.meta?.['tier'] !== 1) continue;
-      const showId = query.queryKey[1];
-      if (typeof showId !== 'number' || watchlistIds.has(showId)) continue;
-
-      if (!activeIds.has(showId)) {
-        queryCache.remove(query);
-      } else {
-        this.setEpisodeQueryTier(query, 2);
-      }
-    }
+    removeOrphanedEpisodeQueries(this.queryClient, activeShowIds, watchlistShowIds);
   }
 
   clearCache(): void {
@@ -224,7 +199,7 @@ export class EpisodeService {
     seasonProgress: SeasonProgress,
     episodeNumber: number,
   ): EpisodeProgress | undefined {
-    return seasonProgress.episodes.find((e) => e.number === episodeNumber);
+    return seasonProgress.episodes.find((episode) => episode.number === episodeNumber);
   }
 
   getEpisodeFromEpisodeFull(episode: EpisodeFull | null): Episode | null {
@@ -259,36 +234,6 @@ export class EpisodeService {
     return fallback as EpisodeFull;
   }
 
-  private setEpisodeQueryTier(query: Query, tier: PersistenceTier): void {
-    const gcTime = tier === 1 ? Infinity : TIER_2_GC_TIME;
-    const expectedTier = tier === 1 ? 1 : undefined;
-    if (query.gcTime === gcTime && query.meta?.['tier'] === expectedTier) {
-      return;
-    }
-
-    const meta = tier === 1 ? { persist: true, tier: 1 } : { persist: true };
-    const data = query.state.data;
-    const dataUpdatedAt = query.state.dataUpdatedAt;
-
-    if (query.getObserversCount() === 0 && data !== undefined) {
-      const queryCache = this.queryClient.getQueryCache();
-      queryCache.remove(query);
-      queryCache.build(
-        this.queryClient,
-        { ...query.options, queryKey: query.queryKey, gcTime, meta },
-        { ...query.state },
-      );
-      this.queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
-      return;
-    }
-
-    query.gcTime = gcTime;
-    query.setOptions({ ...query.options, gcTime, meta });
-    if (data !== undefined) {
-      this.queryClient.setQueryData(query.queryKey, data, { updatedAt: dataUpdatedAt });
-    }
-  }
-
   private ensureRawEpisode(
     showIdTrakt: number,
     seasonNumber: number,
@@ -307,7 +252,7 @@ export class EpisodeService {
     if (queryOptions.meta?.['tier'] === 1) {
       const existing = this.queryClient.getQueryCache().find({ queryKey: queryOptions.queryKey });
       if (existing) {
-        this.setEpisodeQueryTier(existing, 1);
+        setEpisodeQueryTier(this.queryClient, existing, 1);
       }
     }
 

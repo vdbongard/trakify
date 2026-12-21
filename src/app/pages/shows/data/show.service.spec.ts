@@ -5,7 +5,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { ShowService } from './show.service';
+import { ShowProgressCacheService } from './show-progress-cache.service';
 import { ShowApiService } from './show.api.service';
+import { ShowDiscoveryApiService } from './show-discovery.api.service';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { ListService } from '../../lists/data/list.service';
 import { TranslationService } from './translation.service';
@@ -16,7 +18,6 @@ import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persist
 import { queryKeys } from '@shared/query-keys';
 import { resetRateLimit } from '@operator/rateLimit';
 import { LocalStorage } from '@type/Enum';
-import type { Episode } from '@type/trakt/episode';
 import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
 import type { Show, ShowHidden, ShowWatched } from '@type/trakt/show';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -103,7 +104,9 @@ function makeDetail(overrides: Partial<ShowProgress> = {}): ShowProgress {
 
 describe('ShowService', () => {
   let service: ShowService;
+  let progressCache: ShowProgressCacheService;
   let api: ShowApiService;
+  let discoveryApi: ShowDiscoveryApiService;
   let httpMock: HttpTestingController;
   let queryClient: QueryClient;
   let showTranslationsMap: ReturnType<typeof signal<Record<number, { title?: string }>>>;
@@ -145,7 +148,9 @@ describe('ShowService', () => {
     });
 
     service = TestBed.inject(ShowService);
+    progressCache = TestBed.inject(ShowProgressCacheService);
     api = TestBed.inject(ShowApiService);
+    discoveryApi = TestBed.inject(ShowDiscoveryApiService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -159,7 +164,7 @@ describe('ShowService', () => {
   });
 
   it('requests the requested page and limit for show search', async () => {
-    const promise = api.fetchSearchForShows('from', 2, 20);
+    const promise = discoveryApi.fetchSearchForShows('from', 2, 20);
     await Promise.resolve();
     httpMock
       .expectOne((request) => request.url.includes('/search/show?query=from&page=2&limit=20'))
@@ -278,7 +283,7 @@ describe('ShowService', () => {
   });
 
   it('warms the translations of a searched page before it resolves', async () => {
-    const promise = api.fetchSearchForShows('test', 1, 10);
+    const promise = discoveryApi.fetchSearchForShows('test', 1, 10);
     await Promise.resolve();
     httpMock
       .expectOne((request) => request.url.includes('/search/show?query=test&page=1&limit=10'))
@@ -404,256 +409,6 @@ describe('ShowService', () => {
       expect(service.isHidden(mockShow)).toBe(true);
       expect(localStorage.getItem('showHidden')).toBeNull();
     });
-
-    it('stores bulk progress overview separately without merging seasons and invalidates changed detail queries', async () => {
-      const unchangedShow = makeShow(2, 'Unchanged');
-      const changedDetail = makeDetail({ completed: 5 });
-      const unchangedDetail = makeDetail({ completed: 3, aired: 8 });
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), changedDetail);
-      queryClient.setQueryData(queryKeys.showProgress(unchangedShow.ids.trakt), unchangedDetail);
-
-      const promise = service.syncShowsProgress();
-      await Promise.resolve();
-
-      httpMock
-        .expectOne(
-          (request) =>
-            request.url.includes('/sync/progress/watched') && request.url.includes('page=1'),
-        )
-        .flush([
-          {
-            show: mockShow,
-            progress: makeCompact({
-              completed: 6,
-              next_episode: {
-                ids: { trakt: 30, tmdb: 30, imdb: 'tt30', tvdb: 30, tvrage: 30 },
-                season: 1,
-                number: 3,
-                title: 'Ep 3',
-              },
-            }),
-          },
-          {
-            show: unchangedShow,
-            progress: makeCompact({ completed: 3, aired: 8 }),
-          },
-        ]);
-      await Promise.resolve();
-      httpMock
-        .expectOne(
-          (request) =>
-            request.url.includes('/sync/progress/watched') && request.url.includes('page=2'),
-        )
-        .flush([]);
-
-      await promise;
-
-      const overview = queryClient.getQueryData<ShowsProgressOverviewMap>(
-        queryKeys.showsProgressOverview(),
-      );
-      expect(overview?.[String(mockShow.ids.trakt)]?.completed).toBe(6);
-      expect('seasons' in (overview?.[String(mockShow.ids.trakt)] ?? {})).toBe(false);
-      expect(
-        queryClient.getQueryState(queryKeys.showProgress(mockShow.ids.trakt))?.isInvalidated,
-      ).toBe(true);
-      expect(
-        queryClient.getQueryState(queryKeys.showProgress(unchangedShow.ids.trakt))?.isInvalidated,
-      ).toBe(false);
-      expect(localStorage.getItem('showsProgress')).toBeNull();
-      expect(localStorage.getItem('showsProgressOverview')).toBeNull();
-    });
-
-    it('fetches per-Show detailed progress into its own Tier 2 query and updates overview on force refresh', async () => {
-      queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
-        [String(mockShow.ids.trakt)]: makeCompact({ completed: 5 }),
-      });
-
-      const firstPromise = service.syncShowProgress(mockShow.ids.trakt);
-      await Promise.resolve();
-      const detail = makeDetail({ completed: 5 });
-      httpMock
-        .expectOne(`https://api.trakt.tv/shows/${mockShow.ids.trakt}/progress/watched`)
-        .flush(detail);
-
-      expect(await firstPromise).toEqual(detail);
-      expect(service.getCachedShowProgress(mockShow.ids.trakt)).toEqual(detail);
-
-      expect(await service.syncShowProgress(mockShow.ids.trakt)).toEqual(detail);
-      httpMock.expectNone(`https://api.trakt.tv/shows/${mockShow.ids.trakt}/progress/watched`);
-
-      const refreshedDetail = makeDetail({ completed: 6 });
-      const forcePromise = service.syncShowProgress(mockShow.ids.trakt, { force: true });
-      await Promise.resolve();
-      httpMock
-        .expectOne(`https://api.trakt.tv/shows/${mockShow.ids.trakt}/progress/watched`)
-        .flush(refreshedDetail);
-
-      expect(await forcePromise).toEqual(refreshedDetail);
-      expect(service.getShowProgressOverview(mockShow.ids.trakt)?.completed).toBe(6);
-      expect('seasons' in (service.getShowProgressOverview(mockShow.ids.trakt) ?? {})).toBe(false);
-    });
-  });
-
-  describe('optimistic progress mutations across overview and per-Show detail', () => {
-    it('marks an episode seen immutably in both overview and cached per-Show detail', () => {
-      const originalOverview = makeCompact({ aired: 10, completed: 5 });
-      const originalDetail = makeDetail({ aired: 10, completed: 5 });
-      queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
-        [String(mockShow.ids.trakt)]: originalOverview,
-      });
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), originalDetail);
-
-      const advanced = service.markEpisodeSeen(mockShow, {
-        ids: { trakt: 20 },
-        season: 1,
-        number: 2,
-        title: 'Ep 2',
-      } as Episode);
-
-      expect(advanced).toBe(true);
-
-      const updatedOverview = service.getShowProgressOverview(mockShow.ids.trakt);
-      const updatedDetail = service.getCachedShowProgress(mockShow.ids.trakt);
-
-      expect(updatedOverview).not.toBe(originalOverview);
-      expect(originalOverview.completed).toBe(5);
-      expect(updatedOverview?.completed).toBe(6);
-      expect(updatedOverview?.next_episode).toMatchObject({
-        ids: { trakt: 0 },
-        season: 1,
-        number: 3,
-      });
-
-      expect(updatedDetail).not.toBe(originalDetail);
-      expect(updatedDetail?.seasons?.[0]).not.toBe(originalDetail.seasons?.[0]);
-      expect(updatedDetail?.seasons?.[0].episodes[1]).not.toBe(
-        originalDetail.seasons?.[0].episodes[1],
-      );
-      expect(originalDetail.completed).toBe(5);
-      expect(originalDetail.seasons?.[0].episodes[1].completed).toBe(false);
-      expect(updatedDetail?.completed).toBe(6);
-      expect(updatedDetail?.seasons?.[0].completed).toBe(6);
-      expect(updatedDetail?.seasons?.[0].episodes[1].completed).toBe(true);
-      expect(updatedDetail?.next_episode).toMatchObject({
-        ids: { trakt: 0 },
-        season: 1,
-        number: 3,
-      });
-    });
-
-    it('returns false without creating cache entries when no progress record exists', () => {
-      expect(
-        service.markEpisodeSeen(mockShow, {
-          ids: { trakt: 1 },
-          season: 1,
-          number: 1,
-          title: 'Pilot',
-        } as Episode),
-      ).toBe(false);
-      expect(service.getShowProgressOverview(mockShow.ids.trakt)).toBeUndefined();
-      expect(service.getCachedShowProgress(mockShow.ids.trakt)).toBeUndefined();
-    });
-
-    it('unmarks an episode seen immutably in both overview and cached per-Show detail', () => {
-      const watchedEpisode: Episode = {
-        ids: { trakt: 20 },
-        season: 1,
-        number: 2,
-        title: 'Ep 2',
-      };
-      const originalOverview = makeCompact({
-        aired: 10,
-        completed: 6,
-        next_episode: { ids: { trakt: 0 }, season: 1, number: 3, title: null },
-      });
-      const originalDetail = makeDetail({
-        aired: 10,
-        completed: 6,
-        next_episode: { ids: { trakt: 0 }, season: 1, number: 3, title: null },
-        seasons: [
-          {
-            number: 1,
-            aired: 10,
-            completed: 6,
-            title: 'Season 1',
-            episodes: [{ number: 2, completed: true, last_watched_at: '2026-01-02T00:00:00.000Z' }],
-          },
-        ],
-      });
-      queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
-        [String(mockShow.ids.trakt)]: originalOverview,
-      });
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), originalDetail);
-
-      service.unmarkEpisodeSeen(mockShow, watchedEpisode);
-
-      const updatedOverview = service.getShowProgressOverview(mockShow.ids.trakt);
-      const updatedDetail = service.getCachedShowProgress(mockShow.ids.trakt);
-      expect(originalOverview.completed).toBe(6);
-      expect(originalDetail.seasons?.[0].episodes[0].completed).toBe(true);
-      expect(updatedOverview?.completed).toBe(5);
-      expect(updatedOverview?.next_episode).toEqual(watchedEpisode);
-      expect(updatedDetail?.completed).toBe(5);
-      expect(updatedDetail?.next_episode).toEqual(watchedEpisode);
-      expect(updatedDetail?.seasons?.[0].completed).toBe(5);
-      expect(updatedDetail?.seasons?.[0].episodes[0].completed).toBe(false);
-    });
-
-    it('updates and clears next_episode across both overview and cached per-Show detail', () => {
-      const nextEpisode: Episode = { ids: { trakt: 30 }, season: 2, number: 1, title: 'S2E1' };
-      queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
-        [String(mockShow.ids.trakt)]: makeCompact(),
-      });
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), makeDetail());
-
-      service.setNextEpisode(mockShow, nextEpisode);
-      expect(service.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toEqual(
-        nextEpisode,
-      );
-      expect(service.getCachedShowProgress(mockShow.ids.trakt)?.next_episode).toEqual(nextEpisode);
-
-      service.clearNextEpisode(mockShow);
-      expect(service.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toBeNull();
-      expect(service.getCachedShowProgress(mockShow.ids.trakt)?.next_episode).toBeNull();
-    });
-
-    it('reconciles missing aired entries on cached per-Show detail without adding seasons to overview', () => {
-      queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
-        [String(mockShow.ids.trakt)]: makeCompact({ aired: 1, completed: 0, next_episode: null }),
-      });
-      queryClient.setQueryData(
-        queryKeys.showProgress(mockShow.ids.trakt),
-        makeDetail({
-          aired: 1,
-          completed: 0,
-          next_episode: null,
-          seasons: [
-            {
-              number: 1,
-              aired: 1,
-              completed: 0,
-              title: null,
-              episodes: [{ number: 1, completed: false, last_watched_at: null }],
-            },
-          ],
-        }),
-      );
-
-      service.reconcileAiredEntries({
-        [`${mockShow.ids.trakt}-1-2`]: {
-          season: 1,
-          number: 2,
-          first_aired: '2020-01-01T00:00:00.000Z',
-        } as never,
-      });
-
-      const updatedDetail = service.getCachedShowProgress(mockShow.ids.trakt);
-      const updatedOverview = service.getShowProgressOverview(mockShow.ids.trakt);
-      expect(updatedDetail?.aired).toBe(2);
-      expect(updatedDetail?.seasons?.[0].episodes).toHaveLength(2);
-      expect(updatedOverview?.aired).toBe(2);
-      expect('seasons' in (updatedOverview ?? {})).toBe(false);
-    });
   });
 
   describe('watched, hidden, favorites, search, and cleanup helpers', () => {
@@ -695,28 +450,6 @@ describe('ShowService', () => {
       expect(result[0].ids.trakt).toBe(10);
     });
 
-    it('removes a single show progress or orphaned progress entries from both overview and detail caches', () => {
-      const activeShow = makeShow(1, 'Active');
-      const orphanShow = makeShow(2, 'Orphan');
-      queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
-        '1': makeCompact(),
-        '2': makeCompact(),
-      });
-      queryClient.setQueryData(queryKeys.showProgress(1), makeDetail());
-      queryClient.setQueryData(queryKeys.showProgress(2), makeDetail());
-
-      service.removeOrphanedProgress([activeShow.ids.trakt]);
-
-      expect(service.getShowProgressOverview(activeShow.ids.trakt)).toBeDefined();
-      expect(service.getCachedShowProgress(activeShow.ids.trakt)).toBeDefined();
-      expect(service.getShowProgressOverview(orphanShow.ids.trakt)).toBeUndefined();
-      expect(service.getCachedShowProgress(orphanShow.ids.trakt)).toBeUndefined();
-
-      service.removeShowProgress(activeShow.ids.trakt);
-      expect(service.getShowProgressOverview(activeShow.ids.trakt)).toBeUndefined();
-      expect(service.getCachedShowProgress(activeShow.ids.trakt)).toBeUndefined();
-    });
-
     it('clears all ShowService query caches via clearCache', () => {
       service.updateShowsWatched([makeWatched(mockShow)]);
       service.updateShowsHidden([makeHidden(mockShow)]);
@@ -729,8 +462,8 @@ describe('ShowService', () => {
 
       expect(service.hasShowsWatchedCache()).toBe(false);
       expect(service.hasShowsHiddenCache()).toBe(false);
-      expect(service.hasShowsProgressOverviewCache()).toBe(false);
-      expect(service.getCachedShowProgress(mockShow.ids.trakt)).toBeUndefined();
+      expect(progressCache.hasShowsProgressOverviewCache()).toBe(false);
+      expect(progressCache.getCachedShowProgress(mockShow.ids.trakt)).toBeUndefined();
     });
 
     it('persists local-only favorites directly to localStorage', () => {
@@ -775,7 +508,7 @@ describe('ShowService', () => {
 
   describe('trakt discovery and detail requests', () => {
     it('requests search page and limit and warms translations', async () => {
-      const promise = api.fetchSearchForShows('from', 2, 20);
+      const promise = discoveryApi.fetchSearchForShows('from', 2, 20);
       await Promise.resolve();
 
       const request = httpMock.expectOne((r) =>
@@ -789,7 +522,7 @@ describe('ShowService', () => {
     });
 
     it('requests page and limit for discovery show endpoints and warms translations', async () => {
-      const watchedPromise = api.fetchWatchedShows('weekly', 2, 20);
+      const watchedPromise = discoveryApi.fetchWatchedShows('weekly', 2, 20);
       await Promise.resolve();
       httpMock.expectOne('https://api.trakt.tv/shows/watched/weekly?page=2&limit=20').flush([
         {
@@ -802,33 +535,33 @@ describe('ShowService', () => {
       ]);
       expect(await watchedPromise).toHaveLength(1);
 
-      const anticipatedPromise = api.fetchAnticipatedShows(3, 20);
+      const anticipatedPromise = discoveryApi.fetchAnticipatedShows(3, 20);
       await Promise.resolve();
       httpMock
         .expectOne('https://api.trakt.tv/shows/anticipated?page=3&limit=20&extended=full')
         .flush([{ list_count: 50, show: mockShow }]);
       expect(await anticipatedPromise).toHaveLength(1);
 
-      const trendingPromise = api.fetchTrendingShows(2, 20);
+      const trendingPromise = discoveryApi.fetchTrendingShows(2, 20);
       await Promise.resolve();
       httpMock
         .expectOne('https://api.trakt.tv/shows/trending?page=2&limit=20')
         .flush([{ watchers: 25, show: mockShow }]);
       expect(await trendingPromise).toHaveLength(1);
 
-      const popularPromise = api.fetchPopularShows(4, 20);
+      const popularPromise = discoveryApi.fetchPopularShows(4, 20);
       await Promise.resolve();
       httpMock.expectOne('https://api.trakt.tv/shows/popular?page=4&limit=20').flush([mockShow]);
       expect(await popularPromise).toHaveLength(1);
 
-      const recommendedPromise = api.fetchRecommendedShows(2, 20);
+      const recommendedPromise = discoveryApi.fetchRecommendedShows(2, 20);
       await Promise.resolve();
       httpMock
         .expectOne('https://api.trakt.tv/shows/recommended?page=2&limit=20')
         .flush([{ user_count: 12, show: mockShow }]);
       expect(await recommendedPromise).toHaveLength(1);
 
-      const playedPromise = api.fetchPlayedShows('weekly', 5, 20);
+      const playedPromise = discoveryApi.fetchPlayedShows('weekly', 5, 20);
       await Promise.resolve();
       httpMock.expectOne('https://api.trakt.tv/shows/played/weekly?page=5&limit=20').flush([
         {
@@ -936,11 +669,14 @@ describe('ShowService', () => {
       const secondPersistence = TestBed.inject(QueryPersistenceService);
       await secondPersistence.whenRestored();
       const secondShowService = TestBed.inject(ShowService);
+      const secondProgressCache = TestBed.inject(ShowProgressCacheService);
 
       expect(secondShowService.showsWatched()).toEqual([makeWatched(mockShow)]);
       expect(secondShowService.showsHidden()).toEqual([makeHidden(mockShow)]);
-      expect(secondShowService.getShowProgressOverview(mockShow.ids.trakt)?.completed).toBe(4);
-      expect(secondShowService.getCachedShowProgress(mockShow.ids.trakt)?.seasons).toHaveLength(1);
+      expect(secondProgressCache.getShowProgressOverview(mockShow.ids.trakt)?.completed).toBe(4);
+      expect(secondProgressCache.getCachedShowProgress(mockShow.ids.trakt)?.seasons).toHaveLength(
+        1,
+      );
     });
   });
 });

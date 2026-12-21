@@ -6,6 +6,7 @@ import { ExecuteService } from './execute.service';
 import { EpisodeOptimisticService } from '@services/mutations/episode-optimistic.service';
 import { TmdbService } from '../../pages/shows/data/tmdb.service';
 import { ShowService } from '../../pages/shows/data/show.service';
+import { ShowProgressCacheService } from '../../pages/shows/data/show-progress-cache.service';
 import { ShowApiService } from '../../pages/shows/data/show.api.service';
 import { ConfigService } from './config.service';
 import { ListService } from '../../pages/lists/data/list.service';
@@ -229,6 +230,7 @@ describe('ExecuteService', () => {
         { provide: MatSnackBar, useValue: snackBarMock },
         { provide: TmdbService, useValue: tmdbServiceMock },
         { provide: ShowService, useValue: showServiceMock },
+        { provide: ShowProgressCacheService, useValue: showServiceMock },
         { provide: ShowApiService, useValue: showServiceMock },
         { provide: ConfigService, useValue: configServiceMock },
         { provide: ListService, useValue: listServiceMock },

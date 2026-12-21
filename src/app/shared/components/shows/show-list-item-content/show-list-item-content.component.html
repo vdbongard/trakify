@@ -36,6 +36,8 @@
   @if (withProgressbar() && showProgress() && showWatched()) {
     @defer (on immediate) {
       <t-show-progress-bar [value]="progress()" />
+    } @placeholder {
+      <div class="progress-bar-placeholder" aria-hidden="true"></div>
     }
   }
 </div>

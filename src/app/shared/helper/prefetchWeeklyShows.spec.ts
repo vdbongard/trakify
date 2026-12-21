@@ -67,6 +67,8 @@ describe('prefetchWeeklyShows', () => {
     prefetchWeeklyShows(errorFetch as unknown as typeof fetch, '/shows', '');
     await expect(consumePrefetchedWeeklyShows(weeklyUrl)).resolves.toBeUndefined();
 
+    resetPrefetchedWeeklyShows();
+
     const rejectedFetch = vi.fn(async () => {
       throw new Error('offline');
     });
@@ -74,11 +76,12 @@ describe('prefetchWeeklyShows', () => {
     await expect(consumePrefetchedWeeklyShows(weeklyUrl)).resolves.toBeUndefined();
   });
 
-  it('prefers an already-started window prefetch and skips issuing a duplicate request', async () => {
+  it('prefers an already-started window prefetch and marks the shared slot consumed', async () => {
     const payload = [{ watcher_count: 42 }];
     window.trakifyWeeklyShowsPrefetch = {
       url: weeklyUrl,
       promise: Promise.resolve(payload),
+      startedAt: Date.now(),
     };
     const fetchMock = vi.fn();
 
@@ -88,7 +91,23 @@ describe('prefetchWeeklyShows', () => {
     const consumed = consumePrefetchedWeeklyShows(weeklyUrl);
     expect(consumed).toBeDefined();
     await expect(consumed).resolves.toEqual(payload);
-    expect(window.trakifyWeeklyShowsPrefetch).toBeUndefined();
+    expect(window.trakifyWeeklyShowsPrefetch).toBeNull();
+    expect('trakifyWeeklyShowsPrefetch' in window).toBe(true);
+
+    // A second call after consumption does not re-issue a prefetch.
+    prefetchWeeklyShows(fetchMock as unknown as typeof fetch, '/shows', '');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores stale prefetched entries older than the TTL', () => {
+    window.trakifyWeeklyShowsPrefetch = {
+      url: weeklyUrl,
+      promise: Promise.resolve([{ watcher_count: 1 }]),
+      startedAt: 1_000,
+    };
+
+    expect(consumePrefetchedWeeklyShows(weeklyUrl, 40_000)).toBeUndefined();
+    expect(window.trakifyWeeklyShowsPrefetch).toBeNull();
   });
 
   it('keeps public/prefetch-shows.js aligned with TRAKT_CLIENT_ID and the weekly discovery URL', async () => {
@@ -97,5 +116,6 @@ describe('prefetchWeeklyShows', () => {
     const script = await response.text();
     expect(script).toContain(weeklyUrl);
     expect(script).toContain(TRAKT_CLIENT_ID);
+    expect(script).toContain("'trakifyWeeklyShowsPrefetch' in window");
   });
 });

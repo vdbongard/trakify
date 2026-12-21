@@ -71,7 +71,6 @@ describe('firebase.json Hosting Cache-Control headers', () => {
     '/favicon/favicon-32x32.png',
     '/favicon/favicon.ico',
     '/manifest/icon-maskable-192x192.png',
-    '/prefetch-shows.js',
   ])(
     'serves static branding/favicon asset %s with a multi-day non-immutable cache lifetime',
     (pathname) => {
@@ -83,6 +82,15 @@ describe('firebase.json Hosting Cache-Control headers', () => {
       expect(maxAgeSeconds).toBeGreaterThanOrEqual(7 * 24 * 60 * 60);
     },
   );
+
+  it('serves /prefetch-shows.js with a multi-day non-immutable cache lifetime', () => {
+    const cacheControl = resolveHeaders('/prefetch-shows.js').get('cache-control') ?? '';
+    expect(cacheControl).toContain('public');
+    expect(cacheControl).toMatch(/max-age=\d+/);
+    expect(cacheControl).not.toContain('immutable');
+    const maxAgeSeconds = Number(cacheControl.match(/max-age=(\d+)/)?.[1] ?? 0);
+    expect(maxAgeSeconds).toBeGreaterThanOrEqual(7 * 24 * 60 * 60);
+  });
 });
 
 describe('firebase.json Hosting security headers', () => {

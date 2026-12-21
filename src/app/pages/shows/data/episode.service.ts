@@ -300,7 +300,7 @@ export class EpisodeService {
     episodeNumber: number,
     options?: { force?: boolean; tier?: PersistenceTier },
   ): Promise<EpisodeFull> {
-    const queryOpts = this.episodeApi.episodeQueryOptions(
+    const queryOptions = this.episodeApi.episodeQueryOptions(
       showIdTrakt,
       seasonNumber,
       episodeNumber,
@@ -309,15 +309,15 @@ export class EpisodeService {
         warmTranslation: false,
       },
     );
-    if (queryOpts.meta?.['tier'] === 1) {
-      const existing = this.queryClient.getQueryCache().find({ queryKey: queryOpts.queryKey });
+    if (queryOptions.meta?.['tier'] === 1) {
+      const existing = this.queryClient.getQueryCache().find({ queryKey: queryOptions.queryKey });
       if (existing) {
         this.setEpisodeQueryTier(existing, 1);
       }
     }
 
     return this.queryClient.query({
-      ...queryOpts,
+      ...queryOptions,
       staleTime: options?.force ? 0 : 'static',
     });
   }

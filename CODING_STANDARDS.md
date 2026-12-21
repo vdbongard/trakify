@@ -40,6 +40,7 @@
 ## 4. Naming, selectors, files
 
 - Selector prefix `t`: components `t-*` kebab-case, directives `t*` camelCase (enforced in `eslint.config.mjs`).
+- **No abbreviations in names**: Use full words for variables, parameters, properties, functions, methods, classes, and types (e.g. `queryOptions` instead of `queryOpts`, `request` instead of `req`, `response` instead of `res`, `error` instead of `err`, `element` instead of `el`, `index` instead of `i`). Only inside small inline arrow functions (e.g. `array.map(...)`, `filter(...)`, `find(...)`) is it fine to shorten longer variable names. Standard acronyms, units, domain terms, and established web/programming/framework conventions (`id`, `url`, `http`, `api`, `ui`, `dom`, `css`, `html`, `tmdb`, `db`, `src`, `init`, `tmp`, `ms`, `px`, `min`, `max`, `config`, `auth`, `sync`, `stats`, `info`, `meta`, `queryFn`, `pageParam`, `queryParams`, `destroyRef`, `dialogRef`, `snackBarRef`, and comparator/loop variables like `a`/`b` or `for (let i = 0; ...)`) remain allowed.
 - Follow `angular-developer` naming conventions reference (intent over role) for files, components, services, directives, pipes.
 - Single quotes, 2-space indent.
 - Feature layout: `src/app/pages/<feature>/routes.ts + data/ (services) + pages/ + ui/ (if needed)`.

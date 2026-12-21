@@ -44,23 +44,23 @@ export function shouldPrefetchWeeklyShows(pathname: string, search: string): boo
   if (pathname !== '/' && pathname !== '/shows') return false;
   if (hasStoredAccessToken()) return false;
 
-  const params = new URLSearchParams(search);
-  if (params.get('q')) return false;
-  const slug = params.get('slug');
+  const searchParams = new URLSearchParams(search);
+  if (searchParams.get('q')) return false;
+  const slug = searchParams.get('slug');
   return !slug || slug === 'watched';
 }
 
 export function prefetchWeeklyShows(
-  fetchFn: typeof fetch | undefined = globalThis.fetch,
+  fetchFunction: typeof fetch | undefined = globalThis.fetch,
   pathname = globalThis.location?.pathname ?? '',
   search = globalThis.location?.search ?? '',
 ): void {
   if (hasWindowSlot()) return;
-  if (typeof fetchFn !== 'function') return;
+  if (typeof fetchFunction !== 'function') return;
   if (!shouldPrefetchWeeklyShows(pathname, search)) return;
 
   const url = toUrl(API.showsWatched, ['weekly', 1, SHOWS_PAGE_SIZE]);
-  const promise = fetchFn(url, {
+  const promise = fetchFunction(url, {
     headers: Config.traktOptions.headers as Record<string, string>,
   })
     .then((response) => (response.ok ? response.json() : undefined))

@@ -9,7 +9,7 @@ import {
 } from './firebase-headers.mjs';
 
 const root = process.cwd();
-const distDir = join(root, 'dist', 'trakify', 'browser');
+const distDirectory = join(root, 'dist', 'trakify', 'browser');
 const port = Number(process.env['PORT'] || 4201);
 
 const build = spawnSync('pnpm exec ng build --configuration development --source-map=false', {
@@ -40,25 +40,25 @@ const mimeTypes = {
   '.webmanifest': 'application/manifest+json',
 };
 
-const indexHtml = readFileSync(join(distDir, 'index.html'));
+const indexHtml = readFileSync(join(distDirectory, 'index.html'));
 const firebaseConfig = JSON.parse(readFileSync(join(root, 'firebase.json'), 'utf8'));
 const compiledHeaderRules = compileFirebaseHeaderRules(firebaseConfig.hosting?.headers ?? []);
 const cache = new Map();
 
-const server = http.createServer((req, res) => {
-  const urlPath = (req.url || '/').split('?')[0];
+const server = http.createServer((request, response) => {
+  const urlPath = (request.url || '/').split('?')[0];
   const resolvedPathname = urlPath === '/' ? '/index.html' : urlPath;
-  const filePath = join(distDir, resolvedPathname);
+  const filePath = join(distDirectory, resolvedPathname);
 
   if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
-    res.writeHead(
+    response.writeHead(
       200,
       mergeHeaders(
         { 'Content-Type': 'text/html; charset=utf-8' },
         resolveFirebaseHeaders(resolvedPathname, compiledHeaderRules),
       ),
     );
-    res.end(indexHtml);
+    response.end(indexHtml);
     return;
   }
 
@@ -71,14 +71,14 @@ const server = http.createServer((req, res) => {
     cache.set(filePath, entry);
   }
 
-  res.writeHead(
+  response.writeHead(
     200,
     mergeHeaders(
       { 'Content-Type': entry.type, 'Cache-Control': 'public, max-age=3600' },
       resolveFirebaseHeaders(resolvedPathname, compiledHeaderRules),
     ),
   );
-  res.end(entry.body);
+  response.end(entry.body);
 });
 
 server.listen(port, '127.0.0.1', () => {

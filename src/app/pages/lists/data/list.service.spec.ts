@@ -115,35 +115,35 @@ describe('ListService', () => {
 
   describe('Tier 1 query options', () => {
     it('configures Tier 1 persistence options for watchlist, lists, and numeric-id list items', () => {
-      const watchlistOpts = api.watchlistQueryOptions();
-      const listsOpts = api.listsQueryOptions();
-      const listItemsOpts = api.listItemsQueryOptions(10);
+      const watchlistOptions = api.watchlistQueryOptions();
+      const listsOptions = api.listsQueryOptions();
+      const listItemsOptions = api.listItemsQueryOptions(10);
 
-      expect(watchlistOpts.queryKey).toEqual(queryKeys.watchlist());
-      expect(watchlistOpts.staleTime).toBe(Infinity);
-      expect(watchlistOpts.gcTime).toBe(Infinity);
-      expect(watchlistOpts.refetchOnWindowFocus).toBe(false);
-      expect(watchlistOpts.meta).toEqual({ persist: true });
+      expect(watchlistOptions.queryKey).toEqual(queryKeys.watchlist());
+      expect(watchlistOptions.staleTime).toBe(Infinity);
+      expect(watchlistOptions.gcTime).toBe(Infinity);
+      expect(watchlistOptions.refetchOnWindowFocus).toBe(false);
+      expect(watchlistOptions.meta).toEqual({ persist: true });
 
-      expect(listsOpts.queryKey).toEqual(queryKeys.lists());
-      expect(listsOpts.staleTime).toBe(Infinity);
-      expect(listsOpts.gcTime).toBe(Infinity);
-      expect(listsOpts.refetchOnWindowFocus).toBe(false);
-      expect(listsOpts.meta).toEqual({ persist: true });
+      expect(listsOptions.queryKey).toEqual(queryKeys.lists());
+      expect(listsOptions.staleTime).toBe(Infinity);
+      expect(listsOptions.gcTime).toBe(Infinity);
+      expect(listsOptions.refetchOnWindowFocus).toBe(false);
+      expect(listsOptions.meta).toEqual({ persist: true });
 
-      expect(listItemsOpts.queryKey).toEqual(queryKeys.listItems(10));
-      expect(listItemsOpts.staleTime).toBe(Infinity);
-      expect(listItemsOpts.gcTime).toBe(Infinity);
-      expect(listItemsOpts.refetchOnWindowFocus).toBe(false);
-      expect(listItemsOpts.meta).toEqual({ persist: true });
-      expect(listItemsOpts.enabled).toBe(true);
+      expect(listItemsOptions.queryKey).toEqual(queryKeys.listItems(10));
+      expect(listItemsOptions.staleTime).toBe(Infinity);
+      expect(listItemsOptions.gcTime).toBe(Infinity);
+      expect(listItemsOptions.refetchOnWindowFocus).toBe(false);
+      expect(listItemsOptions.meta).toEqual({ persist: true });
+      expect(listItemsOptions.enabled).toBe(true);
     });
 
     it('disables listItems query when numeric list id is missing', () => {
-      const opts = api.listItemsQueryOptions(undefined);
+      const options = api.listItemsQueryOptions(undefined);
 
-      expect(opts.queryKey).toEqual(queryKeys.listItems(undefined));
-      expect(opts.enabled).toBe(false);
+      expect(options.queryKey).toEqual(queryKeys.listItems(undefined));
+      expect(options.enabled).toBe(false);
     });
   });
 
@@ -156,9 +156,9 @@ describe('ListService', () => {
 
       const syncPromise = service.syncWatchlist();
       await Promise.resolve();
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/watchlist/shows');
-      expect(req.request.method).toBe('GET');
-      req.flush([mockWatchlistItem]);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/me/watchlist/shows');
+      expect(request.request.method).toBe('GET');
+      request.flush([mockWatchlistItem]);
 
       await syncPromise;
 
@@ -188,8 +188,8 @@ describe('ListService', () => {
 
       const syncPromise = service.syncWatchlist();
       await Promise.resolve();
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/watchlist/shows');
-      req.flush([]);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/me/watchlist/shows');
+      request.flush([]);
 
       await syncPromise;
 
@@ -220,9 +220,9 @@ describe('ListService', () => {
 
       const syncPromise = service.syncLists();
       await Promise.resolve();
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/lists');
-      expect(req.request.method).toBe('GET');
-      req.flush([mockList]);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/me/lists');
+      expect(request.request.method).toBe('GET');
+      request.flush([mockList]);
 
       await syncPromise;
 
@@ -243,9 +243,9 @@ describe('ListService', () => {
 
       const syncPromise = service.syncListItems(22);
       await Promise.resolve();
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/lists/22/items/show');
-      expect(req.request.method).toBe('GET');
-      req.flush([mockListItem]);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/me/lists/22/items/show');
+      expect(request.request.method).toBe('GET');
+      request.flush([mockListItem]);
 
       await syncPromise;
 
@@ -263,8 +263,8 @@ describe('ListService', () => {
 
       const forcePromise = service.syncListItems(10, { force: true });
       await Promise.resolve();
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/lists/10/items/show');
-      req.flush([]);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/me/lists/10/items/show');
+      request.flush([]);
 
       await forcePromise;
       expect(queryClient.getQueryData(queryKeys.listItems(10))).toEqual([]);
@@ -360,10 +360,10 @@ describe('ListService', () => {
   describe('Trakt mutation requests', () => {
     it('adds list with default user id', async () => {
       const promise = firstValueFrom(api.addList({ name: 'Favorites' }));
-      const req = httpMock.expectOne('https://api.trakt.tv/users/me/lists');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ name: 'Favorites' });
-      req.flush(mockList);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/me/lists');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ name: 'Favorites' });
+      request.flush(mockList);
 
       expect(await promise).toEqual(mockList);
     });
@@ -372,48 +372,48 @@ describe('ListService', () => {
       const promise = firstValueFrom(
         api.removeList({ ids: { slug: 'watch', trakt: 5 } }, 'tester'),
       );
-      const req = httpMock.expectOne('https://api.trakt.tv/users/tester/lists/watch');
-      expect(req.request.method).toBe('DELETE');
-      req.flush(null);
+      const request = httpMock.expectOne('https://api.trakt.tv/users/tester/lists/watch');
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null);
 
       await promise;
     });
 
     it('adds and removes a show from watchlist', async () => {
       const addPromise = firstValueFrom(api.addToWatchlist(mockShow));
-      const addReq = httpMock.expectOne('https://api.trakt.tv/sync/watchlist');
-      expect(addReq.request.method).toBe('POST');
-      expect(addReq.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
-      addReq.flush({});
+      const addRequest = httpMock.expectOne('https://api.trakt.tv/sync/watchlist');
+      expect(addRequest.request.method).toBe('POST');
+      expect(addRequest.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
+      addRequest.flush({});
       await addPromise;
 
       const removePromise = firstValueFrom(api.removeFromWatchlist(mockShow));
-      const removeReq = httpMock.expectOne('https://api.trakt.tv/sync/watchlist/remove');
-      expect(removeReq.request.method).toBe('POST');
-      expect(removeReq.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
-      removeReq.flush({});
+      const removeRequest = httpMock.expectOne('https://api.trakt.tv/sync/watchlist/remove');
+      expect(removeRequest.request.method).toBe('POST');
+      expect(removeRequest.request.body).toEqual({ shows: [{ ids: mockShow.ids }] });
+      removeRequest.flush({});
       await removePromise;
     });
 
     it('adds and removes shows by numeric list id', async () => {
       const addPromise = firstValueFrom(api.addShowsToList(11, [1, 2]));
-      const addReq = httpMock.expectOne('https://api.trakt.tv/users/me/lists/11/items');
-      expect(addReq.request.method).toBe('POST');
-      expect(addReq.request.body).toEqual({
+      const addRequest = httpMock.expectOne('https://api.trakt.tv/users/me/lists/11/items');
+      expect(addRequest.request.method).toBe('POST');
+      expect(addRequest.request.body).toEqual({
         shows: [{ ids: { trakt: 1 } }, { ids: { trakt: 2 } }],
       });
-      addReq.flush({});
+      addRequest.flush({});
       await addPromise;
 
       const removePromise = firstValueFrom(api.removeShowsFromList(11, [2], 'tester'));
-      const removeReq = httpMock.expectOne(
+      const removeRequest = httpMock.expectOne(
         'https://api.trakt.tv/users/tester/lists/11/items/remove',
       );
-      expect(removeReq.request.method).toBe('POST');
-      expect(removeReq.request.body).toEqual({
+      expect(removeRequest.request.method).toBe('POST');
+      expect(removeRequest.request.body).toEqual({
         shows: [{ ids: { trakt: 2 } }],
       });
-      removeReq.flush({});
+      removeRequest.flush({});
       await removePromise;
     });
   });

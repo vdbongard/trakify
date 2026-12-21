@@ -39,7 +39,7 @@ describe('InfoService', () => {
     configService: ConfigService,
     overrides: { filters?: boolean; sort?: string } = {},
   ): void {
-    const config = configService.config.s();
+    const config = configService.config.signal();
     config.filters = [
       ...(overrides.filters
         ? [{ category: FilterCategory.HIDE, name: Filter.NO_NEW_EPISODES, value: true }]
@@ -47,7 +47,7 @@ describe('InfoService', () => {
     ];
     config.sort = { ...config.sort, by: overrides.sort ?? Sort.LAST_WATCHED };
     config.sortOptions = [];
-    configService.config.s.set({ ...config });
+    configService.config.signal.set({ ...config });
   }
 
   it('should be created', async () => {
@@ -60,7 +60,7 @@ describe('InfoService', () => {
     const show = makeShow(1, 'Alpha');
     queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [{ show } as ShowWatched]);
     queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
-    showService.favorites.s.set([]);
+    showService.favorites.signal.set([]);
     queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
       [String(show.ids.trakt)]: makeCompact(10, 4),
     });
@@ -82,7 +82,7 @@ describe('InfoService', () => {
       { show: showB } as ShowWatched,
     ]);
     queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
-    showService.favorites.s.set([]);
+    showService.favorites.signal.set([]);
     queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
       [String(showA.ids.trakt)]: makeCompact(5, 5),
       [String(showB.ids.trakt)]: makeCompact(5, 2),
@@ -103,7 +103,7 @@ describe('InfoService', () => {
       { show: showB } as ShowWatched,
     ]);
     queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
-    showService.favorites.s.set([]);
+    showService.favorites.signal.set([]);
     queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
       [String(showA.ids.trakt)]: makeCompact(10, 9),
       [String(showB.ids.trakt)]: makeCompact(10, 1),
@@ -127,7 +127,7 @@ describe('InfoService', () => {
     } as EpisodeFull;
     queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [{ show } as ShowWatched]);
     queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
-    showService.favorites.s.set([]);
+    showService.favorites.signal.set([]);
     queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
       [String(show.ids.trakt)]: {
         ...makeCompact(12, 3),
@@ -157,7 +157,7 @@ describe('InfoService', () => {
       { show: newerShow } as ShowWatched,
     ]);
     queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
-    showService.favorites.s.set([]);
+    showService.favorites.signal.set([]);
     queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
       [String(olderShow.ids.trakt)]: {
         ...makeCompact(10, 1),
@@ -193,7 +193,7 @@ describe('InfoService', () => {
     const show = makeShow(1, 'Alpha');
     queryClient.setQueryData<ShowWatched[]>(queryKeys.showsWatched(), [{ show } as ShowWatched]);
     queryClient.setQueryData<ShowHidden[]>(queryKeys.showsHidden(), []);
-    showService.favorites.s.set([]);
+    showService.favorites.signal.set([]);
     queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
       [String(show.ids.trakt)]: {
         ...makeCompact(12, 3),

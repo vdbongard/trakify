@@ -22,7 +22,7 @@ describe('historyReturn resolver', () => {
         { provide: HistoryService, useValue: { warmFirstPage } },
         {
           provide: ConfigService,
-          useValue: { config: { s: (): { language: string } => ({ language: 'en-US' }) } },
+          useValue: { config: { signal: (): { language: string } => ({ language: 'en-US' }) } },
         },
       ],
     });

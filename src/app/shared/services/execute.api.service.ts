@@ -136,14 +136,16 @@ export class ExecuteApiService {
       mutationFn: async ({ episode, batch }: EpisodeMutationVariables): Promise<void> => {
         if (batch) {
           await batch.readyToSend;
-          const res = await firstValueFrom(this.episodeApi.addEpisodes(batch.episodes));
-          if (res.not_found.episodes.length > 0) {
+          const response = await firstValueFrom(this.episodeApi.addEpisodes(batch.episodes));
+          if (response.not_found.episodes.length > 0) {
             throw new Error('Episode(s) not found (addEpisode)');
           }
           return;
         }
-        const res = await firstValueFrom(this.episodeService.addEpisode(episode, new Date(), {}));
-        if (res.not_found.episodes.length > 0) {
+        const response = await firstValueFrom(
+          this.episodeService.addEpisode(episode, new Date(), {}),
+        );
+        if (response.not_found.episodes.length > 0) {
           throw new Error('Episode(s) not found (addEpisode)');
         }
       },
@@ -231,14 +233,14 @@ export class ExecuteApiService {
       mutationFn: async ({ episode, batch }: EpisodeMutationVariables): Promise<void> => {
         if (batch) {
           await batch.readyToSend;
-          const res = await firstValueFrom(this.episodeApi.removeEpisodes(batch.episodes));
-          if (res.not_found.episodes.length > 0) {
+          const response = await firstValueFrom(this.episodeApi.removeEpisodes(batch.episodes));
+          if (response.not_found.episodes.length > 0) {
             throw new Error('Episode(s) not found (removeEpisode)');
           }
           return;
         }
-        const res = await firstValueFrom(this.episodeService.removeEpisode(episode, {}));
-        if (res.not_found.episodes.length > 0) {
+        const response = await firstValueFrom(this.episodeService.removeEpisode(episode, {}));
+        if (response.not_found.episodes.length > 0) {
           throw new Error('Episode(s) not found (removeEpisode)');
         }
       },
@@ -281,13 +283,13 @@ export class ExecuteApiService {
         return { previousWatchlist };
       },
       mutationFn: async (show: Show): Promise<void> => {
-        const res = await firstValueFrom(this.listApi.addToWatchlist(show));
-        if (res.not_found.shows.length > 0) {
+        const response = await firstValueFrom(this.listApi.addToWatchlist(show));
+        if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
       onSuccess: async (_data: void, show: Show, _onMutateResult, context): Promise<void> => {
-        const language = this.configService.config.s().language;
+        const language = this.configService.config.signal().language;
         if (context.client.isMutating({ mutationKey: mutationKeys.watchlist() }) > 1) {
           void context.client.invalidateQueries({
             queryKey: queryKeys.watchlist(),
@@ -362,8 +364,8 @@ export class ExecuteApiService {
         return { previousWatchlist };
       },
       mutationFn: async (show: Show): Promise<void> => {
-        const res = await firstValueFrom(this.listApi.removeFromWatchlist(show));
-        if (res.not_found.shows.length > 0) {
+        const response = await firstValueFrom(this.listApi.removeFromWatchlist(show));
+        if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -542,8 +544,8 @@ export class ExecuteApiService {
         return { ...snapshots, previousWatched, previousWatchlist };
       },
       mutationFn: async (show: Show): Promise<void> => {
-        const res = await firstValueFrom(this.showApi.addShowAsSeen(show));
-        if (res.not_found.shows.length > 0) {
+        const response = await firstValueFrom(this.showApi.addShowAsSeen(show));
+        if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -614,8 +616,8 @@ export class ExecuteApiService {
         return { ...snapshots, previousWatched, wasFavorite };
       },
       mutationFn: async (show: Show): Promise<void> => {
-        const res = await firstValueFrom(this.showApi.removeShowAsSeen(show));
-        if (res.not_found.shows.length > 0) {
+        const response = await firstValueFrom(this.showApi.removeShowAsSeen(show));
+        if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -684,8 +686,8 @@ export class ExecuteApiService {
         return { previousHidden };
       },
       mutationFn: async (show: Show): Promise<void> => {
-        const res = await firstValueFrom(this.showApi.addShowHidden(show));
-        if (res.not_found.shows.length > 0) {
+        const response = await firstValueFrom(this.showApi.addShowHidden(show));
+        if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -728,8 +730,8 @@ export class ExecuteApiService {
         return { previousHidden };
       },
       mutationFn: async (show: Show): Promise<void> => {
-        const res = await firstValueFrom(this.showApi.removeShowHidden(show));
-        if (res.not_found.shows.length > 0) {
+        const response = await firstValueFrom(this.showApi.removeShowHidden(show));
+        if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -787,8 +789,8 @@ export class ExecuteApiService {
           throw new Error('Season does not exist');
         }
 
-        const res = await firstValueFrom(this.seasonApi.addSeason(season));
-        if (res.not_found.seasons?.length > 0 || res.not_found.shows?.length > 0) {
+        const response = await firstValueFrom(this.seasonApi.addSeason(season));
+        if (response.not_found.seasons?.length > 0 || response.not_found.shows?.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -841,8 +843,8 @@ export class ExecuteApiService {
         return snapshots;
       },
       mutationFn: async ({ season }: RemoveSeasonVariables): Promise<void> => {
-        const res = await firstValueFrom(this.seasonApi.removeSeason(season));
-        if (res.not_found.seasons?.length > 0 || res.not_found.shows?.length > 0) {
+        const response = await firstValueFrom(this.seasonApi.removeSeason(season));
+        if (response.not_found.seasons?.length > 0 || response.not_found.shows?.length > 0) {
           throw new Error('Show(s) not found');
         }
       },
@@ -960,7 +962,7 @@ export class ExecuteApiService {
           show.ids.trakt,
           targetNext.season,
           targetNext.number,
-          this.configService.config.s().language,
+          this.configService.config.signal().language,
         ),
         ...(show.ids.tmdb
           ? [

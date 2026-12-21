@@ -164,7 +164,7 @@ describe('ShowsWithSearchComponent', () => {
           provide: ConfigService,
           useValue: {
             config: {
-              s: signal({ language: 'en-US' }),
+              signal: signal({ language: 'en-US' }),
             },
           },
         },

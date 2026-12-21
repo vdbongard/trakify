@@ -148,7 +148,7 @@ describe('createIndexedDbPersister', () => {
   });
 
   it('degrades gracefully when a transaction throws an error', async () => {
-    const failingTxFactory = {
+    const failingTransactionFactory = {
       open: (): IDBOpenDBRequest => {
         const fakeDb = {
           transaction: (): IDBTransaction => {
@@ -163,7 +163,10 @@ describe('createIndexedDbPersister', () => {
       },
     } as unknown as IDBFactory;
 
-    const persister = createIndexedDbPersister({ dbName, indexedDB: failingTxFactory });
+    const persister = createIndexedDbPersister({
+      dbName,
+      indexedDB: failingTransactionFactory,
+    });
 
     await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
     await expect(persister.restoreClient()).resolves.toBeUndefined();

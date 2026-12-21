@@ -56,13 +56,13 @@ export class HeaderComponent {
         title: document.title,
         url: window.location.href,
       });
-    } catch (err) {
+    } catch (error) {
       try {
         const [snackBar, errorModule] = await Promise.all([
           this.lazySnackBar.get(),
           import('@helper/error'),
         ]);
-        errorModule.onError(err, snackBar);
+        errorModule.onError(error, snackBar);
       } catch {
         // Ignore chunk load failures when share fails offline.
       }

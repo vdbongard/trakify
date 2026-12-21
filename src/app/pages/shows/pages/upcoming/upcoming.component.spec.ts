@@ -161,14 +161,15 @@ describe('UpcomingComponent', () => {
 
     async function setupJoinComponent(
       airings: EpisodeAiring[],
-      fetchTmdbShowEntryImpl: (show: { ids: { tmdb: number } }) => Promise<unknown> = (show) =>
-        Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` }),
+      fetchTmdbShowEntryImplementation: (show: { ids: { tmdb: number } }) => Promise<unknown> = (
+        show,
+      ) => Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` }),
       options?: {
         language?: string;
         upcomingFilters?: Config['upcomingFilters'];
         syncServiceMock?: MockSyncService;
         fetchEpisodeTranslation?: (showIdTrakt: number) => Promise<unknown>;
-        fetchCalendarImpl?: (days: number, date: string) => Promise<unknown>;
+        fetchCalendarImplementation?: (days: number, date: string) => Promise<unknown>;
       },
     ): Promise<{
       component: UpcomingComponent;
@@ -184,7 +185,7 @@ describe('UpcomingComponent', () => {
         defaultOptions: { queries: { retry: false } },
       });
       const fetchCalendar = vi.fn(
-        options?.fetchCalendarImpl ?? ((): Promise<unknown> => Promise.resolve(airings)),
+        options?.fetchCalendarImplementation ?? ((): Promise<unknown> => Promise.resolve(airings)),
       );
       const getShowTranslation = vi.fn((show: { title: string }) => ({
         title: `Localized ${show.title}`,
@@ -193,7 +194,7 @@ describe('UpcomingComponent', () => {
         options?.fetchEpisodeTranslation ??
           ((): Promise<unknown> => Promise.resolve({ title: 'Localized episode' })),
       );
-      const fetchTmdbShowEntry = vi.fn(fetchTmdbShowEntryImpl);
+      const fetchTmdbShowEntry = vi.fn(fetchTmdbShowEntryImplementation);
 
       await TestBed.configureTestingModule({
         providers: [
@@ -284,7 +285,7 @@ describe('UpcomingComponent', () => {
             provide: ConfigService,
             useValue: {
               config: {
-                s: signal({
+                signal: signal({
                   language: options?.language ?? 'de',
                   upcomingFilters: options?.upcomingFilters ?? [],
                 }),
@@ -355,19 +356,23 @@ describe('UpcomingComponent', () => {
 
     it('loads each page’s translations and artwork before requesting the next page', async () => {
       const events: string[] = [];
-      const fetchCalendarImpl = pagedCalendar((airingId) => events.push(`calendar:${airingId}`));
+      const fetchCalendarImplementation = pagedCalendar((airingId) =>
+        events.push(`calendar:${airingId}`),
+      );
 
       const fetchEpisodeTranslation = (showIdTrakt: number): Promise<unknown> => {
         events.push(`translation:${showIdTrakt}`);
         return Promise.resolve({ title: `Localized ${showIdTrakt}` });
       };
-      const fetchTmdbShowEntryImpl = (show: { ids: { tmdb: number } }): Promise<unknown> => {
+      const fetchTmdbShowEntryImplementation = (show: {
+        ids: { tmdb: number };
+      }): Promise<unknown> => {
         events.push(`tmdb:${show.ids.tmdb}`);
         return Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` });
       };
 
-      await setupJoinComponent([], fetchTmdbShowEntryImpl, {
-        fetchCalendarImpl,
+      await setupJoinComponent([], fetchTmdbShowEntryImplementation, {
+        fetchCalendarImplementation,
         fetchEpisodeTranslation,
       });
 
@@ -393,13 +398,15 @@ describe('UpcomingComponent', () => {
     });
 
     it('keeps loading later calendar pages when a page’s artwork fails', async () => {
-      const fetchTmdbShowEntryImpl = (show: { ids: { tmdb: number } }): Promise<unknown> =>
+      const fetchTmdbShowEntryImplementation = (show: {
+        ids: { tmdb: number };
+      }): Promise<unknown> =>
         show.ids.tmdb === 1
           ? Promise.reject(new Error('tmdb down'))
           : Promise.resolve({ id: show.ids.tmdb, name: `TMDB ${show.ids.tmdb}` });
 
-      const { component } = await setupJoinComponent([], fetchTmdbShowEntryImpl, {
-        fetchCalendarImpl: pagedCalendar(),
+      const { component } = await setupJoinComponent([], fetchTmdbShowEntryImplementation, {
+        fetchCalendarImplementation: pagedCalendar(),
       });
 
       await vi.waitFor(() => {
@@ -549,12 +556,12 @@ describe('UpcomingComponent', () => {
     it('does not report empty calendar pages when other pages have episodes', async () => {
       const airing = createAiring(1, addDays(new Date(), 1).toISOString());
       const firstPageDate = formatForTraktApi(new Date());
-      const fetchCalendarImpl = (_days: number, date: string): Promise<unknown> =>
+      const fetchCalendarImplementation = (_days: number, date: string): Promise<unknown> =>
         Promise.resolve(date === firstPageDate ? [airing] : []);
 
       const { fixture: listFixture } = await setupJoinComponent([], undefined, {
         language: 'en-US',
-        fetchCalendarImpl,
+        fetchCalendarImplementation,
       });
 
       await vi.waitFor(() => {
@@ -581,7 +588,7 @@ describe('UpcomingComponent', () => {
 
     it('renders spinner instead of empty state while subsequent initial calendar pages are still fetching', async () => {
       let resolvePage2!: (value: unknown) => void;
-      const fetchCalendarImpl = vi
+      const fetchCalendarImplementation = vi
         .fn()
         .mockResolvedValueOnce([])
         .mockImplementationOnce(
@@ -594,11 +601,11 @@ describe('UpcomingComponent', () => {
 
       const { fixture: listFixture } = await setupJoinComponent([], undefined, {
         language: 'en-US',
-        fetchCalendarImpl,
+        fetchCalendarImplementation,
       });
 
       await vi.waitFor(() => {
-        expect(fetchCalendarImpl).toHaveBeenCalledTimes(2);
+        expect(fetchCalendarImplementation).toHaveBeenCalledTimes(2);
       });
       listFixture.detectChanges();
 
@@ -642,13 +649,13 @@ describe('UpcomingComponent', () => {
 
     it('keeps existing entries visible when a later calendar page fails', async () => {
       const airing = createAiring(1, addDays(new Date(), 1).toISOString());
-      const fetchCalendarImpl = vi
+      const fetchCalendarImplementation = vi
         .fn()
         .mockResolvedValueOnce([airing])
         .mockRejectedValue(new Error('page 2 down'));
       const { component, fixture: errorFixture } = await setupJoinComponent([airing], undefined, {
         language: 'en-US',
-        fetchCalendarImpl,
+        fetchCalendarImplementation,
       });
       const snackBar = TestBed.inject(MatSnackBar);
       errorFixture.detectChanges();

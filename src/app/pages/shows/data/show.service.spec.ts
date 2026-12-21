@@ -167,7 +167,7 @@ describe('ShowService', () => {
     const promise = api.fetchSearchForShows('from', 2, 20);
     await Promise.resolve();
     httpMock
-      .expectOne((req) => req.url.includes('/search/show?query=from&page=2&limit=20'))
+      .expectOne((request) => request.url.includes('/search/show?query=from&page=2&limit=20'))
       .flush([]);
 
     const shows = await promise;
@@ -177,7 +177,7 @@ describe('ShowService', () => {
   it('warms the Show translation before the Show resolves and reuses cached Show without refetching', async () => {
     const firstPromise = service.fetchShow('test-show');
     await Promise.resolve();
-    httpMock.expectOne((req) => req.url.endsWith('/shows/test-show')).flush(mockShow);
+    httpMock.expectOne((request) => request.url.endsWith('/shows/test-show')).flush(mockShow);
 
     const show = await firstPromise;
     const cached = await service.fetchShow('test-show');
@@ -286,7 +286,7 @@ describe('ShowService', () => {
     const promise = api.fetchSearchForShows('test', 1, 10);
     await Promise.resolve();
     httpMock
-      .expectOne((req) => req.url.includes('/search/show?query=test&page=1&limit=10'))
+      .expectOne((request) => request.url.includes('/search/show?query=test&page=1&limit=10'))
       .flush([{ score: 1, type: 'show', show: mockShow }]);
 
     await promise;
@@ -298,7 +298,7 @@ describe('ShowService', () => {
     const promise = api.fetchShowPeople(mockShow.ids.trakt);
     await Promise.resolve();
     httpMock
-      .expectOne((req) => req.url.includes(`/shows/${mockShow.ids.trakt}/people`))
+      .expectOne((request) => request.url.includes(`/shows/${mockShow.ids.trakt}/people`))
       .flush({
         cast: [
           {
@@ -356,11 +356,17 @@ describe('ShowService', () => {
       await Promise.resolve();
 
       httpMock
-        .expectOne((req) => req.url.includes('/sync/watched/shows') && req.url.includes('page=1'))
+        .expectOne(
+          (request) =>
+            request.url.includes('/sync/watched/shows') && request.url.includes('page=1'),
+        )
         .flush(watched);
       await Promise.resolve();
       httpMock
-        .expectOne((req) => req.url.includes('/sync/watched/shows') && req.url.includes('page=2'))
+        .expectOne(
+          (request) =>
+            request.url.includes('/sync/watched/shows') && request.url.includes('page=2'),
+        )
         .flush([]);
 
       const result = await promise;
@@ -381,13 +387,17 @@ describe('ShowService', () => {
 
       httpMock
         .expectOne(
-          (req) => req.url.includes('/users/hidden/progress_watched') && req.url.includes('page=1'),
+          (request) =>
+            request.url.includes('/users/hidden/progress_watched') &&
+            request.url.includes('page=1'),
         )
         .flush(hidden);
       await Promise.resolve();
       httpMock
         .expectOne(
-          (req) => req.url.includes('/users/hidden/progress_watched') && req.url.includes('page=2'),
+          (request) =>
+            request.url.includes('/users/hidden/progress_watched') &&
+            request.url.includes('page=2'),
         )
         .flush([]);
 
@@ -412,7 +422,8 @@ describe('ShowService', () => {
 
       httpMock
         .expectOne(
-          (req) => req.url.includes('/sync/progress/watched') && req.url.includes('page=1'),
+          (request) =>
+            request.url.includes('/sync/progress/watched') && request.url.includes('page=1'),
         )
         .flush([
           {
@@ -435,7 +446,8 @@ describe('ShowService', () => {
       await Promise.resolve();
       httpMock
         .expectOne(
-          (req) => req.url.includes('/sync/progress/watched') && req.url.includes('page=2'),
+          (request) =>
+            request.url.includes('/sync/progress/watched') && request.url.includes('page=2'),
         )
         .flush([]);
 
@@ -593,15 +605,17 @@ describe('ShowService', () => {
     });
 
     it('updates and clears next_episode across both overview and cached per-Show detail', () => {
-      const nextEp: Episode = { ids: { trakt: 30 }, season: 2, number: 1, title: 'S2E1' };
+      const nextEpisode: Episode = { ids: { trakt: 30 }, season: 2, number: 1, title: 'S2E1' };
       queryClient.setQueryData<ShowsProgressOverviewMap>(queryKeys.showsProgressOverview(), {
         [String(mockShow.ids.trakt)]: makeCompact(),
       });
       queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), makeDetail());
 
-      service.setNextEpisode(mockShow, nextEp);
-      expect(service.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toEqual(nextEp);
-      expect(service.getCachedShowProgress(mockShow.ids.trakt)?.next_episode).toEqual(nextEp);
+      service.setNextEpisode(mockShow, nextEpisode);
+      expect(service.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toEqual(
+        nextEpisode,
+      );
+      expect(service.getCachedShowProgress(mockShow.ids.trakt)?.next_episode).toEqual(nextEpisode);
 
       service.clearNextEpisode(mockShow);
       expect(service.getShowProgressOverview(mockShow.ids.trakt)?.next_episode).toBeNull();
@@ -725,7 +739,7 @@ describe('ShowService', () => {
     });
 
     it('persists local-only favorites directly to localStorage', () => {
-      service.favorites.s.set([1, 2]);
+      service.favorites.signal.set([1, 2]);
       service.addFavorite(mockShow);
       expect(service.isFavorite(mockShow)).toBe(true);
       expect(JSON.parse(localStorage.getItem(LocalStorage.FAVORITES) ?? '[]')).toEqual([
@@ -760,7 +774,7 @@ describe('ShowService', () => {
       expect(createFreshService().isFavorite(mockShow)).toBe(true);
 
       localStorage.setItem(LocalStorage.FAVORITES, '{broken-json');
-      expect(createFreshService().favorites.s()).toEqual([]);
+      expect(createFreshService().favorites.signal()).toEqual([]);
     });
   });
 
@@ -769,10 +783,10 @@ describe('ShowService', () => {
       const promise = api.fetchSearchForShows('from', 2, 20);
       await Promise.resolve();
 
-      const req = httpMock.expectOne((r) =>
+      const request = httpMock.expectOne((r) =>
         r.url.includes('/search/show?query=from&page=2&limit=20'),
       );
-      req.flush([{ score: 1, type: 'show', show: mockShow }]);
+      request.flush([{ score: 1, type: 'show', show: mockShow }]);
 
       const shows = await promise;
       expect(shows).toHaveLength(1);

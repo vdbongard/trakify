@@ -207,7 +207,7 @@ describe('ExecuteService', () => {
 
     const configServiceMock = {
       config: {
-        s: signal({
+        signal: signal({
           language: 'en-US',
         }),
       },

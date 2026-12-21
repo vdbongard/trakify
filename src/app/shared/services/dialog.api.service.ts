@@ -42,16 +42,16 @@ export class DialogApiService {
 
         const existing = context.client.getQueryData<List[]>(queryKeys.lists());
         const hadCache = existing !== undefined;
-        const tempId = -Date.now();
-        const optimisticList = createOptimisticList(list, tempId);
+        const tmpId = -Date.now();
+        const optimisticList = createOptimisticList(list, tmpId);
 
         context.client.setQueryData<List[]>(queryKeys.lists(), (current) => [
           ...(current ?? []),
           optimisticList,
         ]);
-        context.client.setQueryData<ListItem[]>(queryKeys.listItems(tempId), []);
+        context.client.setQueryData<ListItem[]>(queryKeys.listItems(tmpId), []);
 
-        return { hadCache, tempId };
+        return { hadCache, tmpId };
       },
       mutationFn: async (list: Partial<List>): Promise<List> =>
         firstValueFrom(this.listApi.addList(list)),
@@ -65,14 +65,14 @@ export class DialogApiService {
           context.client.setQueryData<List[]>(queryKeys.lists(), (current) => {
             if (!current) return [response];
             const replaced = current.map((item) =>
-              item.ids.trakt === onMutateResult.tempId ? response : item,
+              item.ids.trakt === onMutateResult.tmpId ? response : item,
             );
             return replaced.some((item) => item.ids.trakt === response.ids.trakt)
               ? replaced
               : [...replaced, response];
           });
           context.client.removeQueries({
-            queryKey: queryKeys.listItems(onMutateResult.tempId),
+            queryKey: queryKeys.listItems(onMutateResult.tmpId),
             exact: true,
           });
         }
@@ -97,11 +97,11 @@ export class DialogApiService {
             context.client.removeQueries({ queryKey: queryKeys.lists(), exact: true });
           } else {
             context.client.setQueryData<List[]>(queryKeys.lists(), (current) =>
-              (current ?? []).filter((item) => item.ids.trakt !== onMutateResult.tempId),
+              (current ?? []).filter((item) => item.ids.trakt !== onMutateResult.tmpId),
             );
           }
           context.client.removeQueries({
-            queryKey: queryKeys.listItems(onMutateResult.tempId),
+            queryKey: queryKeys.listItems(onMutateResult.tmpId),
             exact: true,
           });
         }

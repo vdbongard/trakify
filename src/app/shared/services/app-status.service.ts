@@ -9,7 +9,7 @@ import { LazySnackBarService } from '@services/lazy-snack-bar.service';
 })
 export class AppStatusService {
   private readonly updates = inject(SwUpdate);
-  private readonly appRef = inject(ApplicationRef);
+  private readonly applicationRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly lazySnackBar = inject(LazySnackBarService);
 
@@ -98,7 +98,7 @@ export class AppStatusService {
   }
 
   private initCheckForUpdates(): void {
-    const appIsStable$ = this.appRef.isStable.pipe(first((isStable) => isStable));
+    const appIsStable$ = this.applicationRef.isStable.pipe(first((isStable) => isStable));
     const everySixHours$ = interval(6 * 60 * 60 * 1000);
     const everySixHoursOnceAppIsStable$ = concat(appIsStable$, everySixHours$);
     everySixHoursOnceAppIsStable$

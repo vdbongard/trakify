@@ -52,7 +52,7 @@ describe('ConfigService', () => {
   it('initializes with default config and persists it to localStorage', () => {
     const service = createService();
 
-    expect(service.config.s()).toEqual(defaultConfig());
+    expect(service.config.signal()).toEqual(defaultConfig());
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? 'null')).toEqual(
       defaultConfig(),
     );
@@ -69,7 +69,7 @@ describe('ConfigService', () => {
     );
 
     const service = createService();
-    const config = service.config.s();
+    const config = service.config.signal();
 
     expect(config.language).toBe(LanguageShort.DE_DE);
     expect(config.theme).toBe(Theme.DARK);
@@ -86,7 +86,7 @@ describe('ConfigService', () => {
 
     const service = createService();
 
-    expect(service.config.s()).toEqual(defaultConfig());
+    expect(service.config.signal()).toEqual(defaultConfig());
   });
 
   it('updates theme class and persists theme automatically', () => {
@@ -96,7 +96,7 @@ describe('ConfigService', () => {
 
     service.setTheme(Theme.DARK);
 
-    expect(service.config.s().theme).toBe(Theme.DARK);
+    expect(service.config.signal().theme).toBe(Theme.DARK);
     expect(addSpy).toHaveBeenCalledWith(Theme.DARK);
     expect(removeSpy).toHaveBeenCalledWith(Theme.LIGHT);
     expect(removeSpy).toHaveBeenCalledWith(Theme.DARK);
@@ -108,7 +108,7 @@ describe('ConfigService', () => {
 
     service.setLanguage(LanguageShort.DE_DE);
 
-    expect(service.config.s().language).toBe(LanguageShort.DE_DE);
+    expect(service.config.signal().language).toBe(LanguageShort.DE_DE);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').language).toBe(
       LanguageShort.DE_DE,
     );
@@ -117,16 +117,16 @@ describe('ConfigService', () => {
   it('updates and persists viewTransitions', () => {
     const service = createService();
 
-    expect(service.config.s().viewTransitions).toBe(true);
+    expect(service.config.signal().viewTransitions).toBe(true);
 
     service.setViewTransitions(false);
-    expect(service.config.s().viewTransitions).toBe(false);
+    expect(service.config.signal().viewTransitions).toBe(false);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
       false,
     );
 
     service.setViewTransitions(true);
-    expect(service.config.s().viewTransitions).toBe(true);
+    expect(service.config.signal().viewTransitions).toBe(true);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
       true,
     );
@@ -134,14 +134,14 @@ describe('ConfigService', () => {
 
   it('persists mutated sort, filters, and lastFetchedAt on sync', () => {
     const service = createService();
-    const previousRef = service.config.s();
+    const previousReference = service.config.signal();
 
-    service.config.s().sort.by = Sort.NEWEST_EPISODE;
-    service.config.s().filters[0].value = false;
-    service.config.s().lastFetchedAt.sync = '2026-05-01T00:00:00.000Z';
+    service.config.signal().sort.by = Sort.NEWEST_EPISODE;
+    service.config.signal().filters[0].value = false;
+    service.config.signal().lastFetchedAt.sync = '2026-05-01T00:00:00.000Z';
     service.config.sync();
 
-    expect(service.config.s()).not.toBe(previousRef);
+    expect(service.config.signal()).not.toBe(previousReference);
     const persisted = JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}');
     expect(persisted.sort.by).toBe(Sort.NEWEST_EPISODE);
     expect(persisted.filters[0].value).toBe(false);

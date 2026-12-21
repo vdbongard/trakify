@@ -5,7 +5,7 @@ import { ViewTransitionService } from './view-transition.service';
 
 export function trackViewTransitions({ transition }: ViewTransitionInfo): void {
   const configService = inject(ConfigService);
-  if (!configService.config.s().viewTransitions) {
+  if (!configService.config.signal().viewTransitions) {
     transition.skipTransition();
   }
   inject(ViewTransitionService).track(transition);

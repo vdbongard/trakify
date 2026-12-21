@@ -57,7 +57,7 @@ export default class UpcomingComponent {
   upcomingEpisodesQuery = injectInfiniteQuery(() => this.episodeApi.upcomingEpisodesQueryOptions());
 
   episodeTranslationQueries = injectQueries(() => {
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     return {
       queries: this.uniqueTranslationAirings().map((airing) =>
         this.episodeTranslationOptions(airing, language),
@@ -66,7 +66,7 @@ export default class UpcomingComponent {
   });
 
   tmdbShowQueries = injectQueries(() => {
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     return {
       queries: this.uniqueTmdbAirings().map((airing) =>
         this.tmdbApi.tmdbShowQueryOptions(airing.show, language),
@@ -79,17 +79,17 @@ export default class UpcomingComponent {
   airings = computed(() => this.upcomingEpisodesQuery.data()?.pages.flat() ?? []);
 
   uniqueTranslationAirings = computed<EpisodeAiring[]>(() =>
-    uniqueTranslations(this.airings(), this.configService.config.s().language),
+    uniqueTranslations(this.airings(), this.configService.config.signal().language),
   );
 
   uniqueTmdbAirings = computed<EpisodeAiring[]>(() =>
-    uniqueTmdbShows(this.airings(), this.configService.config.s().language),
+    uniqueTmdbShows(this.airings(), this.configService.config.signal().language),
   );
 
   showInfos = computed<ShowInfo[][] | undefined>(() => {
     const pages = this.upcomingEpisodesQuery.data()?.pages;
     if (!pages) return undefined;
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     const translationResults = this.episodeTranslationQueries();
     const translationsByKey = new Map(
       this.uniqueTranslationAirings().map((airing, index) => [
@@ -123,7 +123,7 @@ export default class UpcomingComponent {
     const episodePages = this.showInfos();
     if (!episodePages) return;
 
-    const config = this.configService.config.s();
+    const config = this.configService.config.signal();
 
     return episodePages.map((showInfos) => {
       return showInfos.filter(
@@ -149,7 +149,7 @@ export default class UpcomingComponent {
 
   private readonly hasShowWatchlistFilter = computed(() =>
     this.configService.config
-      .s()
+      .signal()
       .upcomingFilters.some(
         (upcomingFilter) =>
           upcomingFilter.category === FilterCategory.SHOW &&
@@ -275,7 +275,7 @@ export default class UpcomingComponent {
   private async warmPage(airings: EpisodeAiring[]): Promise<void> {
     if (airings.length === 0) return;
 
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     const translations = uniqueTranslations(airings, language);
     const tmdbShows = uniqueTmdbShows(airings, language);
 

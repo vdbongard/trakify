@@ -119,8 +119,8 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
     page,
   }) => {
     const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'The Next' });
-    const ep1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
-    const ep2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
+    const episode1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
+    const episode2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
     const progress = makeShowProgress(breakingBad, {
       completed: 1,
       aired: 2,
@@ -155,8 +155,15 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
     await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons`), [
       { number: 1, ids: { trakt: 100, tmdb: 100, tvdb: 100, tvrage: 100 } },
     ]);
-    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [ep1, ep2]);
-    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`), ep2);
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [
+      episode1,
+      episode2,
+    ]);
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`),
+      episode2,
+    );
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1`),
@@ -248,8 +255,8 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
     page,
   }) => {
     const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'The Next' });
-    const ep1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
-    const ep2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
+    const episode1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
+    const episode2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
     const progress = makeShowProgress(breakingBad, {
       completed: 1,
       aired: 2,
@@ -279,8 +286,15 @@ test.describe('TMDB IndexedDB cache and cold-start revalidation', () => {
         seasons: [makeTmdbShowSeason(1)],
       }),
     );
-    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [ep1, ep2]);
-    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`), ep2);
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [
+      episode1,
+      episode2,
+    ]);
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`),
+      episode2,
+    );
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1`),

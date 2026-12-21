@@ -24,23 +24,23 @@ const tmdbEpisode: TmdbEpisode = {
   still_path: '/still.jpg',
 } as TmdbEpisode;
 
-function thumbImage(fixture: ComponentFixture<HistoryItemComponent>): HTMLImageElement {
+function thumbnailImage(fixture: ComponentFixture<HistoryItemComponent>): HTMLImageElement {
   return fixture.nativeElement.querySelector('img.thumb-image');
 }
 
 function artworkPriority(fixture: ComponentFixture<HistoryItemComponent>): string {
-  return thumbImage(fixture).fetchPriority;
+  return thumbnailImage(fixture).fetchPriority;
 }
 
 function transitionName(fixture: ComponentFixture<HistoryItemComponent>): string {
-  return thumbImage(fixture).style.getPropertyValue('view-transition-name');
+  return thumbnailImage(fixture).style.getPropertyValue('view-transition-name');
 }
 
 function renderRow(index: number): ComponentFixture<HistoryItemComponent> {
   const fixture = TestBed.createComponent(HistoryItemComponent);
   fixture.componentRef.setInput('play', play);
   fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode);
-  fixture.componentRef.setInput('i', index);
+  fixture.componentRef.setInput('index', index);
   fixture.detectChanges();
   return fixture;
 }
@@ -101,8 +101,8 @@ describe('HistoryItemComponent', () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode);
     fixture.detectChanges();
 
-    expect(thumbImage(fixture).getAttribute('alt')).toBe('Breakage');
-    expect(thumbImage(fixture).getAttribute('src')).toContain('/still.jpg');
+    expect(thumbnailImage(fixture).getAttribute('alt')).toBe('Breakage');
+    expect(thumbnailImage(fixture).getAttribute('src')).toContain('/still.jpg');
   });
 
   it('holds the placeholder rather than the Show poster while the still is unknown', () => {
@@ -113,7 +113,7 @@ describe('HistoryItemComponent', () => {
     } as TmdbShow);
     fixture.detectChanges();
 
-    expect(thumbImage(fixture)).toBeNull();
+    expect(thumbnailImage(fixture)).toBeNull();
     expect(fixture.nativeElement.querySelector('.thumb-placeholder')).not.toBeNull();
   });
 
@@ -128,7 +128,7 @@ describe('HistoryItemComponent', () => {
   it('keeps that choice when a refetch shifts the Play down the list', () => {
     const row = renderRow(0);
 
-    row.componentRef.setInput('i', 5);
+    row.componentRef.setInput('index', 5);
     row.detectChanges();
 
     expect(artworkPriority(row)).toBe('high');

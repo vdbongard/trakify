@@ -133,7 +133,7 @@ test.describe('Shows progress', () => {
     page,
   }) => {
     const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'The Next' });
-    const ep2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
+    const episode2 = makeEpisodeFull(breakingBad, { season: 1, number: 2, title: 'The Next' });
     const progress = makeShowProgress(breakingBad, {
       completed: 1,
       aired: 2,
@@ -173,7 +173,11 @@ test.describe('Shows progress', () => {
     );
     await mockShowPageApi(page, breakingBad, progress);
     await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/people`), { cast: [] });
-    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`), ep2);
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`),
+      episode2,
+    );
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1`),

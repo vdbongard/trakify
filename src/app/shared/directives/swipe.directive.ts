@@ -31,10 +31,10 @@ export class SwipeDirective implements OnInit, OnDestroy {
     this.removeUpListener();
   }
 
-  onDown(e: PointerEvent): void {
+  onDown(event: PointerEvent): void {
     this.timeDown = Date.now();
-    this.xDown = e.clientX;
-    this.yDown = e.clientY;
+    this.xDown = event.clientX;
+    this.yDown = event.clientY;
 
     this.addUpListener();
   }
@@ -42,8 +42,8 @@ export class SwipeDirective implements OnInit, OnDestroy {
   onUp(event: PointerEvent | DragEvent | TouchEvent): void {
     this.removeUpListener();
 
-    const timeDiff = Date.now() - this.timeDown!;
-    if (timeDiff >= this.swipeTimeoutMs()) return;
+    const timeDifference = Date.now() - this.timeDown!;
+    if (timeDifference >= this.swipeTimeoutMs()) return;
 
     const up =
       event instanceof TouchEvent
@@ -53,19 +53,19 @@ export class SwipeDirective implements OnInit, OnDestroy {
           }
         : { x: event.clientX, y: event.clientY };
 
-    const xDiff = this.xDown! - up.x;
-    const yDiff = this.yDown! - up.y;
+    const deltaX = this.xDown! - up.x;
+    const deltaY = this.yDown! - up.y;
 
-    if (Math.abs(xDiff) > Math.abs(yDiff)) {
-      if (Math.abs(xDiff) > this.swipeThresholdPx()) {
-        if (xDiff > 0) {
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+      if (Math.abs(deltaX) > this.swipeThresholdPx()) {
+        if (deltaX > 0) {
           this.swipeLeft.emit(event);
         } else {
           this.swipeRight.emit(event);
         }
       }
-    } else if (Math.abs(yDiff) > this.swipeThresholdPx()) {
-      if (yDiff > 0) {
+    } else if (Math.abs(deltaY) > this.swipeThresholdPx()) {
+      if (deltaY > 0) {
         this.swipeUp.emit(event);
       } else {
         this.swipeDown.emit(event);

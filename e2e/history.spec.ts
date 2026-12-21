@@ -352,9 +352,9 @@ test.describe('History', () => {
     await page.goBack();
 
     await expect(page).toHaveURL('/shows/history');
-    const thumbs = page.locator('t-history-item img.thumb-image');
-    await expect(thumbs.first()).toHaveCSS('view-transition-name', STILL_NAME);
-    await expect(thumbs.nth(1)).toHaveCSS('view-transition-name', 'none');
+    const thumbnails = page.locator('t-history-item img.thumb-image');
+    await expect(thumbnails.first()).toHaveCSS('view-transition-name', STILL_NAME);
+    await expect(thumbnails.nth(1)).toHaveCSS('view-transition-name', 'none');
 
     expect((await recordedNames(page)).new).toEqual([[STILL_NAME], [STILL_NAME]]);
     expect(messages.filter((text) => /duplicate view-transition-name/i.test(text))).toEqual([]);
@@ -374,9 +374,9 @@ test.describe('History', () => {
 
     await page.goBack();
 
-    const thumb = page.locator('t-history-item img.thumb-image').first();
-    await expect(thumb).toHaveCSS('view-transition-name', STILL_NAME);
-    await expect(thumb).not.toHaveCSS('view-transition-name', STILL_NAME);
+    const thumbnail = page.locator('t-history-item img.thumb-image').first();
+    await expect(thumbnail).toHaveCSS('view-transition-name', STILL_NAME);
+    await expect(thumbnail).not.toHaveCSS('view-transition-name', STILL_NAME);
   });
 
   test('keeps the Play’s artwork on the Episode page until its own still has loaded', async ({

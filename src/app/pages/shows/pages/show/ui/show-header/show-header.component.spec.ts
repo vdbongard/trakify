@@ -107,8 +107,8 @@ describe('ShowHeaderComponent', () => {
     fixture.componentRef.setInput('posterPath', '/season.jpg');
     fixture.detectChanges();
 
-    const img = fixture.nativeElement.querySelector('img.poster-thumbnail');
-    expect(img.src).toBe('https://image.tmdb.org/t/p/w185/season.jpg');
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail');
+    expect(image.src).toBe('https://image.tmdb.org/t/p/w185/season.jpg');
   });
 
   it('shows the default poster when the show has no poster at all', () => {
@@ -117,8 +117,8 @@ describe('ShowHeaderComponent', () => {
     fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
     fixture.detectChanges();
 
-    const img = fixture.nativeElement.querySelector('img.poster-thumbnail');
-    expect(img.src).toContain('poster.png');
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail');
+    expect(image.src).toContain('poster.png');
   });
 
   it('renders show title and overview controls for long overview', async () => {

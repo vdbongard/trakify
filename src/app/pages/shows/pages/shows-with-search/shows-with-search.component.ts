@@ -332,7 +332,7 @@ export default class ShowsWithSearchComponent {
   }
 
   formatNumber(value: number): string {
-    const language = this.configService.config.s().language;
+    const language = this.configService.config.signal().language;
     return new Intl.NumberFormat(language, { maximumFractionDigits: 0 }).format(value);
   }
 

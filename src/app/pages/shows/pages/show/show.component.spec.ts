@@ -118,11 +118,11 @@ describe('ShowComponent', () => {
   let queryClient: QueryClient;
 
   function createShowProgressQueryOptionsMock(
-    fetchFn: (traktId?: number) => Promise<unknown>,
+    fetchShowProgress: (traktId?: number) => Promise<unknown>,
   ): (traktId?: number) => Record<string, unknown> {
     return (traktId?: number): Record<string, unknown> => ({
       queryKey: queryKeys.showProgress(traktId),
-      queryFn: (): Promise<unknown> => fetchFn(traktId),
+      queryFn: (): Promise<unknown> => fetchShowProgress(traktId),
       enabled: traktId != null,
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
@@ -191,7 +191,7 @@ describe('ShowComponent', () => {
             showsProgressOverview: showsProgressOverviewSignal,
             getShowProgressOverview: (traktId: number): unknown =>
               showsProgressOverviewSignal()[String(traktId)],
-            favorites: { s: signal<number[]>([]) },
+            favorites: { signal: signal<number[]>([]) },
             isFavorite: vi.fn(() => false),
             activeShow: { set: vi.fn() },
             addFavorite: vi.fn(),
@@ -537,7 +537,7 @@ describe('ShowComponent', () => {
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
-              favorites: { s: signal<number[]>([]) },
+              favorites: { signal: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
             },
@@ -833,7 +833,7 @@ describe('ShowComponent', () => {
               showsWatched: signal([]),
               showsProgressOverview: signal({}),
               getShowProgressOverview: vi.fn(() => undefined),
-              favorites: { s: signal<number[]>([]) },
+              favorites: { signal: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
               addFavorite: vi.fn(),

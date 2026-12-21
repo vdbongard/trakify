@@ -39,7 +39,7 @@ describe('SettingsComponent', () => {
 
   async function setup(options?: {
     isLoggedIn?: boolean;
-    swEnabled?: boolean;
+    serviceWorkerEnabled?: boolean;
   }): Promise<ComponentFixture<SettingsComponent>> {
     isLoggedInSignal = signal(options?.isLoggedIn ?? false);
     isSyncingSignal = signal(false);
@@ -48,7 +48,7 @@ describe('SettingsComponent', () => {
     syncAllSpy = vi.fn();
     reloadSpy = vi.fn();
     mockSwUpdate = {
-      isEnabled: options?.swEnabled ?? true,
+      isEnabled: options?.serviceWorkerEnabled ?? true,
       versionUpdates: new Subject(),
       unrecoverable: new Subject(),
       checkForUpdate: vi.fn().mockResolvedValue(false),
@@ -104,14 +104,14 @@ describe('SettingsComponent', () => {
     await page.getByRole('radio', { name: 'Dark' }).click();
     fixture.detectChanges();
 
-    expect(configService.config.s().theme).toBe(Theme.DARK);
+    expect(configService.config.signal().theme).toBe(Theme.DARK);
     expect(document.documentElement.classList.contains(Theme.DARK)).toBe(true);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').theme).toBe(Theme.DARK);
 
     await page.getByRole('radio', { name: 'Light' }).click();
     fixture.detectChanges();
 
-    expect(configService.config.s().theme).toBe(Theme.LIGHT);
+    expect(configService.config.signal().theme).toBe(Theme.LIGHT);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').theme).toBe(Theme.LIGHT);
   });
 
@@ -123,7 +123,7 @@ describe('SettingsComponent', () => {
     await page.getByRole('option', { name: 'Deutsch' }).click();
     fixture.detectChanges();
 
-    expect(configService.config.s().language).toBe(LanguageShort.DE_DE);
+    expect(configService.config.signal().language).toBe(LanguageShort.DE_DE);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').language).toBe(
       LanguageShort.DE_DE,
     );
@@ -145,7 +145,7 @@ describe('SettingsComponent', () => {
     await toggle.click();
     fixture.detectChanges();
 
-    expect(configService.config.s().viewTransitions).toBe(false);
+    expect(configService.config.signal().viewTransitions).toBe(false);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
       false,
     );
@@ -171,7 +171,7 @@ describe('SettingsComponent', () => {
   });
 
   it('disables Check for updates with a hint when the service worker is unavailable', async () => {
-    await setup({ swEnabled: false });
+    await setup({ serviceWorkerEnabled: false });
 
     const button = page.getByRole('button', { name: 'Check for updates' });
     await expect.element(button).toBeDisabled();
@@ -186,7 +186,7 @@ describe('SettingsComponent', () => {
 
   it('disables Check for updates and shows checking label while a check is in flight', async () => {
     let resolveCheck!: (value: boolean) => void;
-    const fixture = await setup({ swEnabled: true });
+    const fixture = await setup({ serviceWorkerEnabled: true });
     mockSwUpdate.checkForUpdate.mockImplementation(
       () => new Promise<boolean>((resolve) => (resolveCheck = resolve)),
     );

@@ -50,7 +50,7 @@ export class ShowListItemComponent {
   withRelativeDate = input<boolean>();
   withoutCustomProperty = input<boolean>();
   menu = input<MatMenu>();
-  i = input<number>();
+  index = input<number>();
 
   addFavorite = output<Show>();
   removeFavorite = output<Show>();
@@ -71,8 +71,8 @@ export class ShowListItemComponent {
   });
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
-    source: () => this.i(),
-    computation: (i, previous) => previous?.value ?? i,
+    source: () => this.index(),
+    computation: (index, previous) => previous?.value ?? index,
   });
 
   isPriority = computed(() => (this.initialIndex() ?? Infinity) <= 4);

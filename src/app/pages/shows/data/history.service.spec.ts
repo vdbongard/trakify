@@ -130,7 +130,7 @@ describe('HistoryService', () => {
 
   describe('warming a page', () => {
     it("warms translations and TMDB metadata for the page's Shows and Episodes once each before resolving", async () => {
-      TestBed.inject(ConfigService).config.s().language = LanguageShort.DE_DE;
+      TestBed.inject(ConfigService).config.signal().language = LanguageShort.DE_DE;
 
       const rewatch = { ...play, id: 100 };
       const otherShow: HistoryPlay = {
@@ -240,10 +240,14 @@ describe('HistoryService', () => {
 
       await vi.waitFor(() => {
         httpMock.expectOne('https://api.themoviedb.org/3/tv/1399').flush(tmdbShow);
-        const ep5 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/5');
-        const ep6 = httpMock.expectOne('https://api.themoviedb.org/3/tv/1399/season/2/episode/6');
-        ep5.flush(tmdbEpisode);
-        ep6.flush({
+        const episode5Request = httpMock.expectOne(
+          'https://api.themoviedb.org/3/tv/1399/season/2/episode/5',
+        );
+        const episode6Request = httpMock.expectOne(
+          'https://api.themoviedb.org/3/tv/1399/season/2/episode/6',
+        );
+        episode5Request.flush(tmdbEpisode);
+        episode6Request.flush({
           id: 11,
           name: 'Buyout',
           season_number: 2,

@@ -1,8 +1,8 @@
-export function toUrl(url: string, args: unknown[]): string {
+export function toUrl(url: string, values: unknown[]): string {
   let urlReplaced = url;
 
-  args.forEach((arg) => {
-    urlReplaced = urlReplaced.replace('%', arg as string);
+  values.forEach((value) => {
+    urlReplaced = urlReplaced.replace('%', value as string);
   });
 
   urlReplaced = urlReplaced.replaceAll('%', '');

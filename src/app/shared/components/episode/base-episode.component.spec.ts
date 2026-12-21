@@ -33,12 +33,12 @@ describe('BaseEpisodeComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const stillEl = nativeElement.querySelector('t-episode-still');
-      expect(stillEl).toBeTruthy();
+      const stillElement = nativeElement.querySelector('t-episode-still');
+      expect(stillElement).toBeTruthy();
 
-      const linkEl = nativeElement.querySelector<HTMLAnchorElement>('a.title');
-      expect(linkEl).toBeTruthy();
-      expect(linkEl?.textContent?.trim()).toBe('S01E02 Episode Title  · 1. Jan. 2020 (Wed.)');
+      const linkElement = nativeElement.querySelector<HTMLAnchorElement>('a.title');
+      expect(linkElement).toBeTruthy();
+      expect(linkElement?.textContent?.trim()).toBe('S01E02 Episode Title  · 1. Jan. 2020 (Wed.)');
     });
 
     it('should show fallback artwork when the Trakt episode exists without TMDB details', async () => {
@@ -139,19 +139,19 @@ describe('BaseEpisodeComponent', () => {
       fixture.componentRef.setInput('episode', createMockEpisode(1, 2));
       fixture.detectChanges();
 
-      const descriptionEl = nativeElement.querySelector('.description');
-      expect(descriptionEl?.textContent?.trim()).toBe('This is a mock episode overview.');
+      const descriptionElement = nativeElement.querySelector('.description');
+      expect(descriptionElement?.textContent?.trim()).toBe('This is a mock episode overview.');
 
-      const sourceEl = nativeElement.querySelector('.source');
-      expect(sourceEl?.textContent?.trim()).toBe('Source: TMDB');
+      const sourceElement = nativeElement.querySelector('.source');
+      expect(sourceElement?.textContent?.trim()).toBe('Source: TMDB');
     });
 
     it('should render fallback text when overview is empty', () => {
       fixture.componentRef.setInput('episode', { ...createMockEpisode(), overview: '' });
       fixture.detectChanges();
 
-      const descriptionEl = nativeElement.querySelector('.description');
-      expect(descriptionEl?.textContent?.trim()).toBe('No episode description.');
+      const descriptionElement = nativeElement.querySelector('.description');
+      expect(descriptionElement?.textContent?.trim()).toBe('No episode description.');
     });
   });
 

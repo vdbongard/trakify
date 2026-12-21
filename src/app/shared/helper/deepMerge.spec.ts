@@ -1,10 +1,10 @@
 import { mergeDeepCustom } from './deepMerge';
 
-interface TestObj {
+interface TestObject {
   a?: number;
   b?: { c?: number; d?: number };
   e?: number;
-  arr?: (number | { id: number; val: string })[];
+  array?: (number | { id: number; value: string })[];
 }
 
 describe('deepMerge', () => {
@@ -16,7 +16,7 @@ describe('deepMerge', () => {
   it('should deeply merge plain objects', () => {
     const target = { a: 1, b: { c: 2 } };
     const source1 = { b: { d: 3 }, e: 4 };
-    const result = mergeDeepCustom<TestObj>(target, source1);
+    const result = mergeDeepCustom<TestObject>(target, source1);
 
     expect(result).toEqual({
       a: 1,
@@ -26,29 +26,29 @@ describe('deepMerge', () => {
   });
 
   it('should merge arrays of primitives without objects by taking union of unique elements', () => {
-    const target = { arr: [1, 2] };
-    const source = { arr: [2, 3, 4] };
-    const result = mergeDeepCustom<TestObj>(target, source);
+    const target = { array: [1, 2] };
+    const source = { array: [2, 3, 4] };
+    const result = mergeDeepCustom<TestObject>(target, source);
 
-    expect(result.arr).toEqual([1, 2, 3, 4]);
+    expect(result.array).toEqual([1, 2, 3, 4]);
   });
 
   it('should merge arrays containing objects recursively', () => {
     const target = {
-      arr: [
-        { id: 1, val: 'a' },
-        { id: 2, val: 'b' },
+      array: [
+        { id: 1, value: 'a' },
+        { id: 2, value: 'b' },
       ],
     };
     const source = {
-      arr: [
-        { id: 1, val: 'changed' },
-        { id: 3, val: 'c' },
+      array: [
+        { id: 1, value: 'changed' },
+        { id: 3, value: 'c' },
       ],
     };
-    const result = mergeDeepCustom<TestObj>(target, source);
+    const result = mergeDeepCustom<TestObject>(target, source);
 
-    expect(result.arr?.[0]).toEqual({ id: 1, val: 'changed' });
-    expect(result.arr?.[1]).toEqual({ id: 3, val: 'c' });
+    expect(result.array?.[0]).toEqual({ id: 1, value: 'changed' });
+    expect(result.array?.[1]).toEqual({ id: 3, value: 'c' });
   });
 });

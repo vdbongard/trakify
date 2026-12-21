@@ -10,7 +10,7 @@ export class QueryErrorNoticeService implements OnDestroy {
   private readonly lazySnackBar = inject(LazySnackBarService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private openRef?: MatSnackBarRef<TextOnlySnackBar>;
+  private openSnackBarRef?: MatSnackBarRef<TextOnlySnackBar>;
   private lastMessage?: string;
   private lastShownAt = 0;
   private destroyed = false;
@@ -18,7 +18,7 @@ export class QueryErrorNoticeService implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.openRef?.dismiss();
+    this.openSnackBarRef?.dismiss();
   }
 
   show(error: unknown, retry: () => void): void {
@@ -33,24 +33,24 @@ export class QueryErrorNoticeService implements OnDestroy {
 
     this.lastMessage = message;
     this.lastShownAt = now;
-    this.openRef?.dismiss();
+    this.openSnackBarRef?.dismiss();
     const token = ++this.showToken;
 
     void this.lazySnackBar
       .open(message, 'Retry', { duration: QUERY_ERROR_NOTICE_DURATION_MS })
-      .then((ref) => {
+      .then((snackBarRef) => {
         if (this.destroyed || token !== this.showToken) {
-          ref.dismiss();
+          snackBarRef.dismiss();
           return;
         }
 
-        this.openRef = ref;
-        ref
+        this.openSnackBarRef = snackBarRef;
+        snackBarRef
           .onAction()
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe(() => {
             this.lastMessage = undefined;
-            this.openRef = undefined;
+            this.openSnackBarRef = undefined;
             retry();
           });
       })

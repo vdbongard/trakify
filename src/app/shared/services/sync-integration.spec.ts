@@ -234,21 +234,27 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
 
     await vi.waitFor(() => {
       httpMock
-        .expectOne((req) => req.url.includes('/sync/watched/shows') && req.url.includes('page=1'))
+        .expectOne(
+          (request) =>
+            request.url.includes('/sync/watched/shows') && request.url.includes('page=1'),
+        )
         .flush([]);
       httpMock
         .expectOne(
-          (req) => req.url.includes('/users/hidden/progress_watched') && req.url.includes('page=1'),
+          (request) =>
+            request.url.includes('/users/hidden/progress_watched') &&
+            request.url.includes('page=1'),
         )
         .flush([]);
-      httpMock.expectOne((req) => req.url.includes('/users/me/watchlist/shows')).flush([]);
-      httpMock.expectOne((req) => req.url.includes('/users/me/lists')).flush([]);
+      httpMock.expectOne((request) => request.url.includes('/users/me/watchlist/shows')).flush([]);
+      httpMock.expectOne((request) => request.url.includes('/users/me/lists')).flush([]);
     });
 
     await vi.waitFor(() => {
       httpMock
         .expectOne(
-          (req) => req.url.includes('/sync/progress/watched') && req.url.includes('page=1'),
+          (request) =>
+            request.url.includes('/sync/progress/watched') && request.url.includes('page=1'),
         )
         .flush([]);
     });
@@ -303,14 +309,14 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
       configure({ loggedIn: true, persister: delayedPersister });
 
       await vi.advanceTimersByTimeAsync(150);
-      httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
+      httpMock.expectNone((request) => request.url.includes('/sync/last_activities'));
 
       resolveRestore(saved);
       await persistence.whenRestored();
       await vi.advanceTimersByTimeAsync(50);
 
       expect(showService.hasShowsWatchedCache()).toBe(true);
-      httpMock.expectNone((req) => req.url.includes('/sync/last_activities'));
+      httpMock.expectNone((request) => request.url.includes('/sync/last_activities'));
     } finally {
       vi.useRealTimers();
     }
@@ -343,10 +349,10 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     const syncPromise = syncService.sync(newer);
 
     await vi.waitFor(() => {
-      const req = httpMock.expectOne(
+      const request = httpMock.expectOne(
         (r) => r.url.includes('/sync/watched/shows') && r.url.includes('page=1'),
       );
-      req.flush([makeWatched(show1)]);
+      request.flush([makeWatched(show1)]);
     });
     await vi.waitFor(() => {
       httpMock
@@ -354,10 +360,10 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
         .flush([]);
     });
     await vi.waitFor(() => {
-      const req = httpMock.expectOne(
+      const request = httpMock.expectOne(
         (r) => r.url.includes('/sync/progress/watched') && r.url.includes('page=1'),
       );
-      req.flush([{ show: show1, progress: makeDetailProgress({ completed: 4 }) }]);
+      request.flush([{ show: show1, progress: makeDetailProgress({ completed: 4 }) }]);
     });
     await vi.waitFor(() => {
       httpMock
@@ -404,10 +410,10 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     const syncPromise = syncService.sync(sameActivity);
 
     await vi.waitFor(() => {
-      const req = httpMock.expectOne(
+      const request = httpMock.expectOne(
         (r) => r.url.includes('/sync/progress/watched') && r.url.includes('page=1'),
       );
-      req.flush([
+      request.flush([
         { show: show1, progress: makeDetailProgress({ aired: 11, completed: 4 }) },
         { show: show2, progress: makeDetailProgress({ aired: 10, completed: 4 }) },
       ]);
@@ -446,33 +452,35 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
       force: true,
     });
 
-    const watchedReq1 = await vi.waitFor(() =>
+    const watchedRequest1 = await vi.waitFor(() =>
       httpMock.expectOne((r) => r.url.includes('/sync/watched/shows') && r.url.includes('page=1')),
     );
-    const hiddenReq1 = httpMock.expectOne(
+    const hiddenRequest1 = httpMock.expectOne(
       (r) => r.url.includes('/users/hidden/progress_watched') && r.url.includes('page=1'),
     );
-    const watchlistReq = httpMock.expectOne((r) => r.url.includes('/users/me/watchlist/shows'));
-    const listsReq = httpMock.expectOne((r) => r.url.includes('/users/me/lists'));
+    const watchlistRequest = httpMock.expectOne((r) => r.url.includes('/users/me/watchlist/shows'));
+    const listsRequest = httpMock.expectOne((r) => r.url.includes('/users/me/lists'));
 
-    watchedReq1.flush([makeWatched(visibleShow), makeWatched(hiddenShow)]);
-    const watchedReq2 = await vi.waitFor(() =>
+    watchedRequest1.flush([makeWatched(visibleShow), makeWatched(hiddenShow)]);
+    const watchedRequest2 = await vi.waitFor(() =>
       httpMock.expectOne((r) => r.url.includes('/sync/watched/shows') && r.url.includes('page=2')),
     );
-    watchedReq2.flush([]);
+    watchedRequest2.flush([]);
     await Promise.resolve();
 
     expect(filteredShows().map((info) => info.show.ids.trakt)).toEqual([]);
 
-    hiddenReq1.flush([{ hidden_at: '2026-05-01T00:00:00.000Z', show: hiddenShow, type: 'show' }]);
-    const hiddenReq2 = await vi.waitFor(() =>
+    hiddenRequest1.flush([
+      { hidden_at: '2026-05-01T00:00:00.000Z', show: hiddenShow, type: 'show' },
+    ]);
+    const hiddenRequest2 = await vi.waitFor(() =>
       httpMock.expectOne(
         (r) => r.url.includes('/users/hidden/progress_watched') && r.url.includes('page=2'),
       ),
     );
-    hiddenReq2.flush([]);
-    watchlistReq.flush([]);
-    listsReq.flush([]);
+    hiddenRequest2.flush([]);
+    watchlistRequest.flush([]);
+    listsRequest.flush([]);
 
     await vi.waitFor(() => {
       httpMock
@@ -513,14 +521,14 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     const removeClientSpy = vi.spyOn(persister, 'removeClient');
     const syncAllPromise = syncService.syncAll();
 
-    const lastActivityReq = await vi.waitFor(() =>
+    const lastActivityRequest = await vi.waitFor(() =>
       httpMock.expectOne((r) => r.url.includes('/sync/last_activities')),
     );
     expect(removeClientSpy).toHaveBeenCalledTimes(1);
     expect(queryClient.getQueryData(queryKeys.stats())).toBeUndefined();
     expect(queryClient.getQueryData(queryKeys.showsWatched())).toBeUndefined();
 
-    lastActivityReq.flush(makeLastActivity('2026-05-02T10:00:00.000Z'));
+    lastActivityRequest.flush(makeLastActivity('2026-05-02T10:00:00.000Z'));
 
     await vi.waitFor(() => {
       httpMock
@@ -543,7 +551,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     await syncAllPromise;
 
     expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([42]));
-    expect(configService.config.s().language).toBe('en-US');
+    expect(configService.config.signal().language).toBe('en-US');
     expect(queryClient.getQueryData(queryKeys.lastActivity())).toEqual(
       makeLastActivity('2026-05-02T10:00:00.000Z'),
     );
@@ -570,10 +578,10 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     expect(localStorage.getItem('refresh_token')).toBe('oauth-refresh');
     expect(localStorage.getItem(LocalStorage.FAVORITES)).toBe(JSON.stringify([7]));
 
-    const activityReq = await vi.waitFor(() =>
+    const activityRequest = await vi.waitFor(() =>
       httpMock.expectOne((r) => r.url.includes('/sync/last_activities')),
     );
-    activityReq.flush(makeLastActivity('2026-05-03T10:00:00.000Z'));
+    activityRequest.flush(makeLastActivity('2026-05-03T10:00:00.000Z'));
 
     await vi.waitFor(() => {
       httpMock
@@ -630,10 +638,10 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     expect(await persister.restoreClient()).toBeDefined();
 
     configure({ loggedIn: true, persister });
-    const activityReq = await vi.waitFor(() =>
+    const activityRequest = await vi.waitFor(() =>
       httpMock.expectOne((r) => r.url.includes('/sync/last_activities')),
     );
-    activityReq.flush(makeLastActivity('2026-05-01T10:00:00.000Z'));
+    activityRequest.flush(makeLastActivity('2026-05-01T10:00:00.000Z'));
 
     await vi.waitFor(() => {
       httpMock

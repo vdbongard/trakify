@@ -1,20 +1,20 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { Config } from '../config';
 
-export const apiAuthInterceptor: HttpInterceptorFn = (req, next) => {
-  if (req.url.startsWith(Config.traktBaseUrl)) {
-    const traktReq = req.clone({
+export const apiAuthInterceptor: HttpInterceptorFn = (request, next) => {
+  if (request.url.startsWith(Config.traktBaseUrl)) {
+    const traktRequest = request.clone({
       setHeaders: Config.traktOptions.headers as Record<string, string>,
     });
-    return next(traktReq);
+    return next(traktRequest);
   }
 
-  if (req.url.startsWith(Config.tmdbBaseUrl)) {
-    const tmdbReq = req.clone({
-      params: req.params.set('api_key', Config.tmdbApiKey),
+  if (request.url.startsWith(Config.tmdbBaseUrl)) {
+    const tmdbRequest = request.clone({
+      params: request.params.set('api_key', Config.tmdbApiKey),
     });
-    return next(tmdbReq);
+    return next(tmdbRequest);
   }
 
-  return next(req);
+  return next(request);
 };

@@ -13,11 +13,11 @@ const mockTmdbShow = {
   name: 'Test Show',
 } as unknown as TmdbShow;
 
-function renderPoster(overrides: { i?: number; eager?: boolean }): HTMLImageElement {
+function renderPoster(overrides: { index?: number; eager?: boolean }): HTMLImageElement {
   const row = TestBed.createComponent(ShowListItemComponent);
   row.componentRef.setInput('show', mockShow);
   row.componentRef.setInput('tmdbShow', mockTmdbShow);
-  if (overrides.i !== undefined) row.componentRef.setInput('i', overrides.i);
+  if (overrides.index !== undefined) row.componentRef.setInput('index', overrides.index);
   if (overrides.eager !== undefined) {
     row.componentRef.setInput('withEagerImage', overrides.eager);
   }
@@ -46,10 +46,10 @@ describe('ShowListItemComponent', () => {
   it('should render poster image from tmdbShow with responsive TMDB srcset and sizes', () => {
     fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
     fixture.detectChanges();
-    const img: HTMLImageElement = fixture.nativeElement.querySelector('img');
-    expect(img).toBeTruthy();
-    expect(img.src).toBe('https://image.tmdb.org/t/p/w185/test-poster.jpg');
-    expect(img.srcset).toBe(
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    expect(image).toBeTruthy();
+    expect(image.src).toBe('https://image.tmdb.org/t/p/w185/test-poster.jpg');
+    expect(image.srcset).toBe(
       [
         'https://image.tmdb.org/t/p/w92/test-poster.jpg 92w',
         'https://image.tmdb.org/t/p/w154/test-poster.jpg 154w',
@@ -57,10 +57,10 @@ describe('ShowListItemComponent', () => {
         'https://image.tmdb.org/t/p/w342/test-poster.jpg 342w',
       ].join(', '),
     );
-    expect(img.sizes).toBe('auto, (min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
+    expect(image.sizes).toBe('auto, (min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
 
-    const priorityImg = renderPoster({ i: 0 });
-    expect(priorityImg.sizes).toBe('(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
+    const priorityImage = renderPoster({ index: 0 });
+    expect(priorityImage.sizes).toBe('(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
   });
 
   it('should use a fallback show name in the poster description', () => {
@@ -68,16 +68,16 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('tmdbShow', { ...mockTmdbShow, name: '' });
     fixture.detectChanges();
 
-    const img = fixture.nativeElement.querySelector('img');
-    expect(img.alt).toBe('Unknown show Poster');
+    const image = fixture.nativeElement.querySelector('img');
+    expect(image.alt).toBe('Unknown show Poster');
   });
 
   it('should render fallback poster when tmdbShow has no poster_path', () => {
     fixture.componentRef.setInput('tmdbShow', null);
     fixture.detectChanges();
-    const img = fixture.nativeElement.querySelector('img');
-    expect(img).toBeTruthy();
-    expect(img.src).toContain('poster.png');
+    const image = fixture.nativeElement.querySelector('img');
+    expect(image).toBeTruthy();
+    expect(image.src).toContain('poster.png');
   });
 
   it('should render the next season poster from the show response for a show in progress', () => {
@@ -91,8 +91,8 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('progressView', progressView(2));
     fixture.detectChanges();
 
-    const img = fixture.nativeElement.querySelector('img');
-    expect(img.src).toBe('https://image.tmdb.org/t/p/w185/season-2.jpg');
+    const image = fixture.nativeElement.querySelector('img');
+    expect(image.src).toBe('https://image.tmdb.org/t/p/w185/season-2.jpg');
   });
 
   it('should fall back to the season detail poster when the show response lists no seasons', () => {
@@ -106,8 +106,8 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('progressView', progressView(2));
     fixture.detectChanges();
 
-    const img = fixture.nativeElement.querySelector('img');
-    expect(img.src).toBe('https://image.tmdb.org/t/p/w185/season.jpg');
+    const image = fixture.nativeElement.querySelector('img');
+    expect(image.src).toBe('https://image.tmdb.org/t/p/w185/season.jpg');
   });
 
   it('should render show-added button when progress is provided', async () => {
@@ -126,56 +126,56 @@ describe('ShowListItemComponent', () => {
   });
 
   it('preloads the poster of the first screenful', () => {
-    const img = renderPoster({ i: 0 });
+    const image = renderPoster({ index: 0 });
 
-    expect(img.fetchPriority).toBe('high');
-    expect(img.loading).toBe('eager');
+    expect(image.fetchPriority).toBe('high');
+    expect(image.loading).toBe('eager');
   });
 
   it('leaves a poster past the first screenful to the browser to fetch later', () => {
-    const img = renderPoster({ i: 5 });
+    const image = renderPoster({ index: 5 });
 
-    expect(img.fetchPriority).toBe('auto');
+    expect(image.fetchPriority).toBe('auto');
   });
 
   it('loads the rest of the first page eagerly, without preloading it', () => {
-    const img = renderPoster({ i: 8, eager: true });
+    const image = renderPoster({ index: 8, eager: true });
 
-    expect(img.loading).toBe('eager');
-    expect(img.fetchPriority).toBe('auto');
+    expect(image.loading).toBe('eager');
+    expect(image.fetchPriority).toBe('auto');
   });
 
   it('keeps a first-page poster above the fold preloaded rather than merely eager', () => {
-    const img = renderPoster({ i: 0, eager: true });
+    const image = renderPoster({ index: 0, eager: true });
 
-    expect(img.fetchPriority).toBe('high');
-    expect(img.loading).toBe('eager');
+    expect(image.fetchPriority).toBe('high');
+    expect(image.loading).toBe('eager');
   });
 
   it('keeps priority frozen when the row index changes after initialization', () => {
     const row = TestBed.createComponent(ShowListItemComponent);
     row.componentRef.setInput('show', mockShow);
     row.componentRef.setInput('tmdbShow', mockTmdbShow);
-    row.componentRef.setInput('i', 0);
+    row.componentRef.setInput('index', 0);
     row.detectChanges();
 
-    const img: HTMLImageElement = row.nativeElement.querySelector('img');
-    expect(img.fetchPriority).toBe('high');
-    expect(img.loading).toBe('eager');
+    const image: HTMLImageElement = row.nativeElement.querySelector('img');
+    expect(image.fetchPriority).toBe('high');
+    expect(image.loading).toBe('eager');
 
     expect(() => {
-      row.componentRef.setInput('i', 5);
+      row.componentRef.setInput('index', 5);
       row.detectChanges();
     }).not.toThrow();
 
-    expect(img.fetchPriority).toBe('high');
-    expect(img.loading).toBe('eager');
+    expect(image.fetchPriority).toBe('high');
+    expect(image.loading).toBe('eager');
   });
 
   it('leaves a later page to load as the reader scrolls', () => {
-    const img = renderPoster({ i: 8 });
+    const image = renderPoster({ index: 8 });
 
-    expect(img.loading).toBe('lazy');
+    expect(image.loading).toBe('lazy');
   });
 });
 

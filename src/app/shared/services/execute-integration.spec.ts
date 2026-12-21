@@ -123,7 +123,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     const configServiceMock = {
       config: {
-        s: signal({ language: 'en-US' }),
+        signal: signal({ language: 'en-US' }),
       },
     };
 
@@ -158,15 +158,15 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
   it('rolls back showsProgressOverview, showProgress, showsWatched, and watchlist on Trakt HTTP 500 in addEpisode', async () => {
     const showA = makeShow(1, null);
     const showB = makeShow(2, null);
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep2, 1);
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
@@ -208,9 +208,9 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.watchlist(), initialWatchlist);
     queryClient.setQueryData(queryKeys.history(), initialHistory);
 
-    const promise = service.addEpisode(ep2, showA);
+    const promise = service.addEpisode(episode2, showA);
 
-    const req = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
     expect(queryClient.isMutating()).toBe(1);
 
     const optimisticDetail = showService.getCachedShowProgress(1);
@@ -222,7 +222,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     expect(showService.showsWatched()[0].show.ids.trakt).toBe(1);
     expect(listService.watchlist()).toHaveLength(0);
 
-    req.flush({ error: 'server error' }, { status: 500, statusText: 'Internal Server Error' });
+    request.flush({ error: 'server error' }, { status: 500, statusText: 'Internal Server Error' });
     const ok = await promise;
 
     expect(ok).toBe(false);
@@ -243,15 +243,15 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('rolls back addEpisode when Trakt returns not_found and keeps History/Stats untouched', async () => {
     const show = makeShow(1, null);
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep2, 1);
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
@@ -259,9 +259,9 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.showProgress(1), initialDetail);
     queryClient.setQueryData(queryKeys.stats(), { total: 1 });
 
-    const promise = service.addEpisode(ep2, show);
-    const req = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    req.flush({ added: { episodes: 0 }, not_found: { episodes: [{ ids: ep2.ids }] } });
+    const promise = service.addEpisode(episode2, show);
+    const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    request.flush({ added: { episodes: 0 }, not_found: { episodes: [{ ids: episode2.ids }] } });
     await promise;
 
     expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
@@ -274,15 +274,15 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('updates optimistically with sentinel id 0, converges via TMDB lookahead, and trims History + invalidates Stats on success', async () => {
     const show = makeShow(1, 10);
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep2, 1);
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
@@ -299,7 +299,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.showsProgressOverview(), initialOverview);
     queryClient.setQueryData(queryKeys.showProgress(1), initialDetail);
     queryClient.setQueryData(queryKeys.showsWatched(), initialWatched);
-    const tmdbEp3 = {
+    const tmdbEpisode3 = {
       id: 300,
       name: 'Ep 3',
       season_number: 1,
@@ -311,11 +311,11 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
       vote_count: 10,
       runtime: 45,
     };
-    queryClient.setQueryData(queryKeys.tmdbEpisode(10, 1, 3), tmdbEp3);
+    queryClient.setQueryData(queryKeys.tmdbEpisode(10, 1, 3), tmdbEpisode3);
     queryClient.setQueryData(queryKeys.tmdbSeason(10, 1), {
       id: 100,
       season_number: 1,
-      episodes: [tmdbEp3],
+      episodes: [tmdbEpisode3],
     });
     queryClient.setQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history(), {
       pages: [[], []],
@@ -323,10 +323,10 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     });
     queryClient.setQueryData(queryKeys.stats(), { total: 1 });
 
-    const promise = service.addEpisode(ep2, show);
+    const promise = service.addEpisode(episode2, show);
 
-    const nextEpReq = await vi.waitFor(() =>
-      httpMock.expectOne((req) => req.url.includes('/shows/1/seasons/1/episodes/3')),
+    const nextEpisodeRequest = await vi.waitFor(() =>
+      httpMock.expectOne((request) => request.url.includes('/shows/1/seasons/1/episodes/3')),
     );
     expect(showService.getCachedShowProgress(1)?.next_episode).toEqual({
       ids: { trakt: 0 },
@@ -336,7 +336,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     });
     expect(showService.getShowProgressOverview(1)?.next_episode?.ids.trakt).toBe(0);
 
-    nextEpReq.flush({
+    nextEpisodeRequest.flush({
       ids: { trakt: 103 },
       season: 1,
       number: 3,
@@ -346,8 +346,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
       translations: [],
     });
 
-    const historyReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    historyReq.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
+    const historyRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    historyRequest.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
     await promise;
 
     expect(showService.getCachedShowProgress(1)?.next_episode).toEqual({
@@ -367,30 +367,30 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('rolls back removeEpisode on HTTP error and restores the previous progress', async () => {
     const show = makeShow(1, null);
-    const ep1 = makeEpisode(101, 1, 1, 'Ep 1');
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep2, 1);
+    const episode1 = makeEpisode(101, 1, 1, 'Ep 1');
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
     queryClient.setQueryData(queryKeys.showsProgressOverview(), initialOverview);
     queryClient.setQueryData(queryKeys.showProgress(1), initialDetail);
 
-    const promise = service.removeEpisode(ep1, show);
+    const promise = service.removeEpisode(episode1, show);
 
-    const req = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
+    const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
     expect(showService.getCachedShowProgress(1)?.completed).toBe(0);
-    expect(showService.getCachedShowProgress(1)?.next_episode).toEqual(ep1);
+    expect(showService.getCachedShowProgress(1)?.next_episode).toEqual(episode1);
     expect(showService.getShowProgressOverview(1)?.completed).toBe(0);
 
-    req.flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
+    request.flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
     const ok = await promise;
 
     expect(ok).toBe(false);
@@ -401,16 +401,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
   it('coalesces rapid batched addEpisode clicks into one Trakt POST and rolls all of them back on error', async () => {
     vi.useFakeTimers();
     const show = makeShow(1, null);
-    const ep1 = makeEpisode(101, 1, 1, 'Ep 1');
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep1, 0);
+    const episode1 = makeEpisode(101, 1, 1, 'Ep 1');
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode1, 0);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 0,
         last_episode: null,
         last_watched_at: null,
-        next_episode: ep1,
+        next_episode: episode1,
         reset_at: null,
       },
     };
@@ -428,11 +428,11 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.showProgress(1), initialDetail);
     queryClient.setQueryData(queryKeys.showsWatched(), initialWatched);
 
-    const p1 = service.addEpisodeBatched(ep1, show);
+    const promise1 = service.addEpisodeBatched(episode1, show);
     await vi.advanceTimersByTimeAsync(0);
     expect(showService.getCachedShowProgress(1)?.completed).toBe(1);
 
-    const p2 = service.addEpisodeBatched(ep2, show);
+    const promise2 = service.addEpisodeBatched(episode2, show);
     await vi.advanceTimersByTimeAsync(0);
     expect(showService.getCachedShowProgress(1)?.completed).toBe(2);
     expect(showService.getShowProgressOverview(1)?.completed).toBe(2);
@@ -441,11 +441,11 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     await vi.advanceTimersByTimeAsync(1000);
 
-    const req = httpMock.expectOne(API.syncHistory);
-    expect(req.request.body.episodes).toEqual([{ ids: ep1.ids }, { ids: ep2.ids }]);
+    const request = httpMock.expectOne(API.syncHistory);
+    expect(request.request.body.episodes).toEqual([{ ids: episode1.ids }, { ids: episode2.ids }]);
 
-    req.flush({ error: 'batch failed' }, { status: 500, statusText: 'Server Error' });
-    await Promise.all([p1, p2]);
+    request.flush({ error: 'batch failed' }, { status: 500, statusText: 'Server Error' });
+    await Promise.all([promise1, promise2]);
 
     expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
     expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
@@ -454,28 +454,28 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
   it('coalesces rapid batched removeEpisode clicks into one Trakt POST and rolls all of them back on error', async () => {
     vi.useFakeTimers();
     const show = makeShow(1, null);
-    const ep1 = makeEpisode(101, 1, 1, 'Ep 1');
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const ep3 = makeEpisode(103, 1, 3, 'Ep 3');
-    const initialDetail = makeShowProgress(ep3, 2);
+    const episode1 = makeEpisode(101, 1, 1, 'Ep 1');
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const episode3 = makeEpisode(103, 1, 3, 'Ep 3');
+    const initialDetail = makeShowProgress(episode3, 2);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 2,
         last_episode: null,
         last_watched_at: '2026-01-02T00:00:00.000Z',
-        next_episode: ep3,
+        next_episode: episode3,
         reset_at: null,
       },
     };
     queryClient.setQueryData(queryKeys.showsProgressOverview(), initialOverview);
     queryClient.setQueryData(queryKeys.showProgress(1), initialDetail);
 
-    const p1 = service.removeEpisodeBatched(ep2, show);
+    const promise1 = service.removeEpisodeBatched(episode2, show);
     await vi.advanceTimersByTimeAsync(0);
     expect(showService.getCachedShowProgress(1)?.completed).toBe(1);
 
-    const p2 = service.removeEpisodeBatched(ep1, show);
+    const promise2 = service.removeEpisodeBatched(episode1, show);
     await vi.advanceTimersByTimeAsync(0);
     expect(showService.getCachedShowProgress(1)?.completed).toBe(0);
 
@@ -483,11 +483,11 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     await vi.advanceTimersByTimeAsync(1000);
 
-    const req = httpMock.expectOne(API.syncHistoryRemove);
-    expect(req.request.body.episodes).toEqual([{ ids: ep2.ids }, { ids: ep1.ids }]);
+    const request = httpMock.expectOne(API.syncHistoryRemove);
+    expect(request.request.body.episodes).toEqual([{ ids: episode2.ids }, { ids: episode1.ids }]);
 
-    req.flush({ error: 'remove batch failed' }, { status: 500, statusText: 'Server Error' });
-    await Promise.all([p1, p2]);
+    request.flush({ error: 'remove batch failed' }, { status: 500, statusText: 'Server Error' });
+    await Promise.all([promise1, promise2]);
 
     expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
     expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
@@ -495,16 +495,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('restores to the first mutation state when the first succeeds and an overlapping second fails on the same Show', async () => {
     const show = makeShow(1, null);
-    const ep1 = makeEpisode(101, 1, 1, 'Ep 1');
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep1, 0);
+    const episode1 = makeEpisode(101, 1, 1, 'Ep 1');
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode1, 0);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 0,
         last_episode: null,
         last_watched_at: null,
-        next_episode: ep1,
+        next_episode: episode1,
         reset_at: null,
       },
     };
@@ -521,24 +521,24 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
       },
     ]);
 
-    const p1 = service.addEpisode(ep1, show);
-    const req1 = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    const promise1 = service.addEpisode(episode1, show);
+    const request1 = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
     const afterFirstDetail = showService.getCachedShowProgress(1);
     const afterFirstOverview = showService.getShowProgressOverview(1);
     expect(afterFirstDetail?.completed).toBe(1);
 
-    const p2 = service.addEpisode(ep2, show);
-    const req2 = await vi.waitFor(() => {
+    const promise2 = service.addEpisode(episode2, show);
+    const request2 = await vi.waitFor(() => {
       const matched = httpMock.match(API.syncHistory);
       expect(matched).toHaveLength(1);
       return matched[0];
     });
     expect(showService.getCachedShowProgress(1)?.completed).toBe(2);
 
-    req1.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
-    await p1;
-    req2.flush({ error: 'second failed' }, { status: 500, statusText: 'Server Error' });
-    await p2;
+    request1.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
+    await promise1;
+    request2.flush({ error: 'second failed' }, { status: 500, statusText: 'Server Error' });
+    await promise2;
 
     expect(showService.getCachedShowProgress(1)).toEqual(afterFirstDetail);
     expect(showService.getShowProgressOverview(1)).toEqual(afterFirstOverview);
@@ -547,8 +547,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
   it('isolates rollback per Show so a failing Show A mutation does not clobber Show B in showsProgressOverview', async () => {
     const showA = makeShow(1, null);
     const showB = makeShow(2, null);
-    const epA = makeEpisode(102, 1, 2, 'A2');
-    const epB = makeEpisode(202, 1, 2, 'B2');
+    const episodeA = makeEpisode(102, 1, 2, 'A2');
+    const episodeB = makeEpisode(202, 1, 2, 'B2');
 
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
@@ -556,7 +556,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: epA,
+        next_episode: episodeA,
         reset_at: null,
       },
       '2': {
@@ -564,13 +564,13 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: epB,
+        next_episode: episodeB,
         reset_at: null,
       },
     };
     queryClient.setQueryData(queryKeys.showsProgressOverview(), initialOverview);
-    queryClient.setQueryData(queryKeys.showProgress(1), makeShowProgress(epA, 1));
-    queryClient.setQueryData(queryKeys.showProgress(2), makeShowProgress(epB, 1));
+    queryClient.setQueryData(queryKeys.showProgress(1), makeShowProgress(episodeA, 1));
+    queryClient.setQueryData(queryKeys.showProgress(2), makeShowProgress(episodeB, 1));
     queryClient.setQueryData(queryKeys.showsWatched(), [
       {
         show: showA,
@@ -590,18 +590,18 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
       },
     ]);
 
-    const pA = service.addEpisode(epA, showA);
-    const pB = service.addEpisode(epB, showB);
+    const promiseA = service.addEpisode(episodeA, showA);
+    const promiseB = service.addEpisode(episodeB, showB);
 
-    const reqs = await vi.waitFor(() => {
+    const requests = await vi.waitFor(() => {
       const matched = httpMock.match(API.syncHistory);
       expect(matched).toHaveLength(2);
       return matched;
     });
 
-    reqs[1].flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
-    reqs[0].flush({ error: 'fail A' }, { status: 500, statusText: 'Server Error' });
-    await Promise.all([pA, pB]);
+    requests[1].flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
+    requests[0].flush({ error: 'fail A' }, { status: 500, statusText: 'Server Error' });
+    await Promise.all([promiseA, promiseB]);
 
     expect(showService.getShowProgressOverview(1)?.completed).toBe(1);
     expect(showService.getShowProgressOverview(2)?.completed).toBe(2);
@@ -622,16 +622,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.watchlist(), [existingItem]);
 
     const addPromise = service.addToWatchlist(show);
-    const addReq = await vi.waitFor(() => httpMock.expectOne(API.syncWatchlist));
+    const addRequest = await vi.waitFor(() => httpMock.expectOne(API.syncWatchlist));
     expect(listService.watchlist().map((item) => item.show.ids.trakt)).toEqual([2, 1]);
-    addReq.flush({ error: 'nope' }, { status: 500, statusText: 'Server Error' });
+    addRequest.flush({ error: 'nope' }, { status: 500, statusText: 'Server Error' });
     await addPromise;
     expect(listService.watchlist()).toEqual([existingItem]);
 
     const removePromise = service.removeFromWatchlist(otherShow);
-    const removeReq = await vi.waitFor(() => httpMock.expectOne(API.syncWatchlistRemove));
+    const removeRequest = await vi.waitFor(() => httpMock.expectOne(API.syncWatchlistRemove));
     expect(listService.watchlist()).toEqual([]);
-    removeReq.flush({ deleted: { shows: 0 }, not_found: { shows: [{ ids: otherShow.ids }] } });
+    removeRequest.flush({ deleted: { shows: 0 }, not_found: { shows: [{ ids: otherShow.ids }] } });
     await removePromise;
     expect(listService.watchlist()).toEqual([existingItem]);
   });
@@ -647,16 +647,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.showsHidden(), [existingHidden]);
 
     const hidePromise = service.addShowHidden(show);
-    const hideReq = await vi.waitFor(() => httpMock.expectOne(API.showAddHidden));
+    const hideRequest = await vi.waitFor(() => httpMock.expectOne(API.showAddHidden));
     expect(showService.showsHidden().map((item) => item.show.ids.trakt)).toEqual([2, 1]);
-    hideReq.flush({ error: 'nope' }, { status: 500, statusText: 'Server Error' });
+    hideRequest.flush({ error: 'nope' }, { status: 500, statusText: 'Server Error' });
     await hidePromise;
     expect(showService.showsHidden()).toEqual([existingHidden]);
 
     const unhidePromise = service.removeShowHidden(otherShow);
-    const unhideReq = await vi.waitFor(() => httpMock.expectOne(API.showRemoveHidden));
+    const unhideRequest = await vi.waitFor(() => httpMock.expectOne(API.showRemoveHidden));
     expect(showService.showsHidden()).toEqual([]);
-    unhideReq.flush({ deleted: { shows: 0 }, not_found: { shows: [{ ids: otherShow.ids }] } });
+    unhideRequest.flush({ deleted: { shows: 0 }, not_found: { shows: [{ ids: otherShow.ids }] } });
     await unhidePromise;
     expect(showService.showsHidden()).toEqual([existingHidden]);
   });
@@ -673,12 +673,12 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.lists(), [list1, list2]);
 
     const promise = service.removeList('keep-watching');
-    const req = await vi.waitFor(() =>
+    const request = await vi.waitFor(() =>
       httpMock.expectOne((r) => r.method === 'DELETE' && r.url.includes('/lists/keep-watching')),
     );
     expect(listService.lists()).toEqual([list2]);
 
-    req.flush({ error: 'nope' }, { status: 500, statusText: 'Server Error' });
+    request.flush({ error: 'nope' }, { status: 500, statusText: 'Server Error' });
     await promise;
 
     expect(listService.lists()).toEqual([list1, list2]);
@@ -686,16 +686,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('invalidates the affected query when an earlier overlapping mutation fails and a later one succeeds', async () => {
     const show = makeShow(1, null);
-    const ep1 = makeEpisode(101, 1, 1, 'Ep 1');
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep1, 0);
+    const episode1 = makeEpisode(101, 1, 1, 'Ep 1');
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode1, 0);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 0,
         last_episode: null,
         last_watched_at: null,
-        next_episode: ep1,
+        next_episode: episode1,
         reset_at: null,
       },
     };
@@ -712,20 +712,20 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
       },
     ]);
 
-    const p1 = service.addEpisode(ep1, show);
-    const req1 = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    const promise1 = service.addEpisode(episode1, show);
+    const request1 = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
 
-    const p2 = service.addEpisode(ep2, show);
-    const req2 = await vi.waitFor(() => {
+    const promise2 = service.addEpisode(episode2, show);
+    const request2 = await vi.waitFor(() => {
       const matched = httpMock.match(API.syncHistory);
       expect(matched).toHaveLength(1);
       return matched[0];
     });
 
-    req1.flush({ error: 'first failed' }, { status: 500, statusText: 'Server Error' });
-    await p1;
-    req2.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
-    await p2;
+    request1.flush({ error: 'first failed' }, { status: 500, statusText: 'Server Error' });
+    await promise1;
+    request2.flush({ added: { episodes: 1 }, not_found: { episodes: [] } });
+    await promise2;
 
     expect(queryClient.getQueryState(queryKeys.showProgress(1))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(queryKeys.showsProgressOverview())?.isInvalidated).toBe(true);
@@ -745,8 +745,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     resetHistoryAndStats();
     const addSeasonPromise = service.addSeason(season, show, { showConfirm: false });
-    const addSeasonReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    addSeasonReq.flush({ added: { episodes: 10 }, not_found: { seasons: [], shows: [] } });
+    const addSeasonRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    addSeasonRequest.flush({ added: { episodes: 10 }, not_found: { seasons: [], shows: [] } });
     await addSeasonPromise;
     expect(
       queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history())?.pages,
@@ -756,8 +756,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     resetHistoryAndStats();
     const removeSeasonPromise = service.removeSeason(season, show, { showConfirm: false });
-    const removeSeasonReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
-    removeSeasonReq.flush({ deleted: { episodes: 10 }, not_found: { seasons: [], shows: [] } });
+    const removeSeasonRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
+    removeSeasonRequest.flush({ deleted: { episodes: 10 }, not_found: { seasons: [], shows: [] } });
     await removeSeasonPromise;
     expect(
       queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history())?.pages,
@@ -766,8 +766,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     resetHistoryAndStats();
     const addShowPromise = service.addShow(show, { showConfirm: false });
-    const addShowReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    addShowReq.flush({ added: { episodes: 10 }, not_found: { shows: [] } });
+    const addShowRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    addShowRequest.flush({ added: { episodes: 10 }, not_found: { shows: [] } });
     await addShowPromise;
     expect(
       queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history())?.pages,
@@ -776,8 +776,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     resetHistoryAndStats();
     const removeShowPromise = service.removeShow(show, { showConfirm: false });
-    const removeShowReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
-    removeShowReq.flush({ deleted: { episodes: 10 }, not_found: { shows: [] } });
+    const removeShowRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
+    removeShowRequest.flush({ deleted: { episodes: 10 }, not_found: { shows: [] } });
     await removeShowPromise;
     expect(
       queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history())?.pages,
@@ -786,8 +786,8 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
     resetHistoryAndStats();
     const missingSeasonPromise = service.addSeason(season, show, { showConfirm: false });
-    const missingSeasonReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
-    missingSeasonReq.flush({
+    const missingSeasonRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    missingSeasonRequest.flush({
       added: { episodes: 0 },
       not_found: { seasons: [season], shows: [] },
     });
@@ -800,15 +800,15 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('optimistically marks a show as seen and rolls back on HTTP 500', async () => {
     const show = makeShow(1, null);
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep2, 1);
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
@@ -827,7 +827,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.watchlist(), initialWatchlist);
 
     const promise = service.addShow(show, { showConfirm: false });
-    const req = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
 
     expect(showService.getCachedShowProgress(1)?.completed).toBe(3);
     expect(showService.getCachedShowProgress(1)?.next_episode).toBeNull();
@@ -835,7 +835,7 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     expect(showService.showsWatched().map((item) => item.show.ids.trakt)).toEqual([1]);
     expect(listService.watchlist()).toEqual([]);
 
-    req.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
+    request.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await promise;
 
     expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
@@ -846,15 +846,15 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('optimistically removes a show (including favorite) and rolls back on HTTP 500', async () => {
     const show = makeShow(1, null);
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
-    const initialDetail = makeShowProgress(ep2, 1);
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
@@ -874,14 +874,14 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     showService.addFavorite(show);
 
     const promise = service.removeShow(show, { showConfirm: false });
-    const req = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
+    const request = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
 
     expect(showService.showsWatched()).toEqual([]);
     expect(showService.getCachedShowProgress(1)).toBeUndefined();
     expect(showService.getShowProgressOverview(1)).toBeUndefined();
     expect(showService.isFavorite(show)).toBe(false);
 
-    req.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
+    request.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await promise;
 
     expect(showService.showsWatched()).toEqual(initialWatched);
@@ -893,16 +893,16 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
 
   it('optimistically marks and unmarks a season and rolls back on HTTP 500', async () => {
     const show = makeShow(1, null);
-    const ep2 = makeEpisode(102, 1, 2, 'Ep 2');
+    const episode2 = makeEpisode(102, 1, 2, 'Ep 2');
     const season = { number: 1, ids: { trakt: 1001 } } as never;
-    const initialDetail = makeShowProgress(ep2, 1);
+    const initialDetail = makeShowProgress(episode2, 1);
     const initialOverview: ShowsProgressOverviewMap = {
       '1': {
         aired: 3,
         completed: 1,
         last_episode: null,
         last_watched_at: '2026-01-01T00:00:00.000Z',
-        next_episode: ep2,
+        next_episode: episode2,
         reset_at: null,
       },
     };
@@ -910,24 +910,24 @@ describe('ExecuteService (integration with real QueryClient & HttpTestingControl
     queryClient.setQueryData(queryKeys.showProgress(1), initialDetail);
 
     const addPromise = service.addSeason(season, show, { showConfirm: false });
-    const addReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
+    const addRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistory));
     expect(showService.getCachedShowProgress(1)?.completed).toBe(3);
     expect(showService.getCachedShowProgress(1)?.seasons?.[0].completed).toBe(3);
     expect(showService.getShowProgressOverview(1)?.completed).toBe(3);
 
-    addReq.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
+    addRequest.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await addPromise;
 
     expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);
     expect(showService.getShowProgressOverview(1)).toEqual(initialOverview['1']);
 
     const removePromise = service.removeSeason(season, show, { showConfirm: false });
-    const removeReq = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
+    const removeRequest = await vi.waitFor(() => httpMock.expectOne(API.syncHistoryRemove));
     expect(showService.getCachedShowProgress(1)?.completed).toBe(0);
     expect(showService.getCachedShowProgress(1)?.seasons?.[0].completed).toBe(0);
     expect(showService.getShowProgressOverview(1)?.completed).toBe(0);
 
-    removeReq.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
+    removeRequest.flush({ error: 'server error' }, { status: 500, statusText: 'Server Error' });
     await removePromise;
 
     expect(showService.getCachedShowProgress(1)).toEqual(initialDetail);

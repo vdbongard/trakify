@@ -21,7 +21,7 @@ export class InfoService {
     return computed<ShowInfo[]>(() => {
       const episodes = this.episodeService.episodes();
       const showsHidden = this.showService.showsHidden();
-      const config = this.configService.config.s();
+      const config = this.configService.config.signal();
       const showsProgress = this.showService.showsProgressOverview();
 
       const showInfos = this.showService

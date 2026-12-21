@@ -1,11 +1,11 @@
 @if (episodes() && seasonNumber()) {
   <mat-list class="default-list tertiary-checkbox">
-    @for (episode of episodes(); track episode.ids.trakt; let i = $index) {
+    @for (episode of episodes(); track episode.ids.trakt) {
       <a
         matRipple
         tHideRippleOnScroll
         [routerLink]="
-          '/shows/s/' + showSlug() + '/season/' + seasonNumber() + '/episode/' + (i + 1)
+          '/shows/s/' + showSlug() + '/season/' + seasonNumber() + '/episode/' + ($index + 1)
         "
         [state]="{ back }"
         class="episode-link"
@@ -13,7 +13,7 @@
         <mat-list-item>
           @if (show()) {
             <t-season-episode-item
-              [i]="i"
+              [index]="$index"
               [isLoggedIn]="isLoggedIn()"
               [seasonProgress]="seasonProgress() ?? undefined"
               [episode]="episode"
@@ -28,16 +28,12 @@
 } @else {
   @if (seasonProgress()?.episodes && seasonNumber()) {
     <mat-list class="default-list">
-      @for (
-        episodeProgress of seasonProgress()!.episodes;
-        track episodeProgress.number;
-        let i = $index
-      ) {
+      @for (episodeProgress of seasonProgress()!.episodes; track episodeProgress.number) {
         <a
           matRipple
           tHideRippleOnScroll
           [routerLink]="
-            '/shows/s/' + showSlug() + '/season/' + seasonNumber() + '/episode/' + (i + 1)
+            '/shows/s/' + showSlug() + '/season/' + seasonNumber() + '/episode/' + ($index + 1)
           "
           [state]="{ back }"
           class="episode-link"
@@ -45,7 +41,7 @@
           <mat-list-item>
             @if (show()) {
               <t-season-episode-item
-                [i]="i"
+                [index]="$index"
                 [isLoggedIn]="isLoggedIn()"
                 [seasonProgress]="seasonProgress() ?? undefined"
                 (add)="addEpisode.emit({ episode: $event, show: show()! })"

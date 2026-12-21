@@ -5,23 +5,23 @@ import { Config } from '../config';
 
 describe('apiAuthInterceptor', () => {
   it('should add trakt headers for trakt URLs', () => {
-    const req = new HttpRequest('GET', `${Config.traktBaseUrl}/shows`);
+    const request = new HttpRequest('GET', `${Config.traktBaseUrl}/shows`);
     const next = vi.fn((request: HttpRequest<unknown>) =>
       of(new HttpResponse({ body: request, status: 200 })),
     );
 
-    apiAuthInterceptor(req, next);
+    apiAuthInterceptor(request, next);
 
     expect(next).toHaveBeenCalledTimes(1);
-    const [clonedReq] = next.mock.calls[0]!;
+    const [clonedRequest] = next.mock.calls[0]!;
 
-    expect(clonedReq.headers.get('trakt-api-version')).toBe('2');
-    expect(clonedReq.headers.get('trakt-api-key')).toMatch(/^[a-f0-9]{64}$/);
+    expect(clonedRequest.headers.get('trakt-api-version')).toBe('2');
+    expect(clonedRequest.headers.get('trakt-api-key')).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('should attach tmdb api_key query param without Authorization header for CORS-simple tmdb URLs', () => {
-    const plainReq = new HttpRequest('GET', `${Config.tmdbBaseUrl}/tv/1399`);
-    const extendedReq = new HttpRequest(
+    const plainRequest = new HttpRequest('GET', `${Config.tmdbBaseUrl}/tv/1399`);
+    const extendedRequest = new HttpRequest(
       'GET',
       `${Config.tmdbBaseUrl}/tv/1399?append_to_response=videos,external_ids,aggregate_credits`,
     );
@@ -29,8 +29,8 @@ describe('apiAuthInterceptor', () => {
       of(new HttpResponse({ body: request, status: 200 })),
     );
 
-    apiAuthInterceptor(plainReq, next);
-    apiAuthInterceptor(extendedReq, next);
+    apiAuthInterceptor(plainRequest, next);
+    apiAuthInterceptor(extendedRequest, next);
 
     expect(next).toHaveBeenCalledTimes(2);
     const [clonedPlain] = next.mock.calls[0]!;
@@ -50,13 +50,13 @@ describe('apiAuthInterceptor', () => {
   });
 
   it('should pass through request unchanged for other URLs', () => {
-    const req = new HttpRequest('GET', 'https://api.example.com/data');
+    const request = new HttpRequest('GET', 'https://api.example.com/data');
     const next = vi.fn((request: HttpRequest<unknown>) =>
       of(new HttpResponse({ body: request, status: 200 })),
     );
 
-    apiAuthInterceptor(req, next);
+    apiAuthInterceptor(request, next);
 
-    expect(next).toHaveBeenCalledWith(req);
+    expect(next).toHaveBeenCalledWith(request);
   });
 });

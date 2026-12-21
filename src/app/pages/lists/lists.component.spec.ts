@@ -228,8 +228,8 @@ describe('ListsComponent', () => {
     fixture.detectChanges();
     await Promise.resolve();
 
-    const req = httpMock.expectOne('https://api.trakt.tv/users/me/lists/22/items/show');
-    req.flush([makeListItem(3, 'Gamma')]);
+    const request = httpMock.expectOne('https://api.trakt.tv/users/me/lists/22/items/show');
+    request.flush([makeListItem(3, 'Gamma')]);
     await fixture.whenStable();
     fixture.detectChanges();
 

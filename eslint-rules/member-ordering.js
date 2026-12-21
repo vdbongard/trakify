@@ -180,13 +180,13 @@ function collectImports(program) {
  * @returns {string | null}
  */
 function getDecoratorImportedName(decorator, imports) {
-  const expr = decorator?.expression;
-  if (!expr) return null;
+  const expression = decorator?.expression;
+  if (!expression) return null;
   let localName = null;
-  if (expr.type === 'CallExpression' && expr.callee?.type === 'Identifier') {
-    localName = expr.callee.name;
-  } else if (expr.type === 'Identifier') {
-    localName = expr.name;
+  if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
+    localName = expression.callee.name;
+  } else if (expression.type === 'Identifier') {
+    localName = expression.name;
   }
   if (!localName) return null;
 
@@ -237,20 +237,20 @@ function unwrapExpression(node) {
  * @returns {string | null}
  */
 function classifyAngularFieldInitializer(valueNode, imports) {
-  const expr = unwrapExpression(valueNode);
-  if (!expr || expr.type !== 'CallExpression') return null;
+  const expression = unwrapExpression(valueNode);
+  if (!expression || expression.type !== 'CallExpression') return null;
 
   let localName = null;
-  if (expr.callee?.type === 'Identifier') {
-    localName = expr.callee.name;
+  if (expression.callee?.type === 'Identifier') {
+    localName = expression.callee.name;
   } else if (
-    expr.callee?.type === 'MemberExpression' &&
-    !expr.callee.computed &&
-    expr.callee.object?.type === 'Identifier' &&
-    expr.callee.property?.type === 'Identifier'
+    expression.callee?.type === 'MemberExpression' &&
+    !expression.callee.computed &&
+    expression.callee.object?.type === 'Identifier' &&
+    expression.callee.property?.type === 'Identifier'
   ) {
     // Handles input.required(), model.required(), viewChild.required(), contentChild.required().
-    localName = expr.callee.object.name;
+    localName = expression.callee.object.name;
   }
 
   if (!localName) return null;

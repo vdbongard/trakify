@@ -27,9 +27,9 @@ function globToRegExpPattern(glob) {
       throw new Error(`Unsupported '**' glob placement in "${glob}"`);
     }
 
-    const ch = glob[i];
+    const character = glob[i];
 
-    if (ch === '@' && glob[i + 1] === '(') {
+    if (character === '@' && glob[i + 1] === '(') {
       const closeIndex = glob.indexOf(')', i + 2);
       if (closeIndex === -1) {
         throw new Error(`Unclosed '@(' extglob in "${glob}"`);
@@ -43,17 +43,17 @@ function globToRegExpPattern(glob) {
       continue;
     }
 
-    if (ch === '*') {
+    if (character === '*') {
       pattern += '[^/]*';
       i++;
       continue;
     }
 
-    if ('?+![]{}()'.includes(ch)) {
-      throw new Error(`Unsupported glob metacharacter "${ch}" in "${glob}"`);
+    if ('?+![]{}()'.includes(character)) {
+      throw new Error(`Unsupported glob metacharacter "${character}" in "${glob}"`);
     }
 
-    pattern += escapeRegExp(ch);
+    pattern += escapeRegExp(character);
     i++;
   }
 

@@ -1,6 +1,6 @@
 @if (tmdbShow()) {
   <mat-list class="default-list">
-    @for (season of tmdbShow()!.seasons; track season.id; let i = $index) {
+    @for (season of tmdbShow()!.seasons; track season.id) {
       <a
         matRipple
         tHideRippleOnScroll

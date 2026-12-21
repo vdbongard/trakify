@@ -94,33 +94,35 @@ describe('ShowCastComponent', () => {
     const castElements = fixture.nativeElement.querySelectorAll('.cast');
     expect(castElements.length).toBe(2);
 
-    const profileImg = castElements[0].querySelector('img.cast-profile') as HTMLImageElement | null;
-    expect(profileImg).toBeTruthy();
-    expect(profileImg!.src).toBe('https://image.tmdb.org/t/p/w185/path1.jpg');
-    expect(profileImg!.alt).toBe('Actor One');
+    const profileImage = castElements[0].querySelector(
+      'img.cast-profile',
+    ) as HTMLImageElement | null;
+    expect(profileImage).toBeTruthy();
+    expect(profileImage!.src).toBe('https://image.tmdb.org/t/p/w185/path1.jpg');
+    expect(profileImage!.alt).toBe('Actor One');
   });
 
   it('should render placeholder image when profile_path is missing', () => {
     createComponent(mockCast);
 
     const castElements = fixture.nativeElement.querySelectorAll('.cast');
-    const placeholderImg = castElements[1].querySelector(
+    const placeholderImage = castElements[1].querySelector(
       'img[alt="Actor Two"]',
     ) as HTMLImageElement | null;
-    expect(placeholderImg).toBeTruthy();
-    expect(placeholderImg!.src).toContain('/poster.png');
+    expect(placeholderImage).toBeTruthy();
+    expect(placeholderImage!.src).toContain('/poster.png');
   });
 
   it('should render the placeholder image when a profile image fails to load', () => {
     createComponent(mockCast.slice(0, 1));
 
-    const profileImg = fixture.nativeElement.querySelector('.cast img') as HTMLImageElement;
-    profileImg.dispatchEvent(new Event('error'));
+    const profileImage = fixture.nativeElement.querySelector('.cast img') as HTMLImageElement;
+    profileImage.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    const fallbackImg = fixture.nativeElement.querySelector('.cast img') as HTMLImageElement;
-    expect(fallbackImg.src).toContain('/poster.png');
-    expect(fallbackImg.alt).toBe('Actor One');
+    const fallbackImage = fixture.nativeElement.querySelector('.cast img') as HTMLImageElement;
+    expect(fallbackImage.src).toContain('/poster.png');
+    expect(fallbackImage.alt).toBe('Actor One');
   });
 
   it('should render cast name and character', () => {

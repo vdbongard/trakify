@@ -1,10 +1,10 @@
-import { signal, WritableSignal } from '@angular/core';
+import { signal as createSignal, WritableSignal } from '@angular/core';
 import { LocalStorage } from '@type/Enum';
 import { isObject } from '@helper/isObject';
 import { mergeDeepCustom } from '@helper/deepMerge';
 
 export interface LocalStorageSignal<T> {
-  s: WritableSignal<T>;
+  signal: WritableSignal<T>;
   sync: () => void;
 }
 
@@ -35,14 +35,14 @@ export function createLocalStorageObjectSignal<T extends Record<string, unknown>
     ? (mergeDeepCustom(defaultValue, stored as Record<string, unknown>) as T)
     : ({ ...defaultValue } as T);
 
-  const s = signal<T>(initial);
+  const stateSignal = createSignal<T>(initial);
   writeJson(key, initial);
 
   return {
-    s,
+    signal: stateSignal,
     sync: (): void => {
-      const next = { ...s() };
-      s.set(next);
+      const next = { ...stateSignal() };
+      stateSignal.set(next);
       writeJson(key, next);
     },
   };
@@ -51,13 +51,13 @@ export function createLocalStorageObjectSignal<T extends Record<string, unknown>
 export function createLocalStorageArraySignal<T>(key: LocalStorage): LocalStorageSignal<T[]> {
   const stored = readJson<unknown>(key);
   const initial = Array.isArray(stored) ? (stored as T[]) : [];
-  const s = signal<T[]>(initial);
+  const stateSignal = createSignal<T[]>(initial);
 
   return {
-    s,
+    signal: stateSignal,
     sync: (): void => {
-      const next = [...s()];
-      s.set(next);
+      const next = [...stateSignal()];
+      stateSignal.set(next);
       writeJson(key, next);
     },
   };

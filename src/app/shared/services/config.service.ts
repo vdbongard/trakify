@@ -12,7 +12,7 @@ import { createLocalStorageObjectSignal } from '@helper/localStorageSignal';
 export class ConfigService {
   config = createLocalStorageObjectSignal<Config>(LocalStorage.CONFIG, defaultConfig());
 
-  private readonly theme = computed(() => this.config.s().theme);
+  private readonly theme = computed(() => this.config.signal().theme);
 
   readonly syncTheme = effect((onCleanup) => {
     const selectedTheme = this.theme();
@@ -40,18 +40,18 @@ export class ConfigService {
   });
 
   setTheme(theme: Theme): void {
-    this.config.s().theme = theme;
+    this.config.signal().theme = theme;
     this.config.sync();
     this.applyTheme(theme, this.resolveActiveTheme(theme));
   }
 
   setLanguage(language: LanguageShort): void {
-    this.config.s().language = language;
+    this.config.signal().language = language;
     this.config.sync();
   }
 
   setViewTransitions(enabled: boolean): void {
-    this.config.s().viewTransitions = enabled;
+    this.config.signal().viewTransitions = enabled;
     this.config.sync();
   }
 
@@ -74,9 +74,9 @@ export class ConfigService {
 
     const styles = getComputedStyle(document.documentElement);
     const readSurface = (scheme: Theme.LIGHT | Theme.DARK): string => {
-      const cssVar = scheme === Theme.DARK ? '--mat-sys-neutral-4' : '--mat-sys-neutral-99';
+      const cssVariable = scheme === Theme.DARK ? '--mat-sys-neutral-4' : '--mat-sys-neutral-99';
       return (
-        styles.getPropertyValue(cssVar).trim() ||
+        styles.getPropertyValue(cssVariable).trim() ||
         (scheme === Theme.DARK ? DARK_THEME_COLOR : LIGHT_THEME_COLOR)
       );
     };

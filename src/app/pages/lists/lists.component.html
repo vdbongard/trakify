@@ -13,10 +13,10 @@
       (swipeLeft)="next()"
       (swipeRight)="previous()"
     >
-      @for (list of lists(); track list.ids.trakt; let i = $index) {
+      @for (list of lists(); track list.ids.trakt) {
         <a
           mat-tab-link
-          [active]="activeListIndex() === i"
+          [active]="activeListIndex() === $index"
           [routerLink]="[]"
           [queryParams]="{ slug: list.ids.slug }"
         >

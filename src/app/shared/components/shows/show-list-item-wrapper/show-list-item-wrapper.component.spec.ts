@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { ShowListItemWrapperComponent } from './show-list-item-wrapper.component';
 import { mockShowInfo } from '@shared/mocks/mockShowInfo';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -56,5 +57,24 @@ describe('ShowListItemWrapperComponent', () => {
     createComponent();
     const child = fixture.nativeElement.querySelector('t-show-list-item');
     expect(child).toBeTruthy();
+  });
+
+  it('uses default cursor on the row and pointer cursor only on poster and title text', async () => {
+    createComponent();
+
+    const link = fixture.nativeElement.querySelector('a.show-link') as HTMLElement;
+    const row = fixture.nativeElement.querySelector('.show-list-row') as HTMLElement;
+    const poster = fixture.nativeElement.querySelector('.poster-image') as HTMLElement;
+    const title = fixture.nativeElement.querySelector('h2.title') as HTMLElement;
+    const subtitle = fixture.nativeElement.querySelector('.top-subtitle') as HTMLElement;
+
+    expect(getComputedStyle(link).cursor).toBe('default');
+    expect(getComputedStyle(row).cursor).toBe('default');
+    expect(getComputedStyle(subtitle).cursor).toBe('default');
+    expect(getComputedStyle(poster).cursor).toBe('pointer');
+    expect(getComputedStyle(title).cursor).toBe('pointer');
+
+    await page.elementLocator(title).hover();
+    expect(getComputedStyle(title).cursor).toBe('pointer');
   });
 });

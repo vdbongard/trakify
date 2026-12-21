@@ -13,18 +13,12 @@ import type { EpisodeFull } from '@type/trakt/episode';
 export class ShowListItemDetailsComponent {
   withEpisode = input<boolean>();
   withFirstAirDate = input<boolean>();
-  withRelativeDate = input<boolean>();
   isShowEnded = input<boolean>();
   showStatus = input<string>();
   episode = input<EpisodeFull>();
+  episodeDate = input<string>('');
   firstAiredDate = input<string>('');
-  firstAiredRelativeDate = input<string>('');
   showMeta = input<ShowMeta[]>();
 
-  episodeDate = computed(() =>
-    this.withRelativeDate() && this.episode()?.first_aired
-      ? this.firstAiredRelativeDate()
-      : this.firstAiredDate(),
-  );
   metaItems = computed(() => this.showMeta() ?? []);
 }

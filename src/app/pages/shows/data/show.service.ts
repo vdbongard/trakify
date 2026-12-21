@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { QueryClient } from '@tanstack/angular-query';
 import { TIER_1_QUERY_DEFAULTS } from '@constants';
 import { createLocalStorageArraySignal } from '@helper/localStorageSignal';
+import { subscribeQueryPrefixVersions } from '@helper/queryCache';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { LocalStorage } from '@type/Enum';
 import type { StageSyncOptions } from '@type/Sync';
@@ -57,23 +58,12 @@ export class ShowService {
     this.queryClient.setQueryDefaults(queryKeys.showsWatched(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.showsHidden(), TIER_1_QUERY_DEFAULTS);
 
-    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      if (
-        event.type !== 'updated' &&
-        event.type !== 'removed' &&
-        !(event.type === 'added' && event.query.state.data !== undefined)
-      ) {
-        return;
-      }
-
-      const key = event.query.queryKey[0];
-      if (key === queryKeyPrefixes.showsWatched) {
-        this.showsWatchedVersion.update((version) => version + 1);
-      } else if (key === queryKeyPrefixes.showsHidden) {
-        this.showsHiddenVersion.update((version) => version + 1);
-      }
+    subscribeQueryPrefixVersions(this.queryClient, this.destroyRef, {
+      [queryKeyPrefixes.showsWatched]: () =>
+        this.showsWatchedVersion.update((version) => version + 1),
+      [queryKeyPrefixes.showsHidden]: () =>
+        this.showsHiddenVersion.update((version) => version + 1),
     });
-    this.destroyRef.onDestroy(unsubscribe);
   }
 
   hasShowsWatchedCache(): boolean {

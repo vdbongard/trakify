@@ -1,16 +1,16 @@
-import { computed, inject, Injectable, type Signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { injectQuery, keepPreviousData } from '@tanstack/angular-query';
 import type { NextEpisode } from '@type/Episode';
-import type { ShowInfo } from '@type/Show';
 import type { TmdbSeason } from '@type/tmdb/episode';
-import type { TmdbShow } from '@type/tmdb/show';
-import type { ShowProgress } from '@type/trakt/progress';
-import type { Show, ShowWatched } from '@type/trakt/show';
 import { EpisodeApiService } from '../../data/episode.api.service';
 import { EpisodeService } from '../../data/episode.service';
 import { TmdbApiService } from '../../data/tmdb.api.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { findEpisodeProgress, resolveNextEpisodeCoordinates } from './show.helpers';
+import {
+  findEpisodeProgress,
+  resolveNextEpisodeCoordinates,
+  type ShowNextEpisodeSources,
+} from './show.helpers';
 
 @Injectable()
 export class ShowNextEpisodeService {
@@ -20,7 +20,8 @@ export class ShowNextEpisodeService {
   private readonly tmdbService = inject(TmdbService);
 
   readonly nextEpisodeQuery = injectQuery(() => {
-    const show = this.showDataSource?.();
+    const sources = this.sources();
+    const show = sources?.showData();
     const numbers = this.nextEpisodeNumbers();
     const options = this.episodeApi.episodeQueryOptions(
       show?.ids.trakt,
@@ -30,12 +31,13 @@ export class ShowNextEpisodeService {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!this.showProgressSource?.() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!sources?.showProgress() && !!numbers,
     };
   });
 
   readonly tmdbEpisodeQuery = injectQuery(() => {
-    const show = this.showDataSource?.();
+    const sources = this.sources();
+    const show = sources?.showData();
     const numbers = this.nextEpisodeNumbers();
     const options = this.tmdbApi.tmdbEpisodeQueryOptions(
       show?.ids.tmdb,
@@ -45,36 +47,41 @@ export class ShowNextEpisodeService {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!this.showProgressSource?.() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!sources?.showProgress() && !!numbers,
     };
   });
 
   readonly tmdbSeasonQuery = injectQuery(() => {
-    const show = this.showDataSource?.();
+    const sources = this.sources();
+    const show = sources?.showData();
     const numbers = this.nextEpisodeNumbers();
     const options = this.tmdbApi.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!this.showProgressSource?.() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!sources?.showProgress() && !!numbers,
     };
   });
 
-  private readonly nextEpisodeCoordinates = computed(() =>
-    resolveNextEpisodeCoordinates(
-      this.showProgressSource?.(),
-      this.tmdbShowSource?.(),
-      this.showWatchedSource?.(),
-    ),
-  );
+  private readonly sources = signal<ShowNextEpisodeSources | undefined>(undefined);
+
+  private readonly nextEpisodeCoordinates = computed(() => {
+    const sources = this.sources();
+    return resolveNextEpisodeCoordinates(
+      sources?.showProgress(),
+      sources?.tmdbShow(),
+      sources?.showWatched(),
+    );
+  });
 
   private readonly nextEpisodeNumbers = computed(() => {
-    if (this.showProgressSource?.()?.next_episode === undefined) return undefined;
+    if (this.sources()?.showProgress()?.next_episode === undefined) return undefined;
     return this.nextEpisodeCoordinates() ?? undefined;
   });
 
   readonly nextEpisode = computed<NextEpisode | undefined>(() => {
-    const show = this.showDataSource?.();
+    const sources = this.sources();
+    const show = sources?.showData();
     if (!show) return undefined;
 
     const coordinates = this.nextEpisodeCoordinates();
@@ -90,7 +97,7 @@ export class ShowNextEpisodeService {
         this.tmdbEpisodeQuery.data(),
       ) ?? null;
     const episodeProgress = findEpisodeProgress(
-      this.showProgressSource?.(),
+      sources?.showProgress(),
       coordinates.season,
       coordinates.episode,
     );
@@ -101,11 +108,12 @@ export class ShowNextEpisodeService {
   readonly nextTraktEpisode = computed(() => this.nextEpisode()?.[0] ?? null);
 
   readonly nextEpisodeLoading = computed(() => {
-    if (this.isErrorSource?.()) return false;
-    if (!this.showDataSource?.()) return false;
+    const sources = this.sources();
+    if (sources?.isError()) return false;
+    if (!sources?.showData()) return false;
 
-    if (!this.showProgressSource?.()) {
-      return this.showProgressPendingSource?.() ?? false;
+    if (!sources.showProgress()) {
+      return sources.showProgressPending();
     }
 
     if (this.nextEpisodeQuery.isError()) return false;
@@ -117,32 +125,10 @@ export class ShowNextEpisodeService {
   });
 
   readonly tmdbSeason = computed<TmdbSeason | undefined>(
-    () => this.tmdbSeasonQuery.data() ?? this.infoSource?.()?.tmdbSeason ?? undefined,
+    () => this.tmdbSeasonQuery.data() ?? this.sources()?.info()?.tmdbSeason ?? undefined,
   );
 
-  private showDataSource?: Signal<Show | undefined>;
-  private showProgressSource?: Signal<ShowProgress | undefined>;
-  private showProgressPendingSource?: Signal<boolean>;
-  private tmdbShowSource?: Signal<TmdbShow | undefined>;
-  private showWatchedSource?: Signal<ShowWatched | undefined>;
-  private infoSource?: Signal<ShowInfo | undefined>;
-  private isErrorSource?: Signal<boolean>;
-
-  connect(sources: {
-    showData: Signal<Show | undefined>;
-    showProgress: Signal<ShowProgress | undefined>;
-    showProgressPending: Signal<boolean>;
-    tmdbShow: Signal<TmdbShow | undefined>;
-    showWatched: Signal<ShowWatched | undefined>;
-    info: Signal<ShowInfo | undefined>;
-    isError: Signal<boolean>;
-  }): void {
-    this.showDataSource = sources.showData;
-    this.showProgressSource = sources.showProgress;
-    this.showProgressPendingSource = sources.showProgressPending;
-    this.tmdbShowSource = sources.tmdbShow;
-    this.showWatchedSource = sources.showWatched;
-    this.infoSource = sources.info;
-    this.isErrorSource = sources.isError;
+  connect(sources: ShowNextEpisodeSources): void {
+    this.sources.set(sources);
   }
 }

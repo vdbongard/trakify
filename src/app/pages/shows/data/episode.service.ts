@@ -5,6 +5,7 @@ import { ShowProgressCacheService } from './show-progress-cache.service';
 import { TranslationService } from './translation.service';
 import { EpisodeApiService } from './episode.api.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { subscribeQueryPrefixVersions } from '@helper/queryCache';
 import { toEpisodeId } from '@helper/toShowId';
 import { translated, translatedOrUndefined } from '@helper/translation';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
@@ -69,19 +70,11 @@ export class EpisodeService {
   );
 
   constructor() {
-    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      if (
-        event.query.queryKey[0] === queryKeyPrefixes.episodeDetails &&
-        (event.type === 'updated' ||
-          event.type === 'removed' ||
-          (event.type === 'added' && event.query.state.data !== undefined))
-      ) {
-        this.cacheVersion.update((version) => version + 1);
-      }
+    subscribeQueryPrefixVersions(this.queryClient, this.destroyRef, {
+      [queryKeyPrefixes.episodeDetails]: () => this.cacheVersion.update((version) => version + 1),
     });
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
-      unsubscribe();
     });
 
     if (this.queryPersistence?.isRestoring()) {

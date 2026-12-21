@@ -159,7 +159,7 @@ describe('ShowNextEpisodeComponent', () => {
     expect(noNext).toBeTruthy();
   });
 
-  it('keeps the seen particle burst visible after the last episode is marked seen', () => {
+  it('keeps the episode layout with a disabled button while the seen particle burst plays on the last episode', () => {
     vi.useFakeTimers();
     try {
       createComponent({
@@ -173,33 +173,26 @@ describe('ShowNextEpisodeComponent', () => {
       const button = fixture.nativeElement.querySelector(
         'button.tertiary-button',
       ) as HTMLButtonElement;
-      const buttonRect = button.getBoundingClientRect();
       fixture.componentInstance.addEpisode.subscribe(() => {
         fixture.componentRef.setInput('nextEpisode', [null, null, null]);
+        fixture.componentRef.setInput('seenFeedbackEpisodeId', baseNextEpisode[0]!.ids.trakt);
       });
 
       button.click();
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('t-episode')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('.no-next-episode')).toBeTruthy();
-
-      const particles = fixture.nativeElement.querySelector(
-        '.seen-particles',
-      ) as HTMLElement | null;
-      expect(particles).toBeTruthy();
-      expect(Number.parseFloat(particles!.style.left)).toBeCloseTo(
-        buttonRect.left + buttonRect.width / 2,
-        1,
-      );
-      expect(Number.parseFloat(particles!.style.top)).toBeCloseTo(
-        buttonRect.top + buttonRect.height / 2,
-        1,
-      );
+      expect(fixture.nativeElement.querySelector('t-episode')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.no-next-episode')).toBeFalsy();
+      expect(button.disabled).toBe(true);
+      expect(button.textContent).toContain('Mark as seen');
+      expect(fixture.nativeElement.querySelector('.seen-particles')).toBeTruthy();
 
       vi.advanceTimersByTime(800);
       fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('t-episode')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('.seen-particles')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('.no-next-episode')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -223,6 +216,47 @@ describe('ShowNextEpisodeComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelectorAll('.seen-particles')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the same episode and particle burst running when the last episode clears asynchronously mid-burst', () => {
+    vi.useFakeTimers();
+    try {
+      createComponent({
+        isLoggedIn: true,
+        nextEpisode: baseNextEpisode,
+        tmdbShow: baseTmdbShow,
+        show: mockShow,
+        showWatched: {} as ShowWatched,
+      });
+
+      const button = fixture.nativeElement.querySelector(
+        'button.tertiary-button',
+      ) as HTMLButtonElement;
+      button.click();
+      fixture.detectChanges();
+
+      const initialEpisode = fixture.nativeElement.querySelector('t-episode');
+      const initialParticles = fixture.nativeElement.querySelector('.seen-particles');
+      expect(initialEpisode).toBeTruthy();
+      expect(initialParticles).toBeTruthy();
+
+      vi.advanceTimersByTime(250);
+      fixture.componentRef.setInput('nextEpisode', [null, null, null]);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('t-episode')).toBe(initialEpisode);
+      expect(fixture.nativeElement.querySelector('.seen-particles')).toBe(initialParticles);
+      expect(fixture.nativeElement.querySelector('.no-next-episode')).toBeFalsy();
+
+      vi.advanceTimersByTime(550);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('t-episode')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('.seen-particles')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('.no-next-episode')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

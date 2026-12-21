@@ -1,5 +1,5 @@
 @if (!isLoading()) {
-  @if (nextTraktEpisode() && episodes()) {
+  @if (displayedTraktEpisode() && episodes()) {
     <h2 class="mat-title-medium">
       Next episode
       @if (showProgress() || tmdbShow()) {
@@ -16,28 +16,26 @@
       <t-episode
         [isLoggedIn]="!!isLoggedIn()"
         [show]="show()"
-        [episode]="nextTraktEpisode()"
-        [tmdbEpisode]="nextEpisode()?.[1] ?? undefined"
+        [episode]="displayedTraktEpisode()"
+        [tmdbEpisode]="displayedTmdbEpisode()"
         [isNewShow]="isNewShow()"
         [isSeenLoading]="isSeenLoading()"
-        [seenFeedbackEpisodeId]="seenFeedbackEpisodeId()"
+        [seenFeedbackEpisodeId]="isHoldingLastEpisode() ? undefined : seenFeedbackEpisodeId()"
         [transitionName]="stillTransitionName()"
         [episodeInfo]="nextEpisodeInfo()"
         withLink
         (stillClick)="prepareStillTransition()"
         (addEpisode)="onAddEpisode($event)"
         (removeEpisode)="removeEpisode.emit($event)"
+        (seenBurstFinished)="onSeenBurstFinished()"
       />
     }
-  }
-  @if (lastSeenBurstOrigin(); as origin) {
-    <t-seen-particles [fixedOrigin]="origin" />
   }
   @if (
     !isUnaired() &&
     (!episodes() ||
       (showWatched() &&
-        !nextTraktEpisode() &&
+        !displayedTraktEpisode() &&
         !isShowEnded() &&
         (progressView() === undefined || progressView()!.nextEpisode.state !== 'unknown')))
   ) {

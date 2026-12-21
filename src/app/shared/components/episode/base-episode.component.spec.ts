@@ -275,24 +275,40 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('launches a particle burst on mark as seen without changing the button label', () => {
-      fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.detectChanges();
+      vi.useFakeTimers();
+      try {
+        fixture.componentRef.setInput('isLoggedIn', true);
+        fixture.componentRef.setInput('show', createMockShow());
+        fixture.componentRef.setInput('episode', createMockEpisode());
+        fixture.detectChanges();
 
-      const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button')!;
-      button.click();
-      fixture.detectChanges();
+        const finished = vi.fn();
+        fixture.componentInstance.seenBurstFinished.subscribe(finished);
 
-      const particles = nativeElement.querySelector<HTMLElement>('.seen-particles');
-      expect(particles).toBeTruthy();
-      const buttonRect = button.getBoundingClientRect();
-      const particlesRect = particles!.getBoundingClientRect();
-      expect(particlesRect.left).toBeCloseTo(buttonRect.left, 1);
-      expect(particlesRect.top).toBeCloseTo(buttonRect.top, 1);
-      expect(particlesRect.width).toBeCloseTo(buttonRect.width, 1);
-      expect(particlesRect.height).toBeCloseTo(buttonRect.height, 1);
-      expect(button.textContent).toContain('Mark as seen');
+        const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button')!;
+        button.click();
+        fixture.detectChanges();
+
+        const particles = nativeElement.querySelector<HTMLElement>('.seen-particles');
+        expect(particles).toBeTruthy();
+        expect(button.disabled).toBe(true);
+        const buttonRect = button.getBoundingClientRect();
+        const particlesRect = particles!.getBoundingClientRect();
+        expect(particlesRect.left).toBeCloseTo(buttonRect.left, 1);
+        expect(particlesRect.top).toBeCloseTo(buttonRect.top, 1);
+        expect(particlesRect.width).toBeCloseTo(buttonRect.width, 1);
+        expect(particlesRect.height).toBeCloseTo(buttonRect.height, 1);
+        expect(button.textContent).toContain('Mark as seen');
+
+        vi.advanceTimersByTime(800);
+        fixture.detectChanges();
+
+        expect(nativeElement.querySelector('.seen-particles')).toBeNull();
+        expect(button.disabled).toBe(false);
+        expect(finished).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('should disable button when isInFuture is true', () => {

@@ -1,12 +1,4 @@
-import {
-  booleanAttribute,
-  Component,
-  computed,
-  input,
-  OnDestroy,
-  output,
-  signal,
-} from '@angular/core';
+import { booleanAttribute, Component, computed, input, output, signal } from '@angular/core';
 import type { EpisodeFull, EpisodeProgress, Show } from '@type/Trakt';
 import type { TmdbEpisode } from '@type/Tmdb';
 import type { EpisodeInfo } from '@type/Episode';
@@ -30,7 +22,7 @@ import { SeenParticlesComponent } from '@shared/components/seen-particles/seen-p
   templateUrl: './base-episode.component.html',
   styleUrl: './base-episode.component.scss',
 })
-export class BaseEpisodeComponent implements OnDestroy {
+export class BaseEpisodeComponent {
   episode = input<EpisodeFull>();
   show = input<Show>();
   episodeProgress = input<EpisodeProgress>();
@@ -44,9 +36,9 @@ export class BaseEpisodeComponent implements OnDestroy {
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
+  seenBurstFinished = output<void>();
   stillClick = output<void>();
 
-  private seenClickBurstTimer?: ReturnType<typeof setTimeout>;
   seenClickBurst = signal(false);
   seenAction = signal<'seen' | 'unseen' | undefined>(undefined);
 
@@ -63,7 +55,7 @@ export class BaseEpisodeComponent implements OnDestroy {
   );
 
   seenButtonLabel = computed(() => {
-    const action = this.isSeenLoading() ? this.seenAction() : undefined;
+    const action = this.isSeenLoading() || this.seenClickBurst() ? this.seenAction() : undefined;
     if (action) return action === 'seen' ? 'Mark as seen' : 'Mark as unseen';
     return this.episodeProgress()?.completed ? 'Mark as unseen' : 'Mark as seen';
   });
@@ -103,13 +95,12 @@ export class BaseEpisodeComponent implements OnDestroy {
 
     this.seenAction.set('seen');
     this.seenClickBurst.set(true);
-    clearTimeout(this.seenClickBurstTimer);
-    this.seenClickBurstTimer = setTimeout(() => this.seenClickBurst.set(false), 800);
     this.addEpisode.emit({ episode, show });
   }
 
-  ngOnDestroy(): void {
-    clearTimeout(this.seenClickBurstTimer);
+  onSeenBurstFinished(): void {
+    this.seenClickBurst.set(false);
+    this.seenBurstFinished.emit();
   }
 
   back = history.state?.back;

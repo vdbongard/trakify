@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { QueryClient } from '@tanstack/angular-query';
 import { TIER_1_QUERY_DEFAULTS, TIER_2_QUERY_DEFAULTS } from '@constants';
 import { markEpisodeWatched, unmarkEpisodeWatched } from '@helper/episodes';
+import { subscribeQueryPrefixVersions } from '@helper/queryCache';
 import { isNextEpisodeOrLater } from '@helper/shows';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
@@ -50,23 +51,12 @@ export class ShowProgressCacheService {
     this.queryClient.setQueryDefaults(queryKeys.showsProgressOverview(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.showProgresses(), TIER_2_QUERY_DEFAULTS);
 
-    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      if (
-        event.type !== 'updated' &&
-        event.type !== 'removed' &&
-        !(event.type === 'added' && event.query.state.data !== undefined)
-      ) {
-        return;
-      }
-
-      const key = event.query.queryKey[0];
-      if (key === queryKeyPrefixes.showsProgressOverview) {
-        this.showsProgressOverviewVersion.update((version) => version + 1);
-      } else if (key === queryKeyPrefixes.showProgress) {
-        this.showProgressVersion.update((version) => version + 1);
-      }
+    subscribeQueryPrefixVersions(this.queryClient, this.destroyRef, {
+      [queryKeyPrefixes.showsProgressOverview]: () =>
+        this.showsProgressOverviewVersion.update((version) => version + 1),
+      [queryKeyPrefixes.showProgress]: () =>
+        this.showProgressVersion.update((version) => version + 1),
     });
-    this.destroyRef.onDestroy(unsubscribe);
   }
 
   hasShowsProgressOverviewCache(): boolean {

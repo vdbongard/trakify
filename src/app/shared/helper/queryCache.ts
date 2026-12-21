@@ -1,4 +1,27 @@
+import type { DestroyRef } from '@angular/core';
 import type { QueryClient, QueryKey } from '@tanstack/angular-query';
+
+export function subscribeQueryPrefixVersions(
+  queryClient: QueryClient,
+  destroyRef: DestroyRef,
+  handlers: Readonly<Record<string, () => void>>,
+): void {
+  const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+    if (
+      event.type !== 'updated' &&
+      event.type !== 'removed' &&
+      !(event.type === 'added' && event.query.state.data !== undefined)
+    ) {
+      return;
+    }
+
+    const prefix = event.query.queryKey[0];
+    if (typeof prefix === 'string') {
+      handlers[prefix]?.();
+    }
+  });
+  destroyRef.onDestroy(unsubscribe);
+}
 
 export interface ArrayItemSnapshot<T> {
   hadCache: boolean;

@@ -1,13 +1,32 @@
+import type { Signal } from '@angular/core';
 import { isShowEnded } from '@helper/isShowEnded';
 import type { ShowInfo } from '@type/Show';
 import type { EpisodeProgress } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
-import type { ShowPeople, ShowWatched } from '@type/trakt/show';
+import type { Show, ShowPeople, ShowWatched } from '@type/trakt/show';
 import type { TmdbShow, TmdbShowDetail } from '@type/tmdb/show';
 
 export interface NextEpisodeCoordinates {
   season: number;
   episode: number;
+}
+
+export interface ShowMetadataSources {
+  showData: Signal<Show | undefined>;
+  showProgress: Signal<ShowProgress | undefined>;
+  showWatched: Signal<ShowWatched | undefined>;
+  info: Signal<ShowInfo | undefined>;
+  language: Signal<string>;
+}
+
+export interface ShowNextEpisodeSources {
+  showData: Signal<Show | undefined>;
+  showProgress: Signal<ShowProgress | undefined>;
+  showProgressPending: Signal<boolean>;
+  tmdbShow: Signal<TmdbShow | undefined>;
+  showWatched: Signal<ShowWatched | undefined>;
+  info: Signal<ShowInfo | undefined>;
+  isError: Signal<boolean>;
 }
 
 export function matchingShowInfo(

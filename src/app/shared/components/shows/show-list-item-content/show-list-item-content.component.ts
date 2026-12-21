@@ -72,6 +72,11 @@ export class ShowListItemContentComponent {
   firstAiredRelativeDate = computed(() =>
     getRelativeDate(this.episode()?.first_aired ?? null, 'd. MMM. yyyy (E.)'),
   );
+  episodeDate = computed(() =>
+    this.withRelativeDate() && this.episode()?.first_aired
+      ? this.firstAiredRelativeDate()
+      : this.firstAiredDate(),
+  );
   hasDetails = computed(
     () =>
       Boolean(

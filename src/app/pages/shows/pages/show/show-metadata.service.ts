@@ -1,15 +1,16 @@
-import { computed, inject, Injectable, linkedSignal, type Signal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
-import type { ShowInfo } from '@type/Show';
 import type { TmdbShow } from '@type/tmdb/show';
-import type { ShowProgress } from '@type/trakt/progress';
-import type { Show, ShowWatched } from '@type/trakt/show';
 import { EpisodeApiService } from '../../data/episode.api.service';
 import { ShowApiService } from '../../data/show.api.service';
 import { TmdbApiService } from '../../data/tmdb.api.service';
 import { TmdbService } from '../../data/tmdb.service';
-import { mapTraktPersonSlugs, orderTmdbShowSeasons } from './show.helpers';
+import {
+  mapTraktPersonSlugs,
+  orderTmdbShowSeasons,
+  type ShowMetadataSources,
+} from './show.helpers';
 
 @Injectable()
 export class ShowMetadataService {
@@ -19,33 +20,37 @@ export class ShowMetadataService {
   private readonly episodeApi = inject(EpisodeApiService);
 
   readonly showPeopleQuery = injectQuery(() =>
-    this.showApi.showPeopleQueryOptions(this.showDataSource?.()?.ids.trakt),
+    this.showApi.showPeopleQueryOptions(this.sources()?.showData()?.ids.trakt),
   );
 
-  readonly tmdbShowQuery = injectQuery(() =>
-    this.tmdbApi.tmdbShowDetailQueryOptions(
-      this.showDataSource?.(),
-      this.languageSource?.() ?? 'en',
-    ),
-  );
+  readonly tmdbShowQuery = injectQuery(() => {
+    const sources = this.sources();
+    return this.tmdbApi.tmdbShowDetailQueryOptions(
+      sources?.showData(),
+      sources?.language() ?? 'en',
+    );
+  });
 
   readonly episodesQuery = injectQuery(() =>
-    this.episodeApi.showEpisodesQueryOptions(this.tmdbShow(), this.showDataSource?.()),
+    this.episodeApi.showEpisodesQueryOptions(this.tmdbShow(), this.sources()?.showData()),
   );
+
+  private readonly sources = signal<ShowMetadataSources | undefined>(undefined);
 
   private readonly tmdbShowSummary = linkedSignal<
     { showId: number | null | undefined; language: string; summary: TmdbShow | undefined },
     TmdbShow | undefined
   >({
     source: () => {
-      const showId = this.showDataSource?.()?.ids.tmdb;
-      const language = this.languageSource?.() ?? 'en';
+      const sources = this.sources();
+      const showId = sources?.showData()?.ids.tmdb;
+      const language = sources?.language() ?? 'en';
       return {
         showId,
         language,
         summary:
           this.tmdbService.getCachedTmdbShow(showId, language) ??
-          this.infoSource?.()?.tmdbShow ??
+          sources?.info()?.tmdbShow ??
           undefined,
       };
     },
@@ -68,7 +73,7 @@ export class ShowMetadataService {
     return orderTmdbShowSeasons(
       summary,
       this.tmdbShowQuery.data(),
-      Boolean(this.showProgressSource?.()),
+      Boolean(this.sources()?.showProgress()),
     );
   });
 
@@ -79,31 +84,16 @@ export class ShowMetadataService {
   readonly episodes = computed(() => this.episodesQuery.data());
 
   readonly posterPath = computed<string | undefined>(() => {
-    if (!this.showWatchedSource?.()) return this.tmdbShow()?.poster_path ?? undefined;
+    const sources = this.sources();
+    if (!sources?.showWatched()) return this.tmdbShow()?.poster_path ?? undefined;
     return getShowPosterPath(
       this.tmdbShow(),
-      this.showProgressSource?.()?.next_episode?.season,
-      this.infoSource?.()?.tmdbSeason,
+      sources.showProgress()?.next_episode?.season,
+      sources.info()?.tmdbSeason,
     );
   });
 
-  private showDataSource?: Signal<Show | undefined>;
-  private showProgressSource?: Signal<ShowProgress | undefined>;
-  private showWatchedSource?: Signal<ShowWatched | undefined>;
-  private infoSource?: Signal<ShowInfo | undefined>;
-  private languageSource?: Signal<string>;
-
-  connect(sources: {
-    showData: Signal<Show | undefined>;
-    showProgress: Signal<ShowProgress | undefined>;
-    showWatched: Signal<ShowWatched | undefined>;
-    info: Signal<ShowInfo | undefined>;
-    language: Signal<string>;
-  }): void {
-    this.showDataSource = sources.showData;
-    this.showProgressSource = sources.showProgress;
-    this.showWatchedSource = sources.showWatched;
-    this.infoSource = sources.info;
-    this.languageSource = sources.language;
+  connect(sources: ShowMetadataSources): void {
+    this.sources.set(sources);
   }
 }

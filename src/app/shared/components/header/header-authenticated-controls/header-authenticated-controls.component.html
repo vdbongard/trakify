@@ -1,0 +1,107 @@
+@if (hasFilter() || hasSort()) {
+  @defer (on immediate) {
+    <t-header-filter-sort
+      [hasFilter]="hasFilter()"
+      [hasSort]="hasSort()"
+      [url]="url()"
+      [config]="config()"
+    />
+  }
+}
+@if (isList()) {
+  <button matIconButton aria-label="Create list" (click)="dialogService.addList()">
+    <mat-icon svgIcon="playlist_add" />
+  </button>
+
+  @if (hasLists()) {
+    @if (getQueryParams().slug; as slug) {
+      <button matIconButton aria-label="Remove list" (click)="executeService.removeList(slug)">
+        <mat-icon svgIcon="playlist_remove" />
+      </button>
+    }
+  }
+}
+
+<a matIconButton aria-label="Search icon" routerLink="/shows/search">
+  <mat-icon svgIcon="search" />
+</a>
+
+<button matIconButton aria-label="Open menu" [matMenuTriggerFor]="defaultMenu">
+  <mat-icon svgIcon="more_vert" />
+</button>
+
+<mat-menu #defaultMenu="matMenu">
+  <ng-template matMenuContent>
+    @if (isShow()) {
+      @if (showService.activeShow(); as show) {
+        @if (lists() && lists()!.length > 0) {
+          <button mat-menu-item (click)="dialogService.manageLists(show.ids.trakt)">
+            Manage lists
+          </button>
+        }
+
+        <button mat-menu-item (click)="executeService.addShow(show, { showConfirm: true })">
+          Mark as seen
+        </button>
+
+        <button
+          mat-menu-item
+          (click)="
+            showService.isFavorite(show)
+              ? showService.removeFavorite(show)
+              : showService.addFavorite(show)
+          "
+        >
+          {{ isFavoriteShow() ? 'Remove favorite' : 'Add favorite' }}
+        </button>
+
+        <button
+          mat-menu-item
+          (click)="
+            showService.isHidden(show)
+              ? executeService.removeShowHidden(show)
+              : executeService.addShowHidden(show)
+          "
+        >
+          {{ isHiddenShow() ? 'Unhide show' : 'Hide show' }}
+        </button>
+
+        @if (isSeason() && seasonService.activeSeason(); as season) {
+          <button
+            mat-menu-item
+            (click)="executeService.addSeason(season, show, { showConfirm: true })"
+          >
+            Mark season as seen
+          </button>
+
+          <button mat-menu-item (click)="executeService.removeSeason(season, show)">
+            Mark season as unseen
+          </button>
+        }
+
+        <button mat-menu-item (click)="executeService.refreshShow(show)">Refresh show</button>
+      }
+    }
+    <button mat-menu-item (click)="share.emit()">
+      <mat-icon svgIcon="share" />
+      <span>Share</span>
+    </button>
+
+    <a mat-menu-item routerLink="/about">
+      <mat-icon svgIcon="info" />
+      <span>About</span>
+    </a>
+
+    <a mat-menu-item routerLink="/settings">
+      <mat-icon svgIcon="settings" />
+      <span>Settings</span>
+    </a>
+
+    @if (!isShow()) {
+      <button mat-menu-item (click)="authService.logout()">
+        <mat-icon svgIcon="logout" />
+        <span>Logout</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>

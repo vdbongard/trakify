@@ -1,0 +1,58 @@
+<mat-sidenav-container class="sidenav-container" [hasBackdrop]="false">
+  <mat-sidenav
+    class="sidenav"
+    role="navigation"
+    [mode]="isDesktop() && isLoggedIn() ? 'side' : 'over'"
+    [opened]="isLoggedIn()"
+    (closedStart)="sidenavClosedStart()"
+    (opened)="sidenavOpened()"
+  >
+    @if (isLoggedIn()) {
+      <mat-nav-list class="sidenav-list">
+        @for (link of Links; track link.name) {
+          <a
+            [routerLink]="link.url"
+            [queryParamsHandling]="link.queryParamsHandling"
+            routerLinkActive="active"
+            class="sidenav-link"
+          >
+            <mat-list-item class="sidenav-item">
+              <div class="sidenav-wrapper">
+                <div class="icon-wrapper">
+                  @if (link.icon; as icon) {
+                    <mat-icon [svgIcon]="icon" />
+                  }
+                </div>
+                <div class="sidenav-link-name">{{ link.name }}</div>
+              </div>
+            </mat-list-item>
+          </a>
+        }
+      </mat-nav-list>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content role="main" [class.has-tabs]="activeTabLink()">
+    @if (activeTabLink()) {
+      <nav
+        mat-tab-nav-bar
+        class="default-tabs tab-bar-top"
+        [tabPanel]="tabPanel"
+        [mat-stretch-tabs]="false"
+        tSwipe
+        (swipeLeft)="next()"
+        (swipeRight)="previous()"
+      >
+        @for (link of tabLinks(); track link.name) {
+          <a mat-tab-link [routerLink]="link.url" [active]="activeTabLink() === link">
+            {{ link.name }}
+          </a>
+        }
+      </nav>
+    }
+
+    <mat-tab-nav-panel #tabPanel class="tab-content">
+      <ng-content />
+    </mat-tab-nav-panel>
+  </mat-sidenav-content>
+</mat-sidenav-container>

@@ -1,73 +1,51 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, EnvironmentInjector, inject, input, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { ExecuteService } from '@services/execute.service';
-import { MatMenuModule } from '@angular/material/menu';
 import { Router, RouterLink } from '@angular/router';
-import { ListService } from '../../../pages/lists/data/list.service';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { SyncService } from '@services/sync.service';
 import { Config } from '@type/Config';
-import { AuthService } from '@services/auth.service';
-import { onError } from '@helper/error';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { SeasonService } from '../../../pages/shows/data/season.service';
-import { DialogService } from '@services/dialog.service';
-import { ShowService } from '../../../pages/shows/data/show.service';
 import { getUrl } from '@helper/getUrl';
 import { State } from '@type/State';
-import { headerQueryParamSchema, type HeaderQueryParams } from './header.schema';
-import { HeaderFilterSortComponent } from './header-filter-sort/header-filter-sort.component';
+import { HeaderSyncSpinnerComponent } from './header-sync-spinner/header-sync-spinner.component';
+import { HeaderAuthenticatedControlsComponent } from './header-authenticated-controls/header-authenticated-controls.component';
+import { HeaderGuestMenuComponent } from './header-guest-menu/header-guest-menu.component';
 
 @Component({
   selector: 't-header',
   imports: [
     MatIconModule,
     MatButtonModule,
-    MatMenuModule,
     RouterLink,
     MatToolbarModule,
     NgOptimizedImage,
-    MatProgressSpinnerModule,
-    HeaderFilterSortComponent,
+    HeaderSyncSpinnerComponent,
+    HeaderAuthenticatedControlsComponent,
+    HeaderGuestMenuComponent,
   ],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
 })
 export class HeaderComponent {
-  executeService = inject(ExecuteService);
-  listService = inject(ListService);
-  syncService = inject(SyncService);
-  authService = inject(AuthService);
   router = inject(Router);
-  snackBar = inject(MatSnackBar);
-  seasonService = inject(SeasonService);
-  dialogService = inject(DialogService);
-  showService = inject(ShowService);
+  private readonly environmentInjector = inject(EnvironmentInjector);
 
   config = input<Config>();
   isLoggedIn = input<boolean>();
   state = input<State>();
 
   url = getUrl(this.router);
-  lists = this.listService.lists;
+  guestMenuActivated = signal(false);
+  guestMenuAutoOpen = signal(false);
 
-  isList = computed(() => this.url().startsWith('/lists'));
-  hasFilter = computed(() => ['/shows/progress', '/shows/upcoming'].includes(this.url()));
-  hasSort = computed(() => ['/shows/progress'].includes(this.url()));
-  isShow = computed(() => this.url().startsWith('/shows/s/'));
-  isSeason = computed(() => this.url().startsWith('/shows/s/') && this.url().includes('/season/'));
-  isFavoriteShow = computed(() => {
-    const show = this.showService.activeShow();
-    return show ? this.showService.isFavorite(show) : false;
-  });
-  isHiddenShow = computed(() => {
-    const show = this.showService.activeShow();
-    return show ? this.showService.isHidden(show) : false;
-  });
-  hasLists = computed(() => this.lists() && this.lists()!.length > 0);
+  preloadGuestMenu(): void {
+    this.guestMenuActivated.set(true);
+  }
+
+  openGuestMenu(): void {
+    this.guestMenuAutoOpen.set(true);
+    this.guestMenuActivated.set(true);
+  }
 
   async goBack(url: string | undefined): Promise<void> {
     if (url === undefined) return;
@@ -81,12 +59,11 @@ export class HeaderComponent {
         url: window.location.href,
       });
     } catch (err) {
-      onError(err, this.snackBar);
+      const [{ MatSnackBar }, { onError }] = await Promise.all([
+        import('@angular/material/snack-bar'),
+        import('@helper/error'),
+      ]);
+      onError(err, this.environmentInjector.get(MatSnackBar));
     }
-  }
-
-  getQueryParams(): HeaderQueryParams {
-    const queryParams = this.router.parseUrl(this.router.url).queryParams;
-    return headerQueryParamSchema.parse(queryParams);
   }
 }

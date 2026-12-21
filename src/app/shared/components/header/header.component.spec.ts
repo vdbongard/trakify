@@ -1,13 +1,17 @@
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { page } from 'vitest/browser';
 import { HeaderComponent } from './header.component';
+import { HeaderAuthenticatedControlsComponent } from './header-authenticated-controls/header-authenticated-controls.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { SyncService } from '@services/sync.service';
+import { ShowService } from '../../../pages/shows/data/show.service';
 import { queryKeys } from '@shared/query-keys';
 import type { State } from '@type/State';
 import { createMockConfig } from '@shared/mocks/mockConfig';
@@ -16,6 +20,19 @@ import { provideAppIcons } from '@shared/app-icons';
 describe('HeaderComponent', () => {
   @Component({ template: '', standalone: true })
   class DummyComponent {}
+
+  async function renderAllDeferBlocks(fixture: ComponentFixture<HeaderComponent>): Promise<void> {
+    const renderNested = async (
+      container: Pick<ComponentFixture<HeaderComponent>, 'getDeferBlocks'>,
+    ): Promise<void> => {
+      for (const deferBlock of await container.getDeferBlocks()) {
+        await deferBlock.render(DeferBlockState.Complete);
+        fixture.detectChanges();
+        await renderNested(deferBlock);
+      }
+    };
+    await renderNested(fixture);
+  }
 
   async function createComponent(
     isLoggedIn: boolean,
@@ -35,15 +52,13 @@ describe('HeaderComponent', () => {
     const fixture = TestBed.createComponent(HeaderComponent);
     fixture.componentRef.setInput('isLoggedIn', isLoggedIn);
     fixture.detectChanges();
+    await renderAllDeferBlocks(fixture);
 
     if (url) {
       const router = TestBed.inject(Router);
       await router.navigateByUrl(url);
       fixture.detectChanges();
-      for (const deferBlock of await fixture.getDeferBlocks()) {
-        await deferBlock.render(DeferBlockState.Complete);
-      }
-      fixture.detectChanges();
+      await renderAllDeferBlocks(fixture);
     }
 
     return fixture;
@@ -94,10 +109,16 @@ describe('HeaderComponent', () => {
       expect(search).toBeNull();
     });
 
-    it('should render menu trigger button', async () => {
+    it('should render menu trigger button and open deferred guest menu on click', async () => {
       const fixture = await createComponent(false);
       const menu = fixture.nativeElement.querySelector('button[aria-label="Open menu"]');
       expect(menu).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('mat-menu')).toBeNull();
+
+      await page.getByRole('button', { name: 'Open menu' }).click();
+      await renderAllDeferBlocks(fixture);
+
+      await expect.element(page.getByRole('menuitem', { name: 'Login' })).toBeVisible();
     });
   });
 
@@ -226,6 +247,7 @@ describe('HeaderComponent', () => {
     it('onShare calls navigator.share and handles errors', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
+      const snackBar = TestBed.inject(MatSnackBar);
 
       Object.defineProperty(navigator, 'share', {
         value: vi.fn(),
@@ -239,27 +261,33 @@ describe('HeaderComponent', () => {
       expect(shareSpy).toHaveBeenCalled();
 
       shareSpy.mockImplementation(() => Promise.reject(new Error('share failed')) as never);
-      const openSpy = vi.spyOn(component.snackBar, 'open');
+      const openSpy = vi.spyOn(snackBar, 'open');
       await component.onShare();
       expect(openSpy).toHaveBeenCalled();
     });
 
     it('getQueryParams returns parsed slug query param', async () => {
       const fixture = await createComponent(true, '/lists?slug=my-list');
-      const component = fixture.componentInstance;
+      const controls = fixture.debugElement.query(
+        By.directive(HeaderAuthenticatedControlsComponent),
+      ).componentInstance as HeaderAuthenticatedControlsComponent;
 
-      expect(component.getQueryParams()).toEqual({ slug: 'my-list' });
+      expect(controls.getQueryParams()).toEqual({ slug: 'my-list' });
     });
 
     it('computed helpers react to url, state and active show', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
+      const showService = TestBed.inject(ShowService);
+      const controls = fixture.debugElement.query(
+        By.directive(HeaderAuthenticatedControlsComponent),
+      ).componentInstance as HeaderAuthenticatedControlsComponent;
 
       const config = createMockConfig();
       fixture.componentRef.setInput('config', config);
       fixture.componentRef.setInput('state', { back: '/shows/progress' } as State);
 
-      component.showService.activeShow.set({
+      showService.activeShow.set({
         ids: {
           trakt: 1,
           slug: 'show-1',
@@ -272,40 +300,40 @@ describe('HeaderComponent', () => {
         year: 2023,
       });
 
-      const isFavoriteSpy = vi.spyOn(component.showService, 'isFavorite').mockReturnValue(true);
-      const isHiddenSpy = vi.spyOn(component.showService, 'isHidden').mockReturnValue(true);
+      const isFavoriteSpy = vi.spyOn(showService, 'isFavorite').mockReturnValue(true);
+      const isHiddenSpy = vi.spyOn(showService, 'isHidden').mockReturnValue(true);
 
       await component.router.navigateByUrl('/shows/s/show-1/season/1');
       fixture.detectChanges();
 
-      expect(component.hasFilter()).toBe(false);
-      expect(component.hasSort()).toBe(false);
-      expect(component.isShow()).toBe(true);
-      expect(component.isSeason()).toBe(true);
-      expect(component.isFavoriteShow()).toBe(true);
-      expect(component.isHiddenShow()).toBe(true);
+      expect(controls.hasFilter()).toBe(false);
+      expect(controls.hasSort()).toBe(false);
+      expect(controls.isShow()).toBe(true);
+      expect(controls.isSeason()).toBe(true);
+      expect(controls.isFavoriteShow()).toBe(true);
+      expect(controls.isHiddenShow()).toBe(true);
       expect(isFavoriteSpy).toHaveBeenCalled();
       expect(isHiddenSpy).toHaveBeenCalled();
 
       await component.router.navigateByUrl('/shows/progress');
       fixture.detectChanges();
-      expect(component.hasFilter()).toBe(true);
-      expect(component.hasSort()).toBe(true);
+      expect(controls.hasFilter()).toBe(true);
+      expect(controls.hasSort()).toBe(true);
 
       await component.router.navigateByUrl('/lists');
       fixture.detectChanges();
-      expect(component.isList()).toBe(true);
+      expect(controls.isList()).toBe(true);
     });
 
     it('shows sync spinner when sync service reports syncing', async () => {
       const fixture = await createComponent(true);
-      const component = fixture.componentInstance;
+      const syncService = TestBed.inject(SyncService);
 
-      (component.syncService as SyncService).isSyncing.set(false);
+      syncService.isSyncing.set(false);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
 
-      (component.syncService as SyncService).isSyncing.set(true);
+      syncService.isSyncing.set(true);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('mat-spinner')).toBeTruthy();
     });
@@ -316,9 +344,9 @@ describe('HeaderComponent', () => {
       await page.viewport(375, 667);
       try {
         const fixture = await createComponent(true);
-        const component = fixture.componentInstance;
+        const syncService = TestBed.inject(SyncService);
 
-        (component.syncService as SyncService).isSyncing.set(true);
+        syncService.isSyncing.set(true);
         fixture.detectChanges();
 
         const logo = fixture.nativeElement.querySelector('.logo-wrapper') as HTMLElement;

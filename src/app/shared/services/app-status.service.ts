@@ -1,6 +1,10 @@
-import { ApplicationRef, inject, Injectable, signal } from '@angular/core';
+import { ApplicationRef, EnvironmentInjector, inject, Injectable, signal } from '@angular/core';
 import { SwUpdate } from '@angular/service-worker';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import type {
+  MatSnackBarConfig,
+  MatSnackBarRef,
+  TextOnlySnackBar,
+} from '@angular/material/snack-bar';
 import { concat, first, interval } from 'rxjs';
 
 @Injectable({
@@ -9,7 +13,7 @@ import { concat, first, interval } from 'rxjs';
 export class AppStatusService {
   private updates = inject(SwUpdate);
   private appRef = inject(ApplicationRef);
-  private snackBar = inject(MatSnackBar);
+  private environmentInjector = inject(EnvironmentInjector);
 
   readonly isUpdateCheckEnabled = this.updates.isEnabled;
   private readonly checkingForUpdate = signal(false);
@@ -22,20 +26,33 @@ export class AppStatusService {
     this.initCheckForUpdates();
   }
 
+  private async openSnackBar(
+    message: string,
+    action?: string,
+    config?: MatSnackBarConfig,
+  ): Promise<MatSnackBarRef<TextOnlySnackBar>> {
+    const { MatSnackBar } = await import('@angular/material/snack-bar');
+    const snackBar = this.environmentInjector.get(MatSnackBar);
+    return config !== undefined
+      ? snackBar.open(message, action, config)
+      : snackBar.open(message, action);
+  }
+
   private handleVersionUpdates(): void {
     this.updates.versionUpdates.subscribe((event) => {
       switch (event.type) {
         case 'VERSION_READY':
-          this.snackBar
-            .open('New version available', 'Update', { duration: 6000 })
-            .onAction()
-            .subscribe(() => {
-              void this.updates.activateUpdate();
-              window.location.reload();
-            });
+          void this.openSnackBar('New version available', 'Update', { duration: 6000 }).then(
+            (snackBarRef) => {
+              snackBarRef.onAction().subscribe(() => {
+                void this.updates.activateUpdate();
+                window.location.reload();
+              });
+            },
+          );
           break;
         case 'VERSION_INSTALLATION_FAILED':
-          this.snackBar.open(`Failed to install app version`, undefined, {
+          void this.openSnackBar(`Failed to install app version`, undefined, {
             duration: 2000,
           });
           break;
@@ -48,9 +65,10 @@ export class AppStatusService {
 
   private handleError(): void {
     this.updates.unrecoverable.subscribe(() => {
-      const snackBarRef = this.snackBar.open('An error occurred', 'Reload');
-      snackBarRef.onAction().subscribe(() => {
-        window.location.reload();
+      void this.openSnackBar('An error occurred', 'Reload').then((snackBarRef) => {
+        snackBarRef.onAction().subscribe(() => {
+          window.location.reload();
+        });
       });
     });
   }
@@ -68,12 +86,12 @@ export class AppStatusService {
     this.checkingForUpdate.set(true);
     try {
       if (!(await this.updates.checkForUpdate())) {
-        this.snackBar.open(`No new version available`, undefined, {
+        await this.openSnackBar(`No new version available`, undefined, {
           duration: 2000,
         });
       }
     } catch {
-      this.snackBar.open(`Failed to check for updates`, undefined, {
+      await this.openSnackBar(`Failed to check for updates`, undefined, {
         duration: 2000,
       });
     } finally {

@@ -413,6 +413,7 @@ test.describe('Add show', () => {
   test('renders no aria-hidden focusable elements and allows tabbing out of the search input', async ({
     page,
   }) => {
+    await seedApp(page, { showsWatched: [] });
     await expectAccessibleDiscoverySearch(page, '/shows/add-show');
   });
 });

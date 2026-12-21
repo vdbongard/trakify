@@ -96,9 +96,4 @@ export class ShowListItemComponent {
       getShowId(this.show()),
     );
   }
-
-  preventEvent(event: Event): void {
-    event.stopPropagation();
-    event.preventDefault();
-  }
 }

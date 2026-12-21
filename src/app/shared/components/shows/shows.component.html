@@ -1,6 +1,11 @@
 @if (showsInfos(); as showsInfos) {
   @if (showsInfos.length > 0) {
-    <div class="shows default-list" tTransitionGroup [transitionDisabled]="transitionDisabled()">
+    <div
+      class="shows default-list"
+      role="list"
+      tTransitionGroup
+      [transitionDisabled]="transitionDisabled()"
+    >
       @for (showInfo of showsInfos; track id(showInfo)) {
         <t-show-list-item-wrapper
           class="show-wrapper"

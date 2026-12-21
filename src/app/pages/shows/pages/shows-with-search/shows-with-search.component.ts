@@ -2,17 +2,17 @@ import {
   afterNextRender,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   EnvironmentInjector,
   inject,
   input,
-  signal,
   viewChild,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { formatDate } from '@angular/common';
 import { Router } from '@angular/router';
+import { catchError, filter, from, of, switchMap, take } from 'rxjs';
 import type { ListService } from '../../../lists/data/list.service';
 import { TmdbService } from '../../data/tmdb.service';
 import type { ShowService } from '../../data/show.service';
@@ -70,39 +70,19 @@ export default class ShowsWithSearchComponent {
   configService = inject(ConfigService);
   queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly environmentInjector = inject(EnvironmentInjector);
-  private readonly destroyRef = inject(DestroyRef);
 
-  private readonly authenticatedServices = signal<{
-    showService: ShowService;
-    listService: ListService;
-    executeService: ExecuteService;
-  } | null>(null);
-  private destroyed = false;
-
-  readonly loadAuthenticatedServices = effect(() => {
-    if (!this.authService.isLoggedIn() || this.authenticatedServices()) return;
-
-    void Promise.all([
-      import('../../data/show.service'),
-      import('../../../lists/data/list.service'),
-      import('@services/execute.service'),
-    ]).then(([showModule, listModule, executeModule]) => {
-      if (this.destroyed) return;
-      this.authenticatedServices.set({
-        showService: this.environmentInjector.get(showModule.ShowService),
-        listService: this.environmentInjector.get(listModule.ListService),
-        executeService: this.environmentInjector.get(executeModule.ExecuteService),
-      });
-    });
-  });
+  private readonly authenticatedServices = toSignal(
+    toObservable(this.authService.isLoggedIn).pipe(
+      filter(Boolean),
+      take(1),
+      switchMap(() => from(this.loadAuthenticatedServices()).pipe(catchError(() => of(null)))),
+    ),
+    { initialValue: null },
+  );
 
   searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.destroyed = true;
-    });
-
     const navigation = this.router.currentNavigation();
     const shouldFocusSearch =
       navigation?.trigger === 'imperative' && navigation.extras.info === 'focusSearch';
@@ -112,6 +92,23 @@ export default class ShowsWithSearchComponent {
         this.searchInput().nativeElement.focus();
       }
     });
+  }
+
+  private async loadAuthenticatedServices(): Promise<{
+    showService: ShowService;
+    listService: ListService;
+    executeService: ExecuteService;
+  }> {
+    const [showModule, listModule, executeModule] = await Promise.all([
+      import('../../data/show.service'),
+      import('../../../lists/data/list.service'),
+      import('@services/execute.service'),
+    ]);
+    return {
+      showService: this.environmentInjector.get(showModule.ShowService),
+      listService: this.environmentInjector.get(listModule.ListService),
+      executeService: this.environmentInjector.get(executeModule.ExecuteService),
+    };
   }
 
   slug = input<string>('watched');
@@ -333,7 +330,7 @@ export default class ShowsWithSearchComponent {
       showWatched: showsWatched?.find(
         (showWatched) => showWatched.show.ids.trakt === show?.ids.trakt,
       ),
-      isWatchlist: show && services ? services.listService.isWatchlistItem(show) : false,
+      isWatchlist: show && services ? services.listService.isWatchlistItem(show) : undefined,
       tmdbShow: showWithMeta?.tmdbShow,
     };
   }

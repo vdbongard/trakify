@@ -13,6 +13,9 @@ import { getShowSlug } from '@helper/getShowSlug';
   imports: [MatRippleModule, HideRippleOnScrollDirective, ShowListItemComponent, RouterLink],
   templateUrl: './show-list-item-wrapper.component.html',
   styleUrl: './show-list-item-wrapper.component.scss',
+  host: {
+    role: 'listitem',
+  },
 })
 export class ShowListItemWrapperComponent {
   showInfo = input.required<ShowInfo>();

@@ -1,0 +1,31 @@
+<div class="show-button">
+  @if (withAddButtons() && show()) {
+    @if (progress() || showWatched()) {
+      <button matIconButton aria-label="Show added" disabled>
+        <mat-icon svgIcon="check" />
+      </button>
+    }
+    @if (isWatchlist() !== undefined && !(progress() || showWatched())) {
+      <button
+        matIconButton
+        [attr.aria-label]="isWatchlist() ? 'Remove show' : 'Add show'"
+        (click)="
+          preventEvent($event); isWatchlist() ? removeShow.emit(show()) : addShow.emit(show())
+        "
+      >
+        <mat-icon [svgIcon]="isWatchlist() ? 'remove' : 'add'" />
+      </button>
+    }
+  }
+  @if (!withAddButtons() && menu() && show()) {
+    <button
+      matIconButton
+      aria-label="Menu"
+      (click)="preventEvent($event)"
+      [matMenuTriggerFor]="menu() ?? null"
+      [matMenuTriggerData]="{ show: show(), isFavorite: isFavorite(), isHidden: isHidden() }"
+    >
+      <mat-icon svgIcon="more_vert" />
+    </button>
+  }
+</div>

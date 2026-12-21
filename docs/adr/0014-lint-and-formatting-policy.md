@@ -11,6 +11,11 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
 - `@typescript-eslint/no-empty-function` is off. Tests override functionality with empty functions.
 - `@typescript-eslint/no-useless-constructor` is an error. A useless constructor can be removed
   without changing behaviour.
+- `@angular-eslint/component-max-inline-declarations` is an error with `{ template: 0, styles: 0 }`
+  on non-spec `src/**/*.ts` files. Production components must use external `templateUrl` and
+  `styleUrl` files (aligned with `angular.json` `@schematics/angular:component` defaults) instead
+  of inline `template` or `styles` declarations; test stubs in `*.spec.ts` may still use inline
+  templates.
 - `trakify/single-angular-declaration` (`eslint-rules/single-angular-declaration.js`) is an error
   on non-spec `src/**/*.ts` files. Angular artifact files (`.component.ts`, `.service.ts`,
   `.directive.ts`, `.pipe.ts`, `.guard.ts`, `.interceptor.ts`, `.resolver.ts`, `.module.ts`, or

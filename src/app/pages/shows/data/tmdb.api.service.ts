@@ -4,7 +4,11 @@ import { lastValueFrom, map } from 'rxjs';
 import { QueryClient, queryOptions } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
-import { TIER_2_QUERY_DEFAULTS, TMDB_SHOW_EXTENDED_STRING } from '@constants';
+import {
+  TIER_2_QUERY_DEFAULTS,
+  TMDB_RATE_LIMIT_CONFIG,
+  TMDB_SHOW_EXTENDED_STRING,
+} from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { createNon404Retry } from '@helper/queryRetry';
@@ -148,7 +152,9 @@ export class TmdbApiService {
   ): Promise<TmdbShow> {
     const [tmdbShow, showTranslation] = await Promise.all([
       lastValueFrom(
-        this.http.get<TmdbShow>(url).pipe(map(parser), parseResponse(tmdbShowSchema), rateLimit()),
+        this.http
+          .get<TmdbShow>(url)
+          .pipe(map(parser), parseResponse(tmdbShowSchema), rateLimit(TMDB_RATE_LIMIT_CONFIG)),
       ),
       !isDefaultLanguage(language)
         ? this.translationService
@@ -167,7 +173,11 @@ export class TmdbApiService {
     return lastValueFrom(
       this.http
         .get<TmdbSeason>(url)
-        .pipe(map(parseTmdbSeason), parseResponse(tmdbSeasonSchema), rateLimit()),
+        .pipe(
+          map(parseTmdbSeason),
+          parseResponse(tmdbSeasonSchema),
+          rateLimit(TMDB_RATE_LIMIT_CONFIG),
+        ),
     );
   }
 
@@ -180,7 +190,11 @@ export class TmdbApiService {
     return lastValueFrom(
       this.http
         .get<TmdbEpisode>(url)
-        .pipe(map(pickTmdbEpisode), parseResponse(tmdbEpisodeSchema), rateLimit()),
+        .pipe(
+          map(pickTmdbEpisode),
+          parseResponse(tmdbEpisodeSchema),
+          rateLimit(TMDB_RATE_LIMIT_CONFIG),
+        ),
     );
   }
 }

@@ -40,11 +40,10 @@ export class ShowsDiscoveryQueriesService {
     {
       name: 'Weekly',
       slug: 'watched',
-      query: this.createDiscoveryShowsQuery(
-        queryKeys.watchedShows(),
-        () =>
+      query: injectInfiniteQuery(() =>
+        this.discovery.watchedShowsQueryOptions(
           !this.inputs()?.q() && (this.inputs()?.slug() === 'watched' || !this.inputs()?.slug()),
-        (page) => this.discovery.fetchWatchedShows('weekly', page),
+        ),
       ),
     },
     {

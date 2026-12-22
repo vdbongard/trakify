@@ -9,12 +9,18 @@ import { TmdbApiService } from './tmdb.api.service';
 import { TranslationService } from './translation.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
-import { QUERY_CACHE_DB_NAME, TIER_2_GC_TIME, TMDB_SHOW_EXTENDED_STRING } from '@constants';
+import { Subject } from 'rxjs';
+import {
+  DEFAULT_RATE_LIMIT_CONFIG,
+  QUERY_CACHE_DB_NAME,
+  TIER_2_GC_TIME,
+  TMDB_SHOW_EXTENDED_STRING,
+} from '@constants';
 import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
-import { resetRateLimit } from '@operator/rateLimit';
+import { rateLimit, resetRateLimit } from '@operator/rateLimit';
 import type { TmdbEpisode, TmdbSeason } from '@type/tmdb/episode';
 import type { TmdbShow } from '@type/tmdb/show';
 import type { ShowProgress } from '@type/trakt/progress';
@@ -667,5 +673,27 @@ describe('TmdbService', () => {
       expect(secondTmdb.getCachedTmdbSeason(showId, 1)).toEqual(tmdbSeason);
       expect(secondClient.getQueryData(queryKeys.tmdbEpisode(showId, 1, 1))).toEqual(tmdbEpisode);
     });
+  });
+
+  it('starts TMDB requests without queuing behind saturated Trakt rate-limit slots', async () => {
+    const traktSlots = Array.from(
+      { length: DEFAULT_RATE_LIMIT_CONFIG.concurrency },
+      () => new Subject<void>(),
+    );
+    const subscriptions = traktSlots.map((slot) => slot.pipe(rateLimit()).subscribe());
+
+    try {
+      await Promise.resolve();
+      const tmdbPromise = service.ensureTmdbShow(mockShow, 'en-US');
+      await Promise.resolve();
+      await Promise.resolve();
+
+      httpMock.expectOne(`https://api.themoviedb.org/3/tv/${showId}`).flush(tmdbShow);
+      expect(await tmdbPromise).toEqual(tmdbShow);
+    } finally {
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe();
+      }
+    }
   });
 });

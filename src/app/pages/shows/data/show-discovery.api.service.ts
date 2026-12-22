@@ -7,7 +7,7 @@ import { fetchParsed } from '@helper/fetchParsed';
 import { consumePrefetchedWeeklyShows } from '@helper/prefetchWeeklyShows';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
-import { SHOWS_PAGE_SIZE } from '@constants';
+import { DISCOVERY_STALE_TIME, SHOWS_PAGE_SIZE, TIER_2_GC_TIME } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import type { ShowWithMeta } from '@type/Chip';
@@ -55,6 +55,7 @@ export class ShowDiscoveryApiService {
     queryKey: TKey,
     enabled: boolean,
     fetchPage: (page: number) => Promise<ShowWithMeta[]>,
+    options?: { persist?: boolean },
   ): TaggedInfiniteQueryOptions<ShowWithMeta[], TKey> {
     return infiniteQueryOptions({
       enabled,
@@ -63,6 +64,14 @@ export class ShowDiscoveryApiService {
       initialPageParam: 1,
       getNextPageParam: (lastPage, _allPages, lastPageParam): number | undefined =>
         lastPage.length === SHOWS_PAGE_SIZE ? lastPageParam + 1 : undefined,
+      staleTime: DISCOVERY_STALE_TIME,
+      refetchOnWindowFocus: false,
+      ...(options?.persist
+        ? {
+            gcTime: TIER_2_GC_TIME,
+            meta: { persist: true as const },
+          }
+        : {}),
     });
   }
 
@@ -85,7 +94,7 @@ export class ShowDiscoveryApiService {
       this.http.get<Show[]>(toUrl(API.showsPopular, [page, limit])),
       showSchema.array(),
     );
-    await this.translationService.ensureShowsTranslations(shows);
+    void this.translationService.ensureShowsTranslations(shows);
     return shows;
   }
 
@@ -118,7 +127,7 @@ export class ShowDiscoveryApiService {
             parseResponse(showWatchedOrPlayedAllSchema.array()),
           ),
         );
-        await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
+        void this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
         return shows;
       }
     }
@@ -138,7 +147,7 @@ export class ShowDiscoveryApiService {
     schema: ZodType<T[]>,
   ): Promise<T[]> {
     const shows = await fetchParsed(this.http.get<T[]>(url), schema);
-    await this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
+    void this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
     return shows;
   }
 }

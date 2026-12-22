@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { DISCOVERY_STALE_TIME, TIER_2_GC_TIME } from '@constants';
 import { ConfigService } from '@services/config.service';
+import { queryKeys } from '@shared/query-keys';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { ShowWithMeta } from '@type/Chip';
 import type { ShowWatchedOrPlayedAll } from '@type/trakt/discovery';
@@ -150,5 +153,63 @@ describe('ShowsDiscoveryService', () => {
 
     expect(apiMock.fetchSearchForShows).toHaveBeenCalledWith('search', 1, 20);
     expect(response).toEqual(result);
+  });
+
+  describe('weekly query options and prefetching', () => {
+    let queryClient: QueryClient;
+    let realService: ShowsDiscoveryService;
+    let realApi: ShowDiscoveryApiService;
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideTanStackQuery(() => queryClient),
+          {
+            provide: ConfigService,
+            useValue: { config: { signal: signal({ language: 'en-US' }) } },
+          },
+        ],
+      });
+      realService = TestBed.inject(ShowsDiscoveryService);
+      realApi = TestBed.inject(ShowDiscoveryApiService);
+    });
+
+    it('configures Tier 2 persistence and staleTime for weekly watched shows', () => {
+      const options = realService.watchedShowsQueryOptions(true);
+
+      expect(options.queryKey).toEqual(queryKeys.watchedShows());
+      expect(options.enabled).toBe(true);
+      expect(options.staleTime).toBe(DISCOVERY_STALE_TIME);
+      expect(options.gcTime).toBe(TIER_2_GC_TIME);
+      expect(options.refetchOnWindowFocus).toBe(false);
+      expect(options.meta).toEqual({ persist: true });
+    });
+
+    it('prefetches weekly shows page 1 into QueryClient and skips refetch while fresh', async () => {
+      const fetchSpy = vi
+        .spyOn(realApi, 'fetchWatchedShows')
+        .mockResolvedValue([{ [watcherCountKey]: 500, show: makeShow(1, 'Weekly Hit') }] as never);
+
+      await realService.prefetchWeeklyShows();
+      await realService.prefetchWeeklyShows();
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith('weekly', 1, 20);
+      expect(queryClient.getQueryData(queryKeys.watchedShows())).toEqual({
+        pages: [
+          [
+            expect.objectContaining({
+              show: expect.objectContaining({ title: 'Weekly Hit' }),
+              meta: [{ name: '500 watched' }],
+            }),
+          ],
+        ],
+        pageParams: [1],
+      });
+    });
   });
 });

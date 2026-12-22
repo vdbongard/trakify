@@ -578,6 +578,42 @@ describe('ShowService', () => {
       expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
     });
 
+    it('resolves discovery and search show pages without blocking on slow translation warm-up', async () => {
+      let resolveTranslations!: () => void;
+      translationServiceMock.ensureShowsTranslations.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveTranslations = resolve;
+          }),
+      );
+
+      const watchedPromise = discoveryApi.fetchWatchedShows('weekly', 1, 20);
+      await Promise.resolve();
+      httpMock.expectOne('https://api.trakt.tv/shows/watched/weekly?page=1&limit=20').flush([
+        {
+          watcher_count: 100,
+          play_count: 200,
+          collected_count: 0,
+          collector_count: 0,
+          show: mockShow,
+        },
+      ]);
+
+      const watched = await watchedPromise;
+      expect(watched).toHaveLength(1);
+      expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
+
+      const popularPromise = discoveryApi.fetchPopularShows(1, 20);
+      await Promise.resolve();
+      httpMock.expectOne('https://api.trakt.tv/shows/popular?page=1&limit=20').flush([mockShow]);
+
+      const popular = await popularPromise;
+      expect(popular).toHaveLength(1);
+      expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledTimes(2);
+
+      resolveTranslations();
+    });
+
     it('warms show translation before fetchShow resolves', async () => {
       const promise = service.fetchShow('test-show');
       await Promise.resolve();

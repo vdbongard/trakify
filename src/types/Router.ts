@@ -6,4 +6,5 @@ export interface Link {
   url: string;
   icon?: AppIconName;
   queryParamsHandling?: QueryParamsHandling;
+  prefetch?: () => void;
 }

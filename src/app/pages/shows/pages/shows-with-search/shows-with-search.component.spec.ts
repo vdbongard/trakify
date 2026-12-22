@@ -339,6 +339,7 @@ describe('ShowsWithSearchComponent', () => {
     );
 
     fixture.destroy();
+    queryClient.clear();
     fixture = TestBed.createComponent(ShowsWithSearchComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -372,6 +373,7 @@ describe('ShowsWithSearchComponent', () => {
     );
 
     fixture.destroy();
+    queryClient.clear();
     fixture = TestBed.createComponent(ShowsWithSearchComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -433,6 +435,7 @@ describe('ShowsWithSearchComponent', () => {
     fixture.componentRef.setInput('slug', 'popular');
     fixture.detectChanges();
     await fixture.whenStable();
+    await queryClient.invalidateQueries({ queryKey: ['popularShows'] });
 
     await vi.waitFor(() => {
       expect(snackBar.open).toHaveBeenCalledWith('503 Service Unavailable', 'Retry', {
@@ -629,5 +632,30 @@ describe('ShowsWithSearchComponent', () => {
       queryParamsHandling: 'merge',
       queryParams: { slug: 'trending' },
     });
+  });
+
+  it('renders cached weekly shows immediately without a spinner or refetch while fresh', async () => {
+    const cachedWeeklyShow: ShowWithMeta = {
+      show: makeShow(901, 'Cached weekly hit'),
+      meta: [{ name: '1,234 watched' }],
+    };
+    showServiceMock.fetchWatchedShows.mockClear();
+    queryClient.setQueryData(['watchedShows'], {
+      pages: [[cachedWeeklyShow]],
+      pageParams: [1],
+    });
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ShowsWithSearchComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.isShowsQueryPending()).toBe(false);
+    expect(component.shows()[0]?.title).toBe('Cached weekly hit');
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('t-shows')).toBeTruthy();
+
+    await fixture.whenStable();
+    expect(showServiceMock.fetchWatchedShows).not.toHaveBeenCalled();
   });
 });

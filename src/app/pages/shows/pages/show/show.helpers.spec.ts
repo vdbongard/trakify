@@ -186,6 +186,7 @@ describe('show page helpers and reactive facades', () => {
       showData,
       showProgress,
       showProgressPending: signal(false),
+      isLoggedIn: signal(true),
       tmdbShow: metadata.tmdbShow,
       showWatched: signal(undefined),
       info: signal(undefined),

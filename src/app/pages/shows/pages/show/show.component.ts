@@ -99,9 +99,10 @@ export default class ShowComponent implements OnDestroy {
     placeholderData: this.info()?.show,
   }));
 
-  showProgressQuery = injectQuery(() =>
-    this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt),
-  );
+  showProgressQuery = injectQuery(() => ({
+    ...this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt),
+    enabled: this.showData()?.ids.trakt != null && this.authService.isLoggedIn(),
+  }));
 
   seenFeedbackEpisodeId = signal<number | undefined>(undefined);
 
@@ -133,7 +134,7 @@ export default class ShowComponent implements OnDestroy {
   });
 
   showWatched = computed(() => {
-    const show = this.showData();
+    const show = this.authService.isLoggedIn() ? this.showData() : undefined;
     if (!show) return undefined;
     return (
       this.showService
@@ -144,7 +145,7 @@ export default class ShowComponent implements OnDestroy {
   });
 
   showProgress = computed(() => {
-    const show = this.showData();
+    const show = this.authService.isLoggedIn() ? this.showData() : undefined;
     if (!show) return undefined;
     const showProgress: ShowProgress | undefined =
       this.showProgressQuery.data() ??
@@ -164,8 +165,7 @@ export default class ShowComponent implements OnDestroy {
     if (!show) return undefined;
     const showProgress = this.showProgress();
     if (showProgress) return showProgress.completed === 0;
-    const isLoading = this.showProgressQuery.isPending() || this.showProgressQuery.isLoading();
-    return isLoading ? undefined : true;
+    return this.showProgressPending() ? undefined : true;
   });
 
   isFavorite = computed(() => {
@@ -173,8 +173,14 @@ export default class ShowComponent implements OnDestroy {
     return show ? this.showService.isFavorite(show) : false;
   });
 
+  private readonly isAuthenticatedOrRefreshing = computed(
+    () => this.authService.isLoggedIn() || (this.authService.isRefreshing?.() ?? false),
+  );
+
   private readonly showProgressPending = computed(
-    () => this.showProgressQuery.isPending() || this.showProgressQuery.isLoading(),
+    () =>
+      this.isAuthenticatedOrRefreshing() &&
+      (this.showProgressQuery.isPending() || this.showProgressQuery.isLoading()),
   );
 
   tmdbShow = this.metadata.tmdbShow;
@@ -238,6 +244,7 @@ export default class ShowComponent implements OnDestroy {
       showData: this.showData,
       showProgress: this.showProgress,
       showProgressPending: this.showProgressPending,
+      isLoggedIn: this.isAuthenticatedOrRefreshing,
       tmdbShow: this.tmdbShow,
       showWatched: this.showWatched,
       info: this.info,

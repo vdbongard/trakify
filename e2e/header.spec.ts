@@ -65,6 +65,62 @@ test.describe('Header', () => {
       .toBeGreaterThan(0);
   });
 
+  test('vertically centers desktop sidebar nav icons and labels within each nav item', async ({
+    page,
+  }) => {
+    await page.goto('/shows/progress');
+
+    for (const label of ['Shows', 'Lists', 'Statistics']) {
+      const link = page.getByRole('link', { name: label, exact: true });
+      await expect(link).toBeVisible();
+
+      const metrics = await link.evaluate((anchor) => {
+        const item = anchor.querySelector('.sidenav-item');
+        const icon = anchor.querySelector('mat-icon');
+        const text = anchor.querySelector('.sidenav-link-name');
+        if (!item || !icon || !text) {
+          throw new Error('Missing sidenav item elements');
+        }
+        const anchorRect = anchor.getBoundingClientRect();
+        const itemRect = item.getBoundingClientRect();
+        const iconRect = icon.getBoundingClientRect();
+        const textRect = text.getBoundingClientRect();
+        const centerY = (rect: DOMRect): number => rect.top + rect.height / 2;
+
+        return {
+          anchorTop: anchorRect.top,
+          anchorHeight: anchorRect.height,
+          itemTop: itemRect.top,
+          itemHeight: itemRect.height,
+          itemCenterY: centerY(itemRect),
+          iconCenterY: centerY(iconRect),
+          textCenterY: centerY(textRect),
+        };
+      });
+
+      expect(
+        Math.abs(metrics.anchorTop - metrics.itemTop),
+        `${label} link and item tops should match`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(metrics.anchorHeight - metrics.itemHeight),
+        `${label} link and item heights should match`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(metrics.iconCenterY - metrics.itemCenterY),
+        `${label} icon should be vertically centered in its nav item`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(metrics.textCenterY - metrics.itemCenterY),
+        `${label} label should be vertically centered in its nav item`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(metrics.iconCenterY - metrics.textCenterY),
+        `${label} icon and label should align vertically`,
+      ).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('navigates with the top tabs', async ({ page }) => {
     await page.goto('/shows/progress');
 

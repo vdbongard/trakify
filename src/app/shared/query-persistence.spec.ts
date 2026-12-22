@@ -5,11 +5,14 @@ import {
   LEGACY_SERVER_CACHE_STORAGE_KEYS,
   QUERY_CACHE_BUSTER,
   QUERY_CACHE_DB_NAME,
+  QUERY_CACHE_KEY,
+  QUERY_CACHE_STORE_NAME,
 } from '@constants';
 import {
   cleanupLegacyServerCacheStorage,
   createIndexedDbPersister,
   isTier2Query,
+  type QueryCachePrefetch,
   shouldDehydrateQuery,
   trimPersistedClient,
 } from './query-persistence';
@@ -172,6 +175,69 @@ describe('createIndexedDbPersister', () => {
     await expect(persister.persistClient(makePersistedClient())).resolves.toBeUndefined();
     await expect(persister.restoreClient()).resolves.toBeUndefined();
     await expect(persister.removeClient()).resolves.toBeUndefined();
+  });
+
+  it('consumes a matching global query cache prefetch on initial restore without opening IndexedDB', async () => {
+    const snapshot = makePersistedClient({ timestamp: 1_750_000_000_000 });
+    const holder = globalThis as { trakifyQueryCachePrefetch?: QueryCachePrefetch | null };
+    const openSpy = vi.spyOn(indexedDB, 'open');
+
+    holder.trakifyQueryCachePrefetch = {
+      dbName: QUERY_CACHE_DB_NAME,
+      storeName: QUERY_CACHE_STORE_NAME,
+      key: QUERY_CACHE_KEY,
+      promise: Promise.resolve({ hit: true, value: snapshot }),
+    };
+
+    try {
+      const persister = createIndexedDbPersister();
+      expect(await persister.restoreClient()).toEqual(snapshot);
+      expect(holder.trakifyQueryCachePrefetch).toBeNull();
+      expect('trakifyQueryCachePrefetch' in holder).toBe(true);
+      expect(openSpy).not.toHaveBeenCalled();
+    } finally {
+      delete holder.trakifyQueryCachePrefetch;
+      openSpy.mockRestore();
+    }
+  });
+
+  it('falls back to live IndexedDB when a global query cache prefetch misses and sets a null tombstone', async () => {
+    const holder = globalThis as { trakifyQueryCachePrefetch?: QueryCachePrefetch | null };
+    const openSpy = vi.spyOn(indexedDB, 'open');
+
+    holder.trakifyQueryCachePrefetch = {
+      dbName: QUERY_CACHE_DB_NAME,
+      storeName: QUERY_CACHE_STORE_NAME,
+      key: QUERY_CACHE_KEY,
+      promise: Promise.resolve({ hit: false }),
+    };
+
+    try {
+      const persister = createIndexedDbPersister();
+      await persister.restoreClient();
+      expect(holder.trakifyQueryCachePrefetch).toBeNull();
+      expect('trakifyQueryCachePrefetch' in holder).toBe(true);
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      delete holder.trakifyQueryCachePrefetch;
+      openSpy.mockRestore();
+      await deleteIndexedDb(QUERY_CACHE_DB_NAME);
+    }
+  });
+
+  it('sets a null tombstone on initial default restore even when no prefetch ran yet', async () => {
+    const holder = globalThis as { trakifyQueryCachePrefetch?: QueryCachePrefetch | null };
+    delete holder.trakifyQueryCachePrefetch;
+
+    try {
+      const persister = createIndexedDbPersister();
+      await persister.restoreClient();
+      expect(holder.trakifyQueryCachePrefetch).toBeNull();
+      expect('trakifyQueryCachePrefetch' in holder).toBe(true);
+    } finally {
+      delete holder.trakifyQueryCachePrefetch;
+      await deleteIndexedDb(QUERY_CACHE_DB_NAME);
+    }
   });
 });
 

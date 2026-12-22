@@ -3,6 +3,7 @@
     matRipple
     tHideRippleOnScroll
     class="show-link"
+    [class.deferred-row]="isDeferredRow()"
     [routerLink]="withLinkToEpisode() && showInfo.nextEpisode ? episodeLink() : showLink()"
     [info]="showInfo"
     [state]="{ back: back(), showInfo: showInfo }"

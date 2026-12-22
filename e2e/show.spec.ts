@@ -3,10 +3,12 @@ import {
   blockExternalTraffic,
   createResponseGate,
   mockEpisodeHistoryActions,
+  mockFirstEpisode,
   mockShowPageApi,
   mockTmdb,
   mockTmdbImageSize,
   mockTmdbPosterSizes,
+  mockTmdbShow,
   mockTrakt,
   mockWatchlistAdd,
   mockWatchlistRemove,
@@ -151,6 +153,31 @@ test.describe('Show page', () => {
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Next episode' })).toBeVisible();
     await expect(page.getByText('The Next')).toBeVisible();
+  });
+
+  test('shows the first episode when viewing a show page while logged out', async ({ page }) => {
+    const progressRequests: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/progress/watched')) {
+        progressRequests.push(request.url());
+      }
+    });
+
+    await seedApp(page, {}, { auth: false });
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.slug}`), {
+      ...breakingBad,
+      overview: 'A chemistry teacher turned methamphetamine manufacturer.',
+    });
+    await mockTmdbShow(page, breakingBad);
+    await mockFirstEpisode(page, breakingBad);
+
+    await page.goto('/shows/s/breaking-bad');
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Next episode/ })).toBeVisible();
+    await expect(page.getByText(/S01E01\s+Pilot/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark as seen' })).toHaveCount(0);
+    expect(progressRequests).toEqual([]);
   });
 
   test('paints cached TMDB summary immediately and loads extended detail on demand without flashing Trailer disabled', async ({

@@ -33,7 +33,7 @@
   }
   @if (
     !isUnaired() &&
-    (!episodes() ||
+    ((tmdbShow() && !episodes()) ||
       (showWatched() &&
         !displayedTraktEpisode() &&
         !isShowEnded() &&

@@ -35,6 +35,41 @@ function searchResult(show: Show): { score: number; type: 'show'; show: Show } {
   return { score: 0.5, type: 'show', show };
 }
 
+function makeWeeklyEntry(
+  show: Show,
+  index = 0,
+): {
+  watcher_count: number;
+  play_count: number;
+  collected_count: number;
+  collector_count: number;
+  show: Show;
+} {
+  return {
+    watcher_count: 1000 - index,
+    play_count: 1200 - index,
+    collected_count: 0,
+    collector_count: 0,
+    show,
+  };
+}
+
+async function mockWeeklyShows(page: Page, shows: Show[]): Promise<{ getRequests: () => number }> {
+  let requests = 0;
+  await page.route(
+    (url) => url.pathname === '/shows/watched/weekly',
+    async (route) => {
+      requests += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(shows.map((show, index) => makeWeeklyEntry(show, index))),
+      });
+    },
+  );
+  return { getRequests: () => requests };
+}
+
 async function mockShows(page: Page, shows: Show[]): Promise<void> {
   await Promise.all(
     shows.map((show) => mockTmdb(page, pathEquals(`/3/tv/${show.ids.tmdb}`), makeTmdbShow(show))),
@@ -425,15 +460,7 @@ test.describe('Add show', () => {
     const translationGate = createResponseGate();
     const tmdbGate = createResponseGate();
 
-    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
-      {
-        watcher_count: 1000,
-        play_count: 1200,
-        collected_count: 0,
-        collector_count: 0,
-        show: breakingBad,
-      },
-    ]);
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [makeWeeklyEntry(breakingBad)]);
     await mockTrakt(
       page,
       pathEquals(`/shows/${breakingBad.ids.trakt}/translations/de`),
@@ -466,31 +493,12 @@ test.describe('Add show', () => {
     page,
   }) => {
     await seedApp(page, { showsWatched: [] });
-    let weeklyRequests = 0;
-    await page.route(
-      (url) => url.pathname === '/shows/watched/weekly',
-      async (route) => {
-        weeklyRequests += 1;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              watcher_count: 1000,
-              play_count: 1200,
-              collected_count: 0,
-              collector_count: 0,
-              show: breakingBad,
-            },
-          ]),
-        });
-      },
-    );
+    const weeklyMock = await mockWeeklyShows(page, [breakingBad]);
     await mockShows(page, [breakingBad]);
 
     await page.goto('/shows/add-show');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
-    expect(weeklyRequests).toBe(1);
+    expect(weeklyMock.getRequests()).toBe(1);
 
     await expect
       .poll(async () => {
@@ -506,43 +514,24 @@ test.describe('Add show', () => {
     await expect(page).toHaveURL(/\/shows\/add-show$/);
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
     await expect(page.locator('t-spinner')).toHaveCount(0);
-    expect(weeklyRequests).toBe(1);
+    expect(weeklyMock.getRequests()).toBe(1);
   });
 
   test('prefetches weekly shows when hovering the Shows tab', async ({ page }) => {
     await seedApp(page, { showsWatched: [] });
-    let weeklyRequests = 0;
-    await page.route(
-      (url) => url.pathname === '/shows/watched/weekly',
-      async (route) => {
-        weeklyRequests += 1;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              watcher_count: 1000,
-              play_count: 1200,
-              collected_count: 0,
-              collector_count: 0,
-              show: breakingBad,
-            },
-          ]),
-        });
-      },
-    );
+    const weeklyMock = await mockWeeklyShows(page, [breakingBad]);
     await mockShows(page, [breakingBad]);
 
     await page.goto('/shows/progress');
     const showsTab = page.getByRole('tab', { name: 'Shows' });
     await showsTab.hover();
 
-    await expect.poll(() => weeklyRequests).toBe(1);
+    await expect.poll(() => weeklyMock.getRequests()).toBe(1);
 
     await showsTab.click();
     await expect(page).toHaveURL(/\/shows\/add-show$/);
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
-    expect(weeklyRequests).toBe(1);
+    expect(weeklyMock.getRequests()).toBe(1);
   });
 });
 

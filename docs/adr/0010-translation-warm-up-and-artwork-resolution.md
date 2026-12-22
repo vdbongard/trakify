@@ -20,8 +20,8 @@ per Show or Episode, not one per row. They are called by:
 
 Discovery and search pages (`ShowDiscoveryApiService`) trigger `ensureShowsTranslations`
 non-blockingly when a page arrives so the list renders immediately without waiting behind 20
-per-show translation requests, while TMDB requests use an independent rate-limit pool so artwork
-and translations resolve in parallel.
+per-show translation requests, while TMDB requests use an independent rate-limit pool so TMDB
+requests do not queue behind Trakt translation bursts.
 
 Warm-up is best effort per item: a failed request keeps the row and lets the next page load.
 
@@ -81,5 +81,6 @@ rather than treating it as a failure.
 ## Consequences
 
 A new list of Shows or Episodes that renders titles must call the matching warm-up before its first
-render, and must dedupe its artwork requests by Episode. A new title source must state whether it
-applies to `en-US`.
+render (except discovery and search lists, which warm non-blockingly so first paint is not blocked
+by 20 per-show translation calls), and must dedupe its artwork requests by Episode. A new title
+source must state whether it applies to `en-US`.

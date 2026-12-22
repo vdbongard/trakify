@@ -32,8 +32,9 @@ therefore divided into three explicit tiers.
   newly aired Episodes never leave stale Season checkmarks for up to 14 days.
 - **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, non-weekly
   discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`, with 15-minute
-  `staleTime`), Upcoming airings, Show People, full-show Episodes map, and failed queries. These
-  stay out of IndexedDB so snapshots remain small and time-sensitive views stay live.
+  `staleTime` and `refetchOnWindowFocus: false`), Upcoming airings, Show People, full-show Episodes
+  map, and failed queries. These stay out of IndexedDB so snapshots remain small and time-sensitive
+  views stay live.
 
 ## Why Tier 1 and Tier 2 are not merged
 

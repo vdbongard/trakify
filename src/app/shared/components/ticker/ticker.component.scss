@@ -22,7 +22,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
+    &:not(a):hover {
       cursor: default;
     }
   }

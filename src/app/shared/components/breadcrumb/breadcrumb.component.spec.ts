@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { BreadcrumbComponent } from './breadcrumb.component';
 import { provideRouter } from '@angular/router';
 
@@ -98,5 +99,24 @@ describe('BreadcrumbComponent', () => {
       expect(style.textOverflow).toBe('ellipsis');
       expect(style.minWidth).toBe('0px');
     }
+  });
+
+  it('should use pointer cursor on breadcrumb links including on hover and default on dividers', async () => {
+    fixture.componentRef.setInput('parts', [
+      { name: 'Neuromancer', link: '/shows/s/neuromancer' },
+      { name: 'Season 1', link: '/shows/s/neuromancer/season/1' },
+      { name: 'Episode 7', link: '/shows/s/neuromancer/season/1/episode/7' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const links = nativeElement.querySelectorAll<HTMLElement>('a.part');
+    const dividers = nativeElement.querySelectorAll<HTMLElement>('.divider');
+
+    expect(getComputedStyle(links[0]).cursor).toBe('pointer');
+    expect(getComputedStyle(dividers[0]).cursor).toBe('default');
+
+    await page.elementLocator(links[0]).hover();
+    expect(getComputedStyle(links[0]).cursor).toBe('pointer');
   });
 });

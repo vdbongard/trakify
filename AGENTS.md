@@ -24,3 +24,4 @@ See `package.json` for scripts. CI runs `pnpm format:check`, `pnpm lint:check`, 
 - Use Conventional Commits: `type(scope): description` (e.g. `fix(episode): calm seen button pulse`).
 - Reserve `style` for formatting with no code meaning change (whitespace, formatting, semicolons); use `fix(scope)` for visual polish/bugs and `feat(scope)` for new UI.
 - Always commit afterwards: after completing a task, stage and commit the changes without asking.
+- When passing PR/issue bodies to `gh` on PowerShell, always use `--body-file <path>` (or a single-quoted `@'...'@` here-string); never use `--body "..."` or `@"..."@`, which interpret backticks as escape characters.

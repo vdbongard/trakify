@@ -462,6 +462,7 @@ describe('ShowComponent', () => {
       showProgress: unknown;
       tmdbStatus: string;
       tmdbSeasons: { season_number: number }[];
+      tmdbNumberOfEpisodes?: number;
       episodeDetails?: Record<number, unknown>;
       isLoggedIn?: boolean;
       isRefreshing?: boolean;
@@ -529,6 +530,7 @@ describe('ShowComponent', () => {
         id: 10,
         status: options.tmdbStatus,
         seasons: options.tmdbSeasons,
+        number_of_episodes: options.tmdbNumberOfEpisodes,
       });
 
       const titleMock = {
@@ -714,6 +716,36 @@ describe('ShowComponent', () => {
       expect(branchComponent.nextTraktEpisode()).toBeNull();
       expect(branchComponent.nextEpisodeLoading()).toBe(false);
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
+    });
+
+    it('falls back to S01E01 for an unstarted unaired show when TMDB has episodes', async () => {
+      const { component: branchComponent, episodeServiceMock } = await setupReactiveComponent({
+        showProgress: {
+          aired: 0,
+          completed: 0,
+          next_episode: null,
+          seasons: [],
+        },
+        tmdbStatus: 'In Production',
+        tmdbSeasons: [{ season_number: 1 }],
+        tmdbNumberOfEpisodes: 10,
+        episodeDetails: {
+          1: {
+            ids: { trakt: 101 },
+            season: 1,
+            number: 1,
+            title: 'Chiba City Blues',
+            first_aired: '2027-01-21T00:00:00.000Z',
+          },
+        },
+      });
+
+      expect(episodeServiceMock.fetchEpisode).toHaveBeenCalledWith(mockShow.ids.trakt, 1, 1);
+      expect(branchComponent.nextTraktEpisode()).toMatchObject({
+        season: 1,
+        number: 1,
+        title: 'Chiba City Blues',
+      });
     });
 
     it('does not fetch S01E01 while the next episode is transiently undefined', async () => {

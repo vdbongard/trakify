@@ -30,6 +30,7 @@ export const EPISODE_URL = /\/shows\/s\/([^/]+)\/season\/(\d+)\/episode\/(\d+)/;
 
 export const TRAKT_PAGE_SIZE = 250;
 export const SHOWS_PAGE_SIZE = 20;
+export const DEFERRED_SHOW_ROW_START_INDEX = 6;
 export const HISTORY_PAGE_SIZE = 20;
 export const HISTORY_WARM_TIMEOUT_MS = 500;
 export const UPCOMING_DAYS = 33;
@@ -66,6 +67,7 @@ export const TMDB_RATE_LIMIT_CONFIG: RateLimitConfig = {
   ...DEFAULT_RATE_LIMIT_CONFIG,
 };
 
+// Keep in sync with the IndexedDB prefetch block in public/prefetch-shows.js.
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
 export const QUERY_CACHE_DB_VERSION = 1;
 export const QUERY_CACHE_STORE_NAME = 'cache';

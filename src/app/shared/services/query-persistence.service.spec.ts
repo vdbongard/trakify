@@ -335,15 +335,17 @@ describe('QueryPersistenceService', () => {
     TestBed.resetTestingModule();
 
     const scheduledCallbacks: (() => void)[] = [];
+    const originalSetTimeout = globalThis.setTimeout.bind(globalThis);
     const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
       callback: TimerHandler,
       delay?: number,
+      ...args: unknown[]
     ) => {
       if (delay === TMDB_COLD_START_REVALIDATE_DELAY_MS && typeof callback === 'function') {
         scheduledCallbacks.push(callback as () => void);
         return 1 as unknown as ReturnType<typeof setTimeout>;
       }
-      return 0 as unknown as ReturnType<typeof setTimeout>;
+      return originalSetTimeout(callback, delay, ...args);
     }) as typeof setTimeout);
     const requestIdleCallbackSpy =
       typeof globalThis.requestIdleCallback === 'function'

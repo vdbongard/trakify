@@ -479,11 +479,33 @@ test.describe('History', () => {
     await historyTab.hover();
 
     await expect.poll(() => historyRequests).toBe(1);
+    await expect
+      .poll(async () => {
+        const persisted = await readPersistedQueryCache(page);
+        return persisted?.clientState.queries.map((query) => JSON.stringify(query.queryKey)) ?? [];
+      })
+      .toContain(JSON.stringify(queryKeys.history()));
+
+    await page.evaluate(() => {
+      const target = window as unknown as { historySpinnerSeen?: boolean };
+      target.historySpinnerSeen = false;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('t-history t-spinner')) {
+          target.historySpinnerSeen = true;
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
 
     await historyTab.click();
     await expect(page).toHaveURL('/shows/history');
     await expect(page.getByRole('link', { name: /S02E05/ })).toContainText('Breakage');
     await expect(page.locator('t-spinner')).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { historySpinnerSeen?: boolean }).historySpinnerSeen,
+      ),
+    ).toBe(false);
     expect(historyRequests).toBe(1);
   });
 
@@ -534,16 +556,6 @@ test.describe('History', () => {
 
     await mockTmdbImageSize(page, 'w300', 300, 169);
     await mockTrakt(page, pathEquals('/sync/last_activities'), makeLastActivity(oldActivity));
-    await mockTrakt(page, pathEquals('/sync/progress/watched'), (url) =>
-      url.searchParams.get('page') === '1'
-        ? [
-            {
-              show: breakingBad,
-              progress: watchedSeed.showsProgress[String(breakingBad.ids.trakt)],
-            },
-          ]
-        : [],
-    );
     await mockTrakt(
       page,
       pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2/translations/de`),

@@ -65,6 +65,7 @@ export default class HistoryComponent {
     queries: this.uniqueShowsWithTmdb().map((show) => ({
       ...this.tmdbApi.tmdbShowQueryOptions(show, this.language()),
       refetchOnMount: false,
+      retryOnMount: false,
     })),
   }));
 
@@ -76,6 +77,7 @@ export default class HistoryComponent {
         play.episode.number,
       ),
       refetchOnMount: false,
+      retryOnMount: false,
     })),
   }));
 
@@ -87,6 +89,7 @@ export default class HistoryComponent {
         : this.uniqueShows().map((show) => ({
             ...this.translationApi.showTranslationQueryOptions(show.ids.trakt, language),
             refetchOnMount: false,
+            retryOnMount: false,
           })),
     };
   });
@@ -104,6 +107,7 @@ export default class HistoryComponent {
               language,
             ),
             refetchOnMount: false,
+            retryOnMount: false,
           })),
     };
   });

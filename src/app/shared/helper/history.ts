@@ -77,28 +77,38 @@ export function invalidateHistoryQuery(queryClient: QueryClient): void {
 }
 
 export function cachedHistoryFirstPage(queryClient: QueryClient): HistoryPlay[] {
+  const firstPage = queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(
+    queryKeys.history(),
+  )?.pages[0];
+  return Array.isArray(firstPage) ? firstPage : [];
+}
+
+function cachedHistoryPlays(queryClient: QueryClient): HistoryPlay[] {
+  const pages = queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(
+    queryKeys.history(),
+  )?.pages;
+  return Array.isArray(pages) ? pages.flat() : [];
+}
+
+function isHistoryPlayWithEpisode(play: HistoryPlay | undefined): play is HistoryPlay {
   return (
-    queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(queryKeys.history())?.pages[0] ??
-    []
+    typeof play?.show?.ids?.trakt === 'number' &&
+    typeof play?.episode?.season === 'number' &&
+    typeof play?.episode?.number === 'number'
   );
 }
 
 export function cachedHistoryEpisodeIds(queryClient: QueryClient): Set<string> {
-  const episodeIds = new Set<string>();
-  for (const play of cachedHistoryFirstPage(queryClient)) {
-    const showId = play?.show?.ids?.trakt;
-    const season = play?.episode?.season;
-    const number = play?.episode?.number;
-    if (typeof showId === 'number' && typeof season === 'number' && typeof number === 'number') {
-      episodeIds.add(toEpisodeId(showId, season, number));
-    }
-  }
-  return episodeIds;
+  return new Set(
+    cachedHistoryPlays(queryClient)
+      .filter(isHistoryPlayWithEpisode)
+      .map((play) => playKey(play)),
+  );
 }
 
 export function cachedHistoryShowIds(queryClient: QueryClient): Set<number> {
   const showIds = new Set<number>();
-  for (const play of cachedHistoryFirstPage(queryClient)) {
+  for (const play of cachedHistoryPlays(queryClient)) {
     const showId = play?.show?.ids?.trakt;
     if (typeof showId === 'number') {
       showIds.add(showId);

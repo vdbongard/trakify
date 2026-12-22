@@ -287,16 +287,19 @@ describe('HistoryService', () => {
   });
 
   describe('prefetchFirstPage', () => {
-    it('prefetches History page 1 and skips redundant fetch while fresh', async () => {
+    it('prefetches History page 1 without redundant warmPlaysMetadata calls and deduplicates concurrent prefetches', async () => {
       const fetchPlaysSpy = vi.spyOn(api, 'fetchPlays').mockResolvedValue([play]);
       const warmSpy = vi.spyOn(api, 'warmPlaysMetadata').mockResolvedValue();
 
-      await service.prefetchFirstPage();
-      await service.prefetchFirstPage();
+      await Promise.all([service.prefetchFirstPage(), service.prefetchFirstPage()]);
 
       expect(fetchPlaysSpy).toHaveBeenCalledTimes(1);
       expect(fetchPlaysSpy).toHaveBeenCalledWith(1);
+      expect(warmSpy).toHaveBeenCalledTimes(1);
       expect(warmSpy).toHaveBeenCalledWith([play]);
+
+      await service.prefetchFirstPage();
+      expect(fetchPlaysSpy).toHaveBeenCalledTimes(1);
     });
 
     it('refetches invalidated History page 1 on prefetch', async () => {

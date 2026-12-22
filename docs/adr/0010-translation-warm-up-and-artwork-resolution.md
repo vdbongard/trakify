@@ -49,12 +49,12 @@ artwork to ask for and the queries of two Shows would collide. `dedupeByKey` kee
 each key while preserving order, which is how a list collapses to the items that need their own
 fetch.
 
-The History page warms Show translations, Episode translations, TMDB Episodes, and TMDB Shows per
-page before each page resolves (prioritizing Episode stills ahead of Show summaries), and gates
-rendering on Episode stills and translations settling (plus cache restoration) without blocking on
-TMDB Show summaries. Sync translation eviction preserves Show and Episode translations referenced by
-cached History page 1 so reopening History after a Sync renders immediately without re-fetching
-evicted translations.
+The History page warms Show translations, Episode translations, and TMDB Episodes per page before
+each page resolves (and kicks off TMDB Show summaries non-blockingly), and gates rendering on
+Episode stills and translations settling (plus cache restoration) without blocking on TMDB Show
+summaries or retrying previously failed metadata on remount. Sync translation eviction preserves
+Show and Episode translations referenced by cached History pages so reopening History after a Sync
+renders immediately without re-fetching evicted translations.
 
 ## History presentation follows the server's order
 

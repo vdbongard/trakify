@@ -77,4 +77,8 @@ export class AuthenticatedNavComponent {
 
     await this.router.navigateByUrl(link.url);
   }
+
+  prefetchTab(link: Link): void {
+    link.prefetch?.();
+  }
 }

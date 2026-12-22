@@ -18,6 +18,11 @@ per Show or Episode, not one per row. They are called by:
 - the sync, for the next episode of every library show (cache-skipping), so the progress list's
   next-episode line stays translated.
 
+Discovery and search pages (`ShowDiscoveryApiService`) trigger `ensureShowsTranslations`
+non-blockingly when a page arrives so the list renders immediately without waiting behind 20
+per-show translation requests, while TMDB requests use an independent rate-limit pool so artwork
+and translations resolve in parallel.
+
 Warm-up is best effort per item: a failed request keeps the row and lets the next page load.
 
 The History's first page is additionally warmed by a resolver before the router starts a transition

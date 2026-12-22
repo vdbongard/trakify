@@ -1,8 +1,11 @@
 import { formatDate } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
+import { QueryClient } from '@tanstack/angular-query';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { ConfigService } from '@services/config.service';
+import { queryKeys } from '@shared/query-keys';
 import type { ShowMeta, ShowWithMeta } from '@type/Chip';
+import type { TaggedInfiniteQueryOptions } from '@type/Query';
 import type { Period } from '@type/trakt/common';
 import type {
   AnticipatedShow,
@@ -18,6 +21,23 @@ import { ShowDiscoveryApiService } from './show-discovery.api.service';
 export class ShowsDiscoveryService {
   private readonly showDiscoveryApi = inject(ShowDiscoveryApiService);
   private readonly configService = inject(ConfigService);
+  private readonly queryClient = inject(QueryClient, { optional: true });
+
+  watchedShowsQueryOptions(
+    enabled = true,
+  ): TaggedInfiniteQueryOptions<ShowWithMeta[], ReturnType<typeof queryKeys.watchedShows>> {
+    return this.showDiscoveryApi.discoveryShowsQueryOptions(
+      queryKeys.watchedShows(),
+      enabled,
+      (page) => this.fetchWatchedShows('weekly', page),
+      { persist: true },
+    );
+  }
+
+  prefetchWeeklyShows(): Promise<void> {
+    if (!this.queryClient) return Promise.resolve();
+    return this.queryClient.prefetchInfiniteQuery(this.watchedShowsQueryOptions());
+  }
 
   async fetchWatchedShows(period: Period, page: number): Promise<ShowWithMeta[]> {
     const shows = await this.showDiscoveryApi.fetchWatchedShows(period, page, SHOWS_PAGE_SIZE);

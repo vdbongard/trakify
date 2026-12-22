@@ -9,6 +9,7 @@ import {
 import {
   cleanupLegacyServerCacheStorage,
   createIndexedDbPersister,
+  isTier2Query,
   shouldDehydrateQuery,
   trimPersistedClient,
 } from './query-persistence';
@@ -265,6 +266,33 @@ describe('trimPersistedClient', () => {
     const trimmed = trimPersistedClient(original);
 
     expect(trimmed).toBe(original);
+  });
+
+  it('trims multi-page watchedShows data to page 1 and classifies watchedShows as Tier 2', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(queryKeys.watchedShows(), {
+      pages: [[{ show: { ids: { trakt: 1 } } }], [{ show: { ids: { trakt: 2 } } }]],
+      pageParams: [1, 2],
+    });
+    const watchedQuery = queryClient.getQueryCache().find({ queryKey: queryKeys.watchedShows() });
+    watchedQuery?.setOptions({ ...watchedQuery.options, meta: { persist: true } });
+
+    expect(isTier2Query(watchedQuery!)).toBe(true);
+
+    const original = makePersistedClient({
+      clientState: dehydrate(queryClient, { shouldDehydrateQuery }),
+    });
+
+    const trimmed = trimPersistedClient(original);
+
+    expect(trimmed.clientState.queries[0]?.state.data).toEqual({
+      pages: [[{ show: { ids: { trakt: 1 } } }]],
+      pageParams: [1],
+    });
+    expect(queryClient.getQueryData(queryKeys.watchedShows())).toEqual({
+      pages: [[{ show: { ids: { trakt: 1 } } }], [{ show: { ids: { trakt: 2 } } }]],
+      pageParams: [1, 2],
+    });
   });
 });
 

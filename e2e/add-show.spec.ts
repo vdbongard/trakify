@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { queryKeys } from '../src/app/shared/query-keys';
 import {
   expectNoAriaHiddenFocusableElements,
   expectNoSearchFieldFocusTrapAnchors,
@@ -19,7 +20,7 @@ import {
   tmdbImageBaseUrl,
   trackPosterRequestsAndImageWarnings,
 } from './helpers/api';
-import { seedApp } from './helpers/seed';
+import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
   breakingBad,
   defaultConfig,
@@ -415,6 +416,133 @@ test.describe('Add show', () => {
   }) => {
     await seedApp(page, { showsWatched: [] });
     await expectAccessibleDiscoverySearch(page, '/shows/add-show');
+  });
+
+  test('renders weekly shows immediately while non-English translations are still loading, then updates titles', async ({
+    page,
+  }) => {
+    await seedApp(page, { config: { ...defaultConfig(), language: 'de-DE' } });
+    const translationGate = createResponseGate();
+    const tmdbGate = createResponseGate();
+
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      {
+        watcher_count: 1000,
+        play_count: 1200,
+        collected_count: 0,
+        collector_count: 0,
+        show: breakingBad,
+      },
+    ]);
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/translations/de`),
+      [{ title: 'Breaking Bad (DE)' }],
+      { gate: translationGate.wait },
+    );
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), makeTmdbShow(breakingBad), {
+      gate: tmdbGate.wait,
+    });
+
+    await page.goto('/shows/add-show');
+
+    await expect(
+      page.getByRole('heading', { name: `Breaking Bad (${breakingBad.year})`, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('t-spinner')).toHaveCount(0);
+
+    translationGate.release();
+    await expect(
+      page.getByRole('heading', { name: `Breaking Bad (DE) (${breakingBad.year})`, exact: true }),
+    ).toBeVisible();
+
+    tmdbGate.release();
+    await expect(
+      page.getByRole('heading', { name: `Breaking Bad (DE) (${breakingBad.year})`, exact: true }),
+    ).toBeVisible();
+  });
+
+  test('persists weekly shows page 1 across reloads and opens the Shows tab without refetching while fresh', async ({
+    page,
+  }) => {
+    await seedApp(page, { showsWatched: [] });
+    let weeklyRequests = 0;
+    await page.route(
+      (url) => url.pathname === '/shows/watched/weekly',
+      async (route) => {
+        weeklyRequests += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              watcher_count: 1000,
+              play_count: 1200,
+              collected_count: 0,
+              collector_count: 0,
+              show: breakingBad,
+            },
+          ]),
+        });
+      },
+    );
+    await mockShows(page, [breakingBad]);
+
+    await page.goto('/shows/add-show');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    expect(weeklyRequests).toBe(1);
+
+    await expect
+      .poll(async () => {
+        const persisted = await readPersistedQueryCache(page);
+        return persisted?.clientState.queries.map((query) => JSON.stringify(query.queryKey)) ?? [];
+      })
+      .toContain(JSON.stringify(queryKeys.watchedShows()));
+
+    await page.goto('/shows/progress');
+    await page.reload();
+    await page.getByRole('tab', { name: 'Shows' }).click();
+
+    await expect(page).toHaveURL(/\/shows\/add-show$/);
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.locator('t-spinner')).toHaveCount(0);
+    expect(weeklyRequests).toBe(1);
+  });
+
+  test('prefetches weekly shows when hovering the Shows tab', async ({ page }) => {
+    await seedApp(page, { showsWatched: [] });
+    let weeklyRequests = 0;
+    await page.route(
+      (url) => url.pathname === '/shows/watched/weekly',
+      async (route) => {
+        weeklyRequests += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              watcher_count: 1000,
+              play_count: 1200,
+              collected_count: 0,
+              collector_count: 0,
+              show: breakingBad,
+            },
+          ]),
+        });
+      },
+    );
+    await mockShows(page, [breakingBad]);
+
+    await page.goto('/shows/progress');
+    const showsTab = page.getByRole('tab', { name: 'Shows' });
+    await showsTab.hover();
+
+    await expect.poll(() => weeklyRequests).toBe(1);
+
+    await showsTab.click();
+    await expect(page).toHaveURL(/\/shows\/add-show$/);
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    expect(weeklyRequests).toBe(1);
   });
 });
 

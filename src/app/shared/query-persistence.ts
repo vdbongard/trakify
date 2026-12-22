@@ -2,7 +2,6 @@ import { InjectionToken } from '@angular/core';
 import type { Query } from '@tanstack/angular-query';
 import type { PersistedClient, Persister } from '@tanstack/angular-query-persist-client';
 import {
-  HISTORY_KEY_PREFIX,
   LEGACY_SERVER_CACHE_STORAGE_KEYS,
   QUERY_CACHE_DB_NAME,
   QUERY_CACHE_DB_VERSION,
@@ -10,6 +9,7 @@ import {
   QUERY_CACHE_STORE_NAME,
   TIER_2_GC_TIME,
   TIER_2_KEY_PREFIXES,
+  TRIMMED_INFINITE_KEY_PREFIXES,
 } from '@constants';
 import { openIndexedDb, readIndexedDbValue, writeIndexedDbRequest } from '@shared/indexed-db';
 
@@ -53,7 +53,7 @@ export function trimPersistedClient(client: PersistedClient): PersistedClient {
   let changed = false;
 
   const queries = client.clientState.queries.map((query) => {
-    if (query.queryKey[0] !== HISTORY_KEY_PREFIX) return query;
+    if (!TRIMMED_INFINITE_KEY_PREFIXES.has(query.queryKey[0])) return query;
     if (!isMultiPageInfiniteData(query.state.data)) return query;
 
     changed = true;

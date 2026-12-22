@@ -62,12 +62,17 @@ export const DEFAULT_RATE_LIMIT_CONFIG: RateLimitConfig = {
   random: Math.random,
 };
 
+export const TMDB_RATE_LIMIT_CONFIG: RateLimitConfig = {
+  ...DEFAULT_RATE_LIMIT_CONFIG,
+};
+
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
 export const QUERY_CACHE_DB_VERSION = 1;
 export const QUERY_CACHE_STORE_NAME = 'cache';
 export const QUERY_CACHE_KEY = 'queryClient';
 export const QUERY_CACHE_BUSTER = 'v1';
 export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
+export const DISCOVERY_STALE_TIME = 15 * 60 * 1000;
 
 export const TIER_1_QUERY_DEFAULTS = {
   staleTime: Infinity,
@@ -102,6 +107,12 @@ export const LEGACY_SERVER_CACHE_STORAGE_KEYS: readonly string[] = [
 ];
 
 export const HISTORY_KEY_PREFIX = queryKeys.history()[0];
+export const WATCHED_SHOWS_KEY_PREFIX = queryKeys.watchedShows()[0];
+
+export const TRIMMED_INFINITE_KEY_PREFIXES = new Set<unknown>([
+  HISTORY_KEY_PREFIX,
+  WATCHED_SHOWS_KEY_PREFIX,
+]);
 
 export const TIER_2_KEY_PREFIXES = new Set<unknown>([
   queryKeys.tmdbShows()[0],
@@ -111,4 +122,5 @@ export const TIER_2_KEY_PREFIXES = new Set<unknown>([
   queryKeys.shows()[0],
   queryKeys.episodeDetails()[0],
   queryKeys.showProgresses()[0],
+  WATCHED_SHOWS_KEY_PREFIX,
 ]);

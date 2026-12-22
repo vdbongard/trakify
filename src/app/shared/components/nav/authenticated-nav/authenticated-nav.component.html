@@ -45,7 +45,14 @@
         (swipeRight)="previous()"
       >
         @for (link of tabLinks(); track link.name) {
-          <a mat-tab-link [routerLink]="link.url" [active]="activeTabLink() === link">
+          <a
+            mat-tab-link
+            [routerLink]="link.url"
+            [active]="activeTabLink() === link"
+            (mouseenter)="prefetchTab(link)"
+            (focus)="prefetchTab(link)"
+            (pointerdown)="prefetchTab(link)"
+          >
             {{ link.name }}
           </a>
         }

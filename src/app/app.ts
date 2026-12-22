@@ -13,6 +13,7 @@ import { NavComponent } from '@shared/components/nav/nav.component';
 import { Link } from '@type/Router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { State } from '@type/State';
+import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
 
 @Component({
   selector: 't-root',
@@ -28,6 +29,7 @@ export class App {
   router = inject(Router);
   authService = inject(AuthService);
   observer = inject(BreakpointObserver);
+  private readonly showsDiscovery = inject(ShowsDiscoveryService);
 
   isDesktop = signal(true);
   state = signal<State | undefined>(undefined);
@@ -37,7 +39,13 @@ export class App {
     { name: 'Upcoming', url: '/shows/upcoming' },
     { name: 'Watchlist', url: '/shows/watchlist' },
     { name: 'History', url: '/shows/history' },
-    { name: 'Shows', url: '/shows/add-show' },
+    {
+      name: 'Shows',
+      url: '/shows/add-show',
+      prefetch: (): void => {
+        void this.showsDiscovery.prefetchWeeklyShows();
+      },
+    },
   ];
 
   constructor() {

@@ -189,6 +189,33 @@ describe('AuthenticatedNavComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/shows/progress');
   });
 
+  it('triggers a tab link prefetch callback on hover, focus, and pointerdown', async () => {
+    const prefetchShows = vi.fn();
+    const tabLinks: Link[] = [
+      { name: 'Progress', url: '/shows/progress' },
+      { name: 'Shows', url: '/shows/add-show', prefetch: prefetchShows },
+    ];
+    fixture.componentRef.setInput('activeTabLink', tabLinks[0]);
+    fixture.componentRef.setInput('tabLinks', tabLinks);
+
+    await fixture.whenStable();
+
+    const tabs = nativeElement.querySelectorAll<HTMLAnchorElement>('a[mat-tab-link]');
+    tabs[0].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(prefetchShows).not.toHaveBeenCalled();
+
+    tabs[1].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(prefetchShows).toHaveBeenCalledTimes(1);
+
+    prefetchShows.mockClear();
+    tabs[1].dispatchEvent(new FocusEvent('focus'));
+    expect(prefetchShows).toHaveBeenCalled();
+
+    prefetchShows.mockClear();
+    tabs[1].dispatchEvent(new PointerEvent('pointerdown'));
+    expect(prefetchShows).toHaveBeenCalled();
+  });
+
   function sidenavLinks(): NodeListOf<HTMLAnchorElement> {
     return nativeElement.querySelectorAll<HTMLAnchorElement>('a.sidenav-link');
   }

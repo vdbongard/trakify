@@ -7,6 +7,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
 import { provideAppIcons } from '@shared/app-icons';
+import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -33,5 +34,19 @@ describe('App', () => {
     expect(app.appStatus).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-header')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-nav')).toBeTruthy();
+  });
+
+  it('wires the Shows tab link prefetch callback to ShowsDiscoveryService.prefetchWeeklyShows', () => {
+    const discoveryService = TestBed.inject(ShowsDiscoveryService);
+    const prefetchSpy = vi.spyOn(discoveryService, 'prefetchWeeklyShows').mockResolvedValue();
+    const fixture = TestBed.createComponent(App);
+    const showsTab = fixture.componentInstance.tabLinks.find(
+      (link) => link.url === '/shows/add-show',
+    );
+
+    expect(showsTab?.prefetch).toBeTypeOf('function');
+    showsTab?.prefetch?.();
+
+    expect(prefetchSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -17,9 +17,11 @@ therefore divided into three explicit tiers.
   Because the set is naturally bounded by the User's Trakt account (and History dehydration is
   capped to page 1) and pruned by Sync orphan cleanup, `gcTime` stays `Infinity` so the library
   never expires after weeks away from the app.
-- **Tier 2 — Visited detail and TMDB cache (`meta: { persist: true }`, `gcTime: 14 days`,
-  `staleTime: Infinity` in-session, `refetchOnWindowFocus: false`)**: TMDB Show, TMDB Season, TMDB
-  Episode, Trakt Episode, Trakt Show, and per-Show detailed Show Progress. Any Show opened from
+- **Tier 2 — Visited detail, TMDB cache, and bounded Weekly discovery (`meta: { persist: true }`, `gcTime: 14 days`,
+  `refetchOnWindowFocus: false`)**: TMDB Show, TMDB Season, TMDB
+  Episode, Trakt Episode, Trakt Show, per-Show detailed Show Progress (`staleTime: Infinity` in-session),
+  and **Weekly discovery (`watchedShows`) page 1** (`staleTime: 15 minutes`, trimmed to page 1 on
+  dehydration). Any Show opened from
   Search, discovery, Upcoming, or History creates entries here even if never added to the library.
   The 14-day TTL acts as automatic expiry so browsed Shows do not accumulate forever in the startup
   snapshot. On cold start, restored `tmdbShow` entries are invalidated once right after IndexedDB
@@ -28,9 +30,10 @@ therefore divided into three explicit tiers.
   advances or a Show's `showsProgressOverview` (`completed`, `aired`, `last_watched_at`) changes
   during Sync, cached per-Show `showProgress` entries are invalidated so cross-device Plays and
   newly aired Episodes never leave stale Season checkmarks for up to 14 days.
-- **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, discovery lists,
-  Upcoming airings, Show People, full-show Episodes map, and failed queries. These stay out of
-  IndexedDB so snapshots remain small and time-sensitive views stay live.
+- **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, non-weekly
+  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`, with 15-minute
+  `staleTime`), Upcoming airings, Show People, full-show Episodes map, and failed queries. These
+  stay out of IndexedDB so snapshots remain small and time-sensitive views stay live.
 
 ## Why Tier 1 and Tier 2 are not merged
 

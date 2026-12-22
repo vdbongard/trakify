@@ -84,7 +84,9 @@ export function resolveNextEpisodeCoordinates(
       showProgress.aired === 0 &&
       showProgress.completed === 0 &&
       !showWatched &&
-      (tmdbShow?.number_of_episodes ?? 0) > 0
+      tmdbShow &&
+      !isShowEnded(tmdbShow) &&
+      tmdbShow.number_of_episodes > 0
     ) {
       return { season: 1, episode: 1 };
     }

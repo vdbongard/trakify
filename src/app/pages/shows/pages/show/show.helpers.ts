@@ -79,7 +79,17 @@ export function resolveNextEpisodeCoordinates(
     };
   }
 
-  if (showProgress?.next_episode === null) return null;
+  if (showProgress?.next_episode === null) {
+    if (
+      showProgress.aired === 0 &&
+      showProgress.completed === 0 &&
+      !showWatched &&
+      (tmdbShow?.number_of_episodes ?? 0) > 0
+    ) {
+      return { season: 1, episode: 1 };
+    }
+    return null;
+  }
 
   if (tmdbShow && isShowEnded(tmdbShow) && showWatched) {
     return null;

@@ -63,6 +63,27 @@ describe('show page helpers and reactive facades', () => {
       ),
     ).toBeNull();
     expect(
+      resolveNextEpisodeCoordinates(
+        { next_episode: null, aired: 0, completed: 0 } as never,
+        { status: 'In Production', number_of_episodes: 10 } as never,
+        undefined,
+      ),
+    ).toEqual({ season: 1, episode: 1 });
+    expect(
+      resolveNextEpisodeCoordinates(
+        { next_episode: null, aired: 0, completed: 0 } as never,
+        { status: 'In Production', number_of_episodes: 0 } as never,
+        undefined,
+      ),
+    ).toBeNull();
+    expect(
+      resolveNextEpisodeCoordinates(
+        { next_episode: null, aired: 0, completed: 0 } as never,
+        { status: 'In Production', number_of_episodes: 10 } as never,
+        { show: mockShow } as never,
+      ),
+    ).toBeNull();
+    expect(
       resolveNextEpisodeCoordinates({ next_episode: null } as never, undefined, undefined),
     ).toBeNull();
     expect(

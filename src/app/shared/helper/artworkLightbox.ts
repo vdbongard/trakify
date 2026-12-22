@@ -94,6 +94,7 @@ function createLinkReadyOpener(
 export function createArtworkLightbox(
   gallery: HTMLElement,
   artworkName: ArtworkName,
+  initialOpenIndex?: number,
 ): ArtworkLightbox {
   const lightbox = new PhotoSwipeLightbox({
     gallery,
@@ -149,7 +150,11 @@ export function createArtworkLightbox(
   window.addEventListener('popstate', onPopState);
   lightbox.init();
 
-  if (namesViewer()) opener.open(entryIndex());
+  if (initialOpenIndex !== undefined) {
+    opener.open(initialOpenIndex);
+  } else if (namesViewer()) {
+    opener.open(entryIndex());
+  }
 
   return {
     destroy: (): void => {

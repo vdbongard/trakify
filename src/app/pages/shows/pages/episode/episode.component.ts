@@ -33,7 +33,8 @@ import { EpisodeHeaderComponent } from './ui/episode-header/episode-header.compo
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { seasonTitle } from '@helper/seasonTitle';
 import { episodeTitle } from '@helper/episodeTitle';
-import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
+import type { ArtworkLightbox } from '@helper/artworkLightbox';
+import { createLazyArtworkLightbox } from '@helper/lazyArtworkLightbox';
 import { EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
@@ -241,7 +242,7 @@ export default class EpisodeComponent implements OnDestroy {
 
   constructor() {
     afterNextRender(() => {
-      this.lightbox = createArtworkLightbox(this.host.nativeElement, 'still');
+      this.lightbox = createLazyArtworkLightbox(this.host.nativeElement, 'still');
     });
   }
 

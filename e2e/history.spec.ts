@@ -110,6 +110,9 @@ async function mockFollowedRewatch(page: Page, stillOnItsWay?: Promise<void>): P
 
   await seedApp(page);
   await mockTmdbImageSize(page, 'w300', 300, 169);
+  await mockTmdbImageSize(page, 'w500', 500, 281, stillOnItsWay);
+  await mockTmdbImageSize(page, 'w780', 780, 439, stillOnItsWay);
+  await mockTmdbImageSize(page, 'w1280', 1280, 720, stillOnItsWay);
   await mockTmdbImageSize(page, 'original', 1920, 1080, stillOnItsWay);
   await mockTrakt(page, pathEquals('/users/me/history/episodes'), plays);
   await mockShowPageApi(page, breakingBad);

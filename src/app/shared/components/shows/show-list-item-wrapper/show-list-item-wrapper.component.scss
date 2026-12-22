@@ -7,6 +7,19 @@
 .show-link {
   display: block;
   cursor: default;
+
+  &.deferred-row {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 8.3rem;
+
+    @media (min-width: vars.$breakpoint-sm) {
+      contain-intrinsic-block-size: auto 10.5rem;
+    }
+
+    @media (min-width: vars.$breakpoint-xl) {
+      contain-intrinsic-block-size: auto 13.5rem;
+    }
+  }
 }
 
 .show-list-row {

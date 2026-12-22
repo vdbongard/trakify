@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { ShowCastComponent } from './show-cast.component';
 import type { Cast } from '@type/tmdb/credits';
 
@@ -50,6 +51,7 @@ describe('ShowCastComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ShowCastComponent],
+      providers: [provideTmdbImageLoader()],
     }).compileComponents();
   });
 
@@ -99,6 +101,14 @@ describe('ShowCastComponent', () => {
     ) as HTMLImageElement | null;
     expect(profileImage).toBeTruthy();
     expect(profileImage!.src).toBe('https://image.tmdb.org/t/p/w185/path1.jpg');
+    expect(profileImage!.srcset).toBe(
+      [
+        'https://image.tmdb.org/t/p/w92/path1.jpg 92w',
+        'https://image.tmdb.org/t/p/w154/path1.jpg 154w',
+        'https://image.tmdb.org/t/p/w185/path1.jpg 185w',
+      ].join(', '),
+    );
+    expect(profileImage!.sizes).toBe('auto, (min-width: 576px) 144px, 80px');
     expect(profileImage!.alt).toBe('Actor One');
   });
 

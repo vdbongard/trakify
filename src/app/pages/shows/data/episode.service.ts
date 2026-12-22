@@ -17,7 +17,7 @@ import type { Show } from '@type/trakt/show';
 import type { AddToHistoryResponse, RemoveFromHistoryResponse } from '@type/TraktResponse';
 import { EpisodeBatchQueue } from './episode-batch-queue';
 import {
-  collectCachedEpisodes,
+  collectCachedEpisodesIndex,
   removeOrphanedEpisodeQueries,
   setEpisodeQueryTier,
 } from './episode-cache.helpers';
@@ -34,6 +34,11 @@ export class EpisodeService {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly cacheVersion = signal(0);
+
+  private readonly cachedEpisodesIndex = computed(() => {
+    this.cacheVersion();
+    return collectCachedEpisodesIndex(this.queryClient);
+  });
 
   episodes = computed<Record<string, EpisodeFull | undefined>>(() => {
     const cachedEpisodes = this.getCachedEpisodes();
@@ -166,8 +171,11 @@ export class EpisodeService {
   }
 
   getCachedEpisodes(): Record<string, EpisodeFull | undefined> {
-    this.cacheVersion();
-    return collectCachedEpisodes(this.queryClient);
+    return this.cachedEpisodesIndex().byId;
+  }
+
+  getCachedEpisodesForShow(showIdTrakt: number): ReadonlyMap<number, EpisodeFull[]> | undefined {
+    return this.cachedEpisodesIndex().byShowAndSeason.get(showIdTrakt);
   }
 
   removeShowsEpisodes(show: Show | number): void {

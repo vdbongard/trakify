@@ -12,9 +12,9 @@
     @if (tmdbEpisode()?.still_path) {
       <a
         class="image-link"
-        [href]="stillSrc()"
-        [attr.data-pswp-width]="stillWidth() ?? 1920"
-        [attr.data-pswp-height]="stillHeight() ?? 1080"
+        [href]="originalStillSrc()"
+        [attr.data-pswp-width]="LIGHTBOX_WIDTH"
+        [attr.data-pswp-height]="lightboxHeight()"
         data-cropped="true"
         target="_blank"
       >
@@ -32,9 +32,9 @@
   } @else if (tmdbEpisode() || hasEpisode()) {
     <img
       [alt]="withLink() ? 'Open episode' : ''"
-      ngSrc="/still.png"
-      disableOptimizedSrcset
-      priority
+      src="/still.png"
+      [attr.fetchpriority]="priority() ? 'high' : null"
+      [attr.loading]="priority() ? 'eager' : 'lazy'"
       width="800"
       height="450"
     />
@@ -56,10 +56,12 @@
   }
   <img
     [src]="stillSrc()"
-    fetchpriority="high"
-    loading="eager"
-    width="1920"
-    height="1080"
+    [srcset]="stillSrcset()"
+    sizes="(min-width: 55rem) 53rem, calc(100vw - 2rem)"
+    [attr.fetchpriority]="priority() ? 'high' : null"
+    [attr.loading]="priority() ? 'eager' : 'lazy'"
+    width="780"
+    height="439"
     alt="Episode still"
     (load)="onStillImageLoad()"
     class="image still-thumbnail"

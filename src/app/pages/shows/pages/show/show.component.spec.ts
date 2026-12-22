@@ -29,6 +29,7 @@ import { DialogService } from '@services/dialog.service';
 import { ExecuteService } from '@services/execute.service';
 import { TranslationService } from '../../data/translation.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@constants';
 import {
@@ -173,6 +174,7 @@ describe('ShowComponent', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideTmdbImageLoader(),
         provideTanStackQuery(() => queryClient),
         {
           provide: ActivatedRoute,
@@ -460,13 +462,17 @@ describe('ShowComponent', () => {
       showProgress: unknown;
       tmdbStatus: string;
       tmdbSeasons: { season_number: number }[];
+      tmdbNumberOfEpisodes?: number;
       episodeDetails?: Record<number, unknown>;
+      isLoggedIn?: boolean;
+      isRefreshing?: boolean;
     }
 
     async function setupReactiveComponent(options: ReactiveSetupOptions): Promise<{
       fixture: ComponentFixture<ShowComponent>;
       component: ShowComponent;
       queryClient: QueryClient;
+      fetchShowProgress: ReturnType<typeof vi.fn>;
       episodeServiceMock: {
         episodeQueryOptions: (
           showId?: number,
@@ -490,10 +496,14 @@ describe('ShowComponent', () => {
         defaultOptions: { queries: { retry: false } },
       });
       queryClient.setQueryData(['show', 'test-show'], mockShow);
-      queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), options.showProgress);
+      if (options.showProgress !== undefined) {
+        queryClient.setQueryData(queryKeys.showProgress(mockShow.ids.trakt), options.showProgress);
+      }
       queryClient.setQueryData(queryKeys.tmdbShowDetail(mockShow.ids.tmdb, 'en-US'), {
         aggregate_credits: { cast: [] },
       });
+
+      const fetchShowProgress = vi.fn(() => Promise.resolve(options.showProgress));
 
       const fetchEpisode = vi.fn((_show: unknown, _season: unknown, episodeNumber: number) =>
         Promise.resolve(options.episodeDetails?.[episodeNumber] ?? null),
@@ -520,6 +530,7 @@ describe('ShowComponent', () => {
         id: 10,
         status: options.tmdbStatus,
         seasons: options.tmdbSeasons,
+        number_of_episodes: options.tmdbNumberOfEpisodes,
       });
 
       const titleMock = {
@@ -557,9 +568,7 @@ describe('ShowComponent', () => {
             provide: ShowApiService,
             useValue: {
               showQueryOptions: createShowQueryOptionsStub(() => Promise.resolve(mockShow)),
-              showProgressQueryOptions: createShowProgressQueryOptionsMock(
-                vi.fn(() => Promise.resolve(options.showProgress)),
-              ),
+              showProgressQueryOptions: createShowProgressQueryOptionsMock(fetchShowProgress),
               showPeopleQueryOptions: (traktId?: number): Record<string, unknown> => ({
                 queryKey: queryKeys.showPeople(traktId),
                 queryFn: (): Promise<unknown> => Promise.resolve({ cast: [] }),
@@ -622,7 +631,8 @@ describe('ShowComponent', () => {
           {
             provide: AuthService,
             useValue: {
-              isLoggedIn: signal(true),
+              isLoggedIn: signal(options.isLoggedIn ?? true),
+              isRefreshing: signal(options.isRefreshing ?? false),
             },
           },
           {
@@ -656,6 +666,7 @@ describe('ShowComponent', () => {
         fixture: branchFixture,
         component: branchComponent,
         queryClient,
+        fetchShowProgress,
         episodeServiceMock,
         tmdbServiceMock,
         titleMock,
@@ -707,6 +718,36 @@ describe('ShowComponent', () => {
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
     });
 
+    it('falls back to S01E01 for an unstarted unaired show when TMDB has episodes', async () => {
+      const { component: branchComponent, episodeServiceMock } = await setupReactiveComponent({
+        showProgress: {
+          aired: 0,
+          completed: 0,
+          next_episode: null,
+          seasons: [],
+        },
+        tmdbStatus: 'In Production',
+        tmdbSeasons: [{ season_number: 1 }],
+        tmdbNumberOfEpisodes: 10,
+        episodeDetails: {
+          1: {
+            ids: { trakt: 101 },
+            season: 1,
+            number: 1,
+            title: 'Chiba City Blues',
+            first_aired: '2027-01-21T00:00:00.000Z',
+          },
+        },
+      });
+
+      expect(episodeServiceMock.fetchEpisode).toHaveBeenCalledWith(mockShow.ids.trakt, 1, 1);
+      expect(branchComponent.nextTraktEpisode()).toMatchObject({
+        season: 1,
+        number: 1,
+        title: 'Chiba City Blues',
+      });
+    });
+
     it('does not fetch S01E01 while the next episode is transiently undefined', async () => {
       const { component: branchComponent, episodeServiceMock } = await setupReactiveComponent({
         showProgress: {
@@ -755,6 +796,53 @@ describe('ShowComponent', () => {
       await vi.waitFor(() => {
         expect(branchComponent.nextTraktEpisode()).toMatchObject({ season: 1, number: 3 });
       });
+    });
+
+    it('loads the first episode when logged out without requesting show progress', async () => {
+      const {
+        component: branchComponent,
+        fetchShowProgress,
+        episodeServiceMock,
+      } = await setupReactiveComponent({
+        showProgress: undefined,
+        tmdbStatus: 'Returning Series',
+        tmdbSeasons: [{ season_number: 1 }],
+        isLoggedIn: false,
+        episodeDetails: {
+          1: { ids: { trakt: 10 }, season: 1, number: 1, title: 'Pilot', first_aired: null },
+        },
+      });
+
+      expect(fetchShowProgress).not.toHaveBeenCalled();
+      expect(episodeServiceMock.fetchEpisode).toHaveBeenCalledWith(mockShow.ids.trakt, 1, 1);
+      expect(branchComponent.nextTraktEpisode()).toMatchObject({
+        season: 1,
+        number: 1,
+        title: 'Pilot',
+      });
+      expect(branchComponent.nextEpisodeLoading()).toBe(false);
+      expect(branchComponent.isNewShow()).toBe(true);
+    });
+
+    it('waits before loading S01E01 while auth token refresh is in progress', async () => {
+      const {
+        component: branchComponent,
+        fetchShowProgress,
+        episodeServiceMock,
+      } = await setupReactiveComponent({
+        showProgress: undefined,
+        tmdbStatus: 'Returning Series',
+        tmdbSeasons: [{ season_number: 1 }],
+        isLoggedIn: false,
+        isRefreshing: true,
+        episodeDetails: {
+          1: { ids: { trakt: 10 }, season: 1, number: 1, title: 'Pilot', first_aired: null },
+        },
+      });
+
+      expect(fetchShowProgress).not.toHaveBeenCalled();
+      expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
+      expect(branchComponent.nextEpisodeLoading()).toBe(true);
     });
   });
 

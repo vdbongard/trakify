@@ -24,17 +24,18 @@ therefore divided into three explicit tiers.
   dehydration). Any Show opened from
   Search, discovery, Upcoming, or History creates entries here even if never added to the library.
   The 14-day TTL acts as automatic expiry so browsed Shows do not accumulate forever in the startup
-  snapshot. On cold start, restored `tmdbShow` entries are invalidated once right after IndexedDB
-  hydration so cached posters paint immediately and updated Show artwork for returning or newly
-  aired Shows swaps in without in-session refetch spam. When `lastActivity.episodes.watched_at`
+  snapshot. On cold start, restored `tmdbShow` and `tmdbShowDetail` entries are invalidated once on
+  browser idle after IndexedDB hydration so cached posters paint immediately without competing TMDB
+  refetches during LCP, and updated Show artwork for returning or newly aired Shows swaps in without
+  in-session refetch spam. When `lastActivity.episodes.watched_at`
   advances or a Show's `showsProgressOverview` (`completed`, `aired`, `last_watched_at`) changes
   during Sync, cached per-Show `showProgress` entries are invalidated so cross-device Plays and
   newly aired Episodes never leave stale Season checkmarks for up to 14 days.
 - **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, non-weekly
-  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`, with 15-minute
-  `staleTime` and `refetchOnWindowFocus: false`), Upcoming airings, Show People, full-show Episodes
-  map, and failed queries. These stay out of IndexedDB so snapshots remain small and time-sensitive
-  views stay live.
+  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`), Show People, and
+  full-show Episodes map (all with 15-minute `staleTime` and `refetchOnWindowFocus: false`),
+  Upcoming airings, and failed queries. These stay out of IndexedDB so snapshots remain small and
+  time-sensitive views stay live.
 
 ## Why Tier 1 and Tier 2 are not merged
 

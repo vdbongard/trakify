@@ -31,7 +31,7 @@ export class ShowNextEpisodeService {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!sources?.showProgress() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!numbers,
     };
   });
 
@@ -47,7 +47,7 @@ export class ShowNextEpisodeService {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!sources?.showProgress() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!numbers,
     };
   });
 
@@ -59,7 +59,7 @@ export class ShowNextEpisodeService {
     return {
       ...options,
       placeholderData: keepPreviousData,
-      enabled: Boolean(options.enabled) && !!show && !!sources?.showProgress() && !!numbers,
+      enabled: Boolean(options.enabled) && !!show && !!numbers,
     };
   });
 
@@ -75,7 +75,11 @@ export class ShowNextEpisodeService {
   });
 
   private readonly nextEpisodeNumbers = computed(() => {
-    if (this.sources()?.showProgress()?.next_episode === undefined) return undefined;
+    const sources = this.sources();
+    if (!sources) return undefined;
+    if (sources.isLoggedIn() && sources.showProgress()?.next_episode === undefined) {
+      return undefined;
+    }
     return this.nextEpisodeCoordinates() ?? undefined;
   });
 
@@ -112,7 +116,7 @@ export class ShowNextEpisodeService {
     if (sources?.isError()) return false;
     if (!sources?.showData()) return false;
 
-    if (!sources.showProgress()) {
+    if (sources.isLoggedIn() && !sources.showProgress()) {
       return sources.showProgressPending();
     }
 

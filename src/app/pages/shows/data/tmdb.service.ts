@@ -1,4 +1,12 @@
-import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  Injectable,
+  Signal,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { type CreateQueryResult, injectQueries, QueryClient } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
@@ -23,18 +31,28 @@ export class TmdbService {
   private readonly destroyRef = inject(DestroyRef);
   translationService = inject(TranslationService);
 
-  private readonly cacheVersion = signal(0);
+  private readonly showVersions = new Map<number, WritableSignal<number>>();
+  private readonly seasonVersions = new Map<number, WritableSignal<number>>();
 
   constructor() {
     const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
       const key = event.query.queryKey[0];
+      const tmdbId = event.query.queryKey[1];
       if (
-        (key === queryKeyPrefixes.tmdbShows || key === queryKeyPrefixes.tmdbSeasons) &&
-        (event.type === 'updated' ||
+        typeof tmdbId !== 'number' ||
+        !(
+          event.type === 'updated' ||
           event.type === 'removed' ||
-          (event.type === 'added' && event.query.state.data !== undefined))
+          (event.type === 'added' && event.query.state.data !== undefined)
+        )
       ) {
-        this.cacheVersion.update((version) => version + 1);
+        return;
+      }
+
+      if (key === queryKeyPrefixes.tmdbShows) {
+        this.showVersions.get(tmdbId)?.update((version) => version + 1);
+      } else if (key === queryKeyPrefixes.tmdbSeasons) {
+        this.seasonVersions.get(tmdbId)?.update((version) => version + 1);
       }
     });
     this.destroyRef.onDestroy(unsubscribe);
@@ -103,8 +121,8 @@ export class TmdbService {
     tmdbId: number | null | undefined,
     language = this.currentLanguage(),
   ): TmdbShow | undefined {
-    this.cacheVersion();
     if (tmdbId == null) return undefined;
+    this.getVersionSignal(this.showVersions, tmdbId)();
     return this.queryClient.getQueryData<TmdbShow>(queryKeys.tmdbShow(tmdbId, language));
   }
 
@@ -112,8 +130,8 @@ export class TmdbService {
     tmdbId: number | null | undefined,
     seasonNumber: number,
   ): TmdbSeason | undefined {
-    this.cacheVersion();
     if (tmdbId == null) return undefined;
+    this.getVersionSignal(this.seasonVersions, tmdbId)();
     return this.queryClient.getQueryData<TmdbSeason>(queryKeys.tmdbSeason(tmdbId, seasonNumber));
   }
 
@@ -178,5 +196,17 @@ export class TmdbService {
 
   private currentLanguage(): string {
     return this.configService.config.signal().language;
+  }
+
+  private getVersionSignal(
+    map: Map<number, WritableSignal<number>>,
+    tmdbId: number,
+  ): WritableSignal<number> {
+    let version = map.get(tmdbId);
+    if (!version) {
+      version = signal(0);
+      map.set(tmdbId, version);
+    }
+    return version;
   }
 }

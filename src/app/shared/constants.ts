@@ -17,6 +17,9 @@ export const IMAGE_PREFIX_W45 = 'https://image.tmdb.org/t/p/w45';
 export const IMAGE_PREFIX_W154 = 'https://image.tmdb.org/t/p/w154';
 export const IMAGE_PREFIX_W185 = 'https://image.tmdb.org/t/p/w185';
 export const IMAGE_PREFIX_W300 = 'https://image.tmdb.org/t/p/w300';
+export const IMAGE_PREFIX_W500 = 'https://image.tmdb.org/t/p/w500';
+export const IMAGE_PREFIX_W780 = 'https://image.tmdb.org/t/p/w780';
+export const IMAGE_PREFIX_W1280 = 'https://image.tmdb.org/t/p/w1280';
 export const IMAGE_PREFIX_ORIGINAL = 'https://image.tmdb.org/t/p/original';
 
 export const TMDB_SHOW_EXTENDED_STRING =
@@ -30,6 +33,7 @@ export const EPISODE_URL = /\/shows\/s\/([^/]+)\/season\/(\d+)\/episode\/(\d+)/;
 
 export const TRAKT_PAGE_SIZE = 250;
 export const SHOWS_PAGE_SIZE = 20;
+export const DEFERRED_SHOW_ROW_START_INDEX = 6;
 export const HISTORY_PAGE_SIZE = 20;
 export const HISTORY_WARM_TIMEOUT_MS = 500;
 export const UPCOMING_DAYS = 33;
@@ -66,12 +70,14 @@ export const TMDB_RATE_LIMIT_CONFIG: RateLimitConfig = {
   ...DEFAULT_RATE_LIMIT_CONFIG,
 };
 
+// Keep in sync with the IndexedDB prefetch block in public/prefetch-shows.js.
 export const QUERY_CACHE_DB_NAME = 'trakify-query-cache';
 export const QUERY_CACHE_DB_VERSION = 1;
 export const QUERY_CACHE_STORE_NAME = 'cache';
 export const QUERY_CACHE_KEY = 'queryClient';
 export const QUERY_CACHE_BUSTER = 'v1';
 export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
+export const TMDB_COLD_START_REVALIDATE_DELAY_MS = 1500;
 export const DISCOVERY_STALE_TIME = 15 * 60 * 1000;
 
 export const TIER_1_QUERY_DEFAULTS = {

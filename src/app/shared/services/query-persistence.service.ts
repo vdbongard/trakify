@@ -5,7 +5,11 @@ import type {
   Persister,
   PersistQueryClientUserOptions,
 } from '@tanstack/angular-query-persist-client';
-import { QUERY_CACHE_BUSTER, TIER_2_GC_TIME } from '@constants';
+import {
+  QUERY_CACHE_BUSTER,
+  TIER_2_GC_TIME,
+  TMDB_COLD_START_REVALIDATE_DELAY_MS,
+} from '@constants';
 import {
   createIndexedDbPersister,
   isExpiredTier2Query,
@@ -15,7 +19,7 @@ import {
   shouldDehydrateQuery,
   trimPersistedClient,
 } from '../query-persistence';
-import { queryKeys } from '../query-keys';
+import { queryKeyPrefixes, queryKeys } from '../query-keys';
 
 @Injectable({
   providedIn: 'root',
@@ -42,6 +46,7 @@ export class QueryPersistenceService {
   private resolveRestored!: () => void;
   private readonly restoredPromise: Promise<void>;
   private destroyed = false;
+  private cancelScheduledRevalidation?: () => void;
 
   constructor() {
     this.restoredPromise = new Promise<void>((resolve) => {
@@ -54,6 +59,7 @@ export class QueryPersistenceService {
 
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
+      this.cancelPendingRevalidation();
       this.resolveRestored();
     });
   }
@@ -94,6 +100,7 @@ export class QueryPersistenceService {
 
   async clearCache(): Promise<void> {
     await this.whenRestored();
+    this.cancelPendingRevalidation();
 
     if (this.queryClient) {
       await this.queryClient.cancelQueries();
@@ -114,6 +121,8 @@ export class QueryPersistenceService {
 
     const queryCache = this.queryClient.getQueryCache();
     const now = Date.now();
+    const restoredTmdbUpdatedAt = new Map<string, number>();
+
     for (const query of queryCache.getAll()) {
       if (!isTier2Query(query)) continue;
       if (isExpiredTier2Query(query, now)) {
@@ -121,11 +130,56 @@ export class QueryPersistenceService {
       } else {
         query.gcTime = TIER_2_GC_TIME;
         query.setOptions({ ...query.options, gcTime: TIER_2_GC_TIME });
+        const prefix = query.queryKey[0];
+        if (prefix === queryKeyPrefixes.tmdbShows || prefix === queryKeyPrefixes.tmdbShowDetails) {
+          restoredTmdbUpdatedAt.set(query.queryHash, query.state.dataUpdatedAt);
+        }
       }
     }
 
-    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShows() });
-    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShowDetails() });
+    if (restoredTmdbUpdatedAt.size > 0) {
+      this.scheduleTmdbRevalidation(restoredTmdbUpdatedAt);
+    }
+  }
+
+  private scheduleTmdbRevalidation(restoredTmdbUpdatedAt: ReadonlyMap<string, number>): void {
+    this.cancelPendingRevalidation();
+
+    let idleHandle: number | undefined;
+    const timeoutHandle = globalThis.setTimeout(() => {
+      if (this.destroyed) return;
+      if (typeof globalThis.requestIdleCallback === 'function') {
+        idleHandle = globalThis.requestIdleCallback(
+          () => this.invalidateRestoredTmdbQueries(restoredTmdbUpdatedAt),
+          { timeout: TMDB_COLD_START_REVALIDATE_DELAY_MS },
+        );
+      } else {
+        this.invalidateRestoredTmdbQueries(restoredTmdbUpdatedAt);
+      }
+    }, TMDB_COLD_START_REVALIDATE_DELAY_MS);
+
+    this.cancelScheduledRevalidation = (): void => {
+      globalThis.clearTimeout(timeoutHandle);
+      if (idleHandle !== undefined && typeof globalThis.cancelIdleCallback === 'function') {
+        globalThis.cancelIdleCallback(idleHandle);
+      }
+    };
+  }
+
+  private invalidateRestoredTmdbQueries(restoredTmdbUpdatedAt: ReadonlyMap<string, number>): void {
+    this.cancelScheduledRevalidation = undefined;
+    if (this.destroyed || !this.queryClient) return;
+
+    const predicate = (query: { queryHash: string; state: { dataUpdatedAt: number } }): boolean =>
+      restoredTmdbUpdatedAt.get(query.queryHash) === query.state.dataUpdatedAt;
+
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShows(), predicate });
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShowDetails(), predicate });
+  }
+
+  private cancelPendingRevalidation(): void {
+    this.cancelScheduledRevalidation?.();
+    this.cancelScheduledRevalidation = undefined;
   }
 
   private markRestoreError(): void {

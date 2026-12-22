@@ -34,7 +34,7 @@
       [nextEpisode]="nextEpisode()"
       [previousUrl]="previousUrl"
       [showProgress]="showProgress()"
-      [progressView]="progressView()"
+      [progressView]="authService.isLoggedIn() ? progressView() : undefined"
       [isNewShow]="isNewShow() ?? true"
       [tmdbShow]="tmdbShow()"
       [tmdbSeason]="tmdbSeason()"

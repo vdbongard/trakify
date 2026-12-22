@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { DISCOVERY_STALE_TIME, TIER_2_GC_TIME } from '@constants';
 import { ConfigService } from '@services/config.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { queryKeys } from '@shared/query-keys';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { ShowWithMeta } from '@type/Chip';
@@ -59,6 +60,9 @@ describe('ShowsDiscoveryService', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideTanStackQuery(
+          () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+        ),
         { provide: ShowDiscoveryApiService, useValue: apiMock },
         {
           provide: ConfigService,
@@ -210,6 +214,45 @@ describe('ShowsDiscoveryService', () => {
         ],
         pageParams: [1],
       });
+    });
+    it('waits for IndexedDB restoration before prefetching so restored fresh weekly shows skip network fetches', async () => {
+      let resolveRestored!: () => void;
+      const restoredPromise = new Promise<void>((resolve) => {
+        resolveRestored = resolve;
+      });
+      TestBed.resetTestingModule();
+      const restoringClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideTanStackQuery(() => restoringClient),
+          {
+            provide: QueryPersistenceService,
+            useValue: { whenRestored: (): Promise<void> => restoredPromise },
+          },
+          {
+            provide: ConfigService,
+            useValue: { config: { signal: signal({ language: 'en-US' }) } },
+          },
+        ],
+      });
+      const restoringService = TestBed.inject(ShowsDiscoveryService);
+      const restoringApi = TestBed.inject(ShowDiscoveryApiService);
+      const fetchSpy = vi.spyOn(restoringApi, 'fetchWatchedShows').mockResolvedValue([]);
+
+      const prefetchPromise = restoringService.prefetchWeeklyShows();
+      await Promise.resolve();
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      restoringClient.setQueryData(queryKeys.watchedShows(), {
+        pages: [[{ show: makeShow(99, 'Restored Hit'), meta: [] }]],
+        pageParams: [1],
+      });
+      resolveRestored();
+      await prefetchPromise;
+
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });

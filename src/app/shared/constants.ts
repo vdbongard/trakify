@@ -106,8 +106,8 @@ export const LEGACY_SERVER_CACHE_STORAGE_KEYS: readonly string[] = [
   'syncStoreVersion',
 ];
 
-export const HISTORY_KEY_PREFIX = queryKeys.history()[0];
-export const WATCHED_SHOWS_KEY_PREFIX = queryKeys.watchedShows()[0];
+const HISTORY_KEY_PREFIX = queryKeys.history()[0];
+const WATCHED_SHOWS_KEY_PREFIX = queryKeys.watchedShows()[0];
 
 export const TRIMMED_INFINITE_KEY_PREFIXES = new Set<unknown>([
   HISTORY_KEY_PREFIX,

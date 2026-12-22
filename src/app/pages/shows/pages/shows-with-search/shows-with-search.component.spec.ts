@@ -15,6 +15,7 @@ import { ExecuteService } from '@services/execute.service';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { mockShow } from '@shared/mocks/mockShow';
+import { queryKeys } from '@shared/query-keys';
 import {
   stubIntersectionObserver,
   type MockIntersectionObserver,
@@ -435,7 +436,7 @@ describe('ShowsWithSearchComponent', () => {
     fixture.componentRef.setInput('slug', 'popular');
     fixture.detectChanges();
     await fixture.whenStable();
-    await queryClient.invalidateQueries({ queryKey: ['popularShows'] });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.popularShows() });
 
     await vi.waitFor(() => {
       expect(snackBar.open).toHaveBeenCalledWith('503 Service Unavailable', 'Retry', {
@@ -640,7 +641,7 @@ describe('ShowsWithSearchComponent', () => {
       meta: [{ name: '1,234 watched' }],
     };
     showServiceMock.fetchWatchedShows.mockClear();
-    queryClient.setQueryData(['watchedShows'], {
+    queryClient.setQueryData(queryKeys.watchedShows(), {
       pages: [[cachedWeeklyShow]],
       pageParams: [1],
     });

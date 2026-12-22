@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { QueryClient } from '@tanstack/angular-query';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { ConfigService } from '@services/config.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { queryKeys } from '@shared/query-keys';
 import type { ShowMeta, ShowWithMeta } from '@type/Chip';
 import type { TaggedInfiniteQueryOptions } from '@type/Query';
@@ -21,7 +22,8 @@ import { ShowDiscoveryApiService } from './show-discovery.api.service';
 export class ShowsDiscoveryService {
   private readonly showDiscoveryApi = inject(ShowDiscoveryApiService);
   private readonly configService = inject(ConfigService);
-  private readonly queryClient = inject(QueryClient, { optional: true });
+  private readonly queryClient = inject(QueryClient);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
   watchedShowsQueryOptions(
     enabled = true,
@@ -34,9 +36,9 @@ export class ShowsDiscoveryService {
     );
   }
 
-  prefetchWeeklyShows(): Promise<void> {
-    if (!this.queryClient) return Promise.resolve();
-    return this.queryClient.prefetchInfiniteQuery(this.watchedShowsQueryOptions());
+  async prefetchWeeklyShows(): Promise<void> {
+    await this.queryPersistence?.whenRestored();
+    await this.queryClient.prefetchInfiniteQuery(this.watchedShowsQueryOptions());
   }
 
   async fetchWatchedShows(period: Period, page: number): Promise<ShowWithMeta[]> {

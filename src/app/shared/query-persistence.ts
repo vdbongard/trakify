@@ -127,7 +127,7 @@ export interface QueryCachePrefetch {
 }
 
 interface QueryCachePrefetchGlobal {
-  trakifyQueryCachePrefetch?: QueryCachePrefetch;
+  trakifyQueryCachePrefetch?: QueryCachePrefetch | null;
 }
 
 function consumePrefetchedQueryCache(
@@ -137,11 +137,13 @@ function consumePrefetchedQueryCache(
 ): Promise<QueryCachePrefetchResult> | undefined {
   const holder = globalThis as QueryCachePrefetchGlobal;
   const prefetch = holder.trakifyQueryCachePrefetch;
+  // Write a null tombstone so an async prefetch script arriving after Angular bootstrap
+  // sees `'trakifyQueryCachePrefetch' in window` and skips a duplicate IndexedDB read.
+  holder.trakifyQueryCachePrefetch = null;
   if (!prefetch) return undefined;
   if (prefetch.dbName !== dbName || prefetch.storeName !== storeName || prefetch.key !== key) {
     return undefined;
   }
-  delete holder.trakifyQueryCachePrefetch;
   return prefetch.promise;
 }
 

@@ -1,6 +1,7 @@
 (function () {
   try {
     if (!('trakifyQueryCachePrefetch' in window) && window.indexedDB) {
+      // Keep in sync with QUERY_CACHE_DB_NAME/VERSION/STORE_NAME/KEY in src/app/shared/constants.ts.
       var dbName = 'trakify-query-cache';
       var storeName = 'cache';
       var key = 'queryClient';

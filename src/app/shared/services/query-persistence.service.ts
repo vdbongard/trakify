@@ -19,7 +19,7 @@ import {
   shouldDehydrateQuery,
   trimPersistedClient,
 } from '../query-persistence';
-import { queryKeys } from '../query-keys';
+import { queryKeyPrefixes, queryKeys } from '../query-keys';
 
 @Injectable({
   providedIn: 'root',
@@ -122,8 +122,6 @@ export class QueryPersistenceService {
     const queryCache = this.queryClient.getQueryCache();
     const now = Date.now();
     const restoredTmdbUpdatedAt = new Map<string, number>();
-    const tmdbShowPrefix = queryKeys.tmdbShows()[0];
-    const tmdbShowDetailPrefix = queryKeys.tmdbShowDetails()[0];
 
     for (const query of queryCache.getAll()) {
       if (!isTier2Query(query)) continue;
@@ -133,7 +131,7 @@ export class QueryPersistenceService {
         query.gcTime = TIER_2_GC_TIME;
         query.setOptions({ ...query.options, gcTime: TIER_2_GC_TIME });
         const prefix = query.queryKey[0];
-        if (prefix === tmdbShowPrefix || prefix === tmdbShowDetailPrefix) {
+        if (prefix === queryKeyPrefixes.tmdbShows || prefix === queryKeyPrefixes.tmdbShowDetails) {
           restoredTmdbUpdatedAt.set(query.queryHash, query.state.dataUpdatedAt);
         }
       }

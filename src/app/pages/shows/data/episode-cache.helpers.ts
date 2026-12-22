@@ -41,12 +41,6 @@ export function collectCachedEpisodesIndex(queryClient: QueryClient): CachedEpis
   return { byId, byShowAndSeason };
 }
 
-export function collectCachedEpisodes(
-  queryClient: QueryClient,
-): Record<string, EpisodeFull | undefined> {
-  return collectCachedEpisodesIndex(queryClient).byId;
-}
-
 export function setEpisodeQueryTier(
   queryClient: QueryClient,
   query: Query,

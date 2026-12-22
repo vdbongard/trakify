@@ -6,6 +6,7 @@ import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-s
 import { ShowInfo } from '@type/Show';
 import type { MatMenu } from '@angular/material/menu';
 import { Show } from '@type/trakt/show';
+import { DEFERRED_SHOW_ROW_START_INDEX } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 
 @Component({
@@ -39,7 +40,7 @@ export class ShowListItemWrapperComponent {
   add = output<Show>();
   remove = output<Show>();
 
-  isDeferredRow = computed(() => (this.index() ?? 0) >= 6);
+  isDeferredRow = computed(() => (this.index() ?? 0) >= DEFERRED_SHOW_ROW_START_INDEX);
   showSlug = computed(() => getShowSlug(this.showInfo().show));
   episodeLink = computed(
     () => `/shows/s/${this.showSlug()}/season/${this.showInfo().nextEpisode!.season}`,

@@ -58,7 +58,7 @@ describe('EpisodeStillComponent', () => {
         'https://image.tmdb.org/t/p/w1280/linked.jpg 1280w',
       ].join(', '),
     );
-    expect(image()?.sizes).toBe('(min-width: 768px) 720px, calc(100vw - 2rem)');
+    expect(image()?.sizes).toBe('(min-width: 55rem) 53rem, calc(100vw - 2rem)');
     expect(image()?.getAttribute('loading')).toBe('lazy');
     expect(image()?.getAttribute('fetchpriority')).toBeNull();
   });

@@ -31,10 +31,10 @@ therefore divided into three explicit tiers.
   during Sync, cached per-Show `showProgress` entries are invalidated so cross-device Plays and
   newly aired Episodes never leave stale Season checkmarks for up to 14 days.
 - **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, non-weekly
-  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`, with 15-minute
-  `staleTime` and `refetchOnWindowFocus: false`), Upcoming airings, Show People, full-show Episodes
-  map, and failed queries. These stay out of IndexedDB so snapshots remain small and time-sensitive
-  views stay live.
+  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`), Show People, and
+  full-show Episodes map (all with 15-minute `staleTime` and `refetchOnWindowFocus: false`),
+  Upcoming airings, and failed queries. These stay out of IndexedDB so snapshots remain small and
+  time-sensitive views stay live.
 
 ## Why Tier 1 and Tier 2 are not merged
 

@@ -7,7 +7,12 @@ import {
   withPersistQueryClient,
 } from '@tanstack/angular-query-persist-client';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
-import { QUERY_CACHE_BUSTER, QUERY_CACHE_DB_NAME, TIER_2_GC_TIME } from '@constants';
+import {
+  QUERY_CACHE_BUSTER,
+  QUERY_CACHE_DB_NAME,
+  TIER_2_GC_TIME,
+  TMDB_COLD_START_REVALIDATE_DELAY_MS,
+} from '@constants';
 import {
   createIndexedDbPersister,
   QUERY_PERSISTER,
@@ -290,7 +295,7 @@ describe('QueryPersistenceService', () => {
     expect(stored).toBeUndefined();
   });
 
-  it('invalidates restored tmdbShow and tmdbShowDetail queries once on cold start while keeping tmdbSeason and tmdbEpisode fresh', async () => {
+  it('defers cold-start invalidation of restored tmdbShow and tmdbShowDetail queries until idle while keeping tmdbSeason and tmdbEpisode fresh', async () => {
     const firstPersister = createIndexedDbPersister({ dbName });
     const { queryClient: firstClient, persistence: firstPersistence } =
       setupPersistence(firstPersister);
@@ -329,54 +334,99 @@ describe('QueryPersistenceService', () => {
 
     TestBed.resetTestingModule();
 
-    const secondPersister = createIndexedDbPersister({ dbName });
-    const { queryClient: secondClient, persistence: secondPersistence } =
-      setupPersistence(secondPersister);
-    await secondPersistence.whenRestored();
+    const scheduledCallbacks: (() => void)[] = [];
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      callback: TimerHandler,
+      delay?: number,
+    ) => {
+      if (delay === TMDB_COLD_START_REVALIDATE_DELAY_MS && typeof callback === 'function') {
+        scheduledCallbacks.push(callback as () => void);
+        return 1 as unknown as ReturnType<typeof setTimeout>;
+      }
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout);
+    const requestIdleCallbackSpy =
+      typeof globalThis.requestIdleCallback === 'function'
+        ? vi.spyOn(globalThis, 'requestIdleCallback').mockImplementation((callback) => {
+            callback({
+              didTimeout: false,
+              timeRemaining: () => 50,
+            });
+            return 1;
+          })
+        : undefined;
 
-    const restoredShowQuery = secondClient
-      .getQueryCache()
-      .find({ queryKey: queryKeys.tmdbShow(1399, 'en-US') });
-    const restoredShowDetailQuery = secondClient
-      .getQueryCache()
-      .find({ queryKey: queryKeys.tmdbShowDetail(1399, 'en-US') });
-    const restoredSeasonQuery = secondClient
-      .getQueryCache()
-      .find({ queryKey: queryKeys.tmdbSeason(1399, 1) });
-    const restoredEpisodeQuery = secondClient
-      .getQueryCache()
-      .find({ queryKey: queryKeys.tmdbEpisode(1399, 1, 1) });
+    try {
+      const secondPersister = createIndexedDbPersister({ dbName });
+      const { queryClient: secondClient, persistence: secondPersistence } =
+        setupPersistence(secondPersister);
+      await secondPersistence.whenRestored();
 
-    expect(restoredShowQuery?.state.data).toEqual({ id: 1399, poster_path: '/old-poster.jpg' });
-    expect(restoredShowQuery?.state.isInvalidated).toBe(true);
-    expect(restoredShowDetailQuery?.state.data).toEqual({ videos: { results: [] } });
-    expect(restoredShowDetailQuery?.state.isInvalidated).toBe(true);
-    expect(restoredSeasonQuery?.state.isInvalidated).toBe(false);
-    expect(restoredEpisodeQuery?.state.isInvalidated).toBe(false);
+      const restoredShowQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbShow(1399, 'en-US') });
+      const restoredShowDetailQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbShowDetail(1399, 'en-US') });
+      const restoredSeasonQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbSeason(1399, 1) });
+      const restoredEpisodeQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbEpisode(1399, 1, 1) });
 
-    const fetchShow = vi.fn().mockResolvedValue({ id: 1399, poster_path: '/new-poster.jpg' });
-    const revalidated = await secondClient.query({
-      queryKey: queryKeys.tmdbShow(1399, 'en-US'),
-      queryFn: fetchShow,
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      meta: { persist: true },
-    });
+      expect(restoredShowQuery?.state.data).toEqual({ id: 1399, poster_path: '/old-poster.jpg' });
+      expect(restoredShowQuery?.state.isInvalidated).toBe(false);
+      expect(restoredShowDetailQuery?.state.data).toEqual({ videos: { results: [] } });
+      expect(restoredShowDetailQuery?.state.isInvalidated).toBe(false);
+      expect(scheduledCallbacks).toHaveLength(1);
 
-    expect(fetchShow).toHaveBeenCalledTimes(1);
-    expect(revalidated).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
-    expect(restoredShowQuery?.state.isInvalidated).toBe(false);
+      await secondClient.query({
+        queryKey: queryKeys.tmdbShow(9999, 'en-US'),
+        queryFn: () => Promise.resolve({ id: 9999, poster_path: '/session-poster.jpg' }),
+        staleTime: Infinity,
+        gcTime: TIER_2_GC_TIME,
+        meta: { persist: true },
+      });
 
-    const cachedInSession = await secondClient.query({
-      queryKey: queryKeys.tmdbShow(1399, 'en-US'),
-      queryFn: fetchShow,
-      staleTime: Infinity,
-      gcTime: TIER_2_GC_TIME,
-      meta: { persist: true },
-    });
+      scheduledCallbacks[0]();
 
-    expect(fetchShow).toHaveBeenCalledTimes(1);
-    expect(cachedInSession).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
+      const sessionFetchedShowQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbShow(9999, 'en-US') });
+      expect(sessionFetchedShowQuery?.state.isInvalidated).toBe(false);
+      expect(restoredShowQuery?.state.isInvalidated).toBe(true);
+      expect(restoredShowDetailQuery?.state.isInvalidated).toBe(true);
+      expect(restoredSeasonQuery?.state.isInvalidated).toBe(false);
+      expect(restoredEpisodeQuery?.state.isInvalidated).toBe(false);
+
+      const fetchShow = vi.fn().mockResolvedValue({ id: 1399, poster_path: '/new-poster.jpg' });
+      const revalidated = await secondClient.query({
+        queryKey: queryKeys.tmdbShow(1399, 'en-US'),
+        queryFn: fetchShow,
+        staleTime: Infinity,
+        gcTime: TIER_2_GC_TIME,
+        meta: { persist: true },
+      });
+
+      expect(fetchShow).toHaveBeenCalledTimes(1);
+      expect(revalidated).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
+      expect(restoredShowQuery?.state.isInvalidated).toBe(false);
+
+      const cachedInSession = await secondClient.query({
+        queryKey: queryKeys.tmdbShow(1399, 'en-US'),
+        queryFn: fetchShow,
+        staleTime: Infinity,
+        gcTime: TIER_2_GC_TIME,
+        meta: { persist: true },
+      });
+
+      expect(fetchShow).toHaveBeenCalledTimes(1);
+      expect(cachedInSession).toEqual({ id: 1399, poster_path: '/new-poster.jpg' });
+    } finally {
+      setTimeoutSpy.mockRestore();
+      requestIdleCallbackSpy?.mockRestore();
+    }
   });
 
   it('retains 14-day gcTime for restored Tier 2 TMDB queries and evicts entries older than 14 days while keeping old Tier 1 entries', async () => {

@@ -5,10 +5,14 @@ import { queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
 import type { EpisodeFull } from '@type/trakt/episode';
 
-export function collectCachedEpisodes(
-  queryClient: QueryClient,
-): Record<string, EpisodeFull | undefined> {
-  const result: Record<string, EpisodeFull | undefined> = {};
+export interface CachedEpisodesIndex {
+  byId: Record<string, EpisodeFull | undefined>;
+  byShowAndSeason: Map<number, Map<number, EpisodeFull[]>>;
+}
+
+export function collectCachedEpisodesIndex(queryClient: QueryClient): CachedEpisodesIndex {
+  const byId: Record<string, EpisodeFull | undefined> = {};
+  const byShowAndSeason = new Map<number, Map<number, EpisodeFull[]>>();
   for (const query of queryClient
     .getQueryCache()
     .findAll({ queryKey: queryKeys.episodeDetails() })) {
@@ -20,10 +24,27 @@ export function collectCachedEpisodes(
       typeof episodeNumber === 'number' &&
       episode
     ) {
-      result[toEpisodeId(showId, seasonNumber, episodeNumber)] = episode;
+      byId[toEpisodeId(showId, seasonNumber, episodeNumber)] = episode;
+      let seasons = byShowAndSeason.get(showId);
+      if (!seasons) {
+        seasons = new Map<number, EpisodeFull[]>();
+        byShowAndSeason.set(showId, seasons);
+      }
+      let seasonEpisodes = seasons.get(seasonNumber);
+      if (!seasonEpisodes) {
+        seasonEpisodes = [];
+        seasons.set(seasonNumber, seasonEpisodes);
+      }
+      seasonEpisodes.push(episode);
     }
   }
-  return result;
+  return { byId, byShowAndSeason };
+}
+
+export function collectCachedEpisodes(
+  queryClient: QueryClient,
+): Record<string, EpisodeFull | undefined> {
+  return collectCachedEpisodesIndex(queryClient).byId;
 }
 
 export function setEpisodeQueryTier(

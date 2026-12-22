@@ -114,6 +114,37 @@ export interface IndexedDbPersisterOptions {
   indexedDB?: IDBFactory | null;
 }
 
+export interface QueryCachePrefetchResult {
+  hit: boolean;
+  value?: PersistedClient;
+}
+
+export interface QueryCachePrefetch {
+  dbName: string;
+  storeName: string;
+  key: string;
+  promise: Promise<QueryCachePrefetchResult>;
+}
+
+interface QueryCachePrefetchGlobal {
+  trakifyQueryCachePrefetch?: QueryCachePrefetch;
+}
+
+function consumePrefetchedQueryCache(
+  dbName: string,
+  storeName: string,
+  key: string,
+): Promise<QueryCachePrefetchResult> | undefined {
+  const holder = globalThis as QueryCachePrefetchGlobal;
+  const prefetch = holder.trakifyQueryCachePrefetch;
+  if (!prefetch) return undefined;
+  if (prefetch.dbName !== dbName || prefetch.storeName !== storeName || prefetch.key !== key) {
+    return undefined;
+  }
+  delete holder.trakifyQueryCachePrefetch;
+  return prefetch.promise;
+}
+
 function resolveIndexedDb(override?: IDBFactory | null): IDBFactory | null {
   if (override !== undefined) {
     return override;
@@ -153,9 +184,26 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
     return result;
   };
 
+  const canUsePrefetch = options.dbName === undefined && options.indexedDB === undefined;
+
   const runRead = async (): Promise<PersistedClient | undefined> => {
     const db = await openDb();
     return db ? readIndexedDbValue<PersistedClient>(db, storeName, key) : undefined;
+  };
+
+  const runInitialOrLiveRead = async (): Promise<PersistedClient | undefined> => {
+    if (canUsePrefetch) {
+      const prefetched = consumePrefetchedQueryCache(dbName, storeName, key);
+      if (prefetched) {
+        try {
+          const result = await prefetched;
+          if (result.hit) return result.value;
+        } catch {
+          // Fall back to opening IndexedDB directly.
+        }
+      }
+    }
+    return runRead();
   };
 
   const runWrite = async (action: (store: IDBObjectStore) => IDBRequest): Promise<void> => {
@@ -167,7 +215,8 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
   return {
     persistClient: (client: PersistedClient): Promise<void> =>
       enqueue(() => runWrite((store) => store.put(client, key)), undefined),
-    restoreClient: (): Promise<PersistedClient | undefined> => enqueue(runRead, undefined),
+    restoreClient: (): Promise<PersistedClient | undefined> =>
+      enqueue(runInitialOrLiveRead, undefined),
     removeClient: (): Promise<void> =>
       enqueue(() => runWrite((store) => store.delete(key)), undefined),
   };

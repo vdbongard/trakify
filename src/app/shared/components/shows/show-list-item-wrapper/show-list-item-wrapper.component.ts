@@ -39,6 +39,7 @@ export class ShowListItemWrapperComponent {
   add = output<Show>();
   remove = output<Show>();
 
+  isDeferredRow = computed(() => (this.index() ?? 0) >= 6);
   showSlug = computed(() => getShowSlug(this.showInfo().show));
   episodeLink = computed(
     () => `/shows/s/${this.showSlug()}/season/${this.showInfo().nextEpisode!.season}`,

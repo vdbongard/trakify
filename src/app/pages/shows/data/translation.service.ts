@@ -3,6 +3,7 @@ import { QueryClient, type UnusedSkipTokenOptions } from '@tanstack/angular-quer
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { dedupeByKey } from '@helper/dedupeByKey';
+import { cachedHistoryEpisodeIds, cachedHistoryShowIds } from '@helper/history';
 import { isHttpNotFound } from '@helper/queryRetry';
 import { toEpisodeId } from '@helper/toShowId';
 import { isDefaultLanguage, translated } from '@helper/translation';
@@ -168,18 +169,27 @@ export class TranslationService {
     keepEpisode: number,
     language = this.currentLanguage(),
   ): void {
+    const historyEpisodeIds = cachedHistoryEpisodeIds(this.queryClient);
     this.queryClient.removeQueries({
       queryKey: queryKeys.episodeTranslationsByShowId(showIdTrakt),
       predicate: (query) => {
         const [, , season, episode, queryLanguage] = query.queryKey;
         if (queryLanguage === language && query.getObserversCount() > 0) return false;
+        if (
+          queryLanguage === language &&
+          typeof season === 'number' &&
+          typeof episode === 'number' &&
+          historyEpisodeIds.has(toEpisodeId(showIdTrakt, season, episode))
+        ) {
+          return false;
+        }
         return season !== keepSeason || episode !== keepEpisode || queryLanguage !== language;
       },
     });
   }
 
   removeOrphanedTranslations(activeShowIds: Iterable<number>): void {
-    const activeIds = new Set(activeShowIds);
+    const activeIds = new Set([...activeShowIds, ...cachedHistoryShowIds(this.queryClient)]);
     this.queryClient.removeQueries({
       queryKey: queryKeys.showTranslations(),
       predicate: (query) => {

@@ -11,7 +11,7 @@ import {
   pathEquals,
   traktBaseUrl,
 } from './helpers/api';
-import { seedApp } from './helpers/seed';
+import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
   recordedNames,
   recordTransitionNames,
@@ -21,10 +21,13 @@ import {
   breakingBad,
   defaultConfig,
   gameOfThrones,
+  makeEpisode,
   makeEpisodeFull,
   makeHistoryPlay,
+  makeLastActivity,
   makeTmdbEpisode,
   makeTmdbShow,
+  makeWatchedShowsSeed,
 } from './helpers/fixtures';
 
 const IMAGE_DIAGNOSTICS = ['NG02952', 'NG02955'];
@@ -447,5 +450,135 @@ test.describe('History', () => {
       STILL_NAME,
     );
     expect((await recordedNames(page)).new.at(-1)).toEqual([STILL_NAME]);
+  });
+
+  test('prefetches History page 1 when hovering the History tab', async ({ page }) => {
+    await seedApp(page, { showsWatched: [] });
+    await mockTmdbImageSize(page, 'w300', 300, 169);
+    let historyRequests = 0;
+    await page.route(
+      (url) => url.pathname === '/users/me/history/episodes',
+      async (route) => {
+        historyRequests += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([todayPlay]),
+        });
+      },
+    );
+    await mockTmdb(page, pathEquals('/3/tv/1399'), makeTmdbShow(breakingBad));
+    await mockTmdb(
+      page,
+      pathEquals('/3/tv/1399/season/2/episode/5'),
+      makeTmdbEpisode(breakingBad, 2, 5, 'Breakage', '/still.jpg'),
+    );
+
+    await page.goto('/shows/progress');
+    const historyTab = page.getByRole('tab', { name: 'History' });
+    await historyTab.hover();
+
+    await expect.poll(() => historyRequests).toBe(1);
+
+    await historyTab.click();
+    await expect(page).toHaveURL('/shows/history');
+    await expect(page.getByRole('link', { name: /S02E05/ })).toContainText('Breakage');
+    await expect(page.locator('t-spinner')).toHaveCount(0);
+    expect(historyRequests).toBe(1);
+  });
+
+  test('keeps cached German History translations across Sync so History opens without re-fetching them', async ({
+    page,
+  }) => {
+    const nextEpisode = makeEpisode(breakingBad, {
+      season: 1,
+      number: 2,
+      title: 'Cat in the Bag',
+    });
+    const watchedSeed = makeWatchedShowsSeed([
+      { show: breakingBad, completed: 1, aired: 2, next: nextEpisode },
+    ]);
+    const oldActivity = '2026-01-01T00:00:00.000Z';
+
+    await seedApp(page, {
+      config: {
+        ...defaultConfig(),
+        language: 'de-DE',
+        lastFetchedAt: { sync: '2020-01-01T00:00:00.000Z' },
+      },
+      lastActivity: makeLastActivity(oldActivity),
+      showsWatched: watchedSeed.showsWatched,
+      showsProgress: watchedSeed.showsProgress,
+      showsProgressOverview: watchedSeed.showsProgressOverview,
+      showsEpisodes: watchedSeed.showsEpisodes,
+      tmdbShows: watchedSeed.tmdbShows,
+      queryCache: [
+        {
+          queryKey: queryKeys.history(),
+          data: { pages: [[todayPlay]], pageParams: [1] },
+        },
+        {
+          queryKey: queryKeys.showTranslation(breakingBad.ids.trakt, 'de-DE'),
+          data: { title: 'Breaking Bad (DE)' },
+        },
+        {
+          queryKey: queryKeys.episodeTranslation(breakingBad.ids.trakt, 2, 5, 'de-DE'),
+          data: { title: 'Bruch (DE)' },
+        },
+        {
+          queryKey: queryKeys.tmdbEpisode(breakingBad.ids.tmdb, 2, 5),
+          data: makeTmdbEpisode(breakingBad, 2, 5, 'Breakage', '/still.jpg'),
+        },
+      ],
+    });
+
+    await mockTmdbImageSize(page, 'w300', 300, 169);
+    await mockTrakt(page, pathEquals('/sync/last_activities'), makeLastActivity(oldActivity));
+    await mockTrakt(page, pathEquals('/sync/progress/watched'), (url) =>
+      url.searchParams.get('page') === '1'
+        ? [
+            {
+              show: breakingBad,
+              progress: watchedSeed.showsProgress[String(breakingBad.ids.trakt)],
+            },
+          ]
+        : [],
+    );
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2/translations/de`),
+      [{ title: 'Die Katze ist im Sack' }],
+    );
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), makeTmdbShow(breakingBad));
+
+    let historyEpisodeTranslationRequests = 0;
+    await page.route(
+      `${traktBaseUrl}/shows/${breakingBad.ids.trakt}/seasons/2/episodes/5/translations/de`,
+      async (route) => {
+        historyEpisodeTranslationRequests += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([{ title: 'Bruch (DE)' }]),
+        });
+      },
+    );
+
+    await page.goto('/shows/progress');
+
+    await expect
+      .poll(async () => {
+        const persisted = await readPersistedQueryCache(page);
+        return persisted?.clientState.queries.map((query) => JSON.stringify(query.queryKey)) ?? [];
+      })
+      .toContain(
+        JSON.stringify(queryKeys.episodeTranslation(breakingBad.ids.trakt, 1, 2, 'de-DE')),
+      );
+
+    await page.getByRole('tab', { name: 'History' }).click();
+
+    await expect(page).toHaveURL('/shows/history');
+    await expectReadyGermanRow(page);
+    expect(historyEpisodeTranslationRequests).toBe(0);
   });
 });

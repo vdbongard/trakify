@@ -63,9 +63,6 @@ export class HistoryApiService {
         })),
         languageOption,
       ),
-      ...uniqueShowsWithTmdb(plays).map((show) =>
-        this.tmdbService.ensureTmdbShow(show, language).catch(() => undefined),
-      ),
       ...uniqueEpisodePlays(plays).map((play) =>
         this.queryClient
           .query({
@@ -77,6 +74,9 @@ export class HistoryApiService {
             staleTime: 'static',
           })
           .catch(() => undefined),
+      ),
+      ...uniqueShowsWithTmdb(plays).map((show) =>
+        this.tmdbService.ensureTmdbShow(show, language).catch(() => undefined),
       ),
     ]);
   }

@@ -448,6 +448,93 @@ describe('TranslationService', () => {
       expect(queryClient.getQueryData(activeKey)).toEqual({ title: 'Watched Ep (DE)' });
     });
 
+    it('keeps episode translations referenced by cached History page 1 while evicting other stale episodes', () => {
+      configSignal.set({ language: 'de-DE' });
+      queryClient.setQueryData(queryKeys.history(), {
+        pages: [
+          [
+            {
+              action: 'watch',
+              episode: { ids: { trakt: 11, tmdb: null }, number: 1, season: 1, title: 'Pilot' },
+              id: 500,
+              show: {
+                ids: { trakt: showId, slug: 'test-show', tmdb: 100 },
+                title: 'Test Show',
+                year: 2020,
+              },
+              type: 'episode',
+              watched_at: '2026-10-15T20:15:00.000Z',
+            },
+          ],
+        ],
+        pageParams: [1],
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
+        title: 'History Ep (DE)',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'), {
+        title: 'Evicted Ep (DE)',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 3, 'de-DE'), {
+        title: 'Next Ep (DE)',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'fr-FR'), {
+        title: 'Wrong Language',
+      });
+
+      service.evictStaleEpisodeTranslations(showId, 1, 3, 'de-DE');
+
+      expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'))).toEqual(
+        { title: 'History Ep (DE)' },
+      );
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE')),
+      ).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 3, 'de-DE'))).toEqual(
+        { title: 'Next Ep (DE)' },
+      );
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'fr-FR')),
+      ).toBeUndefined();
+    });
+
+    it('preserves show and episode translations referenced by cached History page 1 during orphan cleanup', () => {
+      queryClient.setQueryData(queryKeys.history(), {
+        pages: [
+          [
+            {
+              action: 'watch',
+              episode: { ids: { trakt: 22, tmdb: null }, number: 4, season: 2, title: 'Ep 4' },
+              id: 501,
+              show: {
+                ids: { trakt: otherShowId, slug: 'other-show', tmdb: 200 },
+                title: 'Other Show',
+                year: 2021,
+              },
+              type: 'episode',
+              watched_at: '2026-10-15T20:15:00.000Z',
+            },
+          ],
+        ],
+        pageParams: [1],
+      });
+      queryClient.setQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'), {
+        title: 'History Show (DE)',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(otherShowId, 2, 4, 'de-DE'), {
+        title: 'History Ep 4 (DE)',
+      });
+
+      service.removeOrphanedTranslations([showId]);
+
+      expect(queryClient.getQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'))).toEqual({
+        title: 'History Show (DE)',
+      });
+      expect(
+        queryClient.getQueryData(queryKeys.episodeTranslation(otherShowId, 2, 4, 'de-DE')),
+      ).toEqual({ title: 'History Ep 4 (DE)' });
+    });
+
     it('removes orphaned show and episode translations for deleted shows', () => {
       queryClient.setQueryData(queryKeys.showTranslation(showId, 'de-DE'), { title: 'Keep' });
       queryClient.setQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'), { title: 'Drop' });

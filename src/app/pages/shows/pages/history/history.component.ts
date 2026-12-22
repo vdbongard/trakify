@@ -62,9 +62,10 @@ export default class HistoryComponent {
   playsQuery = injectInfiniteQuery(() => this.historyApi.playsQueryOptions());
 
   private showQueries = injectQueries(() => ({
-    queries: this.uniqueShowsWithTmdb().map((show) =>
-      this.tmdbApi.tmdbShowQueryOptions(show, this.language()),
-    ),
+    queries: this.uniqueShowsWithTmdb().map((show) => ({
+      ...this.tmdbApi.tmdbShowQueryOptions(show, this.language()),
+      refetchOnMount: false,
+    })),
   }));
 
   private episodeQueries = injectQueries(() => ({
@@ -130,7 +131,6 @@ export default class HistoryComponent {
 
   private hasPendingPlayMetadata = computed(
     () =>
-      this.showQueries().some((query) => this.isQueryLoadingWithoutData(query)) ||
       this.episodeQueries().some((query) => this.isQueryLoadingWithoutData(query)) ||
       this.showTranslationQueries().some((query) => this.isQueryLoadingWithoutData(query)) ||
       this.episodeTranslationQueries().some((query) => this.isQueryLoadingWithoutData(query)),

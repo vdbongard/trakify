@@ -51,6 +51,7 @@ export class ShowProgressService {
     const progress: ShowProgress | undefined = useOverviewSummary ? overview : (detail ?? overview);
     const seasonsSource = useOverviewSummary ? undefined : detail?.seasons;
     const episodes = this.episodeService.getCachedEpisodes();
+    const storedShowEpisodes = this.episodeService.getCachedEpisodesForShow(show.ids.trakt);
     const cachedSeasonEpisodes = this.cachedSeasonEpisodes();
     const nextEpisode = this.getNextEpisodeState(show, progress, episodes);
     const tmdbSeason =
@@ -60,7 +61,11 @@ export class ShowProgressService {
 
     const seasonProgress = seasonsSource ?? [];
     const seasonNumbers = new Set(seasonProgress.map((season) => season.number));
-    for (const season of this.episodeServiceSeasonNumbers(show, episodes, cachedSeasonEpisodes)) {
+    for (const season of this.episodeServiceSeasonNumbers(
+      show,
+      storedShowEpisodes,
+      cachedSeasonEpisodes,
+    )) {
       seasonNumbers.add(season);
     }
     for (const season of this.tmdbService.getCachedTmdbShow(show.ids.tmdb)?.seasons ?? []) {
@@ -75,6 +80,7 @@ export class ShowProgressService {
         show,
         seasonNumber,
         seasonProgressItem,
+        storedShowEpisodes?.get(seasonNumber),
         cachedSeasonEpisodes,
       );
       const completed = seasonProgressItem?.completed ?? 0;
@@ -130,17 +136,13 @@ export class ShowProgressService {
     show: Show,
     seasonNumber: number,
     seasonProgress: SeasonProgress | undefined,
+    storedEpisodes: EpisodeFull[] | undefined,
     cachedSeasonEpisodes: Record<string, EpisodeFull[]>,
   ): number {
-    const episodeDetails = this.episodeService.getCachedEpisodes();
     const cachedEpisodes =
       cachedSeasonEpisodes[this.seasonEpisodesKey(show.ids.trakt, seasonNumber)];
-    const storedEpisodes = Object.entries(episodeDetails)
-      .filter(([id]) => id.startsWith(`${show.ids.trakt}-${seasonNumber}-`))
-      .map(([, episode]) => episode)
-      .filter((episode): episode is EpisodeFull => !!episode);
     const episodesByNumber = new Map<number, EpisodeFull>();
-    for (const episode of [...storedEpisodes, ...(cachedEpisodes ?? [])]) {
+    for (const episode of [...(storedEpisodes ?? []), ...(cachedEpisodes ?? [])]) {
       const existing = episodesByNumber.get(episode.number);
       if (!existing?.first_aired || episode.first_aired) {
         episodesByNumber.set(episode.number, episode);
@@ -164,16 +166,11 @@ export class ShowProgressService {
 
   private episodeServiceSeasonNumbers(
     show: Show,
-    episodes: Record<string, EpisodeFull | undefined>,
+    storedShowEpisodes: ReadonlyMap<number, EpisodeFull[]> | undefined,
     cachedSeasonEpisodes: Record<string, EpisodeFull[]>,
   ): number[] {
     const prefix = `${show.ids.trakt}-`;
-    const seasonNumbers = new Set<number>();
-    for (const episodeId of Object.keys(episodes)) {
-      if (!episodeId.startsWith(prefix)) continue;
-      const seasonNumber = Number(episodeId.slice(prefix.length).split('-')[0]);
-      if (Number.isInteger(seasonNumber)) seasonNumbers.add(seasonNumber);
-    }
+    const seasonNumbers = new Set<number>(storedShowEpisodes?.keys());
     for (const key of Object.keys(cachedSeasonEpisodes)) {
       if (!key.startsWith(prefix)) continue;
       const seasonNumber = Number(key.slice(prefix.length));

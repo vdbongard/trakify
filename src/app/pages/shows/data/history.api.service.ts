@@ -50,7 +50,7 @@ export class HistoryApiService {
 
     const languageOption = language ? { language } : undefined;
 
-    await Promise.all([
+    const blockingWarmTasks = [
       this.translationService.ensureShowsTranslations(
         plays.map((play) => play.show),
         languageOption,
@@ -75,10 +75,13 @@ export class HistoryApiService {
           })
           .catch(() => undefined),
       ),
-      ...uniqueShowsWithTmdb(plays).map((show) =>
-        this.tmdbService.ensureTmdbShow(show, language).catch(() => undefined),
-      ),
-    ]);
+    ];
+
+    for (const show of uniqueShowsWithTmdb(plays)) {
+      void this.tmdbService.ensureTmdbShow(show, language).catch(() => undefined);
+    }
+
+    await Promise.all(blockingWarmTasks);
   }
 
   private async fetchPlaysWithMetadata(page: number): Promise<HistoryPlay[]> {

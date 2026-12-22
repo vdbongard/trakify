@@ -19,7 +19,7 @@ import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
 import { resetRateLimit } from '@operator/rateLimit';
 import type { Translation } from '@type/trakt/common';
-import type { Show } from '@type/trakt/show';
+import type { HistoryPlay, Show } from '@type/trakt/show';
 
 describe('TranslationService', () => {
   let service: TranslationService;
@@ -448,29 +448,35 @@ describe('TranslationService', () => {
       expect(queryClient.getQueryData(activeKey)).toEqual({ title: 'Watched Ep (DE)' });
     });
 
-    it('keeps episode translations referenced by cached History page 1 while evicting other stale episodes', () => {
+    const makeHistoryPlay = (
+      traktId: number,
+      season: number,
+      number: number,
+      id = 500,
+    ): HistoryPlay => ({
+      action: 'watch',
+      episode: { ids: { trakt: number, tmdb: null }, number, season, title: `Ep ${number}` },
+      id,
+      show: {
+        ids: { trakt: traktId, slug: `show-${traktId}`, tmdb: traktId * 10 },
+        title: `Show ${traktId}`,
+        year: 2020,
+      },
+      type: 'episode',
+      watched_at: '2026-10-15T20:15:00.000Z',
+    });
+
+    it('keeps episode translations referenced by cached History pages while evicting other stale episodes', () => {
       configSignal.set({ language: 'de-DE' });
       queryClient.setQueryData(queryKeys.history(), {
-        pages: [
-          [
-            {
-              action: 'watch',
-              episode: { ids: { trakt: 11, tmdb: null }, number: 1, season: 1, title: 'Pilot' },
-              id: 500,
-              show: {
-                ids: { trakt: showId, slug: 'test-show', tmdb: 100 },
-                title: 'Test Show',
-                year: 2020,
-              },
-              type: 'episode',
-              watched_at: '2026-10-15T20:15:00.000Z',
-            },
-          ],
-        ],
-        pageParams: [1],
+        pages: [[makeHistoryPlay(showId, 1, 1, 500)], [makeHistoryPlay(showId, 1, 4, 501)]],
+        pageParams: [1, 2],
       });
       queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'), {
-        title: 'History Ep (DE)',
+        title: 'History Page 1 Ep (DE)',
+      });
+      queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 4, 'de-DE'), {
+        title: 'History Page 2 Ep (DE)',
       });
       queryClient.setQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE'), {
         title: 'Evicted Ep (DE)',
@@ -485,7 +491,10 @@ describe('TranslationService', () => {
       service.evictStaleEpisodeTranslations(showId, 1, 3, 'de-DE');
 
       expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 1, 'de-DE'))).toEqual(
-        { title: 'History Ep (DE)' },
+        { title: 'History Page 1 Ep (DE)' },
+      );
+      expect(queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 4, 'de-DE'))).toEqual(
+        { title: 'History Page 2 Ep (DE)' },
       );
       expect(
         queryClient.getQueryData(queryKeys.episodeTranslation(showId, 1, 2, 'de-DE')),
@@ -498,24 +507,9 @@ describe('TranslationService', () => {
       ).toBeUndefined();
     });
 
-    it('preserves show and episode translations referenced by cached History page 1 during orphan cleanup', () => {
+    it('preserves show and episode translations referenced by cached History pages during orphan cleanup', () => {
       queryClient.setQueryData(queryKeys.history(), {
-        pages: [
-          [
-            {
-              action: 'watch',
-              episode: { ids: { trakt: 22, tmdb: null }, number: 4, season: 2, title: 'Ep 4' },
-              id: 501,
-              show: {
-                ids: { trakt: otherShowId, slug: 'other-show', tmdb: 200 },
-                title: 'Other Show',
-                year: 2021,
-              },
-              type: 'episode',
-              watched_at: '2026-10-15T20:15:00.000Z',
-            },
-          ],
-        ],
+        pages: [[makeHistoryPlay(otherShowId, 2, 4, 502)]],
         pageParams: [1],
       });
       queryClient.setQueryData(queryKeys.showTranslation(otherShowId, 'de-DE'), {

@@ -214,6 +214,12 @@ describe('AuthenticatedNavComponent', () => {
     prefetchShows.mockClear();
     tabs[1].dispatchEvent(new PointerEvent('pointerdown'));
     expect(prefetchShows).toHaveBeenCalled();
+
+    prefetchShows.mockClear();
+    fixture.componentRef.setInput('activeTabLink', tabLinks[1]);
+    await fixture.whenStable();
+    tabs[1].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(prefetchShows).not.toHaveBeenCalled();
   });
 
   function sidenavLinks(): NodeListOf<HTMLAnchorElement> {

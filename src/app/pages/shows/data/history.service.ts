@@ -4,6 +4,7 @@ import { HISTORY_WARM_TIMEOUT_MS } from '@constants';
 import { cachedHistoryFirstPage } from '@helper/history';
 import { wait } from '@helper/wait';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { queryKeys } from '@shared/query-keys';
 import { HistoryApiService } from './history.api.service';
 
 @Injectable({
@@ -14,16 +15,30 @@ export class HistoryService {
   private readonly historyApi = inject(HistoryApiService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
-  async prefetchFirstPage(): Promise<void> {
-    await this.queryPersistence?.whenRestored();
-    await this.queryClient.prefetchInfiniteQuery(this.historyApi.playsQueryOptions());
-    await this.historyApi.warmPlaysMetadata(cachedHistoryFirstPage(this.queryClient));
+  private inFlightPrefetch?: Promise<void>;
+
+  prefetchFirstPage(): Promise<void> {
+    if (this.inFlightPrefetch) return this.inFlightPrefetch;
+    this.inFlightPrefetch = this.runPrefetchFirstPage().finally(() => {
+      this.inFlightPrefetch = undefined;
+    });
+    return this.inFlightPrefetch;
   }
 
   async warmFirstPage(language: string): Promise<void> {
     await Promise.race([this.loadFirstPage(language), wait(HISTORY_WARM_TIMEOUT_MS)]).catch(
       () => undefined,
     );
+  }
+
+  private async runPrefetchFirstPage(): Promise<void> {
+    await this.queryPersistence?.whenRestored();
+    const state = this.queryClient.getQueryState(queryKeys.history());
+    if (!state || state.data === undefined || state.isInvalidated) {
+      await this.queryClient.prefetchInfiniteQuery(this.historyApi.playsQueryOptions());
+      return;
+    }
+    await this.historyApi.warmPlaysMetadata(cachedHistoryFirstPage(this.queryClient));
   }
 
   private async loadFirstPage(language: string): Promise<void> {

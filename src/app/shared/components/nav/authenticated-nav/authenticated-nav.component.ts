@@ -79,6 +79,7 @@ export class AuthenticatedNavComponent {
   }
 
   prefetchTab(link: Link): void {
+    if (this.activeTabLink() === link) return;
     link.prefetch?.();
   }
 }

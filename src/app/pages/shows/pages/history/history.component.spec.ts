@@ -493,6 +493,31 @@ describe('HistoryComponent', () => {
     expect(row.querySelector('.thumb-placeholder')).toBeTruthy();
   });
 
+  it('does not re-fetch or show a spinner on remount when a cached Play episode still previously returned 404', async () => {
+    const cachedPlay = makePlay(10, earlierToday, 5);
+    const notFound = (): Observable<never> =>
+      throwError(() => new HttpErrorResponse({ status: 404 }));
+
+    const { fixture, fetchTmdbEpisode } = await setup(() => Promise.resolve([cachedPlay]), {
+      tmdbEpisode$: notFound,
+    });
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    });
+    expect(fetchTmdbEpisode).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    const remounted = TestBed.createComponent(HistoryComponent);
+    remounted.detectChanges();
+
+    expect(remounted.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(remounted.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    expect(fetchTmdbEpisode).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps page 1 visible while page 2 warms translations and stills before rendering', async () => {
     const page1 = Array.from({ length: HISTORY_PAGE_SIZE }, (_unused, index) =>
       makePlay(100 + index, earlierToday, index + 1),

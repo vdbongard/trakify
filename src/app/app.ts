@@ -43,10 +43,10 @@ export class App {
       name: 'History',
       url: '/shows/history',
       prefetch: (): void => {
-        void import('./pages/shows/pages/history/history.component');
-        void import('./pages/shows/data/history.service').then((module) =>
-          this.environmentInjector.get(module.HistoryService).prefetchFirstPage(),
-        );
+        void import('./pages/shows/pages/history/history.component').catch(() => undefined);
+        void import('./pages/shows/data/history.service')
+          .then((module) => this.environmentInjector.get(module.HistoryService).prefetchFirstPage())
+          .catch(() => undefined);
       },
     },
     {

@@ -17,7 +17,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { map } from 'rxjs';
 import { injectIsMutating, injectQuery } from '@tanstack/angular-query';
 import { SM } from '@constants';
-import { type ArtworkLightbox, createArtworkLightbox } from '@helper/artworkLightbox';
+import type { ArtworkLightbox } from '@helper/artworkLightbox';
+import { createLazyArtworkLightbox } from '@helper/lazyArtworkLightbox';
 import { onError } from '@helper/error';
 import { getMutationShowId } from '@helper/mutationScope';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -244,7 +245,7 @@ export default class ShowComponent implements OnDestroy {
     });
 
     afterNextRender(() => {
-      this.lightbox = createArtworkLightbox(this.host.nativeElement, 'poster');
+      this.lightbox = createLazyArtworkLightbox(this.host.nativeElement, 'poster');
     });
   }
 

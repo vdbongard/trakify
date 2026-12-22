@@ -10,6 +10,7 @@ import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
 import {
+  DISCOVERY_STALE_TIME,
   TIER_1_QUERY_DEFAULTS,
   TIER_2_GC_TIME,
   TIER_2_QUERY_DEFAULTS,
@@ -119,6 +120,8 @@ export class ShowApiService {
       queryKey: queryKeys.showPeople(showId),
       queryFn: (): Promise<ShowPeople> => this.fetchShowPeople(showId!),
       enabled: showId != null,
+      staleTime: DISCOVERY_STALE_TIME,
+      refetchOnWindowFocus: false,
     });
   }
 

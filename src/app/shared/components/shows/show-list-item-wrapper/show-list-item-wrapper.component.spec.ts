@@ -10,11 +10,18 @@ import type { EpisodeFull } from '@type/trakt/episode';
 describe('ShowListItemWrapperComponent', () => {
   let fixture: ComponentFixture<ShowListItemWrapperComponent>;
 
-  function createComponent(overrides?: { showInfo?: ShowInfo; withLinkToEpisode?: boolean }): void {
+  function createComponent(overrides?: {
+    showInfo?: ShowInfo;
+    withLinkToEpisode?: boolean;
+    index?: number;
+  }): void {
     fixture = TestBed.createComponent(ShowListItemWrapperComponent);
     fixture.componentRef.setInput('showInfo', overrides?.showInfo ?? mockShowInfo);
     if (overrides?.withLinkToEpisode !== undefined) {
       fixture.componentRef.setInput('withLinkToEpisode', overrides.withLinkToEpisode);
+    }
+    if (overrides?.index !== undefined) {
+      fixture.componentRef.setInput('index', overrides.index);
     }
     fixture.detectChanges();
   }
@@ -76,5 +83,20 @@ describe('ShowListItemWrapperComponent', () => {
 
     await page.elementLocator(title).hover();
     expect(getComputedStyle(title).cursor).toBe('pointer');
+  });
+
+  it('applies content-visibility deferral only to below-the-fold rows', () => {
+    createComponent({ index: 0 });
+    expect(fixture.nativeElement.querySelector('a.show-link.deferred-row')).toBeNull();
+
+    createComponent({ index: 5 });
+    expect(fixture.nativeElement.querySelector('a.show-link.deferred-row')).toBeNull();
+
+    createComponent({ index: 6 });
+    const deferredLink = fixture.nativeElement.querySelector(
+      'a.show-link.deferred-row',
+    ) as HTMLElement | null;
+    expect(deferredLink).toBeTruthy();
+    expect(getComputedStyle(deferredLink!).contentVisibility).toBe('auto');
   });
 });

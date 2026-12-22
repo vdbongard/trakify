@@ -1,4 +1,4 @@
-import { inject, signal } from '@angular/core';
+import { computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -546,6 +546,36 @@ describe('TmdbService', () => {
       } as unknown as ShowProgress;
 
       expect(service.toTmdbSeason(mockShow, showProgress)?.id).toBe(tmdbSeason.id);
+    });
+
+    it('isolates cached TMDB show and season reactivity by TMDB id', () => {
+      const otherShowId = showId + 1;
+      let reads = 0;
+      const tracked = TestBed.runInInjectionContext(() => {
+        const current = computed(() => {
+          reads++;
+          return service.getCachedTmdbShow(showId, 'en-US')?.poster_path;
+        });
+        return current;
+      });
+
+      expect(tracked()).toBeUndefined();
+      expect(reads).toBe(1);
+
+      queryClient.setQueryData(queryKeys.tmdbShow(otherShowId, 'en-US'), {
+        ...tmdbShow,
+        id: otherShowId,
+      });
+      expect(tracked()).toBeUndefined();
+      expect(reads).toBe(1);
+
+      queryClient.setQueryData(queryKeys.tmdbSeason(showId, 1), tmdbSeason);
+      expect(tracked()).toBeUndefined();
+      expect(reads).toBe(1);
+
+      queryClient.setQueryData(queryKeys.tmdbShow(showId, 'en-US'), tmdbShow);
+      expect(tracked()).toBe('/poster.jpg');
+      expect(reads).toBe(2);
     });
   });
 

@@ -72,6 +72,7 @@ export const QUERY_CACHE_STORE_NAME = 'cache';
 export const QUERY_CACHE_KEY = 'queryClient';
 export const QUERY_CACHE_BUSTER = 'v1';
 export const TIER_2_GC_TIME = 14 * 24 * 60 * 60 * 1000;
+export const TMDB_COLD_START_REVALIDATE_DELAY_MS = 1500;
 export const DISCOVERY_STALE_TIME = 15 * 60 * 1000;
 
 export const TIER_1_QUERY_DEFAULTS = {

@@ -17,6 +17,9 @@ export const IMAGE_PREFIX_W45 = 'https://image.tmdb.org/t/p/w45';
 export const IMAGE_PREFIX_W154 = 'https://image.tmdb.org/t/p/w154';
 export const IMAGE_PREFIX_W185 = 'https://image.tmdb.org/t/p/w185';
 export const IMAGE_PREFIX_W300 = 'https://image.tmdb.org/t/p/w300';
+export const IMAGE_PREFIX_W500 = 'https://image.tmdb.org/t/p/w500';
+export const IMAGE_PREFIX_W780 = 'https://image.tmdb.org/t/p/w780';
+export const IMAGE_PREFIX_W1280 = 'https://image.tmdb.org/t/p/w1280';
 export const IMAGE_PREFIX_ORIGINAL = 'https://image.tmdb.org/t/p/original';
 
 export const TMDB_SHOW_EXTENDED_STRING =

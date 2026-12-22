@@ -49,7 +49,28 @@ describe('EpisodeStillComponent', () => {
 
     expect(nativeElement.querySelector('a.still-wrapper')).toBeTruthy();
     expect(nativeElement.querySelector('a.image-link')).toBeFalsy();
-    expect(image()?.src).toBe('https://image.tmdb.org/t/p/original/linked.jpg');
+    expect(image()?.src).toBe('https://image.tmdb.org/t/p/w780/linked.jpg');
+    expect(image()?.srcset).toBe(
+      [
+        'https://image.tmdb.org/t/p/w300/linked.jpg 300w',
+        'https://image.tmdb.org/t/p/w500/linked.jpg 500w',
+        'https://image.tmdb.org/t/p/w780/linked.jpg 780w',
+        'https://image.tmdb.org/t/p/w1280/linked.jpg 1280w',
+      ].join(', '),
+    );
+    expect(image()?.sizes).toBe('(min-width: 768px) 720px, calc(100vw - 2rem)');
+    expect(image()?.getAttribute('loading')).toBe('lazy');
+    expect(image()?.getAttribute('fetchpriority')).toBeNull();
+  });
+
+  it('should load eagerly with high fetchpriority when priority is set', async () => {
+    fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/hero.jpg'));
+    fixture.componentRef.setInput('priority', true);
+
+    await fixture.whenStable();
+
+    expect(image()?.getAttribute('loading')).toBe('eager');
+    expect(image()?.getAttribute('fetchpriority')).toBe('high');
   });
 
   it('should put the Episode the linking view knew on the link to the Episode', async () => {

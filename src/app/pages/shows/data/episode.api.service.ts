@@ -13,7 +13,7 @@ import { createNon404Retry } from '@helper/queryRetry';
 import { toUrl } from '@helper/toUrl';
 import { parseResponse } from '@operator/parseResponse';
 import { rateLimit } from '@operator/rateLimit';
-import { TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
+import { DISCOVERY_STALE_TIME, TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
@@ -85,6 +85,8 @@ export class EpisodeApiService {
       queryFn: (): Promise<Record<string, EpisodeFull[] | undefined>> =>
         this.fetchEpisodesFromShow(tmdbShow ?? null, show!),
       enabled: !!tmdbShow && !!show && !isShowEnded(tmdbShow),
+      staleTime: DISCOVERY_STALE_TIME,
+      refetchOnWindowFocus: false,
     });
   }
 

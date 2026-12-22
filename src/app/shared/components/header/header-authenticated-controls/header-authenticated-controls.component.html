@@ -1,10 +1,12 @@
 @if (hasFilter() || hasSort()) {
-  <t-header-filter-sort
-    [hasFilter]="hasFilter()"
-    [hasSort]="hasSort()"
-    [url]="url()"
-    [config]="config()"
-  />
+  @defer (on immediate) {
+    <t-header-filter-sort
+      [hasFilter]="hasFilter()"
+      [hasSort]="hasSort()"
+      [url]="url()"
+      [config]="config()"
+    />
+  }
 }
 @if (isList()) {
   <button matIconButton aria-label="Create list" (click)="dialogService.addList()">

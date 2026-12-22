@@ -29,6 +29,7 @@ import { DialogService } from '@services/dialog.service';
 import { ExecuteService } from '@services/execute.service';
 import { TranslationService } from '../../data/translation.service';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_2_GC_TIME } from '@constants';
 import {
@@ -173,6 +174,7 @@ describe('ShowComponent', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideTmdbImageLoader(),
         provideTanStackQuery(() => queryClient),
         {
           provide: ActivatedRoute,

@@ -14,3 +14,13 @@
     gap: 3rem;
   }
 }
+
+t-show-seasons {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 18rem;
+}
+
+t-show-links {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 6rem;
+}

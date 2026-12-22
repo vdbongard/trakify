@@ -19,6 +19,7 @@
       [tmdbEpisode]="episodeInfo()?.tmdbEpisode ?? undefined"
       [transitionName]="stillTransitionName()"
       [transitionTarget]="isStillTransitionTarget()"
+      priority
     />
     <t-spinner />
   } @else if (episodeQuery.data() === undefined && episodeQuery.error(); as error) {
@@ -34,6 +35,7 @@
       [isSeenLoading]="isSeenLoading() || showProgressQuery.isPending()"
       [transitionName]="episodeStillTransitionName()"
       [transitionTarget]="isStillTransitionTarget()"
+      priority
       (addEpisode)="executeService.addEpisode($event.episode, $event.show)"
       (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"
     />

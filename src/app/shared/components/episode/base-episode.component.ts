@@ -36,6 +36,7 @@ export class BaseEpisodeComponent {
   episodeInfo = input<EpisodeInfo>();
   transitionName = input<string>();
   transitionTarget = input(false, { transform: booleanAttribute });
+  priority = input(false, { transform: booleanAttribute });
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();

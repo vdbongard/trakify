@@ -65,8 +65,6 @@ export class EpisodeStillComponent {
     ].join(', ');
   });
 
-  lightboxWidth = computed(() => EpisodeStillComponent.lightboxDefaultWidth);
-
   lightboxHeight = computed(() => {
     const width = this.stillWidth();
     const height = this.stillHeight();
@@ -86,6 +84,7 @@ export class EpisodeStillComponent {
 
   back = history.state?.back;
   protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
+  protected readonly LIGHTBOX_WIDTH = EpisodeStillComponent.lightboxDefaultWidth;
 
   onStillImageLoad(): void {
     const src = this.stillSrc();

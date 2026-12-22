@@ -82,4 +82,37 @@ describe('createLazyArtworkLightbox', () => {
     expect(loader).not.toHaveBeenCalled();
     expect(createMock).not.toHaveBeenCalled();
   });
+
+  it('opens the clicked artwork if a click arrives while a warmup import is already in flight', async () => {
+    let resolveImport!: (value: {
+      createArtworkLightbox: typeof import('./artworkLightbox').createArtworkLightbox;
+    }) => void;
+    const destroyMock = vi.fn();
+    const createMock = vi.fn(() => ({ destroy: destroyMock }));
+    const loader = vi.fn(
+      () =>
+        new Promise<{
+          createArtworkLightbox: typeof import('./artworkLightbox').createArtworkLightbox;
+        }>((resolve) => {
+          resolveImport = resolve;
+        }),
+    );
+
+    const lazy = createLazyArtworkLightbox(gallery, 'poster', loader);
+
+    link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(loader).toHaveBeenCalledOnce();
+
+    const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(clickEvent);
+    expect(clickEvent.defaultPrevented).toBe(true);
+
+    resolveImport({ createArtworkLightbox: createMock });
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledWith(gallery, 'poster', 0);
+    });
+
+    lazy.destroy();
+    expect(destroyMock).toHaveBeenCalledOnce();
+  });
 });

@@ -13,7 +13,7 @@
       <a
         class="image-link"
         [href]="originalStillSrc()"
-        [attr.data-pswp-width]="lightboxWidth()"
+        [attr.data-pswp-width]="LIGHTBOX_WIDTH"
         [attr.data-pswp-height]="lightboxHeight()"
         data-cropped="true"
         target="_blank"
@@ -57,7 +57,7 @@
   <img
     [src]="stillSrc()"
     [srcset]="stillSrcset()"
-    sizes="(min-width: 768px) 720px, calc(100vw - 2rem)"
+    sizes="(min-width: 55rem) 53rem, calc(100vw - 2rem)"
     [attr.fetchpriority]="priority() ? 'high' : null"
     [attr.loading]="priority() ? 'eager' : 'lazy'"
     width="780"

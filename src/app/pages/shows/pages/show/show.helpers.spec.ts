@@ -84,6 +84,13 @@ describe('show page helpers and reactive facades', () => {
       ),
     ).toBeNull();
     expect(
+      resolveNextEpisodeCoordinates(
+        { next_episode: null, aired: 0, completed: 0 } as never,
+        { status: 'Canceled', number_of_episodes: 10 } as never,
+        undefined,
+      ),
+    ).toBeNull();
+    expect(
       resolveNextEpisodeCoordinates({ next_episode: null } as never, undefined, undefined),
     ).toBeNull();
     expect(

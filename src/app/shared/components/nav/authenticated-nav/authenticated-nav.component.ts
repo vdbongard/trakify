@@ -1,4 +1,4 @@
-import { Component, inject, input, viewChild } from '@angular/core';
+import { Component, inject, input, signal, viewChild } from '@angular/core';
 import { MatTabNav, MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -8,6 +8,7 @@ import { Link } from '@type/Router';
 import { SwipeDirective } from '@shared/directives/swipe.directive';
 import { mod } from '@helper/mod';
 import { onKeyArrow } from '@helper/onKeyArrow';
+import { ViewTransitionService } from '@services/view-transition.service';
 
 @Component({
   selector: 't-authenticated-nav',
@@ -30,9 +31,11 @@ export class AuthenticatedNavComponent {
   tabLinks = input<Link[]>([]);
 
   router = inject(Router);
+  private readonly viewTransitionService = inject(ViewTransitionService);
 
   tabs = viewChild(MatTabNav);
 
+  protected hoveredLink = signal<string | undefined>(undefined);
   protected readonly Links: Link[] = [
     { name: 'Shows', url: '/shows', icon: 'tv' },
     { name: 'Lists', url: '/lists', icon: 'list', queryParamsHandling: 'merge' },
@@ -81,5 +84,26 @@ export class AuthenticatedNavComponent {
   prefetchTab(link: Link): void {
     if (this.activeTabLink() === link) return;
     link.prefetch?.();
+  }
+
+  protected onNavPointerEnter(event: PointerEvent, url: string): void {
+    if (event.pointerType === 'touch') return;
+    this.hoveredLink.set(url);
+  }
+
+  protected onNavPointerLeave(event: PointerEvent, url: string): void {
+    if (this.hoveredLink() !== url) return;
+    const target = event.currentTarget as HTMLElement | null;
+    if (!this.viewTransitionService.isTransitioning) {
+      this.hoveredLink.set(undefined);
+      return;
+    }
+    void this.viewTransitionService.whenFinished().then(() => {
+      requestAnimationFrame(() => {
+        if (this.hoveredLink() === url && !target?.matches(':hover')) {
+          this.hoveredLink.set(undefined);
+        }
+      });
+    });
   }
 }

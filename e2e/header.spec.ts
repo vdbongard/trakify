@@ -121,6 +121,50 @@ test.describe('Header', () => {
     }
   });
 
+  test('renders the active sidebar link background as a block and keeps hover overlay without flicker', async ({
+    page,
+  }) => {
+    await page.goto('/shows/progress');
+    await waitForViewTransition(page);
+
+    const showsLink = page.getByRole('link', { name: 'Shows' });
+    await expect(showsLink).toHaveClass(/\bactive\b/);
+    await expect
+      .poll(() =>
+        showsLink.evaluate((el) => ({
+          display: getComputedStyle(el).display,
+          backgroundColor: getComputedStyle(el).backgroundColor,
+        })),
+      )
+      .toEqual({
+        display: 'block',
+        backgroundColor: 'rgba(0, 0, 0, 0.08)',
+      });
+
+    const listsLink = page.getByRole('link', { name: 'Lists' });
+    const listsItem = listsLink.locator('.sidenav-item');
+    await listsItem.hover();
+    await expect
+      .poll(() => listsItem.evaluate((el) => Number(getComputedStyle(el, '::before').opacity)))
+      .toBeGreaterThan(0);
+
+    await listsItem.click();
+    await expect(page).toHaveURL(/\/lists$/);
+    await expect(listsLink).toHaveClass(/\bactive\b/);
+    expect(
+      await listsItem.evaluate((el) => Number(getComputedStyle(el, '::before').opacity)),
+    ).toBeGreaterThan(0);
+    await waitForViewTransition(page);
+    await expect
+      .poll(() => listsItem.evaluate((el) => Number(getComputedStyle(el, '::before').opacity)))
+      .toBeGreaterThan(0);
+
+    await page.mouse.move(0, 0);
+    await expect
+      .poll(() => listsItem.evaluate((el) => getComputedStyle(el, '::before').opacity))
+      .toBe('0');
+  });
+
   test('navigates with the top tabs', async ({ page }) => {
     await page.goto('/shows/progress');
 
@@ -497,5 +541,73 @@ test.describe('Touch navigation state layers', () => {
         .trim(),
     );
     expect(hoverToken).toBe('0');
+  });
+
+  test('switches the bottom nav active pill background without a delayed CSS transition during view transitions', async ({
+    page,
+  }) => {
+    await blockExternalTraffic(page);
+    await seedApp(page, makeWatchedShowsSeed([]));
+    await mockTrakt(page, pathEquals('/sync/last_activities'), makeLastActivity());
+    await page.goto('/shows/progress');
+    await expect(page.getByText('No shows to display.')).toBeVisible();
+    await waitForViewTransition(page);
+
+    const showsIcon = page.getByRole('link', { name: 'Shows' }).locator('.icon-wrapper');
+    const listsLink = page.getByRole('link', { name: 'Lists' });
+    const listsIcon = listsLink.locator('.icon-wrapper');
+
+    expect(await listsIcon.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+    expect(await showsIcon.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0.06)',
+    );
+
+    await listsLink.click();
+    await expect(listsLink).toHaveClass(/\bactive\b/);
+    expect(await listsIcon.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0.06)',
+    );
+    expect(await showsIcon.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+  });
+});
+
+test.describe('Bottom nav with mouse hover', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  });
+
+  test('keeps hover overlay active across view transitions on bottom nav items and clears on mouse leave', async ({
+    page,
+  }) => {
+    await blockExternalTraffic(page);
+    await seedApp(page, makeWatchedShowsSeed([]));
+    await mockTrakt(page, pathEquals('/sync/last_activities'), makeLastActivity());
+    await page.goto('/shows/progress');
+    await expect(page.getByText('No shows to display.')).toBeVisible();
+    await waitForViewTransition(page);
+
+    const listsLink = page.getByRole('link', { name: 'Lists' });
+    const listsItem = listsLink.locator('.sidenav-item');
+    await listsItem.hover();
+    await expect
+      .poll(() => listsItem.evaluate((el) => Number(getComputedStyle(el, '::before').opacity)))
+      .toBeGreaterThan(0);
+
+    await listsItem.click();
+    await expect(listsLink).toHaveClass(/\bactive\b/);
+    expect(
+      await listsItem.evaluate((el) => Number(getComputedStyle(el, '::before').opacity)),
+    ).toBeGreaterThan(0);
+    await waitForViewTransition(page);
+    await expect
+      .poll(() => listsItem.evaluate((el) => Number(getComputedStyle(el, '::before').opacity)))
+      .toBeGreaterThan(0);
+
+    await page.mouse.move(0, 0);
+    await expect
+      .poll(() => listsItem.evaluate((el) => getComputedStyle(el, '::before').opacity))
+      .toBe('0');
   });
 });

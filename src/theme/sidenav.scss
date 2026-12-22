@@ -34,8 +34,17 @@
   }
 
   .sidenav-link {
+    display: block;
     width: 100%;
     outline: none;
+  }
+
+  .sidenav-item.sidenav-hovered::before {
+    background-color: var(--mat-list-list-item-hover-state-layer-color, var(--mat-sys-on-surface));
+    opacity: var(
+      --mat-list-list-item-hover-state-layer-opacity,
+      var(--mat-sys-hover-state-layer-opacity)
+    );
   }
 
   .sidenav-list {
@@ -91,7 +100,6 @@
     width: 100%;
     height: 1.75rem;
     border-radius: 100000rem;
-    transition: background 300ms;
 
     @media (min-width: vars.$breakpoint-lg) {
       width: auto;

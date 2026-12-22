@@ -17,7 +17,12 @@
             routerLinkActive="active"
             class="sidenav-link"
           >
-            <mat-list-item class="sidenav-item">
+            <mat-list-item
+              class="sidenav-item"
+              [class.sidenav-hovered]="hoveredLink() === link.url"
+              (pointerenter)="onNavPointerEnter($event, link.url)"
+              (pointerleave)="onNavPointerLeave($event, link.url)"
+            >
               <div class="sidenav-wrapper">
                 <div class="icon-wrapper">
                   @if (link.icon; as icon) {

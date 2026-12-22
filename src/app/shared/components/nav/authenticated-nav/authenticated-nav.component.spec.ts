@@ -3,6 +3,7 @@ import { AuthenticatedNavComponent } from './authenticated-nav.component';
 import { provideRouter } from '@angular/router';
 import type { Link } from '@type/Router';
 import { provideAppIcons } from '@shared/app-icons';
+import { ViewTransitionService } from '@services/view-transition.service';
 
 describe('AuthenticatedNavComponent', () => {
   let component: AuthenticatedNavComponent;
@@ -220,6 +221,45 @@ describe('AuthenticatedNavComponent', () => {
     await fixture.whenStable();
     tabs[1].dispatchEvent(new MouseEvent('mouseenter'));
     expect(prefetchShows).not.toHaveBeenCalled();
+  });
+
+  it('keeps sidenav-hovered during a view transition and clears it on pointerleave outside transitions', async () => {
+    fixture.componentRef.setInput('isLoggedIn', true);
+    await fixture.whenStable();
+
+    const viewTransitionService = TestBed.inject(ViewTransitionService);
+    const showsItem = nativeElement.querySelector<HTMLElement>('.sidenav-item')!;
+
+    showsItem.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+    fixture.detectChanges();
+    expect(showsItem.classList.contains('sidenav-hovered')).toBe(false);
+
+    showsItem.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    fixture.detectChanges();
+    expect(showsItem.classList.contains('sidenav-hovered')).toBe(true);
+
+    let finish!: () => void;
+    viewTransitionService.track({
+      finished: new Promise<void>((resolve) => (finish = resolve)),
+    } as ViewTransition);
+
+    showsItem.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    fixture.detectChanges();
+    expect(showsItem.classList.contains('sidenav-hovered')).toBe(true);
+
+    finish();
+    await viewTransitionService.whenFinished();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    fixture.detectChanges();
+    expect(showsItem.classList.contains('sidenav-hovered')).toBe(false);
+
+    showsItem.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    fixture.detectChanges();
+    expect(showsItem.classList.contains('sidenav-hovered')).toBe(true);
+
+    showsItem.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    fixture.detectChanges();
+    expect(showsItem.classList.contains('sidenav-hovered')).toBe(false);
   });
 
   function sidenavLinks(): NodeListOf<HTMLAnchorElement> {

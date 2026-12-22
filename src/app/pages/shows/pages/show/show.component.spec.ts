@@ -462,6 +462,7 @@ describe('ShowComponent', () => {
       tmdbSeasons: { season_number: number }[];
       episodeDetails?: Record<number, unknown>;
       isLoggedIn?: boolean;
+      isRefreshing?: boolean;
     }
 
     async function setupReactiveComponent(options: ReactiveSetupOptions): Promise<{
@@ -627,6 +628,7 @@ describe('ShowComponent', () => {
             provide: AuthService,
             useValue: {
               isLoggedIn: signal(options.isLoggedIn ?? true),
+              isRefreshing: signal(options.isRefreshing ?? false),
             },
           },
           {
@@ -786,6 +788,27 @@ describe('ShowComponent', () => {
       });
       expect(branchComponent.nextEpisodeLoading()).toBe(false);
       expect(branchComponent.isNewShow()).toBe(true);
+    });
+
+    it('waits before loading S01E01 while auth token refresh is in progress', async () => {
+      const {
+        component: branchComponent,
+        fetchShowProgress,
+        episodeServiceMock,
+      } = await setupReactiveComponent({
+        showProgress: undefined,
+        tmdbStatus: 'Returning Series',
+        tmdbSeasons: [{ season_number: 1 }],
+        isLoggedIn: false,
+        isRefreshing: true,
+        episodeDetails: {
+          1: { ids: { trakt: 10 }, season: 1, number: 1, title: 'Pilot', first_aired: null },
+        },
+      });
+
+      expect(fetchShowProgress).not.toHaveBeenCalled();
+      expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
+      expect(branchComponent.nextEpisodeLoading()).toBe(true);
     });
   });
 

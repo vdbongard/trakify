@@ -119,6 +119,14 @@ describe('ShowNextEpisodeComponent', () => {
     expect(noNext).toBeTruthy();
   });
 
+  it('should not show "No next episode" before tmdbShow has loaded', () => {
+    createComponent({
+      nextEpisode: baseNextEpisode,
+    });
+    const noNext = fixture.nativeElement.querySelector('.no-next-episode');
+    expect(noNext).toBeFalsy();
+  });
+
   it('should show "No next episode" when show is watched and no next episode', () => {
     createComponent({
       tmdbShow: baseTmdbShow,

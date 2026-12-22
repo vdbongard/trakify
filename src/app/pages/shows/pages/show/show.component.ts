@@ -98,13 +98,10 @@ export default class ShowComponent implements OnDestroy {
     placeholderData: this.info()?.show,
   }));
 
-  showProgressQuery = injectQuery(() => {
-    const options = this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt);
-    return {
-      ...options,
-      enabled: Boolean(options.enabled) && this.authService.isLoggedIn(),
-    };
-  });
+  showProgressQuery = injectQuery(() => ({
+    ...this.showApi.showProgressQueryOptions(this.showData()?.ids.trakt),
+    enabled: this.showData()?.ids.trakt != null && this.authService.isLoggedIn(),
+  }));
 
   seenFeedbackEpisodeId = signal<number | undefined>(undefined);
 
@@ -136,7 +133,7 @@ export default class ShowComponent implements OnDestroy {
   });
 
   showWatched = computed(() => {
-    const show = this.showData();
+    const show = this.authService.isLoggedIn() ? this.showData() : undefined;
     if (!show) return undefined;
     return (
       this.showService
@@ -147,8 +144,7 @@ export default class ShowComponent implements OnDestroy {
   });
 
   showProgress = computed(() => {
-    if (!this.authService.isLoggedIn()) return undefined;
-    const show = this.showData();
+    const show = this.authService.isLoggedIn() ? this.showData() : undefined;
     if (!show) return undefined;
     const showProgress: ShowProgress | undefined =
       this.showProgressQuery.data() ??
@@ -176,9 +172,13 @@ export default class ShowComponent implements OnDestroy {
     return show ? this.showService.isFavorite(show) : false;
   });
 
+  private readonly isAuthenticatedOrRefreshing = computed(
+    () => this.authService.isLoggedIn() || (this.authService.isRefreshing?.() ?? false),
+  );
+
   private readonly showProgressPending = computed(
     () =>
-      this.authService.isLoggedIn() &&
+      this.isAuthenticatedOrRefreshing() &&
       (this.showProgressQuery.isPending() || this.showProgressQuery.isLoading()),
   );
 
@@ -243,7 +243,7 @@ export default class ShowComponent implements OnDestroy {
       showData: this.showData,
       showProgress: this.showProgress,
       showProgressPending: this.showProgressPending,
-      isLoggedIn: this.authService.isLoggedIn,
+      isLoggedIn: this.isAuthenticatedOrRefreshing,
       tmdbShow: this.tmdbShow,
       showWatched: this.showWatched,
       info: this.info,

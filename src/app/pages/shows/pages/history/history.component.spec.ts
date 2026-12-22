@@ -379,6 +379,36 @@ describe('HistoryComponent', () => {
     expect(row.querySelector('.thumb-placeholder')).toBeNull();
   });
 
+  it('renders cached Plays immediately without waiting for TMDB show summaries', async () => {
+    const cachedPlay = makePlay(10, earlierToday, 5);
+    const tmdbShowSubject = new Subject<TmdbShow>();
+
+    const { fixture } = await setup(() => Promise.resolve([cachedPlay]), {
+      seedCache: (queryClient) => {
+        seedHistoryCache([cachedPlay])(queryClient);
+        queryClient.setQueryData(queryKeys.tmdbEpisode(1399, 2, 5), {
+          id: 42,
+          name: 'Breakage',
+          season_number: 2,
+          episode_number: 5,
+          air_date: '2009-04-05',
+          still_path: '/still.jpg',
+        });
+      },
+      tmdbShow$: () => tmdbShowSubject.asObservable(),
+    });
+
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.show-title')?.textContent?.trim()).toBe(
+      'Breaking Bad',
+    );
+    tmdbShowSubject.complete();
+  });
+
   it('shows a spinner while persisted cache is restoring', async () => {
     const isRestoring = signal(true);
     const cachedPlay = makePlay(10, earlierToday, 5);

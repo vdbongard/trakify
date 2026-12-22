@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, EnvironmentInjector, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { OAuthService } from 'angular-oauth2-oidc';
@@ -29,6 +29,7 @@ export class App {
   router = inject(Router);
   authService = inject(AuthService);
   observer = inject(BreakpointObserver);
+  private readonly environmentInjector = inject(EnvironmentInjector);
   private readonly showsDiscovery = inject(ShowsDiscoveryService);
 
   isDesktop = signal(true);
@@ -38,7 +39,16 @@ export class App {
     { name: 'Progress', url: '/shows/progress' },
     { name: 'Upcoming', url: '/shows/upcoming' },
     { name: 'Watchlist', url: '/shows/watchlist' },
-    { name: 'History', url: '/shows/history' },
+    {
+      name: 'History',
+      url: '/shows/history',
+      prefetch: (): void => {
+        void import('./pages/shows/pages/history/history.component');
+        void import('./pages/shows/data/history.service').then((module) =>
+          this.environmentInjector.get(module.HistoryService).prefetchFirstPage(),
+        );
+      },
+    },
     {
       name: 'Shows',
       url: '/shows/add-show',

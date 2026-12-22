@@ -7,6 +7,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
 import { provideAppIcons } from '@shared/app-icons';
+import { HistoryService } from './pages/shows/data/history.service';
 import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
 
 describe('App', () => {
@@ -48,5 +49,21 @@ describe('App', () => {
     showsTab?.prefetch?.();
 
     expect(prefetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('wires the History tab link prefetch callback to HistoryService.prefetchFirstPage', async () => {
+    const historyService = TestBed.inject(HistoryService);
+    const prefetchSpy = vi.spyOn(historyService, 'prefetchFirstPage').mockResolvedValue();
+    const fixture = TestBed.createComponent(App);
+    const historyTab = fixture.componentInstance.tabLinks.find(
+      (link) => link.url === '/shows/history',
+    );
+
+    expect(historyTab?.prefetch).toBeTypeOf('function');
+    historyTab?.prefetch?.();
+
+    await vi.waitFor(() => {
+      expect(prefetchSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });

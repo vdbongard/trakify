@@ -6,6 +6,7 @@ import { HistoryService } from './history.service';
 import { HistoryApiService } from './history.api.service';
 import { invalidateHistoryQuery } from '@helper/history';
 import { ConfigService } from '@services/config.service';
+import { QueryPersistenceService } from '@services/query-persistence.service';
 import { LanguageShort } from '@type/Config';
 import { HISTORY_PAGE_SIZE } from '@constants';
 import { queryKeys } from '@shared/query-keys';
@@ -282,6 +283,76 @@ describe('HistoryService', () => {
       vi.spyOn(api, 'fetchPlays').mockRejectedValue(new Error('offline'));
 
       await expect(service.warmFirstPage('en-US')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('prefetchFirstPage', () => {
+    it('prefetches History page 1 and skips redundant fetch while fresh', async () => {
+      const fetchPlaysSpy = vi.spyOn(api, 'fetchPlays').mockResolvedValue([play]);
+      const warmSpy = vi.spyOn(api, 'warmPlaysMetadata').mockResolvedValue();
+
+      await service.prefetchFirstPage();
+      await service.prefetchFirstPage();
+
+      expect(fetchPlaysSpy).toHaveBeenCalledTimes(1);
+      expect(fetchPlaysSpy).toHaveBeenCalledWith(1);
+      expect(warmSpy).toHaveBeenCalledWith([play]);
+    });
+
+    it('refetches invalidated History page 1 on prefetch', async () => {
+      const queryClient = TestBed.inject(QueryClient);
+      queryClient.setQueryData(queryKeys.history(), { pages: [[play]], pageParams: [1] });
+      invalidateHistoryQuery(queryClient);
+
+      const newPlay: HistoryPlay = { ...play, id: 105 };
+      const fetchPlaysSpy = vi.spyOn(api, 'fetchPlays').mockResolvedValue([newPlay]);
+      vi.spyOn(api, 'warmPlaysMetadata').mockResolvedValue();
+
+      await service.prefetchFirstPage();
+
+      expect(fetchPlaysSpy).toHaveBeenCalledTimes(1);
+      expect(queryClient.getQueryData(queryKeys.history())).toEqual({
+        pages: [[newPlay]],
+        pageParams: [1],
+      });
+    });
+
+    it('waits for IndexedDB restoration before prefetching and skips fetch when restored History is fresh', async () => {
+      let resolveRestored!: () => void;
+      const restoredPromise = new Promise<void>((resolve) => {
+        resolveRestored = resolve;
+      });
+
+      TestBed.resetTestingModule();
+      const restoringClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideTanStackQuery(() => restoringClient),
+          {
+            provide: QueryPersistenceService,
+            useValue: { whenRestored: (): Promise<void> => restoredPromise },
+          },
+        ],
+      });
+
+      const restoringService = TestBed.inject(HistoryService);
+      const restoringApi = TestBed.inject(HistoryApiService);
+      httpMock = TestBed.inject(HttpTestingController);
+      const fetchPlaysSpy = vi.spyOn(restoringApi, 'fetchPlays').mockResolvedValue([]);
+      const warmSpy = vi.spyOn(restoringApi, 'warmPlaysMetadata').mockResolvedValue();
+
+      const prefetchPromise = restoringService.prefetchFirstPage();
+      await Promise.resolve();
+      expect(fetchPlaysSpy).not.toHaveBeenCalled();
+
+      restoringClient.setQueryData(queryKeys.history(), { pages: [[play]], pageParams: [1] });
+      resolveRestored();
+      await prefetchPromise;
+
+      expect(fetchPlaysSpy).not.toHaveBeenCalled();
+      expect(warmSpy).toHaveBeenCalledWith([play]);
     });
   });
 });

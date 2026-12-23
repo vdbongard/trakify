@@ -31,5 +31,25 @@ describe('VideoDialogComponent', () => {
     const iframe = fixture.nativeElement.querySelector('iframe');
     expect(iframe).toBeTruthy();
     expect(iframe.title).toBe('Trailer');
+    expect(iframe.src).toContain(`https://www.youtube.com/embed/${mockVideo.key}?autoplay=1`);
+  });
+
+  it('should not render iframe when video key is invalid', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            video: { ...mockVideo, key: '../evil?foo=bar' },
+          } as VideoDialogData,
+        },
+      ],
+    }).compileComponents();
+
+    const invalidFixture = TestBed.createComponent(VideoDialogComponent);
+    invalidFixture.detectChanges();
+
+    expect(invalidFixture.nativeElement.querySelector('iframe')).toBeNull();
   });
 });

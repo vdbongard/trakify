@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { SyncService } from '@services/sync.service';
 import { onError } from '@helper/error';
 import { isLastShowProgressMutation } from '@helper/mutationScope';
-import { restoreArrayItem, snapshotArrayItem } from '@helper/queryCache';
+import { snapshotArrayItem } from '@helper/queryCache';
 import { mutationKeys, queryKeys } from '@shared/query-keys';
 import type { KeyedMutationOptions } from '@type/Query';
 import type { ShowWatched } from '@type/trakt/show';
@@ -27,6 +27,7 @@ import {
   invalidateHistoryAndStats,
   markShowProgressStale,
   openProgressSnackBar,
+  restoreShowWatchedAndWatchlist,
   settleShowProgress,
   snapshotShowProgress,
 } from './show-progress-mutation.helpers';
@@ -64,20 +65,9 @@ export class EpisodeMutationsService {
       },
       onError: (error, variables, onMutateResult, context): void => {
         const showId = variables.show.ids.trakt;
-        handleShowProgressError(context.client, showId, onMutateResult, () => {
-          restoreArrayItem<ShowWatched>(
-            context.client,
-            queryKeys.showsWatched(),
-            onMutateResult?.previousWatched,
-            (item) => item.show.ids.trakt === showId,
-          );
-          restoreArrayItem<WatchlistItem>(
-            context.client,
-            queryKeys.watchlist(),
-            onMutateResult?.previousWatchlist,
-            (item) => item.show.ids.trakt === showId,
-          );
-        });
+        handleShowProgressError(context.client, showId, onMutateResult, () =>
+          restoreShowWatchedAndWatchlist(context.client, showId, onMutateResult),
+        );
         onError(error, this.snackBar);
       },
       onSettled: async (_data, error, variables, onMutateResult, context): Promise<void> => {

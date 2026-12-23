@@ -32,6 +32,7 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { EpisodeHeaderComponent } from './ui/episode-header/episode-header.component';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { seasonTitle } from '@helper/seasonTitle';
+import { buildShowBreadcrumbParts } from '@helper/breadcrumb';
 import { episodeTitle } from '@helper/episodeTitle';
 import type { ArtworkLightbox } from '@helper/artworkLightbox';
 import { createLazyArtworkLightbox } from '@helper/lazyArtworkLightbox';
@@ -224,20 +225,15 @@ export default class EpisodeComponent implements OnDestroy {
     const showData = this.showData();
     if (!showData) return;
 
-    this.breadcrumbParts.set([
-      {
-        name: showData.title,
-        link: `/shows/s/${this.show()}`,
-      },
-      {
-        name: seasonTitle(this.season(), this.seasonProgress()?.title),
-        link: `/shows/s/${this.show()}/season/${this.season()}`,
-      },
-      {
-        name: `Episode ${this.episode()}`,
-        link: `/shows/s/${this.show()}/season/${this.season()}/episode/${this.episode()}`,
-      },
-    ]);
+    this.breadcrumbParts.set(
+      buildShowBreadcrumbParts(
+        showData.title,
+        this.show(),
+        this.season(),
+        this.seasonProgress()?.title,
+        this.episode(),
+      ),
+    );
   });
 
   constructor() {

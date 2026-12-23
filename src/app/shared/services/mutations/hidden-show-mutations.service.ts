@@ -23,10 +23,9 @@ export class HiddenShowMutationsService {
   private readonly snackBar = inject(MatSnackBar);
 
   addShowHiddenMutationOptions(): KeyedMutationOptions<void, Show, HiddenShowContext> {
-    return mutationOptions<void, Error, Show, HiddenShowContext>({
-      mutationKey: mutationKeys.addShowHidden(),
-      onMutate: async (show, context): Promise<HiddenShowContext> => {
-        const previousHidden = await this.cancelAndSnapshotHidden(context.client, show);
+    return this.createHiddenShowMutationOptions(
+      mutationKeys.addShowHidden(),
+      (show) => {
         const current = this.showService.showsHidden();
         if (!current.some((item) => item.show.ids.trakt === show.ids.trakt)) {
           this.showService.updateShowsHidden([
@@ -38,37 +37,38 @@ export class HiddenShowMutationsService {
             },
           ]);
         }
-        return { previousHidden };
       },
-      mutationFn: async (show): Promise<void> => {
-        const response = await firstValueFrom(this.showApi.addShowHidden(show));
-        if (response.not_found.shows.length > 0) {
-          throw new Error('Show(s) not found');
-        }
-      },
-      onError: (error, show, onMutateResult, context): void => {
-        this.handleHiddenShowError(context.client, show.ids.trakt, onMutateResult);
-        onError(error, this.snackBar);
-      },
-      onSettled: async (_data, _error, _show, _onMutateResult, context): Promise<void> => {
-        await this.reconcileHiddenShowsIfStale(context.client);
-      },
-    });
+      (show) => firstValueFrom(this.showApi.addShowHidden(show)),
+    );
   }
 
   removeShowHiddenMutationOptions(): KeyedMutationOptions<void, Show, HiddenShowContext> {
-    return mutationOptions<void, Error, Show, HiddenShowContext>({
-      mutationKey: mutationKeys.removeShowHidden(),
-      onMutate: async (show, context): Promise<HiddenShowContext> => {
-        const previousHidden = await this.cancelAndSnapshotHidden(context.client, show);
+    return this.createHiddenShowMutationOptions(
+      mutationKeys.removeShowHidden(),
+      (show) => {
         const showsHidden = this.showService
           .showsHidden()
           .filter((showHidden) => showHidden.show.ids.trakt !== show.ids.trakt);
         this.showService.updateShowsHidden(showsHidden);
+      },
+      (show) => firstValueFrom(this.showApi.removeShowHidden(show)),
+    );
+  }
+
+  private createHiddenShowMutationOptions(
+    mutationKey: readonly unknown[],
+    applyOptimisticUpdate: (show: Show) => void,
+    sendRequest: (show: Show) => Promise<{ not_found: { shows: unknown[] } }>,
+  ): KeyedMutationOptions<void, Show, HiddenShowContext> {
+    return mutationOptions<void, Error, Show, HiddenShowContext>({
+      mutationKey,
+      onMutate: async (show, context): Promise<HiddenShowContext> => {
+        const previousHidden = await this.cancelAndSnapshotHidden(context.client, show);
+        applyOptimisticUpdate(show);
         return { previousHidden };
       },
       mutationFn: async (show): Promise<void> => {
-        const response = await firstValueFrom(this.showApi.removeShowHidden(show));
+        const response = await sendRequest(show);
         if (response.not_found.shows.length > 0) {
           throw new Error('Show(s) not found');
         }

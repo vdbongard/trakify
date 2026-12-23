@@ -3,15 +3,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { AppStatusService } from '@services/app-status.service';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { SyncService } from '@services/sync.service';
+import { RELOAD_APP } from '@shared/reload-app.token';
 import { Language, LanguageName, LanguageShort } from '@type/Config';
 import { Theme } from '@type/Enum';
-import { RELOAD_APP } from './reload-app.token';
 
 @Component({
   selector: 't-settings',
@@ -20,6 +21,7 @@ import { RELOAD_APP } from './reload-app.token';
     MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
+    MatProgressSpinner,
     MatSelectModule,
     MatSlideToggleModule,
   ],
@@ -38,10 +40,39 @@ export default class SettingsComponent {
   readonly viewTransitions = computed(() => this.configService.config.signal().viewTransitions);
   readonly rippleEffect = computed(() => this.configService.config.signal().rippleEffect);
   readonly preventOverscroll = computed(() => this.configService.config.signal().preventOverscroll);
+  readonly isUpdateBusy = computed(() => {
+    const status = this.appStatus.updateStatus();
+    return status === 'checking' || status === 'downloading';
+  });
+  readonly updateButtonLabel = computed(() => {
+    switch (this.appStatus.updateStatus()) {
+      case 'checking':
+        return 'Checking...';
+      case 'downloading':
+        return 'Downloading...';
+      default:
+        return 'Check for updates';
+    }
+  });
+  readonly updateDescription = computed(() => {
+    if (!this.appStatus.isUpdateCheckEnabled) {
+      return 'Update checks are only available in production builds with service worker support.';
+    }
+    switch (this.appStatus.updateStatus()) {
+      case 'checking':
+        return 'Checking for a newer version of Trakify...';
+      case 'downloading':
+        return 'A new version was found and is downloading in the background...';
+      case 'ready':
+        return 'A new version of Trakify is ready to install.';
+      default:
+        return 'Check if a newer version of Trakify is ready to install.';
+    }
+  });
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly isSyncing = this.syncService.isSyncing;
   readonly isUpdateCheckEnabled = this.appStatus.isUpdateCheckEnabled;
-  readonly isCheckingForUpdate = this.appStatus.isCheckingForUpdate;
+  readonly updateStatus = this.appStatus.updateStatus;
 
   protected readonly Theme = Theme;
   protected readonly Languages: readonly Language[] = [
@@ -81,6 +112,10 @@ export default class SettingsComponent {
 
   onCheckForUpdate(): void {
     void this.appStatus.checkForUpdate();
+  }
+
+  onInstallUpdate(): void {
+    void this.appStatus.activateUpdate();
   }
 
   onRefresh(): void {

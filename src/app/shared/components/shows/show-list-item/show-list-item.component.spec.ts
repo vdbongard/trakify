@@ -9,6 +9,13 @@ import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
+import {
+  DEFAULT_POSTER_URL,
+  getPaintedPosterUrl,
+  isPosterUrlPainted,
+  recordPaintedPoster,
+  resetPaintedPosters,
+} from '@helper/posterCache';
 
 const mockTmdbShow = {
   poster_path: '/test-poster.jpg',
@@ -31,6 +38,7 @@ describe('ShowListItemComponent', () => {
   let fixture: ComponentFixture<ShowListItemComponent>;
 
   beforeEach(async () => {
+    resetPaintedPosters();
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
       providers: [provideAppIcons(), provideTmdbImageLoader()],
@@ -178,6 +186,45 @@ describe('ShowListItemComponent', () => {
     const image = renderPoster({ index: 8 });
 
     expect(image.loading).toBe('lazy');
+  });
+
+  it('records the painted poster URL when the image loads', () => {
+    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+    fixture.detectChanges();
+
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    Object.defineProperty(image, 'currentSrc', {
+      value: 'https://image.tmdb.org/t/p/w154/test-poster.jpg',
+      configurable: true,
+    });
+    image.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    expect(getPaintedPosterUrl('/test-poster.jpg')).toBe(
+      'https://image.tmdb.org/t/p/w154/test-poster.jpg',
+    );
+    expect(image.classList.contains('not-loaded')).toBe(false);
+  });
+
+  it('records the default fallback poster when it loads', () => {
+    fixture.componentRef.setInput('tmdbShow', null);
+    fixture.detectChanges();
+
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    image.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    expect(isPosterUrlPainted(DEFAULT_POSTER_URL)).toBe(true);
+    expect(image.classList.contains('not-loaded')).toBe(false);
+  });
+
+  it('shows an already painted poster immediately without fading in', () => {
+    recordPaintedPoster('/test-poster.jpg', 'https://image.tmdb.org/t/p/w154/test-poster.jpg');
+
+    const image = renderPoster({ index: 0 });
+
+    expect(image.classList.contains('not-loaded')).toBe(false);
+    expect(image.getAttribute('decoding')).toBe('sync');
   });
 });
 

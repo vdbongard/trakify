@@ -28,8 +28,21 @@ import {
 import { getShowId } from '@helper/IdGetters';
 import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
+import {
+  DEFAULT_POSTER_URL,
+  getStandInPosterUrl,
+  isPosterUrlPainted,
+  recordPaintedPoster,
+  recordPaintedPosterUrl,
+} from '@helper/posterCache';
 import { ViewTransitionService } from '@services/view-transition.service';
-import { nextShowOverviewId } from './show-header.helpers';
+import {
+  clearOverviewInlineStyles,
+  hasHeightTransition,
+  measureCollapsedOverviewHeight,
+  nextShowOverviewId,
+  prefersReducedMotion,
+} from './show-header.helpers';
 
 @Component({
   selector: 't-show-header',
@@ -57,15 +70,29 @@ export class ShowHeaderComponent implements OnDestroy {
 
   private readonly viewTransition = inject(ViewTransitionService);
 
-  posterThumbnail = viewChild<ElementRef<HTMLImageElement>>('posterThumbnail');
+  posterThumbnail = viewChild<ElementRef<HTMLElement>>('posterThumbnail');
   overviewWrapper = viewChild<ElementRef<HTMLElement>>('overviewWrapper');
   overviewText = viewChild<ElementRef<HTMLElement>>('overviewText');
 
   overviewOverflows = signal(false);
   observer = signal<IntersectionObserver | undefined>(undefined);
-  posterLoaded = signal(false);
 
   private readonly overviewContent = computed(() => this.tmdbShow()?.overview);
+  private readonly posterUrl = computed(() =>
+    this.posterPath() ? IMAGE_PREFIX_W185 + this.posterPath() : undefined,
+  );
+
+  posterLoaded = computed(() => isPosterUrlPainted(this.posterUrl()));
+  defaultPosterLoaded = computed(() => isPosterUrlPainted(DEFAULT_POSTER_URL));
+  standInPosterUrl = computed(() =>
+    getStandInPosterUrl(this.posterPath(), this.posterUrl(), this.tmdbShow()?.poster_path),
+  );
+  isDefaultPoster = computed(() =>
+    Boolean(
+      (this.tmdbShow() && !this.tmdbShow()?.poster_path) ||
+      (this.show() && this.show()!.ids.tmdb == null),
+    ),
+  );
 
   isMoreOverviewShown = linkedSignal<string | undefined, boolean>({
     source: this.overviewContent,
@@ -98,7 +125,7 @@ export class ShowHeaderComponent implements OnDestroy {
       const wrapper = this.overviewWrapper()?.nativeElement;
       const overview = this.overviewText()?.nativeElement;
       if (wrapper) {
-        this.clearOverviewInlineStyles(wrapper);
+        clearOverviewInlineStyles(wrapper);
       }
       return { wrapper, overview };
     },
@@ -190,19 +217,27 @@ export class ShowHeaderComponent implements OnDestroy {
     this.observer()?.unobserve(posterThumbnail);
   }
 
+  onPosterLoad(event: Event): void {
+    const posterPath = this.posterPath();
+    const image = event.target as HTMLImageElement | null;
+    const loadedUrl = image?.currentSrc || image?.src || this.posterUrl();
+    if (posterPath && loadedUrl) {
+      recordPaintedPoster(posterPath, loadedUrl);
+    }
+  }
+
+  onDefaultPosterLoad(): void {
+    recordPaintedPosterUrl(DEFAULT_POSTER_URL);
+  }
+
   toggleOverview(): void {
     const wrapper = this.overviewWrapper()?.nativeElement;
     const overview = this.overviewText()?.nativeElement;
     const expanded = !this.isMoreOverviewShown();
 
-    if (
-      !wrapper ||
-      !overview ||
-      this.prefersReducedMotion() ||
-      !this.hasHeightTransition(wrapper)
-    ) {
+    if (!wrapper || !overview || prefersReducedMotion() || !hasHeightTransition(wrapper)) {
       if (wrapper) {
-        this.clearOverviewInlineStyles(wrapper);
+        clearOverviewInlineStyles(wrapper);
       }
       this.isMoreOverviewShown.set(expanded);
       return;
@@ -217,7 +252,7 @@ export class ShowHeaderComponent implements OnDestroy {
     this.isMoreOverviewShown.set(expanded);
 
     if (Math.abs(to - from) < 1) {
-      this.clearOverviewInlineStyles(wrapper);
+      clearOverviewInlineStyles(wrapper);
       return;
     }
 
@@ -231,12 +266,7 @@ export class ShowHeaderComponent implements OnDestroy {
     if (event.propertyName !== 'height') return;
     if (event.target !== event.currentTarget) return;
 
-    this.clearOverviewInlineStyles(event.currentTarget as HTMLElement);
-  }
-
-  private clearOverviewInlineStyles(wrapper: HTMLElement): void {
-    wrapper.style.height = '';
-    wrapper.style.maxBlockSize = '';
+    clearOverviewInlineStyles(event.currentTarget as HTMLElement);
   }
 
   private updateOverviewOverflow(wrapper: HTMLElement, overview: HTMLElement): void {
@@ -246,29 +276,11 @@ export class ShowHeaderComponent implements OnDestroy {
   }
 
   private getCollapsedOverviewHeight(wrapper: HTMLElement): number {
-    const style = getComputedStyle(wrapper);
-    const lineHeight = Number.parseFloat(style.lineHeight);
-    if (Number.isFinite(lineHeight)) {
-      return lineHeight * COLLAPSED_OVERVIEW_LINES;
-    }
-    const maxBlockSize = Number.parseFloat(style.maxBlockSize);
-    if (Number.isFinite(maxBlockSize)) {
-      this.collapsedOverviewHeightPx = maxBlockSize;
-      return maxBlockSize;
-    }
-    if (this.collapsedOverviewHeightPx !== undefined) {
-      return this.collapsedOverviewHeightPx;
-    }
-    return Number.parseFloat(style.fontSize) * 1.2 * COLLAPSED_OVERVIEW_LINES;
-  }
-
-  private hasHeightTransition(wrapper: HTMLElement): boolean {
-    return getComputedStyle(wrapper)
-      .transitionDuration.split(',')
-      .some((duration) => Number.parseFloat(duration) > 0);
-  }
-
-  private prefersReducedMotion(): boolean {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const { height, cachedMaxBlockSize } = measureCollapsedOverviewHeight(
+      wrapper,
+      this.collapsedOverviewHeightPx,
+    );
+    this.collapsedOverviewHeightPx = cachedMaxBlockSize;
+    return height;
   }
 }

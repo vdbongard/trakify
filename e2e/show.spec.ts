@@ -511,6 +511,92 @@ test.describe('Show page', () => {
     expect(posterSources).toEqual([expect.stringMatching(/season-2\.jpg$/)]);
   });
 
+  test('keeps the list poster painted during the view transition while the header poster size loads', async ({
+    page,
+  }) => {
+    await seedApp(page, {
+      ...watchedSeed,
+      tmdbShows: {
+        [String(breakingBad.ids.tmdb)]: makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+      },
+    });
+    await mockShowPageApi(
+      page,
+      breakingBad,
+      makeShowProgress(breakingBad, {
+        completed: 1,
+        nextEpisode,
+        lastEpisodeSeason: 1,
+        lastEpisodeNumber: 1,
+      }),
+    );
+    await mockTmdb(
+      page,
+      pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
+      makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+    );
+    const headerPosterGate = createResponseGate();
+    await mockTmdbPosterSizes(page);
+    await mockTmdbImageSize(page, 'w185', 185, 278, headerPosterGate.wait);
+
+    await page.goto('/shows/progress');
+
+    const listPoster = page.locator('t-show-list-item img.poster-image').first();
+    await expect(listPoster).toBeVisible();
+    await expect
+      .poll(() =>
+        listPoster.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+      )
+      .toBe(true);
+    const listLoadedSrc = await listPoster.evaluate((image: HTMLImageElement) => image.currentSrc);
+    expect(listLoadedSrc).toContain('/w154/bb-poster.jpg');
+
+    await page.evaluate(() => {
+      const observedWindow = window as Window & { sawEmptyPlaceholder?: boolean };
+      observedWindow.sawEmptyPlaceholder = false;
+      new MutationObserver(() => {
+        if (document.querySelector('t-show-header div.poster-thumbnail')) {
+          observedWindow.sawEmptyPlaceholder = true;
+        }
+      }).observe(document.body, { subtree: true, childList: true });
+    });
+
+    await page.locator('t-show-list-item-wrapper a').first().click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+
+    const standIn = page.locator('t-show-header img.poster-stand-in');
+    await expect(standIn).toBeVisible();
+    await expect(standIn).toHaveAttribute('src', listLoadedSrc);
+    await expect(standIn).toHaveAttribute('decoding', 'sync');
+    await expect
+      .poll(() =>
+        standIn.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+      )
+      .toBe(true);
+    await expect(page.locator('t-show-header a.poster-frame')).toHaveCSS(
+      'view-transition-name',
+      `show-${breakingBad.ids.slug}`,
+    );
+
+    headerPosterGate.release();
+
+    const headerPoster = page.locator('t-show-header img.poster-thumbnail');
+    await expect(headerPoster).toHaveAttribute('src', /\/w185\/bb-poster\.jpg$/);
+    await expect
+      .poll(() =>
+        headerPoster.evaluate(
+          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expect(standIn).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => (window as Window & { sawEmptyPlaceholder?: boolean }).sawEmptyPlaceholder,
+      ),
+    ).toBe(false);
+  });
+
   test('opens the poster in the lightbox when the artwork arrives after page load', async ({
     page,
   }) => {

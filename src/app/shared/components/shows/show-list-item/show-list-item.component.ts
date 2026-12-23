@@ -6,7 +6,6 @@ import {
   input,
   linkedSignal,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
 import type { MatMenu } from '@angular/material/menu';
@@ -22,6 +21,13 @@ import { ShowListItemActionsComponent } from './show-list-item-actions/show-list
 import { ShowMeta } from '@type/Chip';
 import { getShowId } from '@helper/IdGetters';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
+import {
+  DEFAULT_POSTER_URL,
+  getPaintedPosterUrl,
+  isPosterUrlPainted,
+  recordPaintedPoster,
+  recordPaintedPosterUrl,
+} from '@helper/posterCache';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 
 @Component({
@@ -62,8 +68,6 @@ export class ShowListItemComponent {
 
   posterImage = viewChild<ElementRef<HTMLImageElement>>('posterImage');
 
-  posterLoaded = signal(false);
-
   posterPath = computed(() => {
     const nextEpisode = this.progressView()?.nextEpisode;
     const seasonNumber =
@@ -71,6 +75,12 @@ export class ShowListItemComponent {
         ? nextEpisode.episode.season
         : undefined;
     return getShowPosterPath(this.tmdbShow(), seasonNumber, this.tmdbSeason());
+  });
+
+  posterLoaded = computed(() => {
+    const posterPath = this.posterPath();
+    if (!posterPath) return isPosterUrlPainted(DEFAULT_POSTER_URL);
+    return getPaintedPosterUrl(posterPath) !== undefined;
   });
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
@@ -90,6 +100,19 @@ export class ShowListItemComponent {
     afterEveryRender(() => {
       this.setViewTransitionName();
     });
+  }
+
+  onPosterLoad(event: Event): void {
+    const posterPath = this.posterPath();
+    const image = event.target as HTMLImageElement | null;
+    const loadedUrl = image?.currentSrc || image?.src;
+    if (posterPath && loadedUrl) {
+      recordPaintedPoster(posterPath, loadedUrl);
+    }
+  }
+
+  onDefaultPosterLoad(): void {
+    recordPaintedPosterUrl(DEFAULT_POSTER_URL);
   }
 
   private setViewTransitionName(): void {

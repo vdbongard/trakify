@@ -12,7 +12,8 @@
         ? (tmdbShow()?.name || show().title || 'Unknown show') + ' Poster'
         : 'Poster'
     "
-    (load)="posterLoaded.set(true)"
+    [attr.decoding]="posterLoaded() ? 'sync' : null"
+    (load)="onPosterLoad($event)"
     class="poster-image"
     [class.not-loaded]="!posterLoaded()"
     #posterImage
@@ -21,10 +22,11 @@
   <img
     src="/poster.png"
     [attr.fetchpriority]="isPriority() ? 'high' : null"
+    [attr.decoding]="posterLoaded() ? 'sync' : null"
     width="154"
     height="231"
     alt="Poster"
-    (load)="posterLoaded.set(true)"
+    (load)="onDefaultPosterLoad()"
     class="poster-image"
     [class.not-loaded]="!posterLoaded()"
     #posterImage

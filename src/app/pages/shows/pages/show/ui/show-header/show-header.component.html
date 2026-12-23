@@ -26,14 +26,10 @@
         [attr.decoding]="posterLoaded() ? 'sync' : null"
         [width]="185"
         [height]="278"
-        [alt]="
-          tmdbShow() || show()
-            ? (tmdbShow()?.name || show()?.title || 'Unknown show') + ' Poster'
-            : 'Poster'
-        "
+        [alt]="posterAlt()"
         (load)="onPosterLoad($event)"
         class="image poster-thumbnail"
-        [class.not-loaded]="!posterLoaded() && !disablePosterFadeIn() && !standInPosterUrl()"
+        [class.not-loaded]="isPosterHidden()"
       />
     </a>
   } @else if (isDefaultPoster()) {
@@ -47,7 +43,7 @@
       alt="Poster"
       (load)="onDefaultPosterLoad()"
       class="image poster-thumbnail"
-      [class.not-loaded]="!defaultPosterLoaded() && !disablePosterFadeIn()"
+      [class.not-loaded]="isDefaultPosterHidden()"
       #posterThumbnail
     />
   } @else {
@@ -59,19 +55,17 @@
       <h4 class="mat-title-medium small-text">{{ showSubheading() ?? '&nbsp;' }}</h4>
 
       <h1 class="mat-headline-medium title">
-        {{ tmdbShow()?.name || show()?.title || 'Unknown show' }}
-        @if (tmdbShow() && showWatched()) {
-          @if (show(); as show) {
-            <button
-              matIconButton
-              aria-label="Favorite"
-              class="favorite-button"
-              [class.remove]="!isFavorite()"
-              (click)="isFavorite() ? removeFavorite.emit(show) : addFavorite.emit(show)"
-            >
-              <mat-icon class="favorite-icon" [svgIcon]="isFavorite() ? 'star' : 'star_outline'" />
-            </button>
-          }
+        {{ showTitle() }}
+        @if (canFavorite()) {
+          <button
+            matIconButton
+            aria-label="Favorite"
+            class="favorite-button"
+            [class.remove]="!isFavorite()"
+            (click)="onFavoriteClick()"
+          >
+            <mat-icon class="favorite-icon" [svgIcon]="favoriteIcon()" />
+          </button>
         }
       </h1>
 
@@ -82,7 +76,7 @@
             class="mat-body-medium overview-wrapper"
             [style.--overview-collapsed-lines]="COLLAPSED_OVERVIEW_LINES"
             [class.collapsed]="!isMoreOverviewShown()"
-            [class.faded]="overviewOverflows() && !isMoreOverviewShown()"
+            [class.faded]="isOverviewFaded()"
             #overviewWrapper
             (transitionend)="onOverviewTransitionEnd($event)"
           >
@@ -97,7 +91,7 @@
               [attr.aria-expanded]="isMoreOverviewShown()"
               (click)="toggleOverview()"
             >
-              {{ isMoreOverviewShown() ? 'less' : 'more' }}
+              {{ overviewToggleLabel() }}
             </button>
           }
         </div>
@@ -114,26 +108,16 @@
 }
 
 <ng-template #showButtons>
-  @if (show() && tmdbShow()) {
+  @if (showActions()) {
     <div class="show-buttons tertiary-button">
-      <span
-        class="trailer-button"
-        [matTooltip]="isTrailerDisabled() ? 'No trailer available for this show yet.' : ''"
-      >
-        <button
-          matButton="filled"
-          [disabled]="isTrailerDisabled()"
-          (click)="trailer() && showTrailer.emit(trailer()!)"
-        >
+      <span class="trailer-button" [matTooltip]="trailerTooltip()">
+        <button matButton="filled" [disabled]="isTrailerDisabled()" (click)="onTrailerClick()">
           Trailer
         </button>
       </span>
-      @if (isLoggedIn() && isNewShow() === true) {
-        <button
-          matButton="filled"
-          (click)="isWatchlist() ? removeFromWatchlist.emit(show()!) : addToWatchlist.emit(show()!)"
-        >
-          {{ isWatchlist() ? 'Remove from watchlist' : 'Add to watchlist' }}
+      @if (canToggleWatchlist()) {
+        <button matButton="filled" (click)="onWatchlistClick()">
+          {{ watchlistButtonLabel() }}
         </button>
       }
     </div>

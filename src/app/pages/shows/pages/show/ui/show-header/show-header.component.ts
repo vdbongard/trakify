@@ -32,10 +32,10 @@ import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import {
   clearOverviewInlineStyles,
-  hasHeightTransition,
+  createPosterVisibilityObserver,
   measureCollapsedOverviewHeight,
   nextShowOverviewId,
-  prefersReducedMotion,
+  toggleOverviewHeight,
 } from './show-header.helpers';
 
 @Component({
@@ -111,6 +111,28 @@ export class ShowHeaderComponent implements OnDestroy {
   trailer = computed(() => getTrailer(this.tmdbShow()));
   hasVideoData = computed(() => this.tmdbShow()?.videos !== undefined);
   isTrailerDisabled = computed(() => this.hasVideoData() && !this.trailer());
+  showTitle = computed(() => this.tmdbShow()?.name || this.show()?.title || 'Unknown show');
+  posterAlt = computed(() =>
+    this.tmdbShow() || this.show() ? `${this.showTitle()} Poster` : 'Poster',
+  );
+  isPosterHidden = computed(
+    () => !this.posterLoaded() && !this.disablePosterFadeIn() && !this.standInPosterUrl(),
+  );
+  isDefaultPosterHidden = computed(
+    () => !this.defaultPosterLoaded() && !this.disablePosterFadeIn(),
+  );
+  canFavorite = computed(() => Boolean(this.tmdbShow() && this.showWatched() && this.show()));
+  favoriteIcon = computed(() => (this.isFavorite() ? 'star' : 'star_outline'));
+  isOverviewFaded = computed(() => this.overviewOverflows() && !this.isMoreOverviewShown());
+  overviewToggleLabel = computed(() => (this.isMoreOverviewShown() ? 'less' : 'more'));
+  showActions = computed(() => Boolean(this.show() && this.tmdbShow()));
+  trailerTooltip = computed(() =>
+    this.isTrailerDisabled() ? 'No trailer available for this show yet.' : '',
+  );
+  canToggleWatchlist = computed(() => Boolean(this.isLoggedIn() && this.isNewShow() === true));
+  watchlistButtonLabel = computed(() =>
+    this.isWatchlist() ? 'Remove from watchlist' : 'Add to watchlist',
+  );
 
   styleSheet: HTMLStyleElement | undefined;
   readonly overviewId = nextShowOverviewId();
@@ -184,38 +206,24 @@ export class ShowHeaderComponent implements OnDestroy {
   }
 
   initPosterThumbnailOutOfView(): void {
-    if (!window.IntersectionObserver) {
-      return;
-    }
+    if (!window.IntersectionObserver) return;
 
     afterNextRender(() => {
       const posterThumbnail = this.posterThumbnail()?.nativeElement;
-      if (!posterThumbnail) return;
-
-      this.observer()?.observe(posterThumbnail);
+      if (posterThumbnail) this.observer()?.observe(posterThumbnail);
     });
 
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          this.posterThumbnail()?.nativeElement.style.setProperty(
-            'view-transition-name',
-            getShowId(this.show()),
-          );
-        } else {
-          this.posterThumbnail()?.nativeElement.style.removeProperty('view-transition-name');
-        }
-      });
-    });
-
-    this.observer.set(observer);
+    this.observer.set(
+      createPosterVisibilityObserver(
+        () => this.posterThumbnail()?.nativeElement,
+        () => getShowId(this.show()),
+      ),
+    );
   }
 
   destroyPosterThumbnailOutOfView(): void {
     const posterThumbnail = this.posterThumbnail()?.nativeElement;
-    if (!posterThumbnail) return;
-
-    this.observer()?.unobserve(posterThumbnail);
+    if (posterThumbnail) this.observer()?.unobserve(posterThumbnail);
   }
 
   onPosterLoad(event: Event): void {
@@ -226,42 +234,37 @@ export class ShowHeaderComponent implements OnDestroy {
     this.posterCache.recordUrl(PosterCacheService.defaultPosterUrl);
   }
 
+  onFavoriteClick(): void {
+    const show = this.show();
+    if (!show) return;
+    if (this.isFavorite()) this.removeFavorite.emit(show);
+    else this.addFavorite.emit(show);
+  }
+
+  onTrailerClick(): void {
+    const trailer = this.trailer();
+    if (trailer) this.showTrailer.emit(trailer);
+  }
+
+  onWatchlistClick(): void {
+    const show = this.show();
+    if (!show) return;
+    if (this.isWatchlist()) this.removeFromWatchlist.emit(show);
+    else this.addToWatchlist.emit(show);
+  }
+
   toggleOverview(): void {
-    const wrapper = this.overviewWrapper()?.nativeElement;
-    const overview = this.overviewText()?.nativeElement;
-    const expanded = !this.isMoreOverviewShown();
-
-    if (!wrapper || !overview || prefersReducedMotion() || !hasHeightTransition(wrapper)) {
-      if (wrapper) {
-        clearOverviewInlineStyles(wrapper);
-      }
-      this.isMoreOverviewShown.set(expanded);
-      return;
-    }
-
-    const from = wrapper.getBoundingClientRect().height;
-    const fullHeight = overview.getBoundingClientRect().height;
-    const to = expanded
-      ? fullHeight
-      : Math.min(fullHeight, this.getCollapsedOverviewHeight(wrapper));
-
-    this.isMoreOverviewShown.set(expanded);
-
-    if (Math.abs(to - from) < 1) {
-      clearOverviewInlineStyles(wrapper);
-      return;
-    }
-
-    wrapper.style.maxBlockSize = 'none';
-    wrapper.style.height = `${from}px`;
-    wrapper.getBoundingClientRect();
-    wrapper.style.height = `${to}px`;
+    toggleOverviewHeight(
+      this.overviewWrapper()?.nativeElement,
+      this.overviewText()?.nativeElement,
+      !this.isMoreOverviewShown(),
+      (wrapper) => this.getCollapsedOverviewHeight(wrapper),
+      (expanded) => this.isMoreOverviewShown.set(expanded),
+    );
   }
 
   onOverviewTransitionEnd(event: TransitionEvent): void {
-    if (event.propertyName !== 'height') return;
-    if (event.target !== event.currentTarget) return;
-
+    if (event.propertyName !== 'height' || event.target !== event.currentTarget) return;
     clearOverviewInlineStyles(event.currentTarget as HTMLElement);
   }
 

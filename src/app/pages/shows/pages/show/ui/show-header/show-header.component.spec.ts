@@ -7,6 +7,13 @@ import { mockShow } from '@shared/mocks/mockShow';
 import type { Show } from '@type/trakt/show';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { provideAppIcons } from '@shared/app-icons';
+import {
+  DEFAULT_POSTER_URL,
+  isPosterUrlPainted,
+  recordPaintedPoster,
+  recordPaintedPosterUrl,
+  resetPaintedPosters,
+} from '@helper/posterCache';
 
 describe('ShowHeaderComponent', () => {
   let fixture: ComponentFixture<ShowHeaderComponent>;
@@ -72,6 +79,7 @@ describe('ShowHeaderComponent', () => {
   });
 
   beforeEach(async () => {
+    resetPaintedPosters();
     await TestBed.configureTestingModule({
       providers: [provideAppIcons()],
     }).compileComponents();
@@ -118,6 +126,80 @@ describe('ShowHeaderComponent', () => {
     fixture.detectChanges();
 
     const image = fixture.nativeElement.querySelector('img.poster-thumbnail');
+    expect(image.src).toContain('poster.png');
+  });
+
+  it('stands in the list page poster size underneath while the header poster loads', () => {
+    recordPaintedPoster('/season.jpg', 'https://image.tmdb.org/t/p/w154/season.jpg');
+    fixture.componentRef.setInput('show', createShow());
+    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    fixture.componentRef.setInput('posterPath', '/season.jpg');
+    fixture.detectChanges();
+
+    const standIn = fixture.nativeElement.querySelector(
+      'img.poster-stand-in',
+    ) as HTMLImageElement | null;
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+
+    expect(standIn).toBeTruthy();
+    expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/season.jpg');
+    expect(standIn?.getAttribute('decoding')).toBe('sync');
+    expect(getComputedStyle(standIn!).zIndex).toBe('0');
+    expect(getComputedStyle(image).zIndex).toBe('1');
+
+    image.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    expect(isPosterUrlPainted('https://image.tmdb.org/t/p/w185/season.jpg')).toBe(true);
+    expect(fixture.nativeElement.querySelector('img.poster-stand-in')).toBeNull();
+  });
+
+  it('falls back to the painted show poster as stand-in when transitioning to a season poster', () => {
+    recordPaintedPoster('/poster.jpg', 'https://image.tmdb.org/t/p/w154/poster.jpg');
+    fixture.componentRef.setInput('show', createShow());
+    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    fixture.componentRef.setInput('posterPath', '/season-2.jpg');
+    fixture.detectChanges();
+
+    const standIn = fixture.nativeElement.querySelector(
+      'img.poster-stand-in',
+    ) as HTMLImageElement | null;
+    expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/poster.jpg');
+  });
+
+  it('shows the header poster immediately without a stand-in when w185 was already painted', () => {
+    recordPaintedPoster('/poster.jpg', 'https://image.tmdb.org/t/p/w185/poster.jpg');
+    fixture.componentRef.setInput('show', createShow());
+    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    fixture.componentRef.setInput('posterPath', '/poster.jpg');
+    fixture.detectChanges();
+
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    expect(fixture.nativeElement.querySelector('img.poster-stand-in')).toBeNull();
+    expect(image.classList.contains('not-loaded')).toBe(false);
+    expect(image.getAttribute('decoding')).toBe('sync');
+  });
+
+  it('shows the default poster immediately when it was already painted on a list page', () => {
+    recordPaintedPosterUrl(DEFAULT_POSTER_URL);
+    const tmdbShow = createTmdbShow();
+    tmdbShow['poster_path'] = null;
+    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
+    fixture.detectChanges();
+
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    expect(image.classList.contains('not-loaded')).toBe(false);
+    expect(image.getAttribute('decoding')).toBe('sync');
+  });
+
+  it('shows the default poster when the show has no TMDB id', () => {
+    const showWithoutTmdb = createShow();
+    showWithoutTmdb.ids.tmdb = null;
+    fixture.componentRef.setInput('show', showWithoutTmdb);
+    fixture.detectChanges();
+
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    expect(image).toBeTruthy();
     expect(image.src).toContain('poster.png');
   });
 

@@ -1,16 +1,29 @@
 <div class="header">
   @if (posterPath(); as posterPath) {
     <a
-      class="image-link"
+      class="image-link poster-frame"
       [href]="IMAGE_PREFIX_ORIGINAL + posterPath"
       [attr.data-pswp-width]="2000"
       [attr.data-pswp-height]="3000"
       target="_blank"
+      #posterThumbnail
     >
+      @if (standInPosterUrl(); as standInUrl) {
+        <img
+          class="poster-stand-in"
+          [src]="standInUrl"
+          decoding="sync"
+          [width]="185"
+          [height]="278"
+          alt=""
+          aria-hidden="true"
+        />
+      }
       <img
         [ngSrc]="IMAGE_PREFIX_W185 + posterPath"
         disableOptimizedSrcset
         priority
+        [attr.decoding]="posterLoaded() ? 'sync' : null"
         [width]="185"
         [height]="278"
         [alt]="
@@ -18,23 +31,23 @@
             ? (tmdbShow()?.name || show()?.title || 'Unknown show') + ' Poster'
             : 'Poster'
         "
-        (load)="posterLoaded.set(true)"
+        (load)="onPosterLoad($event)"
         class="image poster-thumbnail"
         [class.not-loaded]="!posterLoaded() && !disablePosterFadeIn()"
-        #posterThumbnail
       />
     </a>
-  } @else if (tmdbShow() && !tmdbShow()?.poster_path) {
+  } @else if (isDefaultPoster()) {
     <img
       ngSrc="/poster.png"
       disableOptimizedSrcset
       priority
+      [attr.decoding]="defaultPosterLoaded() ? 'sync' : null"
       width="154"
       height="231"
       alt="Poster"
-      (load)="posterLoaded.set(true)"
+      (load)="onDefaultPosterLoad()"
       class="image poster-thumbnail"
-      [class.not-loaded]="!posterLoaded() && !disablePosterFadeIn()"
+      [class.not-loaded]="!defaultPosterLoaded() && !disablePosterFadeIn()"
       #posterThumbnail
     />
   } @else {

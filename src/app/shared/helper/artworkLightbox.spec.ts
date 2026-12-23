@@ -236,4 +236,17 @@ describe('createArtworkLightbox', () => {
     expect(back).not.toHaveBeenCalled();
     back.mockRestore();
   });
+
+  it('does not refocus the artwork link when closed with Escape', async () => {
+    lightbox = createArtworkLightbox(gallery, STILL);
+    const link = addArtworkLink(gallery);
+    link.focus();
+    click(link);
+    await waitForOpenViewer();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    await vi.waitFor(() => expect(window.pswp).toBeFalsy());
+    expect(document.activeElement).not.toBe(link);
+  });
 });

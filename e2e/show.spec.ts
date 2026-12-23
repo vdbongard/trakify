@@ -687,6 +687,32 @@ test.describe('Show page', () => {
     await expect(page).toHaveURL(/#artwork=poster$/);
   });
 
+  test('does not leave focus on the poster link when closing the lightbox with Escape', async ({
+    page,
+  }) => {
+    await seedApp(page);
+    await mockShowPageApi(page, breakingBad);
+    await mockTmdb(
+      page,
+      pathEquals(`/3/tv/${breakingBad.ids.tmdb}`),
+      makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
+    );
+    await mockTmdbPosterSizes(page);
+
+    await page.goto('/shows/s/breaking-bad');
+
+    const poster = page.locator('t-show-header a.image-link');
+    await expect(poster).toBeVisible();
+    await poster.click();
+    await expect(page.locator('.pswp--open')).toBeVisible();
+    await expect(page.locator('.pswp__bg')).toHaveCSS('opacity', '0.8');
+
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('.pswp--open')).toHaveCount(0);
+    await expect(poster).not.toBeFocused();
+  });
+
   async function mockShowWithTrailer(page: Page): Promise<void> {
     await seedApp(page, watchedSeed);
     await mockShowPageApi(page, breakingBad);

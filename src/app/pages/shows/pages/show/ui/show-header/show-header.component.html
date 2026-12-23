@@ -33,7 +33,7 @@
         "
         (load)="onPosterLoad($event)"
         class="image poster-thumbnail"
-        [class.not-loaded]="!posterLoaded() && !disablePosterFadeIn()"
+        [class.not-loaded]="!posterLoaded() && !disablePosterFadeIn() && !standInPosterUrl()"
       />
     </a>
   } @else if (isDefaultPoster()) {

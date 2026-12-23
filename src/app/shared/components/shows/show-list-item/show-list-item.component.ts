@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   linkedSignal,
   output,
@@ -21,13 +22,7 @@ import { ShowListItemActionsComponent } from './show-list-item-actions/show-list
 import { ShowMeta } from '@type/Chip';
 import { getShowId } from '@helper/IdGetters';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
-import {
-  DEFAULT_POSTER_URL,
-  getPaintedPosterUrl,
-  isPosterUrlPainted,
-  recordPaintedPoster,
-  recordPaintedPosterUrl,
-} from '@helper/posterCache';
+import { PosterCacheService } from '@services/poster-cache.service';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 
 @Component({
@@ -66,6 +61,8 @@ export class ShowListItemComponent {
   addShow = output<Show>();
   removeShow = output<Show>();
 
+  private readonly posterCache = inject(PosterCacheService);
+
   posterImage = viewChild<ElementRef<HTMLImageElement>>('posterImage');
 
   posterPath = computed(() => {
@@ -79,8 +76,8 @@ export class ShowListItemComponent {
 
   posterLoaded = computed(() => {
     const posterPath = this.posterPath();
-    if (!posterPath) return isPosterUrlPainted(DEFAULT_POSTER_URL);
-    return getPaintedPosterUrl(posterPath) !== undefined;
+    if (!posterPath) return this.posterCache.isUrlPainted(PosterCacheService.defaultPosterUrl);
+    return this.posterCache.getPaintedUrl(posterPath) !== undefined;
   });
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
@@ -103,16 +100,11 @@ export class ShowListItemComponent {
   }
 
   onPosterLoad(event: Event): void {
-    const posterPath = this.posterPath();
-    const image = event.target as HTMLImageElement | null;
-    const loadedUrl = image?.currentSrc || image?.src;
-    if (posterPath && loadedUrl) {
-      recordPaintedPoster(posterPath, loadedUrl);
-    }
+    this.posterCache.recordPosterFromEvent(this.posterPath(), event);
   }
 
   onDefaultPosterLoad(): void {
-    recordPaintedPosterUrl(DEFAULT_POSTER_URL);
+    this.posterCache.recordUrl(PosterCacheService.defaultPosterUrl);
   }
 
   private setViewTransitionName(): void {

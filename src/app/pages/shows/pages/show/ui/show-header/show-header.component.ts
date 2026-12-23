@@ -28,13 +28,7 @@ import {
 import { getShowId } from '@helper/IdGetters';
 import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
-import {
-  DEFAULT_POSTER_URL,
-  getStandInPosterUrl,
-  isPosterUrlPainted,
-  recordPaintedPoster,
-  recordPaintedPosterUrl,
-} from '@helper/posterCache';
+import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import {
   clearOverviewInlineStyles,
@@ -69,6 +63,7 @@ export class ShowHeaderComponent implements OnDestroy {
   showTrailer = output<Video>();
 
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly posterCache = inject(PosterCacheService);
 
   posterThumbnail = viewChild<ElementRef<HTMLElement>>('posterThumbnail');
   overviewWrapper = viewChild<ElementRef<HTMLElement>>('overviewWrapper');
@@ -82,10 +77,16 @@ export class ShowHeaderComponent implements OnDestroy {
     this.posterPath() ? IMAGE_PREFIX_W185 + this.posterPath() : undefined,
   );
 
-  posterLoaded = computed(() => isPosterUrlPainted(this.posterUrl()));
-  defaultPosterLoaded = computed(() => isPosterUrlPainted(DEFAULT_POSTER_URL));
+  posterLoaded = computed(() => this.posterCache.isUrlPainted(this.posterUrl()));
+  defaultPosterLoaded = computed(() =>
+    this.posterCache.isUrlPainted(PosterCacheService.defaultPosterUrl),
+  );
   standInPosterUrl = computed(() =>
-    getStandInPosterUrl(this.posterPath(), this.posterUrl(), this.tmdbShow()?.poster_path),
+    this.posterCache.getStandInUrl(
+      this.posterPath(),
+      this.posterUrl(),
+      this.tmdbShow()?.poster_path,
+    ),
   );
   isDefaultPoster = computed(() =>
     Boolean(
@@ -218,16 +219,11 @@ export class ShowHeaderComponent implements OnDestroy {
   }
 
   onPosterLoad(event: Event): void {
-    const posterPath = this.posterPath();
-    const image = event.target as HTMLImageElement | null;
-    const loadedUrl = image?.currentSrc || image?.src || this.posterUrl();
-    if (posterPath && loadedUrl) {
-      recordPaintedPoster(posterPath, loadedUrl);
-    }
+    this.posterCache.recordPosterFromEvent(this.posterPath(), event, this.posterUrl());
   }
 
   onDefaultPosterLoad(): void {
-    recordPaintedPosterUrl(DEFAULT_POSTER_URL);
+    this.posterCache.recordUrl(PosterCacheService.defaultPosterUrl);
   }
 
   toggleOverview(): void {

@@ -1,7 +1,7 @@
 import { computed, linkedSignal, Signal, signal } from '@angular/core';
 import { SHOWS_PAGE_SIZE } from '@constants';
 
-export interface PagedSlice<T> {
+interface PagedSlice<T> {
   readonly items: Signal<T[]>;
   readonly isFirstPage: Signal<boolean>;
   readonly hasMore: Signal<boolean>;

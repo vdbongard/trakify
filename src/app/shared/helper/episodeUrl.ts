@@ -3,7 +3,7 @@ import { getShowSlug } from '@helper/getShowSlug';
 import type { Episode } from '@type/trakt/episode';
 import type { Show } from '@type/trakt/show';
 
-export interface EpisodeUrlTarget {
+interface EpisodeUrlTarget {
   showSlug: string;
   season: number;
   number: number;

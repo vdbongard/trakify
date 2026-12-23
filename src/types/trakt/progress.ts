@@ -13,7 +13,7 @@ export const showProgressSchema = z.object({
 });
 export type ShowProgress = z.infer<typeof showProgressSchema>;
 
-export const showProgressCompactSchema = z.object({
+const showProgressCompactSchema = z.object({
   aired: z.number(),
   completed: z.number(),
   last_episode: episodeSchema.nullable(),

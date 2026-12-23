@@ -6,7 +6,7 @@ import type { ShowProgress } from '@type/trakt/progress';
 import type { Show, ShowPeople, ShowWatched } from '@type/trakt/show';
 import type { TmdbShow, TmdbShowDetail } from '@type/tmdb/show';
 
-export interface NextEpisodeCoordinates {
+interface NextEpisodeCoordinates {
   season: number;
   episode: number;
 }

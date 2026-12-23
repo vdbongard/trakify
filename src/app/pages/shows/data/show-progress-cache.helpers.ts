@@ -6,7 +6,7 @@ import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import type { Episode, EpisodeFull, EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
 
-export function completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
+function completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
   return {
     ...season,
     completed: Math.max(season.aired, season.episodes.length),
@@ -18,7 +18,7 @@ export function completeSeasonProgress(season: SeasonProgress, now: string): Sea
   };
 }
 
-export function findNextUnwatchedEpisode(
+function findNextUnwatchedEpisode(
   seasons: SeasonProgress[],
   afterSeasonNumber: number,
 ): Episode | null {

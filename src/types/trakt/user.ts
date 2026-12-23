@@ -65,8 +65,7 @@ export const lastActivitySchema = z.object({
 });
 export type LastActivity = z.infer<typeof lastActivitySchema>;
 
-export const userIdsSchema = idsSchema.pick({ slug: true });
-export type UserIds = z.infer<typeof userIdsSchema>;
+const userIdsSchema = idsSchema.pick({ slug: true });
 
 export const userSchema = z.object({
   ids: userIdsSchema,

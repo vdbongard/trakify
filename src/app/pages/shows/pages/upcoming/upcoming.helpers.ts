@@ -47,7 +47,7 @@ export function formatForTraktApi(date: Date): string {
   return formatDate(date, 'yyyy-MM-dd', 'en-US');
 }
 
-export function toUpcomingEpisode(
+function toUpcomingEpisode(
   episodeAiring: EpisodeAiring,
   episodeTranslation: Translation | undefined,
 ): EpisodeFull {

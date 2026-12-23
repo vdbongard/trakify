@@ -7,7 +7,7 @@ interface RecordedNames {
   new: string[][];
 }
 
-export interface RecordedViewTransition {
+interface RecordedViewTransition {
   skipped: boolean;
 }
 

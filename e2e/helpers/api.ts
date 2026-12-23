@@ -11,9 +11,9 @@ export const traktBaseUrl = 'https://api.trakt.tv';
 export const tmdbBaseUrl = 'https://api.themoviedb.org/3';
 export const tmdbImageBaseUrl = 'https://image.tmdb.org';
 
-export type RequestMatcher = (url: URL) => boolean;
+type RequestMatcher = (url: URL) => boolean;
 
-export interface ResponseGate {
+interface ResponseGate {
   wait: Promise<void>;
   release(): void;
 }
@@ -26,7 +26,7 @@ export function createResponseGate(): ResponseGate {
   return { wait, release };
 }
 
-export const TRANSPARENT_PNG = Buffer.from(
+const TRANSPARENT_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );

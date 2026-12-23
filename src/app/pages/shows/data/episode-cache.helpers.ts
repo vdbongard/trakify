@@ -5,7 +5,7 @@ import { queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
 import type { EpisodeFull } from '@type/trakt/episode';
 
-export interface CachedEpisodesIndex {
+interface CachedEpisodesIndex {
   byId: Record<string, EpisodeFull | undefined>;
   byShowAndSeason: Map<number, Map<number, EpisodeFull[]>>;
 }

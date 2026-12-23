@@ -13,7 +13,7 @@ export interface SyncActivityDiff {
   lists: boolean;
 }
 
-export interface SyncTargetFlags {
+interface SyncTargetFlags {
   syncAll: boolean;
   hasLastActivity: boolean;
   diff: SyncActivityDiff;
@@ -24,7 +24,7 @@ export interface SyncTargetFlags {
   hasCachedLists: boolean;
 }
 
-export interface StageCollector {
+interface StageCollector {
   stage: StageCommit;
   flush: () => void;
 }
@@ -89,7 +89,7 @@ export async function runSyncStep(
   return failures;
 }
 
-export async function runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {
+async function runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {
   if (promises.length === 0) return { blocking: 0, items: 0 };
 
   const results = await Promise.allSettled(promises);
@@ -115,7 +115,7 @@ export function runIsolated(promises: Promise<unknown>[]): Promise<number> {
   ).then((counts) => sum(counts));
 }
 
-export interface SyncCompletionOptions {
+interface SyncCompletionOptions {
   queryClient: QueryClient;
   config: {
     signal: () => {

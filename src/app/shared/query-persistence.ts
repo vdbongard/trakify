@@ -109,12 +109,12 @@ export function cleanupLegacyServerCacheStorage(storageOverride?: Storage | null
   return removedAny;
 }
 
-export interface IndexedDbPersisterOptions {
+interface IndexedDbPersisterOptions {
   dbName?: string;
   indexedDB?: IDBFactory | null;
 }
 
-export interface QueryCachePrefetchResult {
+interface QueryCachePrefetchResult {
   hit: boolean;
   value?: PersistedClient;
 }

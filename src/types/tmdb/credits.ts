@@ -13,7 +13,6 @@ export const crewSchema = z.object({
   popularity: z.number().optional(),
   profile_path: z.string().nullable().optional(),
 });
-export type Crew = z.infer<typeof crewSchema>;
 
 export const guestStarSchema = z.object({
   id: z.number(),
@@ -23,7 +22,6 @@ export const guestStarSchema = z.object({
   order: z.number(),
   profile_path: z.string().nullable(),
 });
-export type GuestStar = z.infer<typeof guestStarSchema>;
 
 export const createdBySchema = z.object({
   credit_id: z.string(),
@@ -32,9 +30,8 @@ export const createdBySchema = z.object({
   name: z.string(),
   profile_path: z.string().nullable(),
 });
-export type CreatedBy = z.infer<typeof createdBySchema>;
 
-export const roleSchema = z.object({
+const roleSchema = z.object({
   credit_id: z.string(),
   character: z.string(),
   episode_count: z.number(),
@@ -55,7 +52,7 @@ export const castSchema = z.object({
 });
 export type Cast = z.infer<typeof castSchema>;
 
-export const jobSchema = z.object({
+const jobSchema = z.object({
   credit_id: z.string(),
   job: z.string(),
   episode_count: z.number(),

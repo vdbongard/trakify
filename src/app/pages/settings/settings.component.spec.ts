@@ -33,7 +33,12 @@ describe('SettingsComponent', () => {
 
   afterEach(() => {
     localStorage.clear();
-    document.documentElement.classList.remove(Theme.LIGHT, Theme.DARK);
+    document.documentElement.classList.remove(
+      Theme.LIGHT,
+      Theme.DARK,
+      'no-ripple',
+      'allow-overscroll',
+    );
     vi.restoreAllMocks();
   });
 
@@ -150,6 +155,65 @@ describe('SettingsComponent', () => {
       false,
     );
     await expect.element(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('toggles and persists ripple effect immediately', async () => {
+    const fixture = await setup();
+    const configService = TestBed.inject(ConfigService);
+    const toggle = page.getByRole('switch', { name: 'Ripple effect' });
+
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await toggle.click();
+    fixture.detectChanges();
+
+    expect(configService.config.signal().rippleEffect).toBe(false);
+    expect(document.documentElement.classList.contains('no-ripple')).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').rippleEffect).toBe(false);
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('toggles and persists prevent overscroll immediately', async () => {
+    const fixture = await setup();
+    const configService = TestBed.inject(ConfigService);
+    const toggle = page.getByRole('switch', { name: 'Prevent overscroll' });
+
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await toggle.click();
+    fixture.detectChanges();
+
+    expect(configService.config.signal().preventOverscroll).toBe(false);
+    expect(document.documentElement.classList.contains('allow-overscroll')).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').preventOverscroll).toBe(
+      false,
+    );
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('toggles a switch when clicking its label, description, or row area', async () => {
+    const fixture = await setup();
+    const viewTransitionsToggle = page.getByRole('switch', { name: 'View transitions' });
+    const rippleToggle = page.getByRole('switch', { name: 'Ripple effect' });
+    const overscrollToggle = page.getByRole('switch', { name: 'Prevent overscroll' });
+
+    // Clicking the label text toggles the switch.
+    await page.getByText('View transitions', { exact: true }).click();
+    fixture.detectChanges();
+    await expect.element(viewTransitionsToggle).toHaveAttribute('aria-checked', 'false');
+
+    // Clicking the description text toggles the switch.
+    await page.getByText('Show ink ripple feedback when tapping buttons and list items.').click();
+    fixture.detectChanges();
+    await expect.element(rippleToggle).toHaveAttribute('aria-checked', 'false');
+
+    // Clicking the row container itself toggles the switch.
+    const overscrollRow = fixture.nativeElement.querySelector(
+      'label.setting-row--toggle:has(#prevent-overscroll-label)',
+    ) as HTMLLabelElement;
+    overscrollRow.click();
+    fixture.detectChanges();
+    await expect.element(overscrollToggle).toHaveAttribute('aria-checked', 'false');
   });
 
   it('triggers Sync new and Sync all and disables them while syncing', async () => {

@@ -54,6 +54,17 @@
     justify-content: space-between;
   }
 
+  &--toggle {
+    cursor: pointer;
+    user-select: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--mat-sys-surface-container);
+      }
+    }
+  }
+
   @media (min-width: vars.$breakpoint-sm) {
     flex-direction: row;
     align-items: center;

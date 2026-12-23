@@ -36,6 +36,8 @@ export default class SettingsComponent {
   readonly theme = computed(() => this.configService.config.signal().theme);
   readonly language = computed(() => this.configService.config.signal().language);
   readonly viewTransitions = computed(() => this.configService.config.signal().viewTransitions);
+  readonly rippleEffect = computed(() => this.configService.config.signal().rippleEffect);
+  readonly preventOverscroll = computed(() => this.configService.config.signal().preventOverscroll);
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly isSyncing = this.syncService.isSyncing;
   readonly isUpdateCheckEnabled = this.appStatus.isUpdateCheckEnabled;
@@ -59,6 +61,14 @@ export default class SettingsComponent {
 
   onViewTransitionsChange(enabled: boolean): void {
     this.configService.setViewTransitions(enabled);
+  }
+
+  onRippleEffectChange(enabled: boolean): void {
+    this.configService.setRippleEffect(enabled);
+  }
+
+  onPreventOverscrollChange(enabled: boolean): void {
+    this.configService.setPreventOverscroll(enabled);
   }
 
   onSyncNew(): void {

@@ -1,6 +1,7 @@
 import { Directive, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { MatRipple } from '@angular/material/core';
 import { debounceTime, fromEvent, Subject, take, takeUntil } from 'rxjs';
+import { ConfigService } from '@services/config.service';
 import type { Position } from '@type/Number';
 
 @Directive({
@@ -12,6 +13,7 @@ import type { Position } from '@type/Number';
 export class HideRippleOnScrollDirective implements OnInit, OnDestroy {
   elementRef = inject(ElementRef);
   matRipple = inject(MatRipple);
+  private readonly configService = inject(ConfigService);
 
   private readonly destroy$ = new Subject<void>();
 
@@ -49,7 +51,7 @@ export class HideRippleOnScrollDirective implements OnInit, OnDestroy {
   }
 
   protected onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !this.configService.config.signal().rippleEffect) return;
     this.isTouch = event.pointerType === 'touch';
     this.isPointerDown = true;
     this.downPosition = { x: event.clientX, y: event.clientY };

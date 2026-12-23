@@ -35,6 +35,38 @@ test.describe('Settings page', () => {
     await viewTransitionsToggle.click();
     await expect(viewTransitionsToggle).not.toBeChecked();
 
+    const rippleEffectToggle = page.getByRole('switch', { name: 'Ripple effect' });
+    await expect(rippleEffectToggle).toBeChecked();
+    await page.getByText('Ripple effect', { exact: true }).click();
+    await expect(rippleEffectToggle).not.toBeChecked();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.classList.contains('no-ripple')))
+      .toBe(true);
+
+    const preventOverscrollToggle = page.getByRole('switch', { name: 'Prevent overscroll' });
+    await expect(preventOverscrollToggle).toBeChecked();
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          html: getComputedStyle(document.documentElement).overscrollBehavior,
+          body: getComputedStyle(document.body).overscrollBehavior,
+        })),
+      )
+      .toEqual({ html: 'none', body: 'none' });
+
+    await page
+      .getByText('Disable pull-to-refresh and overscroll bounce when scrolling past the edge.')
+      .click();
+    await expect(preventOverscrollToggle).not.toBeChecked();
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          html: getComputedStyle(document.documentElement).overscrollBehavior,
+          body: getComputedStyle(document.body).overscrollBehavior,
+        })),
+      )
+      .toEqual({ html: 'auto', body: 'auto' });
+
     await page.reload();
 
     await expect
@@ -43,6 +75,17 @@ test.describe('Settings page', () => {
     await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
     await expect(page.getByRole('combobox', { name: 'Language' })).toContainText('Deutsch');
     await expect(page.getByRole('switch', { name: 'View transitions' })).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Ripple effect' })).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Prevent overscroll' })).not.toBeChecked();
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          noRipple: document.documentElement.classList.contains('no-ripple'),
+          htmlOverscroll: getComputedStyle(document.documentElement).overscrollBehavior,
+          bodyOverscroll: getComputedStyle(document.body).overscrollBehavior,
+        })),
+      )
+      .toEqual({ noRipple: true, htmlOverscroll: 'auto', bodyOverscroll: 'auto' });
 
     const storedConfig = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('config') ?? '{}'),
@@ -50,6 +93,8 @@ test.describe('Settings page', () => {
     expect(storedConfig.theme).toBe('dark-theme');
     expect(storedConfig.language).toBe('de-DE');
     expect(storedConfig.viewTransitions).toBe(false);
+    expect(storedConfig.rippleEffect).toBe(false);
+    expect(storedConfig.preventOverscroll).toBe(false);
   });
 
   test('skips router view transitions when disabled and persists across reloads', async ({

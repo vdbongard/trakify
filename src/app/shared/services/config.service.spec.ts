@@ -11,7 +11,12 @@ describe('ConfigService', () => {
 
   afterEach(() => {
     localStorage.clear();
-    document.documentElement.classList.remove(Theme.LIGHT, Theme.DARK);
+    document.documentElement.classList.remove(
+      Theme.LIGHT,
+      Theme.DARK,
+      'no-ripple',
+      'allow-overscroll',
+    );
     document.documentElement.style.removeProperty('--mat-sys-neutral-99');
     document.documentElement.style.removeProperty('--mat-sys-neutral-4');
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.remove());
@@ -76,6 +81,8 @@ describe('ConfigService', () => {
     expect(config.lastFetchedAt.sync).toBe('2026-04-01T12:00:00.000Z');
     expect(config.lastFetchedAt.progress).toBeNull();
     expect(config.viewTransitions).toBe(true);
+    expect(config.rippleEffect).toBe(true);
+    expect(config.preventOverscroll).toBe(true);
     expect(config.sort).toEqual(defaultConfig().sort);
     expect(config.filters).toEqual(defaultConfig().filters);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? 'null')).toEqual(config);
@@ -128,6 +135,46 @@ describe('ConfigService', () => {
     service.setViewTransitions(true);
     expect(service.config.signal().viewTransitions).toBe(true);
     expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').viewTransitions).toBe(
+      true,
+    );
+  });
+
+  it('updates and persists rippleEffect and toggles the no-ripple root class', () => {
+    const service = createService();
+    TestBed.tick();
+
+    expect(service.config.signal().rippleEffect).toBe(true);
+    expect(document.documentElement.classList.contains('no-ripple')).toBe(false);
+
+    service.setRippleEffect(false);
+    expect(service.config.signal().rippleEffect).toBe(false);
+    expect(document.documentElement.classList.contains('no-ripple')).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').rippleEffect).toBe(false);
+
+    service.setRippleEffect(true);
+    expect(service.config.signal().rippleEffect).toBe(true);
+    expect(document.documentElement.classList.contains('no-ripple')).toBe(false);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').rippleEffect).toBe(true);
+  });
+
+  it('updates and persists preventOverscroll and toggles the allow-overscroll root class', () => {
+    const service = createService();
+    TestBed.tick();
+
+    expect(service.config.signal().preventOverscroll).toBe(true);
+    expect(document.documentElement.classList.contains('allow-overscroll')).toBe(false);
+
+    service.setPreventOverscroll(false);
+    expect(service.config.signal().preventOverscroll).toBe(false);
+    expect(document.documentElement.classList.contains('allow-overscroll')).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').preventOverscroll).toBe(
+      false,
+    );
+
+    service.setPreventOverscroll(true);
+    expect(service.config.signal().preventOverscroll).toBe(true);
+    expect(document.documentElement.classList.contains('allow-overscroll')).toBe(false);
+    expect(JSON.parse(localStorage.getItem(LocalStorage.CONFIG) ?? '{}').preventOverscroll).toBe(
       true,
     );
   });

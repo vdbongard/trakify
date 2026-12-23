@@ -15,6 +15,7 @@ import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { SeasonHeaderComponent } from './ui/season-header/season-header.component';
 import { SeasonEpisodesComponent } from './ui/season-episodes/season-episodes.component';
 import { seasonTitle } from '@helper/seasonTitle';
+import { buildShowBreadcrumbParts } from '@helper/breadcrumb';
 import { BreadcrumbPart } from '@type/Breadcrumb';
 import { ShowProgressService } from '../../data/show-progress.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -115,16 +116,14 @@ export default class SeasonComponent implements OnDestroy {
     const showData = this.showData();
     if (!showData) return;
 
-    this.breadcrumbParts.set([
-      {
-        name: showData.title,
-        link: `/shows/s/${this.show()}`,
-      },
-      {
-        name: seasonTitle(this.season(), this.seasonProgress()?.title),
-        link: `/shows/s/${this.show()}/season/${this.season()}`,
-      },
-    ]);
+    this.breadcrumbParts.set(
+      buildShowBreadcrumbParts(
+        showData.title,
+        this.show(),
+        this.season(),
+        this.seasonProgress()?.title,
+      ),
+    );
   });
 
   readonly setActiveSeason = effect(() => {

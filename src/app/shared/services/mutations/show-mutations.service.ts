@@ -21,6 +21,7 @@ import {
   handleShowProgressError,
   invalidateHistoryAndStats,
   markShowProgressStale,
+  restoreShowWatchedAndWatchlist,
   settleShowProgress,
   snapshotShowProgress,
 } from './show-progress-mutation.helpers';
@@ -57,20 +58,9 @@ export class ShowMutationsService {
       },
       onError: (error, show, onMutateResult, context): void => {
         const showId = show.ids.trakt;
-        handleShowProgressError(context.client, showId, onMutateResult, () => {
-          restoreArrayItem<ShowWatched>(
-            context.client,
-            queryKeys.showsWatched(),
-            onMutateResult?.previousWatched,
-            (item) => item.show.ids.trakt === showId,
-          );
-          restoreArrayItem<WatchlistItem>(
-            context.client,
-            queryKeys.watchlist(),
-            onMutateResult?.previousWatchlist,
-            (item) => item.show.ids.trakt === showId,
-          );
-        });
+        handleShowProgressError(context.client, showId, onMutateResult, () =>
+          restoreShowWatchedAndWatchlist(context.client, showId, onMutateResult),
+        );
         onError(error, this.snackBar);
       },
       onSettled: async (_data, error, show, _onMutateResult, context): Promise<void> => {

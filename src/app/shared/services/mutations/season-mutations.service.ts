@@ -3,8 +3,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { mutationOptions, QueryClient } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
 import { SyncService } from '@services/sync.service';
-import { onError } from '@helper/error';
-import { isLastShowProgressMutation } from '@helper/mutationScope';
 import { mutationKeys } from '@shared/query-keys';
 import type { KeyedMutationOptions } from '@type/Query';
 import { SeasonApiService } from '../../../pages/shows/data/season.api.service';
@@ -17,10 +15,7 @@ import type {
 } from '@services/execute.types';
 import {
   cancelShowProgressQueries,
-  handleShowProgressError,
-  invalidateHistoryAndStats,
-  markShowProgressStale,
-  settleShowProgress,
+  createShowProgressMutationCallbacks,
   snapshotShowProgress,
 } from './show-progress-mutation.helpers';
 
@@ -64,25 +59,12 @@ export class SeasonMutationsService {
           throw new Error('Show(s) not found');
         }
       },
-      onSuccess: (_data, variables, _onMutateResult, context): void => {
-        invalidateHistoryAndStats(this.queryClient);
-        if (!isLastShowProgressMutation(context.client, variables.show.ids.trakt)) {
-          markShowProgressStale(context.client, variables.show.ids.trakt);
-        }
-      },
-      onError: (error, variables, onMutateResult, context): void => {
-        handleShowProgressError(context.client, variables.show.ids.trakt, onMutateResult);
-        onError(error, this.snackBar);
-      },
-      onSettled: async (_data, error, variables, _onMutateResult, context): Promise<void> => {
-        await settleShowProgress(
-          context.client,
-          variables.show.ids.trakt,
-          !error,
-          () => this.syncService.syncNew(),
-          this.snackBar,
-        );
-      },
+      ...createShowProgressMutationCallbacks<AddSeasonVariables, ShowProgressSnapshots>({
+        queryClient: this.queryClient,
+        snackBar: this.snackBar,
+        syncNew: () => this.syncService.syncNew(),
+        getShowId: (variables) => variables.show.ids.trakt,
+      }),
     });
   }
 
@@ -106,25 +88,12 @@ export class SeasonMutationsService {
           throw new Error('Show(s) not found');
         }
       },
-      onSuccess: (_data, variables, _onMutateResult, context): void => {
-        invalidateHistoryAndStats(this.queryClient);
-        if (!isLastShowProgressMutation(context.client, variables.show.ids.trakt)) {
-          markShowProgressStale(context.client, variables.show.ids.trakt);
-        }
-      },
-      onError: (error, variables, onMutateResult, context): void => {
-        handleShowProgressError(context.client, variables.show.ids.trakt, onMutateResult);
-        onError(error, this.snackBar);
-      },
-      onSettled: async (_data, error, variables, _onMutateResult, context): Promise<void> => {
-        await settleShowProgress(
-          context.client,
-          variables.show.ids.trakt,
-          !error,
-          () => this.syncService.syncNew(),
-          this.snackBar,
-        );
-      },
+      ...createShowProgressMutationCallbacks<RemoveSeasonVariables, ShowProgressSnapshots>({
+        queryClient: this.queryClient,
+        snackBar: this.snackBar,
+        syncNew: () => this.syncService.syncNew(),
+        getShowId: (variables) => variables.show.ids.trakt,
+      }),
     });
   }
 }

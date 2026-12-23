@@ -3,11 +3,18 @@ import type { QueryClient } from '@tanstack/angular-query';
 import { onError } from '@helper/error';
 import { invalidateHistoryQuery } from '@helper/history';
 import { isLastShowProgressMutation } from '@helper/mutationScope';
-import { restoreMapEntry, snapshotMapEntry } from '@helper/queryCache';
+import {
+  type ArrayItemSnapshot,
+  restoreArrayItem,
+  restoreMapEntry,
+  snapshotMapEntry,
+} from '@helper/queryCache';
 import { setTimeoutMin } from '@helper/setTimeoutMin';
 import { SNACK_BAR_MIN_DURATION_MS } from '@constants';
 import { queryKeys } from '@shared/query-keys';
 import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
+import type { ShowWatched } from '@type/trakt/show';
+import type { WatchlistItem } from '@type/TraktList';
 import type { ShowProgressSnapshots, SnackBarHandle } from '@services/execute.types';
 
 export function openProgressSnackBar(snackBar: MatSnackBar, message: string): SnackBarHandle {
@@ -83,6 +90,30 @@ export function markShowProgressStale(client: QueryClient, showId: number): void
   });
 }
 
+export function restoreShowWatchedAndWatchlist(
+  client: QueryClient,
+  showId: number,
+  snapshots:
+    | {
+        previousWatched?: ArrayItemSnapshot<ShowWatched>;
+        previousWatchlist?: ArrayItemSnapshot<WatchlistItem>;
+      }
+    | undefined,
+): void {
+  restoreArrayItem<ShowWatched>(
+    client,
+    queryKeys.showsWatched(),
+    snapshots?.previousWatched,
+    (item) => item.show.ids.trakt === showId,
+  );
+  restoreArrayItem<WatchlistItem>(
+    client,
+    queryKeys.watchlist(),
+    snapshots?.previousWatchlist,
+    (item) => item.show.ids.trakt === showId,
+  );
+}
+
 export function handleShowProgressError(
   client: QueryClient,
   showId: number,
@@ -123,4 +154,57 @@ export async function settleShowProgress(
       onError(error, snackBar);
     }
   }
+}
+
+export function createShowProgressMutationCallbacks<
+  TVariables,
+  TContext extends ShowProgressSnapshots,
+>(options: {
+  queryClient: QueryClient;
+  snackBar: MatSnackBar;
+  syncNew: () => Promise<void>;
+  getShowId: (variables: TVariables) => number;
+}): {
+  onSuccess: (
+    data: void,
+    variables: TVariables,
+    onMutateResult: TContext | undefined,
+    context: { client: QueryClient },
+  ) => void;
+  onError: (
+    error: Error,
+    variables: TVariables,
+    onMutateResult: TContext | undefined,
+    context: { client: QueryClient },
+  ) => void;
+  onSettled: (
+    data: void | undefined,
+    error: Error | null,
+    variables: TVariables,
+    onMutateResult: TContext | undefined,
+    context: { client: QueryClient },
+  ) => Promise<void>;
+} {
+  return {
+    onSuccess: (_data, variables, _onMutateResult, context): void => {
+      const showId = options.getShowId(variables);
+      invalidateHistoryAndStats(options.queryClient);
+      if (!isLastShowProgressMutation(context.client, showId)) {
+        markShowProgressStale(context.client, showId);
+      }
+    },
+    onError: (error, variables, onMutateResult, context): void => {
+      handleShowProgressError(context.client, options.getShowId(variables), onMutateResult);
+      onError(error, options.snackBar);
+    },
+    onSettled: async (_data, error, variables, _onMutateResult, context): Promise<void> => {
+      await settleShowProgress(
+        context.client,
+        options.getShowId(variables),
+        !error,
+        options.syncNew,
+        options.snackBar,
+      );
+    },
+  };
 }

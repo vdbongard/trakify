@@ -44,12 +44,7 @@ export class ShowProgressService {
   }
 
   private buildProgress(show: Show): ShowProgressSummary {
-    const overview = this.showProgressCache.getShowProgressOverview(show.ids.trakt);
-    const detail = this.showProgressCache.getCachedShowProgress(show.ids.trakt);
-    const detailInvalidated = this.showProgressCache.isShowProgressInvalidated(show.ids.trakt);
-    const useOverviewSummary = !!overview && (!detail || detailInvalidated);
-    const progress: ShowProgress | undefined = useOverviewSummary ? overview : (detail ?? overview);
-    const seasonsSource = useOverviewSummary ? undefined : detail?.seasons;
+    const { progress, seasonsSource } = this.resolveProgressSource(show.ids.trakt);
     const episodes = this.episodeService.getCachedEpisodes();
     const storedShowEpisodes = this.episodeService.getCachedEpisodesForShow(show.ids.trakt);
     const cachedSeasonEpisodes = this.cachedSeasonEpisodes();
@@ -60,6 +55,58 @@ export class ShowProgressService {
         : undefined;
 
     const seasonProgress = seasonsSource ?? [];
+    const seasonNumbers = this.collectSeasonNumbers(
+      show,
+      seasonProgress,
+      storedShowEpisodes,
+      cachedSeasonEpisodes,
+    );
+    const { seasonSummaries, seasonalAired } = this.buildSeasonSummaries(
+      show,
+      seasonNumbers,
+      seasonProgress,
+      storedShowEpisodes,
+      cachedSeasonEpisodes,
+    );
+
+    const aired = progress
+      ? seasonsSource === undefined
+        ? progress.aired
+        : Math.max(progress.aired, seasonalAired)
+      : undefined;
+    const completed = progress?.completed;
+
+    return {
+      aired,
+      completed,
+      remaining:
+        aired === undefined || completed === undefined ? undefined : Math.max(0, aired - completed),
+      nextEpisode,
+      seasons: seasonSummaries,
+      tmdbSeason,
+    };
+  }
+
+  private resolveProgressSource(showId: number): {
+    progress: ShowProgress | undefined;
+    seasonsSource: SeasonProgress[] | undefined;
+  } {
+    const overview = this.showProgressCache.getShowProgressOverview(showId);
+    const detail = this.showProgressCache.getCachedShowProgress(showId);
+    const detailInvalidated = this.showProgressCache.isShowProgressInvalidated(showId);
+    const useOverviewSummary = !!overview && (!detail || detailInvalidated);
+    return {
+      progress: useOverviewSummary ? overview : (detail ?? overview),
+      seasonsSource: useOverviewSummary ? undefined : detail?.seasons,
+    };
+  }
+
+  private collectSeasonNumbers(
+    show: Show,
+    seasonProgress: SeasonProgress[],
+    storedShowEpisodes: ReadonlyMap<number, EpisodeFull[]> | undefined,
+    cachedSeasonEpisodes: Record<string, EpisodeFull[]>,
+  ): Set<number> {
     const seasonNumbers = new Set(seasonProgress.map((season) => season.number));
     for (const season of this.episodeServiceSeasonNumbers(
       show,
@@ -71,7 +118,19 @@ export class ShowProgressService {
     for (const season of this.tmdbService.getCachedTmdbShow(show.ids.tmdb)?.seasons ?? []) {
       if (season.season_number !== undefined) seasonNumbers.add(season.season_number);
     }
+    return seasonNumbers;
+  }
 
+  private buildSeasonSummaries(
+    show: Show,
+    seasonNumbers: ReadonlySet<number>,
+    seasonProgress: SeasonProgress[],
+    storedShowEpisodes: ReadonlyMap<number, EpisodeFull[]> | undefined,
+    cachedSeasonEpisodes: Record<string, EpisodeFull[]>,
+  ): {
+    seasonSummaries: Map<number, SeasonProgressSummary>;
+    seasonalAired: number;
+  } {
     const seasonSummaries = new Map<number, SeasonProgressSummary>();
     let seasonalAired = 0;
     for (const seasonNumber of seasonNumbers) {
@@ -90,23 +149,7 @@ export class ShowProgressService {
       });
       if (seasonNumber !== 0) seasonalAired += aired;
     }
-
-    const aired = progress
-      ? seasonsSource === undefined
-        ? progress.aired
-        : Math.max(progress.aired, seasonalAired)
-      : undefined;
-    const completed = progress?.completed;
-
-    return {
-      aired,
-      completed,
-      remaining:
-        aired === undefined || completed === undefined ? undefined : Math.max(0, aired - completed),
-      nextEpisode,
-      seasons: seasonSummaries,
-      tmdbSeason,
-    };
+    return { seasonSummaries, seasonalAired };
   }
 
   private getNextEpisodeState(

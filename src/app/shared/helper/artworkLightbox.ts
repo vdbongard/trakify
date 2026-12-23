@@ -15,6 +15,7 @@ export function createArtworkLightbox(
   const lightbox = new PhotoSwipeLightbox({
     gallery,
     children: ARTWORK_LINK,
+    returnFocus: false,
     pswpModule: async (): Promise<unknown> => {
       const [pswp] = await Promise.all([import('photoswipe'), loadPhotoSwipeStylesheet()]);
       return pswp;
@@ -38,6 +39,10 @@ export function createArtworkLightbox(
 
   lightbox.on('beforeOpen', () => {
     closeAfterOpening = false;
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement && gallery.contains(activeElement)) {
+      activeElement.blur();
+    }
     overlayHistory.pushEntry(lightbox.options?.index ?? 0);
   });
 

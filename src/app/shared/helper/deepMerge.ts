@@ -1,5 +1,19 @@
 import { isObject } from '@helper/isObject';
 
+export function mergeDeepCustom<T extends object>(target: T, ...sources: unknown[]): T {
+  if (!sources.length) return target;
+  const source = sources.shift();
+
+  if (isObject(target) && isObject(source)) {
+    const targetRecord: Record<string, unknown> = target;
+    for (const key in source) {
+      mergeEntry(targetRecord, key, source[key]);
+    }
+  }
+
+  return mergeDeepCustom(target, ...sources);
+}
+
 function mergeObjectArrays(targetValue: unknown[], sourceValue: unknown[]): void {
   for (let i = 0; i < targetValue.length; i++) {
     const targetItem = targetValue[i];
@@ -52,18 +66,4 @@ function mergeEntry(
   }
 
   Object.assign(targetRecord, { [key]: sourceValue });
-}
-
-export function mergeDeepCustom<T extends object>(target: T, ...sources: unknown[]): T {
-  if (!sources.length) return target;
-  const source = sources.shift();
-
-  if (isObject(target) && isObject(source)) {
-    const targetRecord: Record<string, unknown> = target;
-    for (const key in source) {
-      mergeEntry(targetRecord, key, source[key]);
-    }
-  }
-
-  return mergeDeepCustom(target, ...sources);
 }

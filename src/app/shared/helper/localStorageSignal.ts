@@ -3,29 +3,6 @@ import { LocalStorage } from '@type/Enum';
 import { isObject } from '@helper/isObject';
 import { mergeDeepCustom } from '@helper/deepMerge';
 
-interface LocalStorageSignal<T> {
-  signal: WritableSignal<T>;
-  sync: () => void;
-}
-
-function readJson<T>(key: LocalStorage): T | undefined {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return undefined;
-    return JSON.parse(raw) as T;
-  } catch {
-    return undefined;
-  }
-}
-
-function writeJson(key: LocalStorage, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    return;
-  }
-}
-
 export function createLocalStorageObjectSignal<T extends Record<string, unknown>>(
   key: LocalStorage,
   defaultValue: T,
@@ -61,4 +38,27 @@ export function createLocalStorageArraySignal<T>(key: LocalStorage): LocalStorag
       writeJson(key, next);
     },
   };
+}
+
+interface LocalStorageSignal<T> {
+  signal: WritableSignal<T>;
+  sync: () => void;
+}
+
+function readJson<T>(key: LocalStorage): T | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return undefined;
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeJson(key: LocalStorage, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    return;
+  }
 }

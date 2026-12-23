@@ -6,37 +6,6 @@ import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import type { Episode, EpisodeFull, EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import type { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
 
-function completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
-  return {
-    ...season,
-    completed: Math.max(season.aired, season.episodes.length),
-    episodes: season.episodes.map((episode) => ({
-      ...episode,
-      completed: true,
-      last_watched_at: episode.last_watched_at ?? now,
-    })),
-  };
-}
-
-function findNextUnwatchedEpisode(
-  seasons: SeasonProgress[],
-  afterSeasonNumber: number,
-): Episode | null {
-  for (const season of seasons) {
-    if (season.number === 0 || season.number <= afterSeasonNumber) continue;
-    const unwatched = season.episodes.find((episode) => !episode.completed);
-    if (unwatched) {
-      return {
-        ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
-        season: season.number,
-        number: unwatched.number,
-        title: null,
-      };
-    }
-  }
-  return null;
-}
-
 export function applyEpisodeSeenToDetail(
   detail: ShowProgress,
   episode: Episode,
@@ -264,4 +233,35 @@ export function mergeDetailIntoOverviewEntry(
     last_watched_at: detail.last_watched_at ?? null,
     next_episode: detail.next_episode ?? null,
   };
+}
+
+function completeSeasonProgress(season: SeasonProgress, now: string): SeasonProgress {
+  return {
+    ...season,
+    completed: Math.max(season.aired, season.episodes.length),
+    episodes: season.episodes.map((episode) => ({
+      ...episode,
+      completed: true,
+      last_watched_at: episode.last_watched_at ?? now,
+    })),
+  };
+}
+
+function findNextUnwatchedEpisode(
+  seasons: SeasonProgress[],
+  afterSeasonNumber: number,
+): Episode | null {
+  for (const season of seasons) {
+    if (season.number === 0 || season.number <= afterSeasonNumber) continue;
+    const unwatched = season.episodes.find((episode) => !episode.completed);
+    if (unwatched) {
+      return {
+        ids: { trakt: SYNTHETIC_EPISODE_TRAKT_ID },
+        season: season.number,
+        number: unwatched.number,
+        title: null,
+      };
+    }
+  }
+  return null;
 }

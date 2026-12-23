@@ -1,13 +1,6 @@
 import { computed, linkedSignal, Signal, signal } from '@angular/core';
 import { SHOWS_PAGE_SIZE } from '@constants';
 
-interface PagedSlice<T> {
-  readonly items: Signal<T[]>;
-  readonly isFirstPage: Signal<boolean>;
-  readonly hasMore: Signal<boolean>;
-  readonly loadNextPage: () => void;
-}
-
 export function createPagedSlice<T>(
   allItems: Signal<readonly T[]>,
   options?: { resetOn?: () => unknown },
@@ -31,4 +24,11 @@ export function createPagedSlice<T>(
       visibleCount.update((count) => count + SHOWS_PAGE_SIZE);
     },
   };
+}
+
+interface PagedSlice<T> {
+  readonly items: Signal<T[]>;
+  readonly isFirstPage: Signal<boolean>;
+  readonly hasMore: Signal<boolean>;
+  readonly loadNextPage: () => void;
 }

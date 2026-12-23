@@ -11,13 +11,6 @@ export interface ShowsDiscoveryInputs {
   q: Signal<string | undefined>;
 }
 
-interface AuthenticatedShowServices {
-  showService: ShowService;
-  showProgressCache: ShowProgressCacheService;
-  listService: ListService;
-  executeService: ExecuteService;
-}
-
 export async function loadAuthenticatedShowServices(
   environmentInjector: EnvironmentInjector,
 ): Promise<AuthenticatedShowServices> {
@@ -52,4 +45,11 @@ export function buildDiscoveryShowInfo(
     isWatchlist: show && services ? services.listService.isWatchlistItem(show) : undefined,
     tmdbShow: showWithMeta?.tmdbShow,
   };
+}
+
+interface AuthenticatedShowServices {
+  showService: ShowService;
+  showProgressCache: ShowProgressCacheService;
+  listService: ListService;
+  executeService: ExecuteService;
 }

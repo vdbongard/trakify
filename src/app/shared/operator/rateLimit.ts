@@ -20,6 +20,44 @@ export interface RateLimitConfig {
   random: () => number;
 }
 
+export function resetRateLimit(): void {
+  limiters.clear();
+}
+
+export function rateLimit<T>(
+  config: RateLimitConfig = DEFAULT_RATE_LIMIT_CONFIG,
+): MonoTypeOperatorFunction<T> {
+  const limiter = limiterFor(config);
+
+  return (source: Observable<T>): Observable<T> =>
+    new Observable<T>((subscriber) => {
+      let inner: Subscription | undefined;
+      let cancelled = false;
+
+      void limiter.acquire().then(() => {
+        if (cancelled) {
+          limiter.release();
+          return;
+        }
+        inner = source
+          .pipe(
+            retry({
+              count: config.attempts - 1,
+              delay: (error: unknown, attempt: number): ObservableInput<0> =>
+                retryDelay(error, attempt, config),
+            }),
+            finalize(() => limiter.release()),
+          )
+          .subscribe(subscriber);
+      });
+
+      return (): void => {
+        cancelled = true;
+        inner?.unsubscribe();
+      };
+    });
+}
+
 const limiters = new Map<RateLimitConfig, ConcurrencyLimiter>();
 
 class ConcurrencyLimiter {
@@ -57,10 +95,6 @@ function limiterFor(config: RateLimitConfig): ConcurrencyLimiter {
   return limiter;
 }
 
-export function resetRateLimit(): void {
-  limiters.clear();
-}
-
 function isTransientFailure(error: unknown): error is HttpErrorResponse {
   return error instanceof HttpErrorResponse && (error.status === 429 || error.status === 0);
 }
@@ -80,38 +114,4 @@ function clampedRetryAfterMs(error: HttpErrorResponse, config: RateLimitConfig):
   const seconds = header ? parseInt(header, 10) : NaN;
   const retryAfterMs = Number.isNaN(seconds) ? config.retryAfterFloorMs : seconds * 1000;
   return Math.min(Math.max(retryAfterMs, config.retryAfterFloorMs), config.retryAfterCapMs);
-}
-
-export function rateLimit<T>(
-  config: RateLimitConfig = DEFAULT_RATE_LIMIT_CONFIG,
-): MonoTypeOperatorFunction<T> {
-  const limiter = limiterFor(config);
-
-  return (source: Observable<T>): Observable<T> =>
-    new Observable<T>((subscriber) => {
-      let inner: Subscription | undefined;
-      let cancelled = false;
-
-      void limiter.acquire().then(() => {
-        if (cancelled) {
-          limiter.release();
-          return;
-        }
-        inner = source
-          .pipe(
-            retry({
-              count: config.attempts - 1,
-              delay: (error: unknown, attempt: number): ObservableInput<0> =>
-                retryDelay(error, attempt, config),
-            }),
-            finalize(() => limiter.release()),
-          )
-          .subscribe(subscriber);
-      });
-
-      return (): void => {
-        cancelled = true;
-        inner?.unsubscribe();
-      };
-    });
 }

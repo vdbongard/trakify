@@ -46,6 +46,13 @@ export interface RemoveFromUsersResponse {
   not_found: CountWithIds4;
 }
 
+export interface TraktTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  scope?: string;
+}
+
 interface Count1 {
   movies: number;
   episodes: number;
@@ -92,11 +99,4 @@ interface CountWithIds4 {
 interface ListUpdate {
   updated_at: string;
   item_count: number;
-}
-
-export interface TraktTokenResponse {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-  scope?: string;
 }

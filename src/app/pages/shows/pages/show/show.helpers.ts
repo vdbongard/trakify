@@ -6,11 +6,6 @@ import type { ShowProgress } from '@type/trakt/progress';
 import type { Show, ShowPeople, ShowWatched } from '@type/trakt/show';
 import type { TmdbShow, TmdbShowDetail } from '@type/tmdb/show';
 
-interface NextEpisodeCoordinates {
-  season: number;
-  episode: number;
-}
-
 export interface ShowMetadataSources {
   showData: Signal<Show | undefined>;
   showProgress: Signal<ShowProgress | undefined>;
@@ -110,4 +105,9 @@ export function findEpisodeProgress(
       ?.find((season) => season.number === seasonNumber)
       ?.episodes.find((episode) => episode.number === episodeNumber) ?? null
   );
+}
+
+interface NextEpisodeCoordinates {
+  season: number;
+  episode: number;
 }

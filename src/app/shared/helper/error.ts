@@ -8,23 +8,6 @@ export function isErrorLike(error: unknown): boolean {
   return error instanceof HttpErrorResponse || error instanceof Error;
 }
 
-function getHttpErrorMessage(error: HttpErrorResponse): string {
-  switch (error.status) {
-    case 0:
-      return 'Could not reach the server. Check your connection and try again.';
-    case 401:
-      return 'Your session has expired. Please log in again.';
-    case 403:
-      return 'You do not have permission to do that.';
-    case 404:
-      return 'The requested item could not be found.';
-    case 429:
-      return 'Too many requests. Please wait a moment and try again.';
-  }
-  if (error.status >= 500) return 'The server is having problems. Please try again in a moment.';
-  return `The request failed (${error.status}). Please try again.`;
-}
-
 export function getErrorMessage(error: unknown, fallback = 'Unknown error'): string {
   if (error instanceof HttpErrorResponse) return getHttpErrorMessage(error);
   if (error instanceof Error) return error.message;
@@ -61,4 +44,21 @@ export function onError$(
 ): Observable<never> {
   onError(error, snackBar, loadingStates, errorMessage, name);
   return EMPTY;
+}
+
+function getHttpErrorMessage(error: HttpErrorResponse): string {
+  switch (error.status) {
+    case 0:
+      return 'Could not reach the server. Check your connection and try again.';
+    case 401:
+      return 'Your session has expired. Please log in again.';
+    case 403:
+      return 'You do not have permission to do that.';
+    case 404:
+      return 'The requested item could not be found.';
+    case 429:
+      return 'Too many requests. Please wait a moment and try again.';
+  }
+  if (error.status >= 500) return 'The server is having problems. Please try again in a moment.';
+  return `The request failed (${error.status}). Please try again.`;
 }

@@ -18,17 +18,17 @@ export function toFirstEpisodeFromTmdb(
   };
 }
 
-function getFirstAirTimestamp(showInfo: ShowInfo): number | undefined {
-  const date = showInfo.nextEpisode?.first_aired || showInfo.tmdbShow?.first_air_date;
-  if (!date) return undefined;
-  const timestamp = new Date(date).getTime();
-  return Number.isNaN(timestamp) ? undefined : timestamp;
-}
-
 export function compareWatchlistShows(a: ShowInfo, b: ShowInfo): number {
   const timeA = getFirstAirTimestamp(a);
   const timeB = getFirstAirTimestamp(b);
   if (timeA === undefined) return timeB === undefined ? 0 : 1;
   if (timeB === undefined) return -1;
   return timeA - timeB;
+}
+
+function getFirstAirTimestamp(showInfo: ShowInfo): number | undefined {
+  const date = showInfo.nextEpisode?.first_aired || showInfo.tmdbShow?.first_air_date;
+  if (!date) return undefined;
+  const timestamp = new Date(date).getTime();
+  return Number.isNaN(timestamp) ? undefined : timestamp;
 }

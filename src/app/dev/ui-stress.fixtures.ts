@@ -13,73 +13,8 @@ export const dataModes = [
   'missingRole',
   'loading',
 ] as const;
+
 export type DataMode = (typeof dataModes)[number];
-
-const titles = [
-  'Donaudampfschifffahrtsgesellschaftskapitän – Ein Leben auf dem Rhein',
-  'The Woman in the House Across the Street from the Girl in the Window',
-  '王様ランキング 勇気の宝箱',
-  'نور الهدى عبد الرحمن',
-  '👩🏽‍💻 The Future of Work',
-  'V',
-  'Law & Order: Special Victims Unit',
-  'Đặng Thị Ngọc Hân',
-  '',
-];
-
-const descriptions =
-  'The crew follows the river through Austria, Germany and the Netherlands, meeting the people who keep its communities connected. ';
-
-function makeStressTmdbShow(
-  id: number,
-  index: number,
-  mode: DataMode,
-  title: string,
-  episodes: number,
-  unusual: boolean,
-): TmdbShow {
-  return tmdbShowSchema.parse({
-    id,
-    name: title,
-    overview: index === 2 ? '' : unusual ? descriptions.repeat(16) : descriptions,
-    poster_path: index === 1 ? '/ui-stress-missing-poster.jpg' : null,
-    created_by: [
-      { credit_id: 'fixture', id, name: 'Aleksandra Wiśniewska-Kowalczyk', profile_path: null },
-    ],
-    episode_run_time: [45],
-    first_air_date: '2024-01-01',
-    genres: [{ id: 18, name: 'Drama' }],
-    homepage: 'https://example.com/shows/ui-stress',
-    networks:
-      index === 2
-        ? null
-        : [
-            {
-              id: 1,
-              name: unusual ? 'ÖsterreichischerRundfunk' : 'AMC',
-              logo_path: null,
-              origin_country: 'AT',
-            },
-          ],
-    number_of_episodes: episodes,
-    seasons: [
-      {
-        id,
-        name: 'Season 1',
-        season_number: 1,
-        episode_count: episodes,
-        air_date: '2024-01-01',
-        overview: '',
-        poster_path: null,
-      },
-    ],
-    status: index === 4 ? 'Planned' : 'Returning Series',
-    type: 'Scripted',
-    vote_average: 8.5,
-    vote_count: mode === 'one' ? 1 : 1284567,
-    videos: { results: [] },
-  });
-}
 
 export function makeStressShow(index: number, mode: DataMode): ShowInfo {
   const unusual = mode !== 'demo' && mode !== 'one';
@@ -162,4 +97,70 @@ export function stressCast(mode: DataMode): Cast[] | undefined {
     total_episode_count: 1,
     order: i,
   }));
+}
+
+const titles = [
+  'Donaudampfschifffahrtsgesellschaftskapitän – Ein Leben auf dem Rhein',
+  'The Woman in the House Across the Street from the Girl in the Window',
+  '王様ランキング 勇気の宝箱',
+  'نور الهدى عبد الرحمن',
+  '👩🏽‍💻 The Future of Work',
+  'V',
+  'Law & Order: Special Victims Unit',
+  'Đặng Thị Ngọc Hân',
+  '',
+];
+
+const descriptions =
+  'The crew follows the river through Austria, Germany and the Netherlands, meeting the people who keep its communities connected. ';
+
+function makeStressTmdbShow(
+  id: number,
+  index: number,
+  mode: DataMode,
+  title: string,
+  episodes: number,
+  unusual: boolean,
+): TmdbShow {
+  return tmdbShowSchema.parse({
+    id,
+    name: title,
+    overview: index === 2 ? '' : unusual ? descriptions.repeat(16) : descriptions,
+    poster_path: index === 1 ? '/ui-stress-missing-poster.jpg' : null,
+    created_by: [
+      { credit_id: 'fixture', id, name: 'Aleksandra Wiśniewska-Kowalczyk', profile_path: null },
+    ],
+    episode_run_time: [45],
+    first_air_date: '2024-01-01',
+    genres: [{ id: 18, name: 'Drama' }],
+    homepage: 'https://example.com/shows/ui-stress',
+    networks:
+      index === 2
+        ? null
+        : [
+            {
+              id: 1,
+              name: unusual ? 'ÖsterreichischerRundfunk' : 'AMC',
+              logo_path: null,
+              origin_country: 'AT',
+            },
+          ],
+    number_of_episodes: episodes,
+    seasons: [
+      {
+        id,
+        name: 'Season 1',
+        season_number: 1,
+        episode_count: episodes,
+        air_date: '2024-01-01',
+        overview: '',
+        poster_path: null,
+      },
+    ],
+    status: index === 4 ? 'Planned' : 'Returning Series',
+    type: 'Scripted',
+    vote_average: 8.5,
+    vote_count: mode === 'one' ? 1 : 1284567,
+    videos: { results: [] },
+  });
 }

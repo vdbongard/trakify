@@ -5,11 +5,6 @@ import { queryKeys } from '@shared/query-keys';
 import type { PersistenceTier } from '@shared/query-persistence';
 import type { EpisodeFull } from '@type/trakt/episode';
 
-interface CachedEpisodesIndex {
-  byId: Record<string, EpisodeFull | undefined>;
-  byShowAndSeason: Map<number, Map<number, EpisodeFull[]>>;
-}
-
 export function collectCachedEpisodesIndex(queryClient: QueryClient): CachedEpisodesIndex {
   const byId: Record<string, EpisodeFull | undefined> = {};
   const byShowAndSeason = new Map<number, Map<number, EpisodeFull[]>>();
@@ -95,4 +90,9 @@ export function removeOrphanedEpisodeQueries(
       setEpisodeQueryTier(queryClient, query, 2);
     }
   }
+}
+
+interface CachedEpisodesIndex {
+  byId: Record<string, EpisodeFull | undefined>;
+  byShowAndSeason: Map<number, Map<number, EpisodeFull[]>>;
 }

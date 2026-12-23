@@ -37,18 +37,6 @@ export function shouldDehydrateQuery(query: Query): boolean {
   );
 }
 
-function isMultiPageInfiniteData(
-  data: unknown,
-): data is { pages: unknown[]; pageParams: unknown[] } {
-  if (typeof data !== 'object' || data === null) return false;
-  const candidate = data as { pages?: unknown; pageParams?: unknown };
-  return (
-    Array.isArray(candidate.pages) &&
-    Array.isArray(candidate.pageParams) &&
-    candidate.pages.length > 1
-  );
-}
-
 export function trimPersistedClient(client: PersistedClient): PersistedClient {
   let changed = false;
 
@@ -81,16 +69,6 @@ export function trimPersistedClient(client: PersistedClient): PersistedClient {
   };
 }
 
-function resolveLocalStorage(override?: Storage | null): Storage | null {
-  if (override !== undefined) return override;
-
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function cleanupLegacyServerCacheStorage(storageOverride?: Storage | null): boolean {
   const storage = resolveLocalStorage(storageOverride);
   if (!storage) return false;
@@ -109,54 +87,11 @@ export function cleanupLegacyServerCacheStorage(storageOverride?: Storage | null
   return removedAny;
 }
 
-interface IndexedDbPersisterOptions {
-  dbName?: string;
-  indexedDB?: IDBFactory | null;
-}
-
-interface QueryCachePrefetchResult {
-  hit: boolean;
-  value?: PersistedClient;
-}
-
 export interface QueryCachePrefetch {
   dbName: string;
   storeName: string;
   key: string;
   promise: Promise<QueryCachePrefetchResult>;
-}
-
-interface QueryCachePrefetchGlobal {
-  trakifyQueryCachePrefetch?: QueryCachePrefetch | null;
-}
-
-function consumePrefetchedQueryCache(
-  dbName: string,
-  storeName: string,
-  key: string,
-): Promise<QueryCachePrefetchResult> | undefined {
-  const holder = globalThis as QueryCachePrefetchGlobal;
-  const prefetch = holder.trakifyQueryCachePrefetch;
-  // Write a null tombstone so an async prefetch script arriving after Angular bootstrap
-  // sees `'trakifyQueryCachePrefetch' in window` and skips a duplicate IndexedDB read.
-  holder.trakifyQueryCachePrefetch = null;
-  if (!prefetch) return undefined;
-  if (prefetch.dbName !== dbName || prefetch.storeName !== storeName || prefetch.key !== key) {
-    return undefined;
-  }
-  return prefetch.promise;
-}
-
-function resolveIndexedDb(override?: IDBFactory | null): IDBFactory | null {
-  if (override !== undefined) {
-    return override;
-  }
-
-  try {
-    return globalThis.indexedDB ?? null;
-  } catch {
-    return null;
-  }
 }
 
 export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}): Persister {
@@ -222,4 +157,69 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
     removeClient: (): Promise<void> =>
       enqueue(() => runWrite((store) => store.delete(key)), undefined),
   };
+}
+
+function isMultiPageInfiniteData(
+  data: unknown,
+): data is { pages: unknown[]; pageParams: unknown[] } {
+  if (typeof data !== 'object' || data === null) return false;
+  const candidate = data as { pages?: unknown; pageParams?: unknown };
+  return (
+    Array.isArray(candidate.pages) &&
+    Array.isArray(candidate.pageParams) &&
+    candidate.pages.length > 1
+  );
+}
+
+function resolveLocalStorage(override?: Storage | null): Storage | null {
+  if (override !== undefined) return override;
+
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+interface IndexedDbPersisterOptions {
+  dbName?: string;
+  indexedDB?: IDBFactory | null;
+}
+
+interface QueryCachePrefetchResult {
+  hit: boolean;
+  value?: PersistedClient;
+}
+
+interface QueryCachePrefetchGlobal {
+  trakifyQueryCachePrefetch?: QueryCachePrefetch | null;
+}
+
+function consumePrefetchedQueryCache(
+  dbName: string,
+  storeName: string,
+  key: string,
+): Promise<QueryCachePrefetchResult> | undefined {
+  const holder = globalThis as QueryCachePrefetchGlobal;
+  const prefetch = holder.trakifyQueryCachePrefetch;
+  // Write a null tombstone so an async prefetch script arriving after Angular bootstrap
+  // sees `'trakifyQueryCachePrefetch' in window` and skips a duplicate IndexedDB read.
+  holder.trakifyQueryCachePrefetch = null;
+  if (!prefetch) return undefined;
+  if (prefetch.dbName !== dbName || prefetch.storeName !== storeName || prefetch.key !== key) {
+    return undefined;
+  }
+  return prefetch.promise;
+}
+
+function resolveIndexedDb(override?: IDBFactory | null): IDBFactory | null {
+  if (override !== undefined) {
+    return override;
+  }
+
+  try {
+    return globalThis.indexedDB ?? null;
+  } catch {
+    return null;
+  }
 }

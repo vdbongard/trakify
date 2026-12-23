@@ -40,13 +40,6 @@ export function advanceNextEpisode(nextEpisode: Episode): Episode {
   };
 }
 
-function isSameEpisodeOrEarlier(episode: Episode, next: Episode): boolean {
-  return (
-    episode.season < next.season ||
-    (episode.season === next.season && episode.number <= next.number)
-  );
-}
-
 export function markEpisodeWatched(progress: MarkWatchedProgress, episode: Episode): void {
   progress.completed++;
   if (progress.completed > progress.aired) progress.aired = progress.completed;
@@ -90,6 +83,38 @@ export function getAiredEpisodes(
   return Math.max(airedEpisodesByProgress, airedEpisodesByDate);
 }
 
+export function getAiredEpisodesInSeason(
+  seasonEpisodes: EpisodeFull[] | undefined,
+  seasonProgress: SeasonProgress | undefined,
+): number {
+  const airedEpisodesByDate = seasonEpisodes
+    ? seasonEpisodes.filter((seasonEpisode) =>
+        seasonEpisode.first_aired ? isPast(seasonEpisode.first_aired) : false,
+      ).length
+    : 0;
+
+  const airedEpisodesByProgress = seasonProgress ? seasonProgress.aired : 0;
+
+  return Math.max(airedEpisodesByProgress, airedEpisodesByDate);
+}
+
+export function getRemainingEpisodes(
+  showProgress: ShowProgress | undefined,
+  episode: EpisodeFull | null,
+  tmdbSeason: TmdbSeason | null,
+): number {
+  if (!showProgress || showProgress.completed <= 0) return -1;
+
+  return getAiredEpisodes(showProgress, episode, tmdbSeason) - showProgress.completed;
+}
+
+function isSameEpisodeOrEarlier(episode: Episode, next: Episode): boolean {
+  return (
+    episode.season < next.season ||
+    (episode.season === next.season && episode.number <= next.number)
+  );
+}
+
 function getAiredEpisodesByDate(
   showProgress: ShowProgress,
   episode?: EpisodeFull | null,
@@ -120,29 +145,4 @@ function getAiredEpisodesByDate(
   }
 
   return overallAired;
-}
-
-export function getAiredEpisodesInSeason(
-  seasonEpisodes: EpisodeFull[] | undefined,
-  seasonProgress: SeasonProgress | undefined,
-): number {
-  const airedEpisodesByDate = seasonEpisodes
-    ? seasonEpisodes.filter((seasonEpisode) =>
-        seasonEpisode.first_aired ? isPast(seasonEpisode.first_aired) : false,
-      ).length
-    : 0;
-
-  const airedEpisodesByProgress = seasonProgress ? seasonProgress.aired : 0;
-
-  return Math.max(airedEpisodesByProgress, airedEpisodesByDate);
-}
-
-export function getRemainingEpisodes(
-  showProgress: ShowProgress | undefined,
-  episode: EpisodeFull | null,
-  tmdbSeason: TmdbSeason | null,
-): number {
-  if (!showProgress || showProgress.completed <= 0) return -1;
-
-  return getAiredEpisodes(showProgress, episode, tmdbSeason) - showProgress.completed;
 }

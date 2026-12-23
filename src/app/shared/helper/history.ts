@@ -8,11 +8,6 @@ import { toEpisodeId } from '@helper/toShowId';
 import { queryKeys } from '@shared/query-keys';
 import type { HistoryPlay, Show } from '@type/trakt/show';
 
-interface HistoryDayGroup {
-  label: string;
-  plays: HistoryPlay[];
-}
-
 export function historyDayLabel(watchedAt: string, now: Date = new Date()): string {
   const date = new Date(watchedAt);
 
@@ -83,21 +78,6 @@ export function cachedHistoryFirstPage(queryClient: QueryClient): HistoryPlay[] 
   return Array.isArray(firstPage) ? firstPage : [];
 }
 
-function cachedHistoryPlays(queryClient: QueryClient): HistoryPlay[] {
-  const pages = queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(
-    queryKeys.history(),
-  )?.pages;
-  return Array.isArray(pages) ? pages.flat() : [];
-}
-
-function isHistoryPlayWithEpisode(play: HistoryPlay | undefined): play is HistoryPlay {
-  return (
-    typeof play?.show?.ids?.trakt === 'number' &&
-    typeof play?.episode?.season === 'number' &&
-    typeof play?.episode?.number === 'number'
-  );
-}
-
 export function cachedHistoryEpisodeIds(queryClient: QueryClient): Set<string> {
   return new Set(
     cachedHistoryPlays(queryClient)
@@ -115,4 +95,24 @@ export function cachedHistoryShowIds(queryClient: QueryClient): Set<number> {
     }
   }
   return showIds;
+}
+
+interface HistoryDayGroup {
+  label: string;
+  plays: HistoryPlay[];
+}
+
+function cachedHistoryPlays(queryClient: QueryClient): HistoryPlay[] {
+  const pages = queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(
+    queryKeys.history(),
+  )?.pages;
+  return Array.isArray(pages) ? pages.flat() : [];
+}
+
+function isHistoryPlayWithEpisode(play: HistoryPlay | undefined): play is HistoryPlay {
+  return (
+    typeof play?.show?.ids?.trakt === 'number' &&
+    typeof play?.episode?.season === 'number' &&
+    typeof play?.episode?.number === 'number'
+  );
 }

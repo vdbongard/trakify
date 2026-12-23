@@ -24,7 +24,6 @@ import { getMutationShowId } from '@helper/mutationScope';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
-import { DialogService } from '@services/dialog.service';
 import { ExecuteService } from '@services/execute.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
@@ -80,12 +79,11 @@ export default class ShowComponent implements OnDestroy {
   title = inject(Title);
   listService = inject(ListService);
   authService = inject(AuthService);
-  dialogService = inject(DialogService);
   router = inject(Router);
   configService = inject(ConfigService);
   translationService = inject(TranslationService);
+  metadata = inject(ShowMetadataService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly metadata = inject(ShowMetadataService);
   private readonly nextEpisodeState = inject(ShowNextEpisodeService);
 
   private readonly showMutationsPending = injectIsMutating(() => ({

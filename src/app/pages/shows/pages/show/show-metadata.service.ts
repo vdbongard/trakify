@@ -1,7 +1,18 @@
-import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  linkedSignal,
+  OnDestroy,
+  signal,
+} from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
-import type { TmdbShow } from '@type/tmdb/show';
+import { getTrailer } from '@helper/getTrailer';
+import { createTrailerOverlay } from '@helper/trailerOverlay';
+import { DialogService } from '@services/dialog.service';
+import type { TmdbShow, Video } from '@type/tmdb/show';
 import { EpisodeApiService } from '../../data/episode.api.service';
 import { ShowApiService } from '../../data/show.api.service';
 import { TmdbApiService } from '../../data/tmdb.api.service';
@@ -13,11 +24,12 @@ import {
 } from './show.helpers';
 
 @Injectable()
-export class ShowMetadataService {
+export class ShowMetadataService implements OnDestroy {
   private readonly showApi = inject(ShowApiService);
   private readonly tmdbService = inject(TmdbService);
   private readonly tmdbApi = inject(TmdbApiService);
   private readonly episodeApi = inject(EpisodeApiService);
+  private readonly dialogService = inject(DialogService);
 
   readonly showPeopleQuery = injectQuery(() =>
     this.showApi.showPeopleQueryOptions(this.sources()?.showData()?.ids.trakt),
@@ -93,7 +105,23 @@ export class ShowMetadataService {
     );
   });
 
+  private readonly trailerOverlay = createTrailerOverlay((trailer) =>
+    this.dialogService.showTrailer(trailer),
+  );
+
+  readonly syncTrailerOverlay = effect(() => {
+    this.trailerOverlay.setTrailer(getTrailer(this.tmdbShow()));
+  });
+
+  ngOnDestroy(): void {
+    this.trailerOverlay.destroy();
+  }
+
   connect(sources: ShowMetadataSources): void {
     this.sources.set(sources);
+  }
+
+  openTrailer(trailer: Video): void {
+    this.trailerOverlay.open(trailer);
   }
 }

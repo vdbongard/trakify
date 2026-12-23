@@ -153,6 +153,10 @@
   margin-bottom: 0.25rem;
 }
 
+.video-dialog-backdrop {
+  background: rgb(0 0 0 / 80%);
+}
+
 @media (hover: none), (pointer: coarse) {
   :root {
     --mat-sys-hover-state-layer-opacity: 0;

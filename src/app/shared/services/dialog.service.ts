@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { injectMutation } from '@tanstack/angular-query';
 import { firstValueFrom } from 'rxjs';
@@ -132,15 +132,17 @@ export class DialogService {
     return firstValueFrom(dialogRef.afterClosed());
   }
 
-  async showTrailer(trailer: Video): Promise<void> {
+  async showTrailer(trailer: Video): Promise<MatDialogRef<unknown>> {
     const { VideoDialogComponent } =
       await import('@shared/components/video-dialog/video-dialog.component');
-    this.dialog.open<InstanceType<typeof VideoDialogComponent>, VideoDialogData>(
+    return this.dialog.open<InstanceType<typeof VideoDialogComponent>, VideoDialogData>(
       VideoDialogComponent,
       {
         width: '65rem',
         maxWidth: '100%',
         panelClass: 'video-dialog',
+        backdropClass: 'video-dialog-backdrop',
+        closeOnNavigation: false,
         data: { video: trailer },
       },
     );

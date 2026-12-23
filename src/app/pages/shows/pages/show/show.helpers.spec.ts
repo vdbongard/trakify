@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
+import { DialogService } from '@services/dialog.service';
 import { mockShow } from '@shared/mocks/mockShow';
 import { EpisodeApiService } from '../../data/episode.api.service';
 import { EpisodeService } from '../../data/episode.service';
@@ -121,6 +122,12 @@ describe('show page helpers and reactive facades', () => {
         provideTanStackQuery(() => queryClient),
         ShowMetadataService,
         ShowNextEpisodeService,
+        {
+          provide: DialogService,
+          useValue: {
+            showTrailer: vi.fn(),
+          },
+        },
         {
           provide: ShowApiService,
           useValue: {

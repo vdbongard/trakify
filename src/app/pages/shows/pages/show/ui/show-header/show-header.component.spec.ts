@@ -7,13 +7,7 @@ import { mockShow } from '@shared/mocks/mockShow';
 import type { Show } from '@type/trakt/show';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { provideAppIcons } from '@shared/app-icons';
-import {
-  DEFAULT_POSTER_URL,
-  isPosterUrlPainted,
-  recordPaintedPoster,
-  recordPaintedPosterUrl,
-  resetPaintedPosters,
-} from '@helper/posterCache';
+import { PosterCacheService } from '@services/poster-cache.service';
 
 describe('ShowHeaderComponent', () => {
   let fixture: ComponentFixture<ShowHeaderComponent>;
@@ -79,7 +73,6 @@ describe('ShowHeaderComponent', () => {
   });
 
   beforeEach(async () => {
-    resetPaintedPosters();
     await TestBed.configureTestingModule({
       providers: [provideAppIcons()],
     }).compileComponents();
@@ -130,7 +123,8 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('stands in the list page poster size underneath while the header poster loads', () => {
-    recordPaintedPoster('/season.jpg', 'https://image.tmdb.org/t/p/w154/season.jpg');
+    const posterCache = TestBed.inject(PosterCacheService);
+    posterCache.recordPoster('/season.jpg', 'https://image.tmdb.org/t/p/w154/season.jpg');
     fixture.componentRef.setInput('show', createShow());
     fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
     fixture.componentRef.setInput('posterPath', '/season.jpg');
@@ -146,16 +140,20 @@ describe('ShowHeaderComponent', () => {
     expect(standIn?.getAttribute('decoding')).toBe('sync');
     expect(getComputedStyle(standIn!).zIndex).toBe('0');
     expect(getComputedStyle(image).zIndex).toBe('1');
+    expect(image.classList.contains('not-loaded')).toBe(false);
 
     image.dispatchEvent(new Event('load'));
     fixture.detectChanges();
 
-    expect(isPosterUrlPainted('https://image.tmdb.org/t/p/w185/season.jpg')).toBe(true);
+    expect(posterCache.isUrlPainted('https://image.tmdb.org/t/p/w185/season.jpg')).toBe(true);
     expect(fixture.nativeElement.querySelector('img.poster-stand-in')).toBeNull();
   });
 
   it('falls back to the painted show poster as stand-in when transitioning to a season poster', () => {
-    recordPaintedPoster('/poster.jpg', 'https://image.tmdb.org/t/p/w154/poster.jpg');
+    TestBed.inject(PosterCacheService).recordPoster(
+      '/poster.jpg',
+      'https://image.tmdb.org/t/p/w154/poster.jpg',
+    );
     fixture.componentRef.setInput('show', createShow());
     fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
     fixture.componentRef.setInput('posterPath', '/season-2.jpg');
@@ -168,7 +166,10 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('shows the header poster immediately without a stand-in when w185 was already painted', () => {
-    recordPaintedPoster('/poster.jpg', 'https://image.tmdb.org/t/p/w185/poster.jpg');
+    TestBed.inject(PosterCacheService).recordPoster(
+      '/poster.jpg',
+      'https://image.tmdb.org/t/p/w185/poster.jpg',
+    );
     fixture.componentRef.setInput('show', createShow());
     fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
     fixture.componentRef.setInput('posterPath', '/poster.jpg');
@@ -181,7 +182,7 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('shows the default poster immediately when it was already painted on a list page', () => {
-    recordPaintedPosterUrl(DEFAULT_POSTER_URL);
+    TestBed.inject(PosterCacheService).recordUrl(PosterCacheService.defaultPosterUrl);
     const tmdbShow = createTmdbShow();
     tmdbShow['poster_path'] = null;
     fixture.componentRef.setInput('tmdbShow', tmdbShow as never);

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   blockExternalTraffic,
   createResponseGate,
@@ -541,13 +541,17 @@ test.describe('Show page', () => {
 
     await page.goto('/shows/progress');
 
+    const expectImageLoaded = async (locator: Locator): Promise<void> => {
+      await expect
+        .poll(() =>
+          locator.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+        )
+        .toBe(true);
+    };
+
     const listPoster = page.locator('t-show-list-item img.poster-image').first();
     await expect(listPoster).toBeVisible();
-    await expect
-      .poll(() =>
-        listPoster.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
-      )
-      .toBe(true);
+    await expectImageLoaded(listPoster);
     const listLoadedSrc = await listPoster.evaluate((image: HTMLImageElement) => image.currentSrc);
     expect(listLoadedSrc).toContain('/w154/bb-poster.jpg');
 
@@ -568,11 +572,7 @@ test.describe('Show page', () => {
     await expect(standIn).toBeVisible();
     await expect(standIn).toHaveAttribute('src', listLoadedSrc);
     await expect(standIn).toHaveAttribute('decoding', 'sync');
-    await expect
-      .poll(() =>
-        standIn.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
-      )
-      .toBe(true);
+    await expectImageLoaded(standIn);
     await expect(page.locator('t-show-header a.poster-frame')).toHaveCSS(
       'view-transition-name',
       `show-${breakingBad.ids.slug}`,
@@ -582,13 +582,7 @@ test.describe('Show page', () => {
 
     const headerPoster = page.locator('t-show-header img.poster-thumbnail');
     await expect(headerPoster).toHaveAttribute('src', /\/w185\/bb-poster\.jpg$/);
-    await expect
-      .poll(() =>
-        headerPoster.evaluate(
-          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,
-        ),
-      )
-      .toBe(true);
+    await expectImageLoaded(headerPoster);
     await expect(standIn).toHaveCount(0);
     expect(
       await page.evaluate(

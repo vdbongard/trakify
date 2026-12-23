@@ -9,13 +9,7 @@ import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
-import {
-  DEFAULT_POSTER_URL,
-  getPaintedPosterUrl,
-  isPosterUrlPainted,
-  recordPaintedPoster,
-  resetPaintedPosters,
-} from '@helper/posterCache';
+import { PosterCacheService } from '@services/poster-cache.service';
 
 const mockTmdbShow = {
   poster_path: '/test-poster.jpg',
@@ -38,7 +32,6 @@ describe('ShowListItemComponent', () => {
   let fixture: ComponentFixture<ShowListItemComponent>;
 
   beforeEach(async () => {
-    resetPaintedPosters();
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
       providers: [provideAppIcons(), provideTmdbImageLoader()],
@@ -200,7 +193,7 @@ describe('ShowListItemComponent', () => {
     image.dispatchEvent(new Event('load'));
     fixture.detectChanges();
 
-    expect(getPaintedPosterUrl('/test-poster.jpg')).toBe(
+    expect(TestBed.inject(PosterCacheService).getPaintedUrl('/test-poster.jpg')).toBe(
       'https://image.tmdb.org/t/p/w154/test-poster.jpg',
     );
     expect(image.classList.contains('not-loaded')).toBe(false);
@@ -214,12 +207,17 @@ describe('ShowListItemComponent', () => {
     image.dispatchEvent(new Event('load'));
     fixture.detectChanges();
 
-    expect(isPosterUrlPainted(DEFAULT_POSTER_URL)).toBe(true);
+    expect(
+      TestBed.inject(PosterCacheService).isUrlPainted(PosterCacheService.defaultPosterUrl),
+    ).toBe(true);
     expect(image.classList.contains('not-loaded')).toBe(false);
   });
 
   it('shows an already painted poster immediately without fading in', () => {
-    recordPaintedPoster('/test-poster.jpg', 'https://image.tmdb.org/t/p/w154/test-poster.jpg');
+    TestBed.inject(PosterCacheService).recordPoster(
+      '/test-poster.jpg',
+      'https://image.tmdb.org/t/p/w154/test-poster.jpg',
+    );
 
     const image = renderPoster({ index: 0 });
 

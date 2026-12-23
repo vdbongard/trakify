@@ -2,18 +2,6 @@ import { ARTWORK_LINK, ARTWORK_OPEN_HASH } from '@constants';
 import type { ArtworkName } from '@type/Artwork';
 import type { ArtworkLightbox } from './artworkLightbox';
 
-type LightboxModuleLoader = () => Promise<{
-  createArtworkLightbox: typeof import('./artworkLightbox').createArtworkLightbox;
-}>;
-
-function hasMatchingArtworkHash(artworkName: ArtworkName): boolean {
-  return location.hash === `${ARTWORK_OPEN_HASH}${artworkName}`;
-}
-
-function isPrimaryUnmodifiedClick(event: MouseEvent): boolean {
-  return event.button === 0 && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
-}
-
 export function createLazyArtworkLightbox(
   gallery: HTMLElement,
   artworkName: ArtworkName,
@@ -88,4 +76,16 @@ export function createLazyArtworkLightbox(
       loadedLightbox?.destroy();
     },
   };
+}
+
+type LightboxModuleLoader = () => Promise<{
+  createArtworkLightbox: typeof import('./artworkLightbox').createArtworkLightbox;
+}>;
+
+function hasMatchingArtworkHash(artworkName: ArtworkName): boolean {
+  return location.hash === `${ARTWORK_OPEN_HASH}${artworkName}`;
+}
+
+function isPrimaryUnmodifiedClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
 }

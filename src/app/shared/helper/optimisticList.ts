@@ -1,15 +1,6 @@
 import type { Show } from '@type/trakt/show';
 import type { List, ListItem } from '@type/TraktList';
 
-function toOptimisticSlug(name: string | undefined, tmpId: number): string {
-  const base = (name ?? '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return base || `list-${Math.abs(tmpId)}`;
-}
-
 export function createOptimisticList(input: Partial<List>, tmpId: number): List {
   const now = new Date().toISOString();
   return {
@@ -50,4 +41,13 @@ export function createOptimisticListItem(show: Show, rank: number): ListItem {
     show,
     type: 'show',
   };
+}
+
+function toOptimisticSlug(name: string | undefined, tmpId: number): string {
+  const base = (name ?? '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return base || `list-${Math.abs(tmpId)}`;
 }

@@ -85,15 +85,15 @@ export type AppIconName = (typeof APP_ICON_ENTRIES)[number][0];
 
 export const APP_ICON_NAMES: readonly AppIconName[] = APP_ICON_ENTRIES.map(([name]) => name);
 
+export function provideAppIcons(): EnvironmentProviders {
+  return provideEnvironmentInitializer(() => {
+    registerAppIcons(inject(MatIconRegistry), inject(DomSanitizer));
+  });
+}
+
 function registerAppIcons(iconRegistry: MatIconRegistry, sanitizer: DomSanitizer): void {
   for (const [name, markup] of APP_ICON_ENTRIES) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${markup}</svg>`;
     iconRegistry.addSvgIconLiteral(name, sanitizer.bypassSecurityTrustHtml(svg));
   }
-}
-
-export function provideAppIcons(): EnvironmentProviders {
-  return provideEnvironmentInitializer(() => {
-    registerAppIcons(inject(MatIconRegistry), inject(DomSanitizer));
-  });
 }

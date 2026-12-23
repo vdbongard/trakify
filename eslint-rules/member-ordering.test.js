@@ -168,6 +168,37 @@ ruleTester.run('member-ordering', rule, {
         }
       `,
     },
+    {
+      filename: 'src/app/shared/helper/example.ts',
+      code: `
+        const DEFAULT_ID = 1;
+
+        export interface PublicResult {
+          value: InternalValue;
+        }
+
+        export function publicApi(): PublicResult {
+          return { value: helper() };
+        }
+
+        interface InternalValue {
+          id: number;
+        }
+
+        function helper(): InternalValue {
+          return { id: DEFAULT_ID };
+        }
+      `,
+    },
+    {
+      filename: 'src/types/schema.ts',
+      code: `
+        const baseSchema = { id: 1 };
+        const nestedSchema = { base: baseSchema };
+
+        export const publicSchema = { nested: nestedSchema };
+      `,
+    },
   ],
   invalid: [
     {
@@ -342,6 +373,69 @@ ruleTester.run('member-ordering', rule, {
             actual: 'constructor',
             previousName: 'run',
             previous: 'public method',
+          },
+        },
+      ],
+    },
+    {
+      filename: 'src/app/shared/helper/example.ts',
+      code: `
+        function helper(): number {
+          return 1;
+        }
+
+        export function publicApi(): number {
+          return helper();
+        }
+      `,
+      errors: [
+        {
+          messageId: 'exportAfterPrivate',
+          data: {
+            name: 'publicApi',
+            previousName: 'helper',
+          },
+        },
+      ],
+    },
+    {
+      filename: 'src/app/shared/helper/types.ts',
+      code: `
+        interface InternalType {
+          id: number;
+        }
+
+        export class PublicService {
+          getDefault(): InternalType {
+            return { id: 1 };
+          }
+        }
+      `,
+      errors: [
+        {
+          messageId: 'exportAfterPrivate',
+          data: {
+            name: 'PublicService',
+            previousName: 'InternalType',
+          },
+        },
+      ],
+    },
+    {
+      filename: 'src/app/shared/helper/constants-order.ts',
+      code: `
+        export function getTimeout(): number {
+          return DEFAULT_TIMEOUT_MS;
+        }
+
+        const DEFAULT_TIMEOUT_MS = 5000;
+      `,
+      errors: [
+        {
+          messageId: 'constantNotAtTop',
+          data: {
+            name: 'DEFAULT_TIMEOUT_MS',
+            previousName: 'getTimeout',
           },
         },
       ],

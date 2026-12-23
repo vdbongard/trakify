@@ -60,25 +60,6 @@ export function snapshotShowProgress(client: QueryClient, showId: number): ShowP
   };
 }
 
-function restoreShowProgress(
-  client: QueryClient,
-  showId: number,
-  snapshots: ShowProgressSnapshots | undefined,
-): void {
-  if (!snapshots) return;
-  restoreMapEntry<ShowProgressCompact>(
-    client,
-    queryKeys.showsProgressOverview(),
-    String(showId),
-    snapshots.previousOverview,
-  );
-  if (snapshots.hadDetail && snapshots.previousDetail !== undefined) {
-    client.setQueryData<ShowProgress>(queryKeys.showProgress(showId), snapshots.previousDetail);
-  } else if (!snapshots.hadDetail) {
-    client.removeQueries({ queryKey: queryKeys.showProgress(showId), exact: true });
-  }
-}
-
 export function markShowProgressStale(client: QueryClient, showId: number): void {
   void client.invalidateQueries({
     queryKey: queryKeys.showsProgressOverview(),
@@ -207,4 +188,23 @@ export function createShowProgressMutationCallbacks<
       );
     },
   };
+}
+
+function restoreShowProgress(
+  client: QueryClient,
+  showId: number,
+  snapshots: ShowProgressSnapshots | undefined,
+): void {
+  if (!snapshots) return;
+  restoreMapEntry<ShowProgressCompact>(
+    client,
+    queryKeys.showsProgressOverview(),
+    String(showId),
+    snapshots.previousOverview,
+  );
+  if (snapshots.hadDetail && snapshots.previousDetail !== undefined) {
+    client.setQueryData<ShowProgress>(queryKeys.showProgress(showId), snapshots.previousDetail);
+  } else if (!snapshots.hadDetail) {
+    client.removeQueries({ queryKey: queryKeys.showProgress(showId), exact: true });
+  }
 }

@@ -374,6 +374,243 @@ function classifyMember(member, isAngular, imports) {
 }
 
 /**
+ * @param {any} pattern
+ * @param {Set<string>} out
+ */
+function collectPatternNames(pattern, out) {
+  if (!pattern) return;
+  switch (pattern.type) {
+    case 'Identifier':
+      out.add(pattern.name);
+      return;
+    case 'AssignmentPattern':
+      collectPatternNames(pattern.left, out);
+      return;
+    case 'RestElement':
+      collectPatternNames(pattern.argument, out);
+      return;
+    case 'ArrayPattern':
+      for (const element of pattern.elements ?? []) {
+        collectPatternNames(element, out);
+      }
+      return;
+    case 'ObjectPattern':
+      for (const property of pattern.properties ?? []) {
+        collectPatternNames(
+          property.type === 'RestElement' ? property.argument : property.value,
+          out,
+        );
+      }
+      return;
+  }
+}
+
+/**
+ * @param {any} statement
+ * @returns {string[]}
+ */
+function getDeclaredNames(statement) {
+  /** @type {Set<string>} */
+  const names = new Set();
+  const target =
+    statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
+      ? statement.declaration
+      : statement;
+  if (!target) return [];
+
+  if (target.type === 'VariableDeclaration') {
+    for (const declarator of target.declarations ?? []) {
+      collectPatternNames(declarator.id, names);
+    }
+  } else if (target.id?.type === 'Identifier') {
+    names.add(target.id.name);
+  }
+  return [...names];
+}
+
+const DEFERRED_SCOPE_TYPES = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'StaticBlock',
+  'TSTypeAnnotation',
+  'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration',
+  'TSTypeParameterInstantiation',
+  'TSTypeParameterDeclaration',
+  'TSTypeQuery',
+  'TSTypeReference',
+]);
+
+/**
+ * Collects identifier names evaluated eagerly at module initialization time.
+ * @param {any} node
+ * @param {Set<string>} out
+ */
+function collectEagerIdentifiers(node, out) {
+  if (!node || typeof node !== 'object') return;
+  if (DEFERRED_SCOPE_TYPES.has(node.type)) return;
+
+  if (node.type === 'Identifier') {
+    out.add(node.name);
+    return;
+  }
+
+  if (node.type === 'MemberExpression') {
+    collectEagerIdentifiers(node.object, out);
+    if (node.computed) collectEagerIdentifiers(node.property, out);
+    return;
+  }
+
+  if (node.type === 'Property') {
+    if (node.computed) collectEagerIdentifiers(node.key, out);
+    collectEagerIdentifiers(node.value, out);
+    return;
+  }
+
+  if (node.type === 'VariableDeclarator') {
+    collectEagerIdentifiers(node.init, out);
+    return;
+  }
+
+  if (node.type === 'MethodDefinition') {
+    if (node.computed) collectEagerIdentifiers(node.key, out);
+    for (const decorator of node.decorators ?? []) {
+      collectEagerIdentifiers(decorator, out);
+    }
+    return;
+  }
+
+  if (node.type === 'PropertyDefinition' || node.type === 'AccessorProperty') {
+    if (node.computed) collectEagerIdentifiers(node.key, out);
+    for (const decorator of node.decorators ?? []) {
+      collectEagerIdentifiers(decorator, out);
+    }
+    if (node.static) collectEagerIdentifiers(node.value, out);
+    return;
+  }
+
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'parent' || key === 'range' || key === 'loc' || key === 'tokens') continue;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        collectEagerIdentifiers(item, out);
+      }
+    } else if (value && typeof value === 'object' && typeof value.type === 'string') {
+      collectEagerIdentifiers(value, out);
+    }
+  }
+}
+
+const UPPER_CASE_CONSTANT_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+
+/**
+ * @param {any} statement
+ * @returns {boolean}
+ */
+function isUpperCaseConstDeclaration(statement) {
+  const target = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+  if (!target || target.type !== 'VariableDeclaration' || target.kind !== 'const') return false;
+  const declarators = target.declarations ?? [];
+  return (
+    declarators.length > 0 &&
+    declarators.every(
+      (declarator) =>
+        declarator.id?.type === 'Identifier' &&
+        UPPER_CASE_CONSTANT_PATTERN.test(declarator.id.name),
+    )
+  );
+}
+
+/**
+ * @param {any} statement
+ * @returns {boolean}
+ */
+function isExportStatement(statement) {
+  return (
+    statement.type === 'ExportNamedDeclaration' ||
+    statement.type === 'ExportDefaultDeclaration' ||
+    statement.type === 'ExportAllDeclaration'
+  );
+}
+
+/**
+ * @param {any} statement
+ * @returns {boolean}
+ */
+function isPrivateDeclaration(statement) {
+  if (statement.declare) return false;
+  return (
+    statement.type === 'FunctionDeclaration' ||
+    statement.type === 'ClassDeclaration' ||
+    statement.type === 'VariableDeclaration' ||
+    statement.type === 'TSInterfaceDeclaration' ||
+    statement.type === 'TSTypeAliasDeclaration' ||
+    statement.type === 'TSEnumDeclaration'
+  );
+}
+
+/**
+ * @param {any} statement
+ * @returns {boolean}
+ */
+function isTdzDeclaration(statement) {
+  return (
+    statement.type === 'VariableDeclaration' ||
+    statement.type === 'ClassDeclaration' ||
+    statement.type === 'TSEnumDeclaration'
+  );
+}
+
+/**
+ * @param {any} statement
+ * @returns {string}
+ */
+function describeTopLevelStatement(statement) {
+  const names = getDeclaredNames(statement);
+  if (names.length > 0) return names[0];
+  if (statement.type === 'ExportNamedDeclaration' && statement.specifiers?.length > 0) {
+    const first = statement.specifiers[0];
+    if (first.exported?.type === 'Identifier') return first.exported.name;
+  }
+  if (statement.type === 'ExportDefaultDeclaration') return 'default export';
+  return 'export';
+}
+
+/**
+ * @param {any[]} body
+ * @returns {Set<number>}
+ */
+function findEagerlyRequiredPrivateIndices(body) {
+  /** @type {Set<string>} */
+  const requiredNames = new Set();
+  /** @type {Set<number>} */
+  const requiredIndices = new Set();
+
+  for (let i = body.length - 1; i >= 0; i--) {
+    const statement = body[i];
+    if (isExportStatement(statement)) {
+      collectEagerIdentifiers(statement, requiredNames);
+      if (statement.type === 'ExportNamedDeclaration' && !statement.declaration) {
+        for (const specifier of statement.specifiers ?? []) {
+          if (specifier.local?.type === 'Identifier') {
+            requiredNames.add(specifier.local.name);
+          }
+        }
+      }
+    } else if (isTdzDeclaration(statement)) {
+      const names = getDeclaredNames(statement);
+      if (names.some((name) => requiredNames.has(name))) {
+        requiredIndices.add(i);
+        collectEagerIdentifiers(statement, requiredNames);
+      }
+    }
+  }
+
+  return requiredIndices;
+}
+
+/**
  * @param {string} category
  * @returns {string}
  */
@@ -393,6 +630,10 @@ const memberOrdering = {
     messages: {
       wrongOrder:
         'Member "{{name}}" ({{actual}}) should be placed before "{{previousName}}" ({{previous}}).',
+      exportAfterPrivate:
+        'Exported declaration "{{name}}" should be placed before non-exported declaration "{{previousName}}".',
+      constantNotAtTop:
+        'Constant "{{name}}" should be placed at the top of the file before "{{previousName}}".',
     },
   },
   create(context) {
@@ -448,9 +689,65 @@ const memberOrdering = {
       }
     }
 
+    /**
+     * @param {any} programNode
+     */
+    function checkTopLevelExports(programNode) {
+      const body = programNode.body ?? [];
+      const eagerlyRequired = findEagerlyRequiredPrivateIndices(body);
+      /** @type {{ name: string } | null} */
+      let firstNonConstant = null;
+      /** @type {{ name: string } | null} */
+      let firstPrivate = null;
+
+      for (let i = 0; i < body.length; i++) {
+        const statement = body[i];
+        const isExport = isExportStatement(statement);
+        const isUpperConst = isUpperCaseConstDeclaration(statement);
+
+        if (!isExport && isUpperConst) {
+          if (firstNonConstant) {
+            context.report({
+              node: statement,
+              messageId: 'constantNotAtTop',
+              data: {
+                name: describeTopLevelStatement(statement),
+                previousName: firstNonConstant.name,
+              },
+            });
+          }
+          continue;
+        }
+
+        if (isPrivateDeclaration(statement) && !eagerlyRequired.has(i)) {
+          const entry = { name: describeTopLevelStatement(statement) };
+          if (!firstNonConstant) firstNonConstant = entry;
+          if (!firstPrivate) firstPrivate = entry;
+          continue;
+        }
+
+        if (isExport) {
+          if (firstPrivate) {
+            context.report({
+              node: statement,
+              messageId: 'exportAfterPrivate',
+              data: {
+                name: describeTopLevelStatement(statement),
+                previousName: firstPrivate.name,
+              },
+            });
+          }
+          if (!isUpperConst && !firstNonConstant) {
+            firstNonConstant = { name: describeTopLevelStatement(statement) };
+          }
+        }
+      }
+    }
+
     return {
       Program(node) {
         imports = collectImports(node);
+        checkTopLevelExports(node);
       },
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,

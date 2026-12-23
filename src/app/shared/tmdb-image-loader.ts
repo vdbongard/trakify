@@ -8,11 +8,6 @@ const TMDB_POSTER_SIZES = new Set<string>([
   'original',
 ]);
 
-function resolveTmdbPosterSize(width: number): string {
-  const bucket = TMDB_POSTER_WIDTHS.find((candidate) => candidate >= width);
-  return bucket ? `w${bucket}` : 'original';
-}
-
 export function tmdbImageLoader(config: ImageLoaderConfig): string {
   const match = TMDB_IMAGE_URL_PATTERN.exec(config.src);
   if (!match || config.width == null) return config.src;
@@ -26,4 +21,9 @@ export function provideTmdbImageLoader(): Provider {
     provide: IMAGE_LOADER,
     useValue: tmdbImageLoader,
   };
+}
+
+function resolveTmdbPosterSize(width: number): string {
+  const bucket = TMDB_POSTER_WIDTHS.find((candidate) => candidate >= width);
+  return bucket ? `w${bucket}` : 'original';
 }

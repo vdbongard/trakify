@@ -13,22 +13,6 @@ export interface SyncActivityDiff {
   lists: boolean;
 }
 
-interface SyncTargetFlags {
-  syncAll: boolean;
-  hasLastActivity: boolean;
-  diff: SyncActivityDiff;
-  hasShowsWatchedCache: boolean;
-  hasShowsHiddenCache: boolean;
-  hasShowsWatchedEntries: boolean;
-  hasCachedWatchlist: boolean;
-  hasCachedLists: boolean;
-}
-
-interface StageCollector {
-  stage: StageCommit;
-  flush: () => void;
-}
-
 export function diffLastActivity(remote: LastActivity, local: LastActivity): SyncActivityDiff {
   return {
     showsWatched: new Date(remote.episodes.watched_at) > new Date(local.episodes.watched_at),
@@ -89,21 +73,6 @@ export async function runSyncStep(
   return failures;
 }
 
-async function runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {
-  if (promises.length === 0) return { blocking: 0, items: 0 };
-
-  const results = await Promise.allSettled(promises);
-  const failures: SyncFailures = { blocking: 0, items: 0 };
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      failures.blocking += 1;
-    } else if (typeof result.value === 'number') {
-      failures.items += result.value;
-    }
-  }
-  return failures;
-}
-
 export function runIsolated(promises: Promise<unknown>[]): Promise<number> {
   return Promise.all(
     promises.map((promise) =>
@@ -113,24 +82,6 @@ export function runIsolated(promises: Promise<unknown>[]): Promise<number> {
       ),
     ),
   ).then((counts) => sum(counts));
-}
-
-interface SyncCompletionOptions {
-  queryClient: QueryClient;
-  config: {
-    signal: () => {
-      lastFetchedAt: {
-        sync: string | null;
-        progress?: string | null;
-        episodes?: string | null;
-      };
-    };
-    sync: () => void;
-  };
-  lastActivity: LastActivity | undefined;
-  syncAll: boolean;
-  episodesWatchedChanged: boolean;
-  failures: SyncFailures;
 }
 
 export function completeSyncBookkeeping(options: SyncCompletionOptions): void {
@@ -185,4 +136,53 @@ export function removeSyncTargets(
   const next = new Set(current);
   for (const target of settled) next.delete(target);
   return next;
+}
+
+interface SyncTargetFlags {
+  syncAll: boolean;
+  hasLastActivity: boolean;
+  diff: SyncActivityDiff;
+  hasShowsWatchedCache: boolean;
+  hasShowsHiddenCache: boolean;
+  hasShowsWatchedEntries: boolean;
+  hasCachedWatchlist: boolean;
+  hasCachedLists: boolean;
+}
+
+interface StageCollector {
+  stage: StageCommit;
+  flush: () => void;
+}
+
+async function runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {
+  if (promises.length === 0) return { blocking: 0, items: 0 };
+
+  const results = await Promise.allSettled(promises);
+  const failures: SyncFailures = { blocking: 0, items: 0 };
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      failures.blocking += 1;
+    } else if (typeof result.value === 'number') {
+      failures.items += result.value;
+    }
+  }
+  return failures;
+}
+
+interface SyncCompletionOptions {
+  queryClient: QueryClient;
+  config: {
+    signal: () => {
+      lastFetchedAt: {
+        sync: string | null;
+        progress?: string | null;
+        episodes?: string | null;
+      };
+    };
+    sync: () => void;
+  };
+  lastActivity: LastActivity | undefined;
+  syncAll: boolean;
+  episodesWatchedChanged: boolean;
+  failures: SyncFailures;
 }

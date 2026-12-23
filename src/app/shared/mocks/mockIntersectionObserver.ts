@@ -6,11 +6,6 @@ export interface MockIntersectionObserver {
   readonly restore: () => void;
 }
 
-interface ActiveObserver {
-  readonly callback: IntersectionObserverCallback;
-  readonly observed: Set<Element>;
-}
-
 export function stubIntersectionObserver(): MockIntersectionObserver {
   const original = globalThis.IntersectionObserver;
   const activeObservers = new Set<ActiveObserver>();
@@ -73,4 +68,9 @@ export function stubIntersectionObserver(): MockIntersectionObserver {
       globalThis.IntersectionObserver = original;
     },
   };
+}
+
+interface ActiveObserver {
+  readonly callback: IntersectionObserverCallback;
+  readonly observed: Set<Element>;
 }

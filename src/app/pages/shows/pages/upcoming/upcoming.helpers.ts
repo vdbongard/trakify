@@ -47,15 +47,6 @@ export function formatForTraktApi(date: Date): string {
   return formatDate(date, 'yyyy-MM-dd', 'en-US');
 }
 
-function toUpcomingEpisode(
-  episodeAiring: EpisodeAiring,
-  episodeTranslation: Translation | undefined,
-): EpisodeFull {
-  const episode: Partial<EpisodeFull> = translated(episodeAiring.episode, episodeTranslation);
-  episode.first_aired = episodeAiring.first_aired;
-  return episode as EpisodeFull;
-}
-
 export function toUpcomingShowInfo(
   airing: EpisodeAiring,
   showTranslation: Translation | undefined,
@@ -112,4 +103,13 @@ export function buildNextButtonText(
   const endDaysToAdd = startDaysToAdd + UPCOMING_DAYS - 1;
   const endDate = format(addDays(new Date(), endDaysToAdd));
   return `Load more (${startDate} - ${endDate})`;
+}
+
+function toUpcomingEpisode(
+  episodeAiring: EpisodeAiring,
+  episodeTranslation: Translation | undefined,
+): EpisodeFull {
+  const episode: Partial<EpisodeFull> = translated(episodeAiring.episode, episodeTranslation);
+  episode.first_aired = episodeAiring.first_aired;
+  return episode as EpisodeFull;
 }

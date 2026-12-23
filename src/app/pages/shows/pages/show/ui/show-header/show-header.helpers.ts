@@ -1,7 +1,5 @@
 import { COLLAPSED_OVERVIEW_LINES } from '@constants';
 
-let nextOverviewId = 0;
-
 export function nextShowOverviewId(): string {
   return `show-overview-${++nextOverviewId}`;
 }
@@ -33,16 +31,6 @@ export function measureCollapsedOverviewHeight(
   };
 }
 
-function hasHeightTransition(wrapper: HTMLElement): boolean {
-  return getComputedStyle(wrapper)
-    .transitionDuration.split(',')
-    .some((duration) => Number.parseFloat(duration) > 0);
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 export function toggleOverviewHeight(
   wrapper: HTMLElement | undefined,
   overview: HTMLElement | undefined,
@@ -64,18 +52,6 @@ export function toggleOverviewHeight(
   animateOverviewHeight(wrapper, from, to);
 }
 
-function animateOverviewHeight(wrapper: HTMLElement, fromHeight: number, toHeight: number): void {
-  if (Math.abs(toHeight - fromHeight) < 1) {
-    clearOverviewInlineStyles(wrapper);
-    return;
-  }
-
-  wrapper.style.maxBlockSize = 'none';
-  wrapper.style.height = `${fromHeight}px`;
-  wrapper.getBoundingClientRect();
-  wrapper.style.height = `${toHeight}px`;
-}
-
 export function createPosterVisibilityObserver(
   getElement: () => HTMLElement | undefined,
   getTransitionName: () => string,
@@ -91,4 +67,28 @@ export function createPosterVisibilityObserver(
       }
     }
   });
+}
+
+let nextOverviewId = 0;
+
+function hasHeightTransition(wrapper: HTMLElement): boolean {
+  return getComputedStyle(wrapper)
+    .transitionDuration.split(',')
+    .some((duration) => Number.parseFloat(duration) > 0);
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function animateOverviewHeight(wrapper: HTMLElement, fromHeight: number, toHeight: number): void {
+  if (Math.abs(toHeight - fromHeight) < 1) {
+    clearOverviewInlineStyles(wrapper);
+    return;
+  }
+
+  wrapper.style.maxBlockSize = 'none';
+  wrapper.style.height = `${fromHeight}px`;
+  wrapper.getBoundingClientRect();
+  wrapper.style.height = `${toHeight}px`;
 }

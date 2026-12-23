@@ -6,6 +6,80 @@ export interface ArtworkLightbox {
   destroy(): void;
 }
 
+export function createArtworkLightbox(
+  gallery: HTMLElement,
+  artworkName: ArtworkName,
+  initialOpenIndex?: number,
+): ArtworkLightbox {
+  const lightbox = new PhotoSwipeLightbox({
+    gallery,
+    children: ARTWORK_LINK,
+    pswpModule: async (): Promise<unknown> => {
+      const [pswp] = await Promise.all([import('photoswipe'), loadPhotoSwipeStylesheet()]);
+      return pswp;
+    },
+  });
+
+  let closeAfterOpening = false;
+  const opener = createLinkReadyOpener(gallery, lightbox);
+  const namesViewer = (): boolean => artworkNameFromUrl() === artworkName;
+
+  lightbox.on('beforeOpen', () => {
+    closeAfterOpening = false;
+    if (!namesViewer()) {
+      history.pushState(
+        { ...history.state, pswp: lightbox.options?.index ?? 0, ɵrouterUrl: routeUrl() },
+        '',
+        `${routeUrl()}${ARTWORK_OPEN_HASH}${artworkName}`,
+      );
+    }
+  });
+
+  lightbox.on('openingAnimationEnd', () => {
+    if (closeAfterOpening) lightbox.pswp?.close();
+  });
+
+  lightbox.on('close', () => {
+    closeAfterOpening = false;
+    opener.cancel();
+    if (typeof history.state?.pswp === 'number') {
+      history.back();
+    } else if (namesViewer()) {
+      history.replaceState(history.state, '', routeUrl());
+    }
+  });
+
+  lightbox.on('destroy', () => {
+    queueMicrotask(() => opener.openWhenReady());
+  });
+
+  const onPopState = (): void => {
+    if (namesViewer()) {
+      opener.open(entryIndex());
+    } else if (lightbox.pswp) {
+      closeAfterOpening = true;
+      lightbox.pswp.close();
+    }
+  };
+
+  window.addEventListener('popstate', onPopState);
+  lightbox.init();
+
+  if (initialOpenIndex !== undefined) {
+    opener.open(initialOpenIndex);
+  } else if (namesViewer()) {
+    opener.open(entryIndex());
+  }
+
+  return {
+    destroy: (): void => {
+      window.removeEventListener('popstate', onPopState);
+      opener.disconnect();
+      lightbox.destroy();
+    },
+  };
+}
+
 interface LinkReadyOpener {
   open(index: number): void;
   openWhenReady(): void;
@@ -87,80 +161,6 @@ function createLinkReadyOpener(
     },
     disconnect: (): void => {
       artworkWatch?.disconnect();
-    },
-  };
-}
-
-export function createArtworkLightbox(
-  gallery: HTMLElement,
-  artworkName: ArtworkName,
-  initialOpenIndex?: number,
-): ArtworkLightbox {
-  const lightbox = new PhotoSwipeLightbox({
-    gallery,
-    children: ARTWORK_LINK,
-    pswpModule: async (): Promise<unknown> => {
-      const [pswp] = await Promise.all([import('photoswipe'), loadPhotoSwipeStylesheet()]);
-      return pswp;
-    },
-  });
-
-  let closeAfterOpening = false;
-  const opener = createLinkReadyOpener(gallery, lightbox);
-  const namesViewer = (): boolean => artworkNameFromUrl() === artworkName;
-
-  lightbox.on('beforeOpen', () => {
-    closeAfterOpening = false;
-    if (!namesViewer()) {
-      history.pushState(
-        { ...history.state, pswp: lightbox.options?.index ?? 0, ɵrouterUrl: routeUrl() },
-        '',
-        `${routeUrl()}${ARTWORK_OPEN_HASH}${artworkName}`,
-      );
-    }
-  });
-
-  lightbox.on('openingAnimationEnd', () => {
-    if (closeAfterOpening) lightbox.pswp?.close();
-  });
-
-  lightbox.on('close', () => {
-    closeAfterOpening = false;
-    opener.cancel();
-    if (typeof history.state?.pswp === 'number') {
-      history.back();
-    } else if (namesViewer()) {
-      history.replaceState(history.state, '', routeUrl());
-    }
-  });
-
-  lightbox.on('destroy', () => {
-    queueMicrotask(() => opener.openWhenReady());
-  });
-
-  const onPopState = (): void => {
-    if (namesViewer()) {
-      opener.open(entryIndex());
-    } else if (lightbox.pswp) {
-      closeAfterOpening = true;
-      lightbox.pswp.close();
-    }
-  };
-
-  window.addEventListener('popstate', onPopState);
-  lightbox.init();
-
-  if (initialOpenIndex !== undefined) {
-    opener.open(initialOpenIndex);
-  } else if (namesViewer()) {
-    opener.open(entryIndex());
-  }
-
-  return {
-    destroy: (): void => {
-      window.removeEventListener('popstate', onPopState);
-      opener.disconnect();
-      lightbox.destroy();
     },
   };
 }

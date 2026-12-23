@@ -3,40 +3,11 @@ import { API } from '@shared/api';
 import { Config } from '@shared/config';
 import { toUrl } from '@helper/toUrl';
 
-interface PrefetchedRequest {
-  url: string;
-  promise: Promise<unknown>;
-  startedAt?: number;
-}
-
 const PREFETCH_TTL_MS = 30_000;
 
 declare global {
   interface Window {
     trakifyWeeklyShowsPrefetch?: PrefetchedRequest | null;
-  }
-}
-
-function hasWindowSlot(): boolean {
-  return typeof window !== 'undefined' && 'trakifyWeeklyShowsPrefetch' in window;
-}
-
-function readWindowPrefetch(): PrefetchedRequest | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return window.trakifyWeeklyShowsPrefetch ?? undefined;
-}
-
-function markWindowPrefetchConsumed(): void {
-  if (typeof window !== 'undefined') {
-    window.trakifyWeeklyShowsPrefetch = null;
-  }
-}
-
-function hasStoredAccessToken(): boolean {
-  try {
-    return Boolean(globalThis.localStorage?.getItem('access_token'));
-  } catch {
-    return false;
   }
 }
 
@@ -88,5 +59,34 @@ export function consumePrefetchedWeeklyShows(
 export function resetPrefetchedWeeklyShows(): void {
   if (typeof window !== 'undefined') {
     delete window.trakifyWeeklyShowsPrefetch;
+  }
+}
+
+interface PrefetchedRequest {
+  url: string;
+  promise: Promise<unknown>;
+  startedAt?: number;
+}
+
+function hasWindowSlot(): boolean {
+  return typeof window !== 'undefined' && 'trakifyWeeklyShowsPrefetch' in window;
+}
+
+function readWindowPrefetch(): PrefetchedRequest | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return window.trakifyWeeklyShowsPrefetch ?? undefined;
+}
+
+function markWindowPrefetchConsumed(): void {
+  if (typeof window !== 'undefined') {
+    window.trakifyWeeklyShowsPrefetch = null;
+  }
+}
+
+function hasStoredAccessToken(): boolean {
+  try {
+    return Boolean(globalThis.localStorage?.getItem('access_token'));
+  } catch {
+    return false;
   }
 }

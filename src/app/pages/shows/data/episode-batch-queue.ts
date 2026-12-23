@@ -2,12 +2,6 @@ import { Observable, ReplaySubject } from 'rxjs';
 import { EPISODE_BATCH_WINDOW_MS } from '@constants';
 import type { CustomEpisode } from '@type/Episode';
 
-interface PendingEpisodeBatch<T> {
-  entries: CustomEpisode[];
-  result: ReplaySubject<T>;
-  timer?: ReturnType<typeof setTimeout>;
-}
-
 export class EpisodeBatchQueue<T> {
   private pending: PendingEpisodeBatch<T> | undefined;
 
@@ -40,4 +34,10 @@ export class EpisodeBatchQueue<T> {
     this.pending = batch;
     return batch;
   }
+}
+
+interface PendingEpisodeBatch<T> {
+  entries: CustomEpisode[];
+  result: ReplaySubject<T>;
+  timer?: ReturnType<typeof setTimeout>;
 }

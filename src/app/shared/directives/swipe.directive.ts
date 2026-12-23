@@ -2,7 +2,6 @@ import { Directive, inject, input, OnDestroy, OnInit, output, DOCUMENT } from '@
 
 @Directive({
   selector: '[tSwipe]',
-  standalone: true,
 })
 export class SwipeDirective implements OnInit, OnDestroy {
   swipeThresholdPx = input(40);

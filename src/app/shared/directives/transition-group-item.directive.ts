@@ -2,7 +2,6 @@ import { Directive, ElementRef, inject } from '@angular/core';
 
 @Directive({
   selector: '[tTransitionGroupItem]',
-  standalone: true,
 })
 export class TransitionGroupItemDirective {
   elementRef = inject(ElementRef);

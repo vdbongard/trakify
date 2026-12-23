@@ -3,7 +3,6 @@ import type { ShowProgressSummary } from '@type/ShowProgress';
 
 @Component({
   selector: 't-episode-count',
-  standalone: true,
   templateUrl: './episode-count.component.html',
   styleUrl: './episode-count.component.scss',
 })

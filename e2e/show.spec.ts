@@ -687,6 +687,120 @@ test.describe('Show page', () => {
     await expect(page).toHaveURL(/#artwork=poster$/);
   });
 
+  async function mockShowWithTrailer(page: Page): Promise<void> {
+    await seedApp(page, watchedSeed);
+    await mockShowPageApi(page, breakingBad);
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...makeTmdbShow(breakingBad),
+      videos: {
+        results: [
+          {
+            id: 'trailer-1',
+            key: 'HhesaQXLuRY',
+            name: 'Official Trailer',
+            site: 'YouTube',
+            type: 'Trailer',
+            official: true,
+          },
+        ],
+      },
+    });
+    await page.route('https://www.youtube.com/embed/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><html></html>',
+      }),
+    );
+  }
+
+  async function openTrailerDialog(page: Page): Promise<Locator> {
+    await mockShowWithTrailer(page);
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await page.locator('t-show-list-item-wrapper a').first().click();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+
+    const trailerButton = page.getByRole('button', { name: 'Trailer' });
+    await expect(trailerButton).toBeEnabled();
+    await trailerButton.click();
+
+    const trailerFrame = page.getByTitle('Trailer');
+    await expect(trailerFrame).toBeVisible();
+    return trailerFrame;
+  }
+
+  test('darkens the trailer dialog mask, appends #trailer to the URL, and closes it with the browser back button instead of leaving the page', async ({
+    page,
+  }) => {
+    const trailerFrame = await openTrailerDialog(page);
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad#trailer$/);
+
+    const backdrop = page.locator('.cdk-overlay-backdrop.video-dialog-backdrop');
+    await expect(backdrop).toBeVisible();
+    await expect(backdrop).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.8)');
+
+    await page.goBack();
+
+    await expect(trailerFrame).toBeHidden();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shows\/progress$/);
+  });
+
+  test('reopens the trailer dialog when pressing browser forward after back', async ({ page }) => {
+    const trailerFrame = await openTrailerDialog(page);
+    await expect(page).toHaveURL(/#trailer$/);
+
+    await page.goBack();
+    await expect(trailerFrame).toBeHidden();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+
+    await page.goForward();
+    await expect(page.getByTitle('Trailer')).toBeVisible();
+    await expect(page).toHaveURL(/#trailer$/);
+    await expect(page.locator('.cdk-overlay-backdrop.video-dialog-backdrop')).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByTitle('Trailer')).toBeHidden();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+  });
+
+  test('opens the trailer dialog from a shared #trailer URL on load and strips the hash on Escape', async ({
+    page,
+  }) => {
+    await mockShowWithTrailer(page);
+
+    await page.goto('/shows/s/breaking-bad#trailer');
+
+    const trailerFrame = page.getByTitle('Trailer');
+    await expect(trailerFrame).toBeVisible();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad#trailer$/);
+
+    await page.keyboard.press('Escape');
+
+    await expect(trailerFrame).toBeHidden();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+  });
+
+  test('removes the trailer dialog history entry when closed with Escape so back leaves the page', async ({
+    page,
+  }) => {
+    const trailerFrame = await openTrailerDialog(page);
+    await expect(page).toHaveURL(/#trailer$/);
+
+    await page.keyboard.press('Escape');
+    await expect(trailerFrame).toBeHidden();
+    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shows\/progress$/);
+  });
+
   test('adds the show to the watchlist from the header', async ({ page }) => {
     await seedApp(page);
     await mockShowPageApi(page, breakingBad);

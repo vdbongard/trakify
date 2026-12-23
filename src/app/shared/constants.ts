@@ -44,6 +44,7 @@ export const OVERFLOW_TOLERANCE_PX = 2;
 
 export const ARTWORK_LINK = '.image-link';
 export const ARTWORK_OPEN_HASH = '#artwork=';
+export const TRAILER_OPEN_HASH = '#trailer';
 
 export const ALL_SYNC_TARGETS: ReadonlySet<SyncTarget> = new Set([
   'progress',

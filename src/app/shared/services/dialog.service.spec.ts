@@ -604,21 +604,29 @@ describe('DialogService', () => {
   });
 
   describe('showTrailer', () => {
-    it('should open video dialog with trailer data', async () => {
+    it('should open video dialog with trailer data and darkened backdrop class', async () => {
+      const dialogRef = {
+        close: vi.fn(),
+        afterClosed: vi.fn(() => of(undefined)),
+      };
+      dialogMock.open.mockReturnValueOnce(dialogRef);
       const trailer = {
         key: 'abcd',
       } as never;
 
-      await service.showTrailer(trailer);
+      const result = await service.showTrailer(trailer);
 
       expect(dialogMock.open).toHaveBeenCalledWith(VideoDialogComponent, {
         width: '65rem',
         maxWidth: '100%',
         panelClass: 'video-dialog',
+        backdropClass: 'video-dialog-backdrop',
+        closeOnNavigation: false,
         data: {
           video: trailer,
         },
       });
+      expect(result).toBe(dialogRef);
     });
   });
 });

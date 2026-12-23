@@ -21,7 +21,7 @@
       (removeFavorite)="showService.removeFavorite($event)"
       (addToWatchlist)="executeService.addToWatchlist($event)"
       (removeFromWatchlist)="executeService.removeFromWatchlist($event)"
-      (showTrailer)="dialogService.showTrailer($event)"
+      (showTrailer)="metadata.openTrailer($event)"
     />
 
     <t-show-cast [cast]="cast()" [traktPersonSlugs]="traktPersonSlugs()" />

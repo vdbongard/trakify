@@ -1,6 +1,7 @@
 import PhotoSwipeLightbox from 'photoswipe/lightbox';
 import { ARTWORK_LINK, ARTWORK_OPEN_HASH } from '@constants';
 import type { ArtworkName } from '@type/Artwork';
+import { createHashOverlayHistory } from './hashOverlayHistory';
 
 export interface ArtworkLightbox {
   destroy(): void;
@@ -22,17 +23,22 @@ export function createArtworkLightbox(
 
   let closeAfterOpening = false;
   const opener = createLinkReadyOpener(gallery, lightbox);
-  const namesViewer = (): boolean => artworkNameFromUrl() === artworkName;
+  const overlayHistory = createHashOverlayHistory<number>({
+    hash: `${ARTWORK_OPEN_HASH}${artworkName}`,
+    isOwnedEntry: (state) => typeof (state as { pswp?: unknown } | null)?.pswp === 'number',
+    createEntryState: (index) => ({ pswp: index }),
+    onOpenFromHistory: () => opener.open(entryIndex()),
+    onCloseFromHistory: () => {
+      if (lightbox.pswp) {
+        closeAfterOpening = true;
+        lightbox.pswp.close();
+      }
+    },
+  });
 
   lightbox.on('beforeOpen', () => {
     closeAfterOpening = false;
-    if (!namesViewer()) {
-      history.pushState(
-        { ...history.state, pswp: lightbox.options?.index ?? 0, ɵrouterUrl: routeUrl() },
-        '',
-        `${routeUrl()}${ARTWORK_OPEN_HASH}${artworkName}`,
-      );
-    }
+    overlayHistory.pushEntry(lightbox.options?.index ?? 0);
   });
 
   lightbox.on('openingAnimationEnd', () => {
@@ -42,38 +48,24 @@ export function createArtworkLightbox(
   lightbox.on('close', () => {
     closeAfterOpening = false;
     opener.cancel();
-    if (typeof history.state?.pswp === 'number') {
-      history.back();
-    } else if (namesViewer()) {
-      history.replaceState(history.state, '', routeUrl());
-    }
+    overlayHistory.releaseEntry();
   });
 
   lightbox.on('destroy', () => {
     queueMicrotask(() => opener.openWhenReady());
   });
 
-  const onPopState = (): void => {
-    if (namesViewer()) {
-      opener.open(entryIndex());
-    } else if (lightbox.pswp) {
-      closeAfterOpening = true;
-      lightbox.pswp.close();
-    }
-  };
-
-  window.addEventListener('popstate', onPopState);
   lightbox.init();
 
   if (initialOpenIndex !== undefined) {
     opener.open(initialOpenIndex);
-  } else if (namesViewer()) {
+  } else if (overlayHistory.matchesUrl()) {
     opener.open(entryIndex());
   }
 
   return {
     destroy: (): void => {
-      window.removeEventListener('popstate', onPopState);
+      overlayHistory.destroy();
       opener.disconnect();
       lightbox.destroy();
     },
@@ -85,17 +77,6 @@ interface LinkReadyOpener {
   openWhenReady(): void;
   cancel(): void;
   disconnect(): void;
-}
-
-function routeUrl(): string {
-  return `${location.pathname}${location.search}`;
-}
-
-function artworkNameFromUrl(): string | undefined {
-  const name = location.hash.startsWith(ARTWORK_OPEN_HASH)
-    ? location.hash.slice(ARTWORK_OPEN_HASH.length)
-    : '';
-  return name || undefined;
 }
 
 function entryIndex(): number {

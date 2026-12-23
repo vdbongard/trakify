@@ -37,7 +37,6 @@
       [progressView]="authService.isLoggedIn() ? progressView() : undefined"
       [isNewShow]="isNewShow() ?? true"
       [tmdbShow]="tmdbShow()"
-      [tmdbSeason]="tmdbSeason()"
       [show]="showData()"
       [showWatched]="showWatched()"
       [isSeenLoading]="isSeenLoading()"
@@ -50,7 +49,6 @@
       [show]="showData()"
       [showProgress]="showProgress()"
       [progressView]="progressView()"
-      [seasonsEpisodes]="episodes()"
       [tmdbShow]="tmdbShow()"
       [back]="back"
     />

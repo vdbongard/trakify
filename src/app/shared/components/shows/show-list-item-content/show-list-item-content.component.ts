@@ -3,7 +3,6 @@ import { formatDate } from '@angular/common';
 import { EpisodeFull } from '@type/trakt/episode';
 import { ShowProgress } from '@type/trakt/progress';
 import { Show, ShowWatched } from '@type/trakt/show';
-import { TmdbSeason } from '@type/tmdb/episode';
 import { TmdbShow } from '@type/tmdb/show';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,7 +32,6 @@ export class ShowListItemContentComponent {
   showProgress = input<ShowProgress>();
   progressView = input<ShowProgressSummary>();
   tmdbShow = input<TmdbShow>();
-  tmdbSeason = input<TmdbSeason>();
   episode = input<EpisodeFull>();
   show = input<Show>();
   showMeta = input<ShowMeta[]>();

@@ -11,7 +11,6 @@ import {
 import { EpisodeFull } from '@type/trakt/episode';
 import { ShowProgress } from '@type/trakt/progress';
 import { Show, ShowWatched } from '@type/trakt/show';
-import { TmdbSeason } from '@type/tmdb/episode';
 import { TmdbShow } from '@type/tmdb/show';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
@@ -34,7 +33,6 @@ export class ShowNextEpisodeComponent {
   showProgress = input<ShowProgress>();
   progressView = input<ShowProgressSummary>();
   tmdbShow = input<TmdbShow>();
-  tmdbSeason = input<TmdbSeason>();
   show = input<Show>();
   showWatched = input<ShowWatched>();
   isSeenLoading = input(false);

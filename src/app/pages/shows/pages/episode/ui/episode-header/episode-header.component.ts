@@ -1,6 +1,6 @@
 import { Component, computed, ElementRef, input, viewChild } from '@angular/core';
 import { BreadcrumbPart } from '@type/Breadcrumb';
-import { Episode, EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
+import { Episode, EpisodeFull } from '@type/trakt/episode';
 import { BreadcrumbComponent } from '@shared/components/breadcrumb/breadcrumb.component';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,7 +30,6 @@ export class EpisodeHeaderComponent {
   seasonNumber = input.required<string>();
   showSlug = input.required<string>();
   episode = input<EpisodeFull>();
-  episodeProgress = input<EpisodeProgress>();
   tmdbEpisode = input<TmdbEpisode>();
   breadcrumbParts = input<BreadcrumbPart[]>([]);
   episodes = input<Episode[]>();

@@ -1,5 +1,4 @@
 import { Component, computed, input } from '@angular/core';
-import { EpisodeFull } from '@type/trakt/episode';
 import { ShowProgress } from '@type/trakt/progress';
 import { Show } from '@type/trakt/show';
 import { TmdbShow } from '@type/tmdb/show';
@@ -27,7 +26,6 @@ export class ShowSeasonsComponent {
   showProgress = input<ShowProgress>();
   progressView = input<ShowProgressSummary>();
   show = input<Show>();
-  seasonsEpisodes = input<Record<string, EpisodeFull[] | undefined>>();
   tmdbShow = input<TmdbShow>();
   back = input<string>();
 

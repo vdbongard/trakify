@@ -13,6 +13,8 @@ export class ConfigService {
   config = createLocalStorageObjectSignal<Config>(LocalStorage.CONFIG, defaultConfig());
 
   private readonly theme = computed(() => this.config.signal().theme);
+  private readonly rippleEffect = computed(() => this.config.signal().rippleEffect);
+  private readonly preventOverscroll = computed(() => this.config.signal().preventOverscroll);
 
   readonly syncTheme = effect((onCleanup) => {
     const selectedTheme = this.theme();
@@ -39,6 +41,14 @@ export class ConfigService {
     onCleanup(() => mediaQuery.removeEventListener('change', onChange));
   });
 
+  readonly syncRippleEffect = effect(() => {
+    this.applyRippleEffect(this.rippleEffect());
+  });
+
+  readonly syncPreventOverscroll = effect(() => {
+    this.applyPreventOverscroll(this.preventOverscroll());
+  });
+
   setTheme(theme: Theme): void {
     this.config.signal().theme = theme;
     this.config.sync();
@@ -53,6 +63,26 @@ export class ConfigService {
   setViewTransitions(enabled: boolean): void {
     this.config.signal().viewTransitions = enabled;
     this.config.sync();
+  }
+
+  setRippleEffect(enabled: boolean): void {
+    this.config.signal().rippleEffect = enabled;
+    this.config.sync();
+    this.applyRippleEffect(enabled);
+  }
+
+  setPreventOverscroll(enabled: boolean): void {
+    this.config.signal().preventOverscroll = enabled;
+    this.config.sync();
+    this.applyPreventOverscroll(enabled);
+  }
+
+  private applyRippleEffect(enabled: boolean): void {
+    document.documentElement.classList.toggle('no-ripple', !enabled);
+  }
+
+  private applyPreventOverscroll(enabled: boolean): void {
+    document.documentElement.classList.toggle('allow-overscroll', !enabled);
   }
 
   private resolveActiveTheme(theme: Theme): Theme.LIGHT | Theme.DARK {

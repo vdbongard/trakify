@@ -46,20 +46,69 @@
         </mat-form-field>
       </div>
 
-      <div class="setting-row setting-row--inline">
-        <div class="setting-info">
-          <div class="setting-label mat-body-large">View transitions</div>
-          <p class="setting-description mat-body-medium">
+      <label
+        class="setting-row setting-row--inline setting-row--toggle"
+        [for]="viewTransitionsToggle.buttonId"
+      >
+        <span class="setting-info">
+          <span id="view-transitions-label" class="setting-label mat-body-large">
+            View transitions
+          </span>
+          <span id="view-transitions-description" class="setting-description mat-body-medium">
             Animate page and artwork transitions when navigating.
-          </p>
-        </div>
+          </span>
+        </span>
 
         <mat-slide-toggle
-          aria-label="View transitions"
+          #viewTransitionsToggle
+          aria-labelledby="view-transitions-label"
+          aria-describedby="view-transitions-description"
           [checked]="viewTransitions()"
           (change)="onViewTransitionsChange($event.checked)"
         />
-      </div>
+      </label>
+
+      <label
+        class="setting-row setting-row--inline setting-row--toggle"
+        [for]="rippleEffectToggle.buttonId"
+      >
+        <span class="setting-info">
+          <span id="ripple-effect-label" class="setting-label mat-body-large">Ripple effect</span>
+          <span id="ripple-effect-description" class="setting-description mat-body-medium">
+            Show ink ripple feedback when tapping buttons and list items.
+          </span>
+        </span>
+
+        <mat-slide-toggle
+          #rippleEffectToggle
+          aria-labelledby="ripple-effect-label"
+          aria-describedby="ripple-effect-description"
+          [checked]="rippleEffect()"
+          (change)="onRippleEffectChange($event.checked)"
+        />
+      </label>
+
+      <label
+        class="setting-row setting-row--inline setting-row--toggle"
+        [for]="preventOverscrollToggle.buttonId"
+      >
+        <span class="setting-info">
+          <span id="prevent-overscroll-label" class="setting-label mat-body-large">
+            Prevent overscroll
+          </span>
+          <span id="prevent-overscroll-description" class="setting-description mat-body-medium">
+            Disable pull-to-refresh and overscroll bounce when scrolling past the edge.
+          </span>
+        </span>
+
+        <mat-slide-toggle
+          #preventOverscrollToggle
+          aria-labelledby="prevent-overscroll-label"
+          aria-describedby="prevent-overscroll-description"
+          [checked]="preventOverscroll()"
+          (change)="onPreventOverscrollChange($event.checked)"
+        />
+      </label>
     </div>
   </section>
 

@@ -17,6 +17,16 @@ body {
   overscroll-behavior: none;
 }
 
+html.allow-overscroll,
+html.allow-overscroll body {
+  overscroll-behavior: auto;
+}
+
+.no-ripple .mat-ripple-element {
+  display: none;
+  transition: none;
+}
+
 body {
   padding-block-start: calc(var(--toolbar-height) + env(safe-area-inset-top, 0px));
   padding-inline-start: env(safe-area-inset-left, 0px);

@@ -21,8 +21,10 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withDevtools } from '@tanstack/angular-query-devtools';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
 import { QueryPersistenceService } from '@services/query-persistence.service';
+import { MAT_RIPPLE_GLOBAL_OPTIONS, RippleGlobalOptions } from '@angular/material/core';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
+import { ConfigService } from '@services/config.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -49,6 +51,17 @@ export const appConfig: ApplicationConfig = {
     {
       provide: OAuthStorage,
       useFactory: (): OAuthStorage => localStorage,
+    },
+    {
+      provide: MAT_RIPPLE_GLOBAL_OPTIONS,
+      useFactory: (): RippleGlobalOptions => {
+        const configService = inject(ConfigService);
+        return {
+          get disabled(): boolean {
+            return !configService.config.signal().rippleEffect;
+          },
+        };
+      },
     },
     firebaseProviders,
     provideTanStackQuery(

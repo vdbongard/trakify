@@ -67,6 +67,8 @@ export function defaultConfig(): Config {
     theme: Theme.SYSTEM,
     language: LanguageShort.EN_US,
     viewTransitions: true,
+    rippleEffect: true,
+    preventOverscroll: true,
     lastFetchedAt: {
       sync: null,
       progress: null,

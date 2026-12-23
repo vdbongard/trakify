@@ -9,6 +9,8 @@ export interface Config extends Record<string, unknown> {
   theme: Theme;
   language: LanguageShort;
   viewTransitions: boolean;
+  rippleEffect: boolean;
+  preventOverscroll: boolean;
   lastFetchedAt: {
     sync: string | null;
     progress: string | null;

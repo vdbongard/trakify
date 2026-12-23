@@ -1,7 +1,7 @@
 import type { Show } from '@type/trakt/show';
 import type { List, ListItem } from '@type/TraktList';
 
-export function toOptimisticSlug(name: string | undefined, tmpId: number): string {
+function toOptimisticSlug(name: string | undefined, tmpId: number): string {
   const base = (name ?? '')
     .toLowerCase()
     .trim()

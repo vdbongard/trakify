@@ -13,7 +13,7 @@ import type { TrackScreenView } from './firebase-analytics';
 const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
 const DEFAULT_FALLBACK_DELAY_MS = 15_000;
 
-export interface DeferredAnalyticsOptions {
+interface DeferredAnalyticsOptions {
   loadTracker?: () => Promise<TrackScreenView | null>;
   fallbackDelayMs?: number;
 }

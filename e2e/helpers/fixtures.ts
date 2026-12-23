@@ -1,4 +1,4 @@
-export interface Ids {
+interface Ids {
   slug: string;
   trakt: number;
   tmdb?: number | null;
@@ -12,7 +12,7 @@ export interface Show {
   year: number | null;
 }
 
-export interface ShowWatched {
+interface ShowWatched {
   last_updated_at: string | null;
   last_watched_at: string | null;
   plays: number;
@@ -27,12 +27,12 @@ export interface Episode {
   title: string | null;
 }
 
-export interface EpisodeFull extends Episode {
+interface EpisodeFull extends Episode {
   first_aired: string | null;
   overview?: string | null;
 }
 
-export interface ShowProgress {
+interface ShowProgress {
   aired: number;
   completed: number;
   last_episode: Episode | null;
@@ -42,7 +42,7 @@ export interface ShowProgress {
   seasons: SeasonProgress[];
 }
 
-export interface ShowProgressCompact {
+interface ShowProgressCompact {
   aired: number;
   completed: number;
   last_episode: Episode | null;
@@ -51,7 +51,7 @@ export interface ShowProgressCompact {
   reset_at: null;
 }
 
-export interface SeasonProgress {
+interface SeasonProgress {
   aired: number;
   completed: number;
   episodes: EpisodeProgress[];
@@ -59,13 +59,13 @@ export interface SeasonProgress {
   title: string | null;
 }
 
-export interface EpisodeProgress {
+interface EpisodeProgress {
   completed: boolean;
   last_watched_at: string | null;
   number: number;
 }
 
-export interface ShowHidden {
+interface ShowHidden {
   hidden_at: string;
   show: Show;
   type: 'show';
@@ -97,7 +97,7 @@ export interface Stats {
   };
 }
 
-export interface WatchlistItem {
+interface WatchlistItem {
   id: number;
   listed_at: string;
   notes: null;
@@ -105,7 +105,7 @@ export interface WatchlistItem {
   type: 'show';
 }
 
-export interface List {
+interface List {
   allow_comments: boolean;
   comment_count: number;
   created_at: string;
@@ -130,7 +130,7 @@ export interface List {
   };
 }
 
-export interface ListItem {
+interface ListItem {
   id: number;
   listed_at: string;
   notes: null;
@@ -139,7 +139,7 @@ export interface ListItem {
   type: 'show';
 }
 
-export interface TmdbEpisode {
+interface TmdbEpisode {
   air_date?: string;
   episode_number: number;
   id: number;
@@ -148,7 +148,7 @@ export interface TmdbEpisode {
   still_path: string | null;
 }
 
-export interface TmdbSeason {
+interface TmdbSeason {
   air_date?: string | null;
   episode_count?: number;
   episodes?: TmdbEpisode[];
@@ -159,7 +159,7 @@ export interface TmdbSeason {
   season_number: number;
 }
 
-export interface TmdbShow {
+interface TmdbShow {
   id: number;
   name: string;
   overview: string | null;
@@ -179,7 +179,7 @@ export interface TmdbShow {
   [key: string]: unknown;
 }
 
-export interface Config {
+interface Config {
   filters: { category: 'hide' | 'show'; name: string; value: boolean }[];
   sort: { values: string[]; by: string };
   sortOptions: { name: string; value: boolean }[];
@@ -195,7 +195,7 @@ export interface Config {
   };
 }
 
-export function getIds({
+function getIds({
   trakt,
   slug,
   tmdb = null,
@@ -330,7 +330,7 @@ export function makeShowProgress(
   };
 }
 
-export function makeShowProgressCompact(
+function makeShowProgressCompact(
   show: Show,
   options: {
     completed?: number;
@@ -356,7 +356,7 @@ export function makeShowHidden(show: Show, hiddenAt = '2024-01-01T12:00:00.000Z'
   return { hidden_at: hiddenAt, show, type: 'show' };
 }
 
-export interface WatchedShowSeed {
+interface WatchedShowSeed {
   show: Show;
   completed?: number;
   aired?: number;
@@ -439,7 +439,7 @@ export function makeListItem(show: Show, id = show.ids.trakt, rank = 1): ListIte
   };
 }
 
-export interface HistoryPlay {
+interface HistoryPlay {
   action: 'watch';
   episode: Episode;
   id: number;

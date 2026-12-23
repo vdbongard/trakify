@@ -11,7 +11,7 @@ export interface ShowsDiscoveryInputs {
   q: Signal<string | undefined>;
 }
 
-export interface AuthenticatedShowServices {
+interface AuthenticatedShowServices {
   showService: ShowService;
   showProgressCache: ShowProgressCacheService;
   listService: ListService;

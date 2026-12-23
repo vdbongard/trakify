@@ -3,7 +3,7 @@ import { LocalStorage } from '@type/Enum';
 import { isObject } from '@helper/isObject';
 import { mergeDeepCustom } from '@helper/deepMerge';
 
-export interface LocalStorageSignal<T> {
+interface LocalStorageSignal<T> {
   signal: WritableSignal<T>;
   sync: () => void;
 }

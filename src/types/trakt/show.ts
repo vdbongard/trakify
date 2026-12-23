@@ -84,7 +84,6 @@ export const showFullSchema = showSchema.extend({
     .optional(),
   network: z.string().nullable().optional(),
 });
-export type ShowFull = z.infer<typeof showFullSchema>;
 
 export const historyPlaySchema = z.object({
   action: z.string(),

@@ -53,7 +53,7 @@ export function snapshotShowProgress(client: QueryClient, showId: number): ShowP
   };
 }
 
-export function restoreShowProgress(
+function restoreShowProgress(
   client: QueryClient,
   showId: number,
   snapshots: ShowProgressSnapshots | undefined,

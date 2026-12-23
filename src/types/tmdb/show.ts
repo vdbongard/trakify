@@ -2,29 +2,26 @@ import * as z from '@shared/zod';
 import { castSchema, createdBySchema, crew2Schema } from '@type/tmdb/credits';
 import { tmdbEpisodeSchema } from '@type/tmdb/episode';
 
-export const networkSchema = z.object({
+const networkSchema = z.object({
   id: z.number(),
   logo_path: z.string().nullable(),
   name: z.string(),
   origin_country: z.string(),
 });
-export type Network = z.infer<typeof networkSchema>;
 
-export const productionCompanySchema = z.object({
+const productionCompanySchema = z.object({
   id: z.number(),
   logo_path: z.string().nullable(),
   name: z.string(),
   origin_country: z.string(),
 });
-export type ProductionCompany = z.infer<typeof productionCompanySchema>;
 
-export const productionCountrySchema = z.object({
+const productionCountrySchema = z.object({
   iso_3166_1: z.string(),
   name: z.string(),
 });
-export type ProductionCountry = z.infer<typeof productionCountrySchema>;
 
-export const tmdbShowSeasonSchema = z.object({
+const tmdbShowSeasonSchema = z.object({
   air_date: z.string().nullable(),
   episode_count: z.number(),
   id: z.number(),
@@ -35,20 +32,18 @@ export const tmdbShowSeasonSchema = z.object({
 });
 export type TmdbShowSeason = z.infer<typeof tmdbShowSeasonSchema>;
 
-export const spokenLanguageSchema = z.object({
+const spokenLanguageSchema = z.object({
   english_name: z.string(),
   iso_639_1: z.string(),
   name: z.string(),
 });
-export type SpokenLanguage = z.infer<typeof spokenLanguageSchema>;
 
-export const genreSchema = z.object({
+const genreSchema = z.object({
   id: z.number(),
   name: z.string(),
 });
-export type Genre = z.infer<typeof genreSchema>;
 
-export const videoSchema = z.object({
+const videoSchema = z.object({
   id: z.string(),
   iso_639_1: z.string(),
   iso_3166_1: z.string(),
@@ -143,9 +138,4 @@ export const tmdbShowSchema = z.object({
 });
 export type TmdbShow = z.infer<typeof tmdbShowSchema>;
 
-export const tmdbShowDetailSchema = tmdbShowSchema.pick({
-  aggregate_credits: true,
-  external_ids: true,
-  videos: true,
-});
-export type TmdbShowDetail = z.infer<typeof tmdbShowDetailSchema>;
+export type TmdbShowDetail = Pick<TmdbShow, 'aggregate_credits' | 'external_ids' | 'videos'>;

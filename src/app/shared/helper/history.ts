@@ -8,7 +8,7 @@ import { toEpisodeId } from '@helper/toShowId';
 import { queryKeys } from '@shared/query-keys';
 import type { HistoryPlay, Show } from '@type/trakt/show';
 
-export interface HistoryDayGroup {
+interface HistoryDayGroup {
   label: string;
   plays: HistoryPlay[];
 }

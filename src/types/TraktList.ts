@@ -3,8 +3,7 @@ import { idsSchema } from '@type/trakt/common';
 import { showSchema } from '@type/trakt/show';
 import { userSchema } from '@type/trakt/user';
 
-export const listIdsSchema = idsSchema.pick({ slug: true, trakt: true });
-export type ListIds = z.infer<typeof listIdsSchema>;
+const listIdsSchema = idsSchema.pick({ slug: true, trakt: true });
 
 export const listSchema = z.object({
   allow_comments: z.boolean(),

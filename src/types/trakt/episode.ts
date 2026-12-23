@@ -1,12 +1,11 @@
 import * as z from '@shared/zod';
 import { idsSchema } from '@type/trakt/common';
 
-export const episodeWatchedSchema = z.object({
+const episodeWatchedSchema = z.object({
   last_watched_at: z.iso.datetime().nullable(),
   number: z.number(),
   plays: z.number(),
 });
-export type EpisodeWatched = z.infer<typeof episodeWatchedSchema>;
 
 export const seasonSchema = z.object({
   number: z.number(),
@@ -18,7 +17,6 @@ export const seasonWatchedSchema = z.object({
   episodes: z.array(episodeWatchedSchema),
   number: z.number(),
 });
-export type SeasonWatched = z.infer<typeof seasonWatchedSchema>;
 
 export const episodeSchema = z.object({
   ids: idsSchema.omit({ slug: true }),
@@ -51,7 +49,7 @@ export const episodeFullSchema = episodeSchema.extend({
 });
 export type EpisodeFull = z.infer<typeof episodeFullSchema>;
 
-export const episodeProgressSchema = z.object({
+const episodeProgressSchema = z.object({
   completed: z.boolean(),
   last_watched_at: z.iso.datetime().nullable(),
   number: z.number(),

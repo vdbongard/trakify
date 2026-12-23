@@ -29,19 +29,19 @@ export const AUTH_STORAGE_KEYS: Record<string, string> = {
   access_token_stored_at: String(Date.now()),
 };
 
-export interface SeedQueryEntry {
+interface SeedQueryEntry {
   queryKey: readonly unknown[];
   data: unknown;
   dataUpdatedAt?: number;
   meta?: Record<string, unknown>;
 }
 
-export interface SeedQueryCacheOptions {
+interface SeedQueryCacheOptions {
   buster?: string;
   timestamp?: number;
 }
 
-export interface SeedData {
+interface SeedData {
   lastActivity?: unknown;
   showsWatched?: unknown;
   showsHidden?: unknown;
@@ -79,7 +79,7 @@ function hashQueryKey(queryKey: readonly unknown[]): string {
   });
 }
 
-export function buildPersistedQueryClient(
+function buildPersistedQueryClient(
   entries: SeedQueryEntry[],
   options: SeedQueryCacheOptions = {},
 ): PersistedClient {
@@ -185,7 +185,7 @@ async function runQueryCacheIndexedDbOperation(
   );
 }
 
-export async function seedQueryCache(
+async function seedQueryCache(
   page: Page,
   entries: SeedQueryEntry[],
   options: SeedQueryCacheOptions = {},

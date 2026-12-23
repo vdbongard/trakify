@@ -8,7 +8,7 @@ export function isErrorLike(error: unknown): boolean {
   return error instanceof HttpErrorResponse || error instanceof Error;
 }
 
-export function getHttpErrorMessage(error: HttpErrorResponse): string {
+function getHttpErrorMessage(error: HttpErrorResponse): string {
   switch (error.status) {
     case 0:
       return 'Could not reach the server. Check your connection and try again.';

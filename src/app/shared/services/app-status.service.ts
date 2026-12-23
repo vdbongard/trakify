@@ -20,6 +20,7 @@ export class AppStatusService {
 
   readonly isUpdateCheckEnabled = this.updates.isEnabled;
   readonly updateStatus = this.updateStatusState.asReadonly();
+  private activatingUpdate = false;
 
   constructor() {
     if (!this.updates.isEnabled) return;
@@ -34,15 +35,16 @@ export class AppStatusService {
     this.updateStatusState.set('checking');
     try {
       const hasUpdate = await this.updates.checkForUpdate();
-      if (!hasUpdate && this.updateStatusState() === 'checking') {
+      const status = this.updateStatusState();
+      if (status === 'checking' || status === 'downloading') {
         this.updateStatusState.set('idle');
+      }
+      if (!hasUpdate && status === 'checking') {
         await this.lazySnackBar
           .open(`No new version available`, undefined, {
             duration: 2000,
           })
           .catch(() => undefined);
-      } else if (hasUpdate && this.updateStatusState() === 'checking') {
-        this.updateStatusState.set('idle');
       }
     } catch {
       if (this.updateStatusState() !== 'ready') {
@@ -57,9 +59,16 @@ export class AppStatusService {
   }
 
   async activateUpdate(): Promise<void> {
-    if (!this.updates.isEnabled) return;
-    await this.updates.activateUpdate();
-    this.reloadApp();
+    if (!this.updates.isEnabled || this.activatingUpdate) return;
+    this.activatingUpdate = true;
+    try {
+      await this.updates.activateUpdate();
+    } catch {
+      // Fall through to reload even if service worker activation fails.
+    } finally {
+      this.activatingUpdate = false;
+      this.reloadApp();
+    }
   }
 
   private handleVersionUpdates(): void {

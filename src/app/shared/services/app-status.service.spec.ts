@@ -154,6 +154,22 @@ describe('AppStatusService', () => {
         });
       });
 
+      it('resets downloading status to idle if checkForUpdate resolves without VERSION_READY', async () => {
+        let resolveCheck!: (value: boolean) => void;
+        mockSwUpdate.checkForUpdate = vi.fn(
+          () => new Promise<boolean>((resolve) => (resolveCheck = resolve)),
+        );
+
+        const checkPromise = service.checkForUpdate();
+        versionUpdates$.next({ type: 'VERSION_DETECTED' });
+        expect(service.updateStatus()).toBe('downloading');
+
+        resolveCheck(true);
+        await checkPromise;
+
+        expect(service.updateStatus()).toBe('idle');
+      });
+
       it('handles checkForUpdate errors with a snackbar and resets status to idle', async () => {
         mockSwUpdate.checkForUpdate = vi.fn().mockRejectedValue(new Error('network error'));
         const snackBar = TestBed.inject(MatSnackBar);
@@ -173,6 +189,22 @@ describe('AppStatusService', () => {
         await service.activateUpdate();
 
         expect(mockSwUpdate.activateUpdate).toHaveBeenCalledTimes(1);
+        expect(reloadSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('ignores concurrent activateUpdate calls and still reloads if activation rejects', async () => {
+        let rejectActivate!: (error: Error) => void;
+        mockSwUpdate.activateUpdate = vi.fn(
+          () => new Promise<void>((_, reject) => (rejectActivate = reject)),
+        );
+
+        const firstActivation = service.activateUpdate();
+        await service.activateUpdate();
+        expect(mockSwUpdate.activateUpdate).toHaveBeenCalledTimes(1);
+
+        rejectActivate(new Error('activation failed'));
+        await firstActivation;
+
         expect(reloadSpy).toHaveBeenCalledTimes(1);
       });
     });

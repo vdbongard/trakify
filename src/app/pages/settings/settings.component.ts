@@ -11,6 +11,7 @@ import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { SyncService } from '@services/sync.service';
 import { RELOAD_APP } from '@shared/reload-app.token';
+import { AppUpdateStatus } from '@type/AppUpdateStatus';
 import { Language, LanguageName, LanguageShort } from '@type/Config';
 import { Theme } from '@type/Enum';
 
@@ -29,6 +30,32 @@ import { Theme } from '@type/Enum';
   styleUrl: './settings.component.scss',
 })
 export default class SettingsComponent {
+  private static readonly updateStatusUi: Record<
+    AppUpdateStatus,
+    { busy: boolean; buttonLabel: string; description: string }
+  > = {
+    idle: {
+      busy: false,
+      buttonLabel: 'Check for updates',
+      description: 'Check if a newer version of Trakify is ready to install.',
+    },
+    checking: {
+      busy: true,
+      buttonLabel: 'Checking...',
+      description: 'Checking for a newer version of Trakify...',
+    },
+    downloading: {
+      busy: true,
+      buttonLabel: 'Downloading...',
+      description: 'A new version was found and is downloading in the background...',
+    },
+    ready: {
+      busy: false,
+      buttonLabel: 'Install update',
+      description: 'A new version of Trakify is ready to install.',
+    },
+  };
+
   private readonly configService = inject(ConfigService);
   private readonly syncService = inject(SyncService);
   private readonly authService = inject(AuthService);
@@ -40,35 +67,17 @@ export default class SettingsComponent {
   readonly viewTransitions = computed(() => this.configService.config.signal().viewTransitions);
   readonly rippleEffect = computed(() => this.configService.config.signal().rippleEffect);
   readonly preventOverscroll = computed(() => this.configService.config.signal().preventOverscroll);
-  readonly isUpdateBusy = computed(() => {
-    const status = this.appStatus.updateStatus();
-    return status === 'checking' || status === 'downloading';
-  });
-  readonly updateButtonLabel = computed(() => {
-    switch (this.appStatus.updateStatus()) {
-      case 'checking':
-        return 'Checking...';
-      case 'downloading':
-        return 'Downloading...';
-      default:
-        return 'Check for updates';
-    }
-  });
-  readonly updateDescription = computed(() => {
-    if (!this.appStatus.isUpdateCheckEnabled) {
-      return 'Update checks are only available in production builds with service worker support.';
-    }
-    switch (this.appStatus.updateStatus()) {
-      case 'checking':
-        return 'Checking for a newer version of Trakify...';
-      case 'downloading':
-        return 'A new version was found and is downloading in the background...';
-      case 'ready':
-        return 'A new version of Trakify is ready to install.';
-      default:
-        return 'Check if a newer version of Trakify is ready to install.';
-    }
-  });
+  readonly isUpdateBusy = computed(
+    () => SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].busy,
+  );
+  readonly updateButtonLabel = computed(
+    () => SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].buttonLabel,
+  );
+  readonly updateDescription = computed(() =>
+    this.appStatus.isUpdateCheckEnabled
+      ? SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].description
+      : 'Update checks are only available in production builds with service worker support.',
+  );
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly isSyncing = this.syncService.isSyncing;
   readonly isUpdateCheckEnabled = this.appStatus.isUpdateCheckEnabled;

@@ -167,25 +167,38 @@
       <div class="setting-row">
         <div class="setting-info">
           <div class="setting-label mat-body-large">Check for updates</div>
-          <p class="setting-description mat-body-medium">
-            @if (isUpdateCheckEnabled) {
-              Check if a newer version of Trakify is ready to install.
-            } @else {
-              Update checks are only available in production builds with service worker support.
-            }
+          <p class="setting-description mat-body-medium" aria-live="polite">
+            {{ updateDescription() }}
           </p>
         </div>
 
-        <button
-          matButton="outlined"
-          type="button"
-          class="action-button"
-          [disabled]="!isUpdateCheckEnabled || isCheckingForUpdate()"
-          (click)="onCheckForUpdate()"
-        >
-          <mat-icon svgIcon="update" />
-          {{ isCheckingForUpdate() ? 'Checking...' : 'Check for updates' }}
-        </button>
+        @if (updateStatus() === 'ready') {
+          <button
+            matButton="filled"
+            type="button"
+            class="action-button"
+            (click)="onInstallUpdate()"
+          >
+            <mat-icon svgIcon="update" />
+            Install update
+          </button>
+        } @else {
+          <button
+            matButton="outlined"
+            type="button"
+            class="action-button"
+            [disabled]="!isUpdateCheckEnabled || isUpdateBusy()"
+            [attr.aria-busy]="isUpdateBusy() ? 'true' : null"
+            (click)="onCheckForUpdate()"
+          >
+            @if (isUpdateBusy()) {
+              <mat-spinner matButtonIcon [diameter]="16" aria-hidden="true" />
+            } @else {
+              <mat-icon svgIcon="update" />
+            }
+            {{ updateButtonLabel() }}
+          </button>
+        }
       </div>
 
       <div class="setting-row">

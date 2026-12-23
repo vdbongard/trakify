@@ -18,7 +18,7 @@ import { createMockConfig } from '@shared/mocks/mockConfig';
 import { provideAppIcons } from '@shared/app-icons';
 
 describe('HeaderComponent', () => {
-  @Component({ template: '', standalone: true })
+  @Component({ template: '' })
   class DummyComponent {}
 
   async function renderAllDeferBlocks(fixture: ComponentFixture<HeaderComponent>): Promise<void> {

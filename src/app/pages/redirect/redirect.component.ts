@@ -8,7 +8,6 @@ import { onError } from '@helper/error';
 
 @Component({
   selector: 't-redirect',
-  standalone: true,
   imports: [SpinnerComponent],
   templateUrl: './redirect.component.html',
   styleUrl: './redirect.component.scss',

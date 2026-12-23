@@ -5,7 +5,6 @@ import type { Position } from '@type/Number';
 
 @Directive({
   selector: '[tHideRippleOnScroll]',
-  standalone: true,
   host: {
     '(pointerdown)': 'onPointerDown($event)',
   },

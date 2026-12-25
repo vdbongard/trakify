@@ -5,4 +5,6 @@
 .show-button {
   grid-column: 3;
   margin-left: -1rem;
+  min-width: var(--mat-icon-button-state-layer-size, 40px);
+  min-height: var(--mat-icon-button-state-layer-size, 40px);
 }

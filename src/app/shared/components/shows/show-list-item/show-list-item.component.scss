@@ -28,3 +28,10 @@
     opacity: 0;
   }
 }
+
+.action-placeholder {
+  grid-column: 3;
+  margin-left: -1rem;
+  width: var(--mat-icon-button-state-layer-size, 40px);
+  height: var(--mat-icon-button-state-layer-size, 40px);
+}

@@ -35,11 +35,16 @@ describe('VideoDialogComponent', () => {
   });
 
   it('should render iframe as a full-width black block element', () => {
-    const iframe = fixture.nativeElement.querySelector('iframe') as HTMLIFrameElement;
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '393px';
+
+    const iframe = host.querySelector('iframe') as HTMLIFrameElement;
     const style = getComputedStyle(iframe);
 
     expect(style.display).toBe('block');
     expect(style.backgroundColor).toBe('rgb(0, 0, 0)');
+    expect(iframe.getBoundingClientRect().width).toBe(393);
   });
 
   it('should not render iframe when video key is invalid', async () => {

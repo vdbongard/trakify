@@ -7,6 +7,7 @@ import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { ListItemsMutationsService } from '@services/mutations/list-items-mutations.service';
 import { ListMutationsService } from '@services/mutations/list-mutations.service';
+import { ViewTransitionService } from '@services/view-transition.service';
 import { onError } from '@helper/error';
 import type { ConfirmDialogData, ListItemsDialogData, ListsDialogData } from '@type/Dialog';
 import { VideoDialogData } from '@type/Dialog';
@@ -23,6 +24,7 @@ export class DialogService {
   snackBar = inject(MatSnackBar);
   private readonly listMutations = inject(ListMutationsService);
   private readonly listItemsMutations = inject(ListItemsMutationsService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   private readonly addListMutation = injectMutation(() =>
     this.listMutations.addListMutationOptions(),
@@ -133,8 +135,10 @@ export class DialogService {
   }
 
   async showTrailer(trailer: Video): Promise<MatDialogRef<unknown>> {
-    const { VideoDialogComponent } =
-      await import('@shared/components/video-dialog/video-dialog.component');
+    const [{ VideoDialogComponent }] = await Promise.all([
+      import('@shared/components/video-dialog/video-dialog.component'),
+      this.viewTransition.whenFinished(),
+    ]);
     return this.dialog.open<InstanceType<typeof VideoDialogComponent>, VideoDialogData>(
       VideoDialogComponent,
       {

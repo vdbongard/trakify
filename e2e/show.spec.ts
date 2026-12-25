@@ -766,6 +766,10 @@ test.describe('Show page', () => {
     const backdrop = page.locator('.cdk-overlay-backdrop.video-dialog-backdrop');
     await expect(backdrop).toBeVisible();
     await expect(backdrop).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.8)');
+    await expect(page.locator('.video-dialog .mat-mdc-dialog-surface')).toHaveCSS(
+      'background-color',
+      'rgb(0, 0, 0)',
+    );
 
     await page.goBack();
 
@@ -811,6 +815,49 @@ test.describe('Show page', () => {
     await expect(trailerFrame).toBeHidden();
     await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+  });
+
+  test('waits for the initial view transition to finish before opening the trailer dialog on reload', async ({
+    page,
+  }) => {
+    await mockShowWithTrailer(page);
+    await page.addInitScript(() => {
+      const originalStartViewTransition = document.startViewTransition?.bind(document);
+      if (!originalStartViewTransition) return;
+      let transitionActive = false;
+      (
+        window as unknown as { trailerOpenedDuringTransition?: boolean }
+      ).trailerOpenedDuringTransition = false;
+      const observer = new MutationObserver(() => {
+        if (transitionActive && document.querySelector('.video-dialog, .video-dialog-backdrop')) {
+          (
+            window as unknown as { trailerOpenedDuringTransition?: boolean }
+          ).trailerOpenedDuringTransition = true;
+        }
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
+        transitionActive = true;
+        const transition = originalStartViewTransition(update);
+        void transition.finished
+          .catch(() => undefined)
+          .finally(() => {
+            transitionActive = false;
+          });
+        return transition;
+      }) as typeof document.startViewTransition;
+    });
+
+    await page.goto('/shows/s/breaking-bad#trailer');
+
+    await expect(page.getByTitle('Trailer')).toBeVisible();
+    await expect(page.locator('.cdk-overlay-backdrop.video-dialog-backdrop')).toBeVisible();
+    const openedDuringTransition = await page.evaluate(
+      () =>
+        (window as unknown as { trailerOpenedDuringTransition?: boolean })
+          .trailerOpenedDuringTransition,
+    );
+    expect(openedDuringTransition).toBe(false);
   });
 
   test('removes the trailer dialog history entry when closed with Escape so back leaves the page', async ({

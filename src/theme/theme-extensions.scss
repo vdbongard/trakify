@@ -153,6 +153,14 @@
   margin-bottom: 0.25rem;
 }
 
+.video-dialog {
+  @include mat.dialog-overrides(
+    (
+      container-color: #000,
+    )
+  );
+}
+
 .video-dialog-backdrop {
   background: rgb(0 0 0 / 80%);
 }

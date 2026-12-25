@@ -12,6 +12,7 @@ import { ShowService } from '../../pages/shows/data/show.service';
 import { ListService } from '../../pages/lists/data/list.service';
 import { ListApiService } from '../../pages/lists/data/list.api.service';
 import { SyncService } from './sync.service';
+import { ViewTransitionService } from './view-transition.service';
 import { AddListDialogComponent } from '../components/add-list-dialog/add-list-dialog.component';
 import { ConfirmDialogComponent } from '../components/confirm-dialog/confirm-dialog.component';
 import { ListDialogComponent } from '../components/list-dialog/list-dialog.component';
@@ -626,6 +627,33 @@ describe('DialogService', () => {
           video: trailer,
         },
       });
+      expect(result).toBe(dialogRef);
+    });
+
+    it('should wait for an active view transition to finish before opening the video dialog', async () => {
+      const viewTransitionService = TestBed.inject(ViewTransitionService);
+      let finishTransition!: () => void;
+      const finished = new Promise<void>((resolve) => {
+        finishTransition = resolve;
+      });
+      viewTransitionService.track({ finished } as ViewTransition);
+
+      const dialogRef = {
+        close: vi.fn(),
+        afterClosed: vi.fn(() => of(undefined)),
+      };
+      dialogMock.open.mockReturnValueOnce(dialogRef);
+
+      const openPromise = service.showTrailer({ key: 'abcd' } as never);
+      await import('../components/video-dialog/video-dialog.component');
+      await Promise.resolve();
+
+      expect(dialogMock.open).not.toHaveBeenCalled();
+
+      finishTransition();
+      const result = await openPromise;
+
+      expect(dialogMock.open).toHaveBeenCalledTimes(1);
       expect(result).toBe(dialogRef);
     });
   });

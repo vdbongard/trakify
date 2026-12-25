@@ -105,8 +105,8 @@ export class ShowMetadataService implements OnDestroy {
     );
   });
 
-  private readonly trailerOverlay = createTrailerOverlay((trailer) =>
-    this.dialogService.showTrailer(trailer),
+  private readonly trailerOverlay = createTrailerOverlay((trailer, shouldOpen) =>
+    this.dialogService.showTrailer(trailer, shouldOpen),
   );
 
   readonly syncTrailerOverlay = effect(() => {

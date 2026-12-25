@@ -645,7 +645,7 @@ describe('DialogService', () => {
       dialogMock.open.mockReturnValueOnce(dialogRef);
 
       const openPromise = service.showTrailer({ key: 'abcd' } as never);
-      await import('../components/video-dialog/video-dialog.component');
+      await import('@shared/components/video-dialog/video-dialog.component');
       await Promise.resolve();
 
       expect(dialogMock.open).not.toHaveBeenCalled();
@@ -655,6 +655,27 @@ describe('DialogService', () => {
 
       expect(dialogMock.open).toHaveBeenCalledTimes(1);
       expect(result).toBe(dialogRef);
+    });
+
+    it('should skip opening the video dialog when cancelled while waiting for a view transition', async () => {
+      const viewTransitionService = TestBed.inject(ViewTransitionService);
+      let finishTransition!: () => void;
+      const finished = new Promise<void>((resolve) => {
+        finishTransition = resolve;
+      });
+      viewTransitionService.track({ finished } as ViewTransition);
+
+      let allowOpen = true;
+      const openPromise = service.showTrailer({ key: 'abcd' } as never, () => allowOpen);
+      await import('@shared/components/video-dialog/video-dialog.component');
+      await Promise.resolve();
+
+      allowOpen = false;
+      finishTransition();
+      const result = await openPromise;
+
+      expect(dialogMock.open).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
     });
   });
 });

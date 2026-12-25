@@ -13,7 +13,10 @@ export interface TrailerOverlay {
 }
 
 export function createTrailerOverlay(
-  openDialog: (trailer: Video) => Promise<TrailerDialogRef | undefined> | undefined,
+  openDialog: (
+    trailer: Video,
+    shouldOpen: () => boolean,
+  ) => Promise<TrailerDialogRef | undefined> | undefined,
 ): TrailerOverlay {
   let currentTrailer: Video | undefined;
   let activeDialog: TrailerDialogRef | null = null;
@@ -37,14 +40,15 @@ export function createTrailerOverlay(
     opening = true;
     if (pushHistory) overlayHistory.pushEntry();
 
-    void Promise.resolve(openDialog(trailer))
+    const shouldOpen = (): boolean => !destroyed && overlayHistory.matchesUrl();
+    void Promise.resolve(openDialog(trailer, shouldOpen))
       .then((dialogRef) => {
         opening = false;
         if (!dialogRef) {
           releaseIfIdle();
           return;
         }
-        if (destroyed || !overlayHistory.matchesUrl()) {
+        if (!shouldOpen()) {
           dialogRef.close();
           return;
         }

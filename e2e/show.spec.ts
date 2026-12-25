@@ -820,24 +820,28 @@ test.describe('Show page', () => {
   test('waits for the initial view transition to finish before opening the trailer dialog on reload', async ({
     page,
   }) => {
+    interface TransitionProbeWindow {
+      trailerOpenedDuringTransition?: boolean;
+      viewTransitionCount?: number;
+    }
+
     await mockShowWithTrailer(page);
     await page.addInitScript(() => {
+      const probeWindow = window as unknown as TransitionProbeWindow;
       const originalStartViewTransition = document.startViewTransition?.bind(document);
       if (!originalStartViewTransition) return;
       let transitionActive = false;
-      (
-        window as unknown as { trailerOpenedDuringTransition?: boolean }
-      ).trailerOpenedDuringTransition = false;
+      probeWindow.trailerOpenedDuringTransition = false;
+      probeWindow.viewTransitionCount = 0;
       const observer = new MutationObserver(() => {
         if (transitionActive && document.querySelector('.video-dialog, .video-dialog-backdrop')) {
-          (
-            window as unknown as { trailerOpenedDuringTransition?: boolean }
-          ).trailerOpenedDuringTransition = true;
+          probeWindow.trailerOpenedDuringTransition = true;
         }
       });
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+      observer.observe(document, { childList: true, subtree: true });
       document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
         transitionActive = true;
+        probeWindow.viewTransitionCount = (probeWindow.viewTransitionCount ?? 0) + 1;
         const transition = originalStartViewTransition(update);
         void transition.finished
           .catch(() => undefined)
@@ -849,15 +853,21 @@ test.describe('Show page', () => {
     });
 
     await page.goto('/shows/s/breaking-bad#trailer');
+    await expect(page.getByTitle('Trailer')).toBeVisible();
+
+    await page.reload();
 
     await expect(page.getByTitle('Trailer')).toBeVisible();
     await expect(page.locator('.cdk-overlay-backdrop.video-dialog-backdrop')).toBeVisible();
-    const openedDuringTransition = await page.evaluate(
-      () =>
-        (window as unknown as { trailerOpenedDuringTransition?: boolean })
-          .trailerOpenedDuringTransition,
-    );
-    expect(openedDuringTransition).toBe(false);
+    const probe = await page.evaluate(() => {
+      const probeWindow = window as unknown as TransitionProbeWindow;
+      return {
+        openedDuringTransition: probeWindow.trailerOpenedDuringTransition,
+        viewTransitionCount: probeWindow.viewTransitionCount,
+      };
+    });
+    expect(probe.viewTransitionCount).toBeGreaterThan(0);
+    expect(probe.openedDuringTransition).toBe(false);
   });
 
   test('removes the trailer dialog history entry when closed with Escape so back leaves the page', async ({

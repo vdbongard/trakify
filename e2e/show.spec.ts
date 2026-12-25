@@ -766,10 +766,13 @@ test.describe('Show page', () => {
     const backdrop = page.locator('.cdk-overlay-backdrop.video-dialog-backdrop');
     await expect(backdrop).toBeVisible();
     await expect(backdrop).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.8)');
-    await expect(page.locator('.video-dialog .mat-mdc-dialog-surface')).toHaveCSS(
-      'background-color',
-      'rgb(0, 0, 0)',
-    );
+
+    const surface = page.locator('.video-dialog .mat-mdc-dialog-surface');
+    await expect(surface).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(surface).toHaveCSS('overflow', 'hidden');
+
+    await expect(trailerFrame).toHaveCSS('display', 'block');
+    await expect(trailerFrame).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
     await page.goBack();
 

@@ -55,7 +55,7 @@
   (removeFavorite)="removeFavorite.emit($event)"
 />
 
-@if (isLoggedIn()) {
+@if (isLoggedIn() && (withAddButtons() || menu())) {
   @defer (on immediate) {
     <t-show-list-item-actions
       [show]="show()"
@@ -70,6 +70,6 @@
       (removeShow)="removeShow.emit($event)"
     />
   } @placeholder {
-    <div class="buttons" aria-hidden="true"></div>
+    <div class="action-placeholder" aria-hidden="true"></div>
   }
 }

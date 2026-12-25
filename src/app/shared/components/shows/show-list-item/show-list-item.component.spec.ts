@@ -1,4 +1,9 @@
-import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { ShowListItemComponent } from './show-list-item.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import { page } from 'vitest/browser';
@@ -128,6 +133,16 @@ describe('ShowListItemComponent', () => {
     expect(icon?.getAttribute('data-mat-icon-name')).toBe('check');
   });
 
+  it('does not render an action slot when logged in without add buttons or menu', async () => {
+    const row = TestBed.createComponent(ShowListItemComponent);
+    row.componentRef.setInput('show', mockShow);
+    row.componentRef.setInput('isLoggedIn', true);
+    row.detectChanges();
+
+    expect(await row.getDeferBlocks()).toHaveLength(0);
+    expect(row.nativeElement.querySelector('.action-placeholder, .buttons')).toBeNull();
+  });
+
   it('preloads the poster of the first screenful', () => {
     const image = renderPoster({ index: 0 });
 
@@ -223,6 +238,51 @@ describe('ShowListItemComponent', () => {
 
     expect(image.classList.contains('not-loaded')).toBe(false);
     expect(image.getAttribute('decoding')).toBe('sync');
+  });
+});
+
+describe('ShowListItemComponent deferred action layout stability', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ShowListItemComponent],
+      providers: [provideAppIcons(), provideTmdbImageLoader()],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+    }).compileComponents();
+  });
+
+  it('keeps row height and content width stable across deferred action placeholder, empty actions, and resolved add button', async () => {
+    const row = TestBed.createComponent(ShowListItemComponent);
+    row.nativeElement.style.width = '360px';
+    row.componentRef.setInput('show', mockShow);
+    row.componentRef.setInput('withAddButtons', true);
+    row.componentRef.setInput('isLoggedIn', true);
+    row.detectChanges();
+
+    const deferBlocks = await row.getDeferBlocks();
+    expect(deferBlocks).toHaveLength(1);
+    await deferBlocks[0].render(DeferBlockState.Placeholder);
+    row.detectChanges();
+
+    const content = row.nativeElement.querySelector('t-show-list-item-content') as HTMLElement;
+    const placeholderHeight = row.nativeElement.getBoundingClientRect().height;
+    const placeholderContentWidth = content.getBoundingClientRect().width;
+
+    await deferBlocks[0].render(DeferBlockState.Complete);
+    row.detectChanges();
+
+    const loadingActionsHeight = row.nativeElement.getBoundingClientRect().height;
+    const loadingActionsContentWidth = content.getBoundingClientRect().width;
+
+    row.componentRef.setInput('isWatchlist', false);
+    row.detectChanges();
+
+    const resolvedHeight = row.nativeElement.getBoundingClientRect().height;
+    const resolvedContentWidth = content.getBoundingClientRect().width;
+
+    expect(placeholderHeight).toBeCloseTo(resolvedHeight, 1);
+    expect(loadingActionsHeight).toBeCloseTo(resolvedHeight, 1);
+    expect(placeholderContentWidth).toBeCloseTo(resolvedContentWidth, 1);
+    expect(loadingActionsContentWidth).toBeCloseTo(resolvedContentWidth, 1);
   });
 });
 

@@ -29,9 +29,9 @@
   }
 }
 
-.action-placeholder {
+.action-slot {
   grid-column: 3;
   margin-left: -1rem;
-  width: var(--mat-icon-button-state-layer-size, 40px);
-  height: var(--mat-icon-button-state-layer-size, 40px);
+  min-width: var(--mat-icon-button-state-layer-size, 40px);
+  min-height: var(--mat-icon-button-state-layer-size, 40px);
 }

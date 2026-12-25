@@ -56,20 +56,20 @@
 />
 
 @if (isLoggedIn() && (withAddButtons() || menu())) {
-  @defer (on immediate) {
-    <t-show-list-item-actions
-      [show]="show()"
-      [showWatched]="showWatched()"
-      [progress]="progress()"
-      [isFavorite]="isFavorite()"
-      [isHidden]="isHidden()"
-      [isWatchlist]="isWatchlist()"
-      [withAddButtons]="withAddButtons()"
-      [menu]="menu()"
-      (addShow)="addShow.emit($event)"
-      (removeShow)="removeShow.emit($event)"
-    />
-  } @placeholder {
-    <div class="action-placeholder" aria-hidden="true"></div>
-  }
+  <div class="action-slot">
+    @defer (on immediate) {
+      <t-show-list-item-actions
+        [show]="show()"
+        [showWatched]="showWatched()"
+        [progress]="progress()"
+        [isFavorite]="isFavorite()"
+        [isHidden]="isHidden()"
+        [isWatchlist]="isWatchlist()"
+        [withAddButtons]="withAddButtons()"
+        [menu]="menu()"
+        (addShow)="addShow.emit($event)"
+        (removeShow)="removeShow.emit($event)"
+      />
+    }
+  </div>
 }

@@ -140,7 +140,7 @@ describe('ShowListItemComponent', () => {
     row.detectChanges();
 
     expect(await row.getDeferBlocks()).toHaveLength(0);
-    expect(row.nativeElement.querySelector('.action-placeholder, .buttons')).toBeNull();
+    expect(row.nativeElement.querySelector('.action-slot')).toBeNull();
   });
 
   it('preloads the poster of the first screenful', () => {
@@ -260,8 +260,6 @@ describe('ShowListItemComponent deferred action layout stability', () => {
 
     const deferBlocks = await row.getDeferBlocks();
     expect(deferBlocks).toHaveLength(1);
-    await deferBlocks[0].render(DeferBlockState.Placeholder);
-    row.detectChanges();
 
     const content = row.nativeElement.querySelector('t-show-list-item-content') as HTMLElement;
     const placeholderHeight = row.nativeElement.getBoundingClientRect().height;

@@ -134,11 +134,15 @@ export class DialogService {
     return firstValueFrom(dialogRef.afterClosed());
   }
 
-  async showTrailer(trailer: Video): Promise<MatDialogRef<unknown>> {
+  async showTrailer(
+    trailer: Video,
+    shouldOpen: () => boolean = (): boolean => true,
+  ): Promise<MatDialogRef<unknown> | undefined> {
     const [{ VideoDialogComponent }] = await Promise.all([
       import('@shared/components/video-dialog/video-dialog.component'),
       this.viewTransition.whenFinished(),
     ]);
+    if (!shouldOpen()) return undefined;
     return this.dialog.open<InstanceType<typeof VideoDialogComponent>, VideoDialogData>(
       VideoDialogComponent,
       {

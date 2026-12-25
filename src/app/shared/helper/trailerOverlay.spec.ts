@@ -96,7 +96,9 @@ describe('createTrailerOverlay', () => {
     expect(openDialog).not.toHaveBeenCalled();
 
     overlay.setTrailer(mockVideo);
-    await vi.waitFor(() => expect(openDialog).toHaveBeenCalledWith(mockVideo));
+    await vi.waitFor(() =>
+      expect(openDialog).toHaveBeenCalledWith(mockVideo, expect.any(Function)),
+    );
     await Promise.resolve();
 
     dialogRef.finishClose();

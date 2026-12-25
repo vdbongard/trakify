@@ -159,6 +159,10 @@
       container-color: #000,
     )
   );
+
+  .mat-mdc-dialog-surface {
+    overflow: hidden;
+  }
 }
 
 .video-dialog-backdrop {

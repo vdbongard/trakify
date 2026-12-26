@@ -1,30 +1,12 @@
-import { afterNextRender, DestroyRef, ElementRef, inject } from '@angular/core';
 import { ARTWORK_LINK, ARTWORK_OPEN_HASH } from '@constants';
-import { ViewTransitionService } from '@services/view-transition.service';
 import type { ArtworkName } from '@type/Artwork';
 import type { ArtworkLightbox } from './artworkLightbox';
+
+export type LightboxModuleLoader = () => Promise<LightboxModule>;
 
 export interface LazyArtworkLightboxOptions {
   waitForViewTransition?: () => Promise<void>;
   loadModule?: LightboxModuleLoader;
-}
-
-export function registerArtworkLightbox(
-  artworkName: ArtworkName,
-  loadModule?: LightboxModuleLoader,
-): void {
-  const host = inject<ElementRef<HTMLElement>>(ElementRef);
-  const viewTransition = inject(ViewTransitionService);
-  const destroyRef = inject(DestroyRef);
-
-  let lightbox: ArtworkLightbox | undefined;
-  afterNextRender(() => {
-    lightbox = createLazyArtworkLightbox(host.nativeElement, artworkName, {
-      waitForViewTransition: () => viewTransition.whenFinished(),
-      ...(loadModule ? { loadModule } : {}),
-    });
-  });
-  destroyRef.onDestroy(() => lightbox?.destroy());
 }
 
 export function createLazyArtworkLightbox(
@@ -112,8 +94,6 @@ export function createLazyArtworkLightbox(
 interface LightboxModule {
   createArtworkLightbox: typeof import('./artworkLightbox').createArtworkLightbox;
 }
-
-type LightboxModuleLoader = () => Promise<LightboxModule>;
 
 function hasMatchingArtworkHash(artworkName: ArtworkName): boolean {
   return location.hash === `${ARTWORK_OPEN_HASH}${artworkName}`;

@@ -232,7 +232,7 @@ describe('TmdbService', () => {
       expect(cached).toEqual(result);
     });
 
-    it('fetches and parses extended TMDB Show detail with cast limit, trailer filter, and seeds summary cache', async () => {
+    it('fetches and parses extended TMDB Show detail keeping all cast, filtering trailers, and seeding summary cache', async () => {
       const resultPromise = queryClient.query({
         ...api.tmdbShowDetailQueryOptions(mockShow, 'en-US'),
         staleTime: 'static',
@@ -329,7 +329,7 @@ describe('TmdbService', () => {
 
       const result = await resultPromise;
 
-      expect(result.aggregate_credits?.cast).toHaveLength(20);
+      expect(result.aggregate_credits?.cast).toHaveLength(25);
       expect(result.aggregate_credits?.crew).toBeUndefined();
       expect(result.videos?.results.map((v) => v.type)).toEqual(['Trailer']);
       expect(result.external_ids?.instagram_id).toBe('ig-show');

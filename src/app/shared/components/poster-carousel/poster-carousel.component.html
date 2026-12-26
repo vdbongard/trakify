@@ -2,7 +2,7 @@
   <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ heading() }}</h2>
 
   <div class="carousel-track" #trackElement>
-    @for (item of items(); track item.id) {
+    @for (item of visibleItems(); track item.id) {
       <article class="carousel-card">
         <a
           class="poster-wrapper"
@@ -73,7 +73,7 @@
       <p class="mat-body-medium carousel-empty">{{ emptyText() }}</p>
     }
 
-    @if (hasMore()) {
+    @if (showLoadMoreSentinel()) {
       <div class="load-more-sentinel" #loadMoreSentinel aria-hidden="true"></div>
     }
   </div>

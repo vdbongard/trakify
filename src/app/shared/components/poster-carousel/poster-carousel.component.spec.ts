@@ -1,10 +1,29 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { SHOWS_PAGE_SIZE } from '@constants';
 import { provideAppIcons } from '@shared/app-icons';
+import {
+  stubIntersectionObserver,
+  type MockIntersectionObserver,
+} from '@shared/mocks/mockIntersectionObserver';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
 import { vi } from 'vitest';
 import { PosterCarouselComponent } from './poster-carousel.component';
+
+function makeCarouselItems(count: number, prefix = 'show'): PosterCarouselItem[] {
+  return Array.from({ length: count }, (_, index) => {
+    const number = index + 1;
+    return {
+      id: number,
+      routerLink: `/shows/s/${prefix}-${number}`,
+      imagePath: `/${prefix}-${number}.jpg`,
+      imageAlt: `Item ${number}`,
+      primaryText: `Primary ${number}`,
+      secondaryText: `Secondary ${number}`,
+    };
+  });
+}
 
 describe('PosterCarouselComponent', () => {
   let fixture: ComponentFixture<PosterCarouselComponent>;
@@ -232,5 +251,132 @@ describe('PosterCarouselComponent', () => {
     fixture.detectChanges();
     expect(track.clientHeight).toBe(measureExpectedTrackHeight());
     expect(track.clientHeight).toBeLessThan(twoLineTrackHeight);
+  });
+
+  describe('horizontal infinite loading', () => {
+    let observer: MockIntersectionObserver;
+
+    beforeEach(() => {
+      observer = stubIntersectionObserver();
+    });
+
+    afterEach(() => {
+      observer.restore();
+    });
+
+    it('renders one page initially, loads more pages when the sentinel intersects, and removes the sentinel at the end', async () => {
+      const items = makeCarouselItems(SHOWS_PAGE_SIZE * 2 + 5);
+      const loadMoreSpy = vi.fn<() => void>();
+
+      fixture = TestBed.createComponent(PosterCarouselComponent);
+      fixture.componentInstance.loadMore.subscribe(loadMoreSpy);
+      fixture.componentRef.setInput('heading', 'Cast');
+      fixture.componentRef.setInput('items', items);
+      await fixture.whenStable();
+
+      const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
+      const sentinel = fixture.nativeElement.querySelector('.load-more-sentinel') as Element;
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE,
+      );
+      expect(sentinel).toBeTruthy();
+      expect(observer.targets).toEqual([sentinel]);
+      expect(observer.options[0]).toEqual({ root: track, rootMargin: '0px 300px 0px 0px' });
+
+      observer.trigger(sentinel, false);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE,
+      );
+
+      observer.trigger(sentinel, true);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE * 2,
+      );
+      expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBe(sentinel);
+      expect(observer.disconnectCount()).toBe(1);
+      expect(observer.targets).toEqual([sentinel, sentinel]);
+      expect(loadMoreSpy).not.toHaveBeenCalled();
+
+      observer.trigger(sentinel, true);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(items.length);
+      expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeNull();
+      expect(observer.disconnectCount()).toBe(2);
+      expect(loadMoreSpy).not.toHaveBeenCalled();
+    });
+
+    it('emits loadMore when external hasMore is true and re-observes as appended items arrive', async () => {
+      const allItems = makeCarouselItems(SHOWS_PAGE_SIZE * 2 + 3);
+      const loadMoreSpy = vi.fn<() => void>();
+
+      fixture = TestBed.createComponent(PosterCarouselComponent);
+      fixture.componentInstance.loadMore.subscribe(loadMoreSpy);
+      fixture.componentRef.setInput('heading', 'Cast');
+      fixture.componentRef.setInput('items', allItems.slice(0, SHOWS_PAGE_SIZE));
+      fixture.componentRef.setInput('hasMore', true);
+      await fixture.whenStable();
+
+      const sentinel = fixture.nativeElement.querySelector('.load-more-sentinel') as Element;
+      expect(sentinel).toBeTruthy();
+      expect(observer.targets).toEqual([sentinel]);
+
+      observer.trigger(sentinel, true);
+      expect(loadMoreSpy).toHaveBeenCalledTimes(1);
+
+      fixture.componentRef.setInput('items', allItems.slice(0, SHOWS_PAGE_SIZE * 2));
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE * 2,
+      );
+      expect(observer.disconnectCount()).toBe(1);
+      expect(observer.targets).toEqual([sentinel, sentinel]);
+
+      observer.trigger(sentinel, true);
+      expect(loadMoreSpy).toHaveBeenCalledTimes(2);
+
+      fixture.componentRef.setInput('items', allItems);
+      fixture.componentRef.setInput('hasMore', false);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        allItems.length,
+      );
+      expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeNull();
+      expect(observer.disconnectCount()).toBe(2);
+    });
+
+    it('resets visible items and horizontal scroll position when resetKey changes', async () => {
+      const firstList = makeCarouselItems(SHOWS_PAGE_SIZE + 5, 'first');
+      const secondList = makeCarouselItems(SHOWS_PAGE_SIZE + 8, 'second');
+
+      fixture = TestBed.createComponent(PosterCarouselComponent);
+      fixture.componentRef.setInput('heading', 'Cast');
+      fixture.componentRef.setInput('items', firstList);
+      fixture.componentRef.setInput('resetKey', 'show-one');
+      await fixture.whenStable();
+
+      const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
+      const sentinel = fixture.nativeElement.querySelector('.load-more-sentinel') as Element;
+      track.scrollLeft = 400;
+      observer.trigger(sentinel, true);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        firstList.length,
+      );
+
+      fixture.componentRef.setInput('items', secondList);
+      fixture.componentRef.setInput('resetKey', 'show-two');
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE,
+      );
+      expect(track.scrollLeft).toBe(0);
+      expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeTruthy();
+    });
   });
 });

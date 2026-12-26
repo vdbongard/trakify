@@ -725,4 +725,69 @@ test.describe('People page', () => {
     expect(probe.viewTransitionCount).toBeGreaterThan(0);
     expect(probe.openedDuringTransition).toBe(false);
   });
+
+  test('loads additional credits when scrolling a People carousel horizontally to the end', async ({
+    page,
+  }) => {
+    const creditCount = 45;
+    await seedApp(page, {}, { auth: false });
+    await mockTmdbPosterSizes(page);
+
+    await mockTrakt(page, pathEquals(`/people/${actorSlug}`), {
+      name: 'Bryan Cranston',
+      ids: { trakt: 1, slug: actorSlug, imdb: 'nm0186505', tmdb: actorTmdbId },
+      biography: 'Trakt bio.',
+    });
+    await mockTrakt(page, pathEquals(`/people/${actorSlug}/shows`), {
+      cast: Array.from({ length: creditCount }, (_, index) => {
+        const number = index + 1;
+        return {
+          character: `Credit Role ${number}`,
+          episode_count: 100 - number,
+          series_regular: true,
+          show: {
+            title: `Credit Show ${number}`,
+            year: 2024,
+            ids: {
+              trakt: 8000 + number,
+              slug: `credit-show-${number}`,
+              tvdb: null,
+              imdb: null,
+              tmdb: 9000 + number,
+            },
+          },
+        };
+      }),
+      crew: {},
+    });
+    await mockTmdb(page, pathEquals(`/3/person/${actorTmdbId}`), {
+      id: actorTmdbId,
+      name: 'Bryan Cranston',
+      biography: 'TMDB bio.',
+      known_for_department: 'Acting',
+      profile_path: '/cranston.jpg',
+    });
+    await mockTmdb(page, (url) => /^\/3\/tv\/9\d{3}$/.test(url.pathname), {
+      ...makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+    });
+
+    await page.goto(`/people/${actorSlug}`);
+
+    const castRegion = page.getByRole('region', { name: 'Cast' });
+    const track = castRegion.locator('.carousel-track');
+    await expect(castRegion.getByRole('link')).toHaveCount(20);
+    await expect(castRegion.getByText('Credit Role 1', { exact: true })).toBeVisible();
+    await expect(castRegion.getByText('Credit Role 21', { exact: true })).toHaveCount(0);
+
+    await track.evaluate((element) => {
+      element.scrollTo({ left: element.scrollWidth, behavior: 'instant' });
+    });
+    await expect(castRegion.getByRole('link')).toHaveCount(40);
+
+    await track.evaluate((element) => {
+      element.scrollTo({ left: element.scrollWidth, behavior: 'instant' });
+    });
+    await expect(castRegion.getByRole('link')).toHaveCount(creditCount);
+    await expect(castRegion.locator('.load-more-sentinel')).toHaveCount(0);
+  });
 });

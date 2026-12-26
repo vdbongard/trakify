@@ -512,5 +512,75 @@ ruleTester.run('property-modifiers', rule, {
       `,
       errors: [{ messageId: 'invalidModifiers' }],
     },
+    {
+      name: 'enforces readonly without accessibility modifier on effect() and afterRenderEffect()',
+      options: [
+        {
+          match: {
+            initializerCall: {
+              from: '@angular/core',
+              name: ['effect', 'afterRenderEffect'],
+            },
+          },
+          modifiers: {
+            accessibility: 'none',
+            readonly: true,
+          },
+          description: 'Effect property',
+        },
+      ],
+      code: `
+        import { afterRenderEffect, effect } from '@angular/core';
+        export class Example {
+          private readonly syncTitle = effect(() => {});
+          public readonly observeDom = afterRenderEffect(() => {});
+          logState = effect(() => {});
+          protected watchState = effect(() => {});
+        }
+      `,
+      output: `
+        import { afterRenderEffect, effect } from '@angular/core';
+        export class Example {
+          readonly syncTitle = effect(() => {});
+          readonly observeDom = afterRenderEffect(() => {});
+          readonly logState = effect(() => {});
+          readonly watchState = effect(() => {});
+        }
+      `,
+      errors: [
+        {
+          messageId: 'invalidModifiers',
+          data: {
+            subject: 'Effect property',
+            name: 'syncTitle',
+            requirement: 'not be declared with "private"',
+          },
+        },
+        {
+          messageId: 'invalidModifiers',
+          data: {
+            subject: 'Effect property',
+            name: 'observeDom',
+            requirement: 'not be declared with "public"',
+          },
+        },
+        {
+          messageId: 'invalidModifiers',
+          data: {
+            subject: 'Effect property',
+            name: 'logState',
+            requirement: 'be declared with "readonly"',
+          },
+        },
+        {
+          messageId: 'invalidModifiers',
+          data: {
+            subject: 'Effect property',
+            name: 'watchState',
+            requirement: 'be declared with "readonly" and not be declared with "protected"',
+          },
+        },
+      ],
+    },
   ],
 });

@@ -63,6 +63,7 @@ export class ShowCastComponent {
       imageAlt: castMember.name,
       primaryText: castMember.name,
       secondaryText: castMember.roles[0]?.character || 'Role not listed',
+      tooltip: castMember.name,
       viewTransitionName:
         returningCastId === castMember.id ? this.personTransitionNameFor(castMember) : null,
     }));

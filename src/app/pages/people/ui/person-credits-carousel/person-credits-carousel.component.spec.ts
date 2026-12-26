@@ -78,6 +78,9 @@ describe('PersonCreditsCarouselComponent', () => {
     fixture.componentRef.setInput('isLoggedIn', true);
     fixture.detectChanges();
 
+    const carouselHost = fixture.nativeElement.querySelector('t-poster-carousel') as HTMLElement;
+    expect(carouselHost.getAttribute('title')).toBeNull();
+
     const links = fixture.nativeElement.querySelectorAll(
       'a.carousel-card',
     ) as NodeListOf<HTMLAnchorElement>;
@@ -86,6 +89,7 @@ describe('PersonCreditsCarouselComponent', () => {
     expect(links[0].getAttribute('aria-label')).toBeNull();
     expect(links[0].getAttribute('title')).toBe('Lioness');
     expect(links[1].getAttribute('href')).toBe('/shows/s/from-scratch');
+    expect(links[1].getAttribute('title')).toBe('From Scratch');
     expect(links[1].querySelector('.poster-fallback-title')?.textContent?.trim()).toBe(
       'From Scratch',
     );

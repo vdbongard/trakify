@@ -40,10 +40,14 @@ describe('PosterCarouselComponent', () => {
 
   it('renders poster items with responsive TMDB srcset, badges, and fallback overlay without overriding link aria-label', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('headingId', 'person-credits-cast');
     fixture.componentRef.setInput('items', sampleItems);
     fixture.detectChanges();
+
+    const heading = fixture.nativeElement.querySelector('h2') as HTMLHeadingElement;
+    expect(heading.textContent?.trim()).toBe('Cast');
+    expect(fixture.nativeElement.getAttribute('title')).toBeNull();
 
     const cards = fixture.nativeElement.querySelectorAll(
       'a.carousel-card',
@@ -68,7 +72,7 @@ describe('PosterCarouselComponent', () => {
 
   it('renders a calm loading placeholder without /poster.png while imagePath is undefined', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', [
       {
         id: 3,
@@ -92,7 +96,7 @@ describe('PosterCarouselComponent', () => {
 
   it('renders /poster.png and fallback overlay when imagePath is an empty string', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', [
       {
         id: 4,
@@ -116,7 +120,7 @@ describe('PosterCarouselComponent', () => {
 
   it('falls back to /poster.png and shows fallback overlay when an image fails to load', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', [{ ...sampleItems[0], fallbackOverlayText: 'Lioness' }]);
     fixture.detectChanges();
 
@@ -135,7 +139,7 @@ describe('PosterCarouselComponent', () => {
 
   it('sets and clears outbound view-transition-name on a specific poster', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', sampleItems);
     fixture.detectChanges();
 
@@ -152,7 +156,7 @@ describe('PosterCarouselComponent', () => {
 
   it('reserves track space while loading and shows emptyText only when items is empty', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('emptyText', 'No cast available.');
     fixture.detectChanges();
 

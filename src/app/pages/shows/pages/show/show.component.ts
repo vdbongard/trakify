@@ -1,14 +1,4 @@
-import {
-  afterNextRender,
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  input,
-  OnDestroy,
-  signal,
-} from '@angular/core';
+import { Component, computed, effect, inject, input, OnDestroy, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -17,8 +7,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { map } from 'rxjs';
 import { injectIsMutating, injectQuery } from '@tanstack/angular-query';
 import { SM } from '@constants';
-import type { ArtworkLightbox } from '@helper/artworkLightbox';
-import { createLazyArtworkLightbox } from '@helper/lazyArtworkLightbox';
+import { registerArtworkLightbox } from '@helper/lazyArtworkLightbox';
 import { onError } from '@helper/error';
 import { getMutationShowId } from '@helper/mutationScope';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -83,7 +72,6 @@ export default class ShowComponent implements OnDestroy {
   configService = inject(ConfigService);
   translationService = inject(TranslationService);
   metadata = inject(ShowMetadataService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly nextEpisodeState = inject(ShowNextEpisodeService);
 
   private readonly showMutationsPending = injectIsMutating(() => ({
@@ -191,7 +179,6 @@ export default class ShowComponent implements OnDestroy {
   nextEpisodeLoading = this.nextEpisodeState.nextEpisodeLoading;
   tmdbSeason = this.nextEpisodeState.tmdbSeason;
   back = history.state?.back;
-  lightbox?: ArtworkLightbox;
   previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
   private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
 
@@ -249,13 +236,10 @@ export default class ShowComponent implements OnDestroy {
       isError: this.isError,
     });
 
-    afterNextRender(() => {
-      this.lightbox = createLazyArtworkLightbox(this.host.nativeElement, 'poster');
-    });
+    registerArtworkLightbox('poster');
   }
 
   ngOnDestroy(): void {
-    this.lightbox?.destroy();
     this.showService.activeShow.set(undefined);
     clearTimeout(this.seenFeedbackTimer);
   }

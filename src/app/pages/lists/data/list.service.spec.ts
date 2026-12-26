@@ -299,6 +299,17 @@ describe('ListService', () => {
       expect(service.getListItems('favorites')).toBeUndefined();
       expect(service.getListItems('unknown')).toBeUndefined();
     });
+
+    it('collects cached custom list show IDs reactively without translating shows', () => {
+      const translationService = TestBed.inject(TranslationService);
+      expect([...service.listShowIds()]).toEqual([]);
+
+      queryClient.setQueryData(queryKeys.lists(), [mockList]);
+      queryClient.setQueryData(queryKeys.listItems(10), [mockListItem]);
+
+      expect([...service.listShowIds()]).toEqual([mockShow.ids.trakt]);
+      expect(translationService.translateShow).not.toHaveBeenCalled();
+    });
   });
 
   describe('watchlist optimistic operations and cache clearing', () => {

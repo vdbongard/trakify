@@ -1,0 +1,95 @@
+<div class="header">
+  @if (profilePath() && !showDefaultPortrait()) {
+    <a
+      class="image-link poster-frame"
+      [href]="IMAGE_PREFIX_ORIGINAL + profilePath()"
+      [attr.data-pswp-width]="2000"
+      [attr.data-pswp-height]="3000"
+      [style.view-transition-name]="activeTransitionName()"
+      target="_blank"
+      #portraitThumbnail
+    >
+      @if (standInPortraitUrl(); as standInUrl) {
+        <img
+          class="poster-stand-in"
+          [src]="standInUrl"
+          decoding="sync"
+          [width]="185"
+          [height]="278"
+          alt=""
+          aria-hidden="true"
+        />
+      }
+      <img
+        [ngSrc]="IMAGE_PREFIX_W185 + profilePath()"
+        disableOptimizedSrcset
+        priority
+        [attr.decoding]="portraitLoaded() ? 'sync' : null"
+        [width]="185"
+        [height]="278"
+        [alt]="portraitAlt()"
+        (load)="onPortraitLoad($event)"
+        (error)="onPortraitError()"
+        class="image poster-thumbnail"
+        [class.not-loaded]="isPortraitHidden()"
+      />
+    </a>
+  } @else if (showDefaultPortrait()) {
+    <img
+      ngSrc="/poster.png"
+      disableOptimizedSrcset
+      priority
+      [attr.decoding]="defaultPortraitLoaded() ? 'sync' : null"
+      width="154"
+      height="231"
+      [alt]="portraitAlt()"
+      [style.view-transition-name]="activeTransitionName()"
+      (load)="onDefaultPortraitLoad()"
+      class="image poster-thumbnail"
+      [class.not-loaded]="isDefaultPortraitHidden()"
+      #portraitThumbnail
+    />
+  } @else {
+    <div
+      class="poster-thumbnail"
+      [style.view-transition-name]="activeTransitionName()"
+      #portraitThumbnail
+    ></div>
+  }
+
+  <div class="right">
+    <div class="right-content">
+      <h4 class="mat-title-medium small-text">{{ knownForDepartment() || '&nbsp;' }}</h4>
+
+      <h1 class="mat-headline-medium title">{{ displayName() }}</h1>
+
+      @if (biographyContent(); as biographyTextContent) {
+        <div class="overview-section">
+          <div
+            [id]="biographyId"
+            class="mat-body-medium overview-wrapper"
+            [style.--overview-collapsed-lines]="COLLAPSED_OVERVIEW_LINES"
+            [class.collapsed]="!isMoreBiographyShown()"
+            [class.faded]="isBiographyFaded()"
+            #biographyWrapper
+            (transitionend)="onBiographyTransitionEnd($event)"
+          >
+            <p class="overview" #biographyText>{{ biographyTextContent }}</p>
+          </div>
+          @if (biographyOverflows()) {
+            <button
+              matButton
+              type="button"
+              class="overview-toggle"
+              [attr.aria-controls]="biographyId"
+              [attr.aria-expanded]="isMoreBiographyShown()"
+              (click)="toggleBiography()"
+            >
+              {{ biographyToggleLabel() }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
+import { buildTmdbShowStateMap } from './tmdb-show-queries.helpers';
 import { TmdbService } from './tmdb.service';
 import { TmdbApiService } from './tmdb.api.service';
 import { TranslationService } from './translation.service';
@@ -12,11 +13,16 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { Subject } from 'rxjs';
 import {
   DEFAULT_RATE_LIMIT_CONFIG,
+  DISCOVERY_GC_TIME,
   QUERY_CACHE_DB_NAME,
   TIER_2_GC_TIME,
   TMDB_SHOW_EXTENDED_STRING,
 } from '@constants';
-import { createIndexedDbPersister, QUERY_PERSISTER } from '@shared/query-persistence';
+import {
+  createIndexedDbPersister,
+  QUERY_PERSISTER,
+  shouldDehydrateQuery,
+} from '@shared/query-persistence';
 import { queryKeys } from '@shared/query-keys';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -725,5 +731,176 @@ describe('TmdbService', () => {
         subscription.unsubscribe();
       }
     }
+  });
+
+  describe('buildTmdbShowStateMap', () => {
+    it('maps loaded shows (including redirected TMDB ids) to data, errored queries to null, and pending queries to absent', () => {
+      const shows: Show[] = [
+        { title: 'Loaded', year: 2024, ids: { trakt: 1, slug: 'loaded', tmdb: 101 } },
+        { title: 'Redirected', year: 2024, ids: { trakt: 2, slug: 'redirected', tmdb: 202 } },
+        { title: 'Errored', year: 2024, ids: { trakt: 3, slug: 'errored', tmdb: 103 } },
+        { title: 'Pending', year: 2024, ids: { trakt: 4, slug: 'pending', tmdb: 104 } },
+      ];
+      const loadedShow = { ...tmdbShow, id: 101, name: 'Loaded' };
+      const redirectedShow = { ...tmdbShow, id: 999, name: 'Redirected' };
+
+      const map = buildTmdbShowStateMap(shows, [
+        { data: (): TmdbShow => loadedShow, isError: (): boolean => false },
+        { data: (): TmdbShow => redirectedShow, isError: (): boolean => false },
+        { data: (): undefined => undefined, isError: (): boolean => true },
+        { data: (): undefined => undefined, isError: (): boolean => false },
+      ]);
+
+      expect(map.get(101)).toBe(loadedShow);
+      expect(map.get(202)).toBe(redirectedShow);
+      expect(map.get(999)).toBe(redirectedShow);
+      expect(map.get(103)).toBeNull();
+      expect(map.has(104)).toBe(false);
+    });
+  });
+
+  describe('selective persistence for getTmdbShowQueries', () => {
+    it('persists only shows matched by shouldPersist, never downgrades persisted entries, and upgrades on normal access', async () => {
+      const libraryShow: Show = {
+        ...mockShow,
+        title: 'Library Show',
+        ids: { trakt: 11, slug: 'library-show', tmdb: 501 },
+      };
+      const surfedShow: Show = {
+        ...mockShow,
+        title: 'Surfed Show',
+        ids: { trakt: 12, slug: 'surfed-show', tmdb: 502 },
+      };
+      const alreadyPersistedShow: Show = {
+        ...mockShow,
+        title: 'Already Visited Show',
+        ids: { trakt: 13, slug: 'already-visited-show', tmdb: 503 },
+      };
+
+      const persistedPromise = service.ensureTmdbShow(alreadyPersistedShow, 'en-US');
+      await Promise.resolve();
+      httpMock
+        .expectOne('https://api.themoviedb.org/3/tv/503')
+        .flush({ ...tmdbShow, id: 503, name: 'Already Visited Show' });
+      await persistedPromise;
+
+      const showsSignal = signal<Show[]>([libraryShow, surfedShow, alreadyPersistedShow]);
+      const queries = TestBed.runInInjectionContext(() =>
+        service.getTmdbShowQueries(showsSignal, {
+          shouldPersist: (show: Show) => show.ids.trakt === libraryShow.ids.trakt,
+        }),
+      );
+      TestBed.tick();
+      await Promise.resolve();
+
+      httpMock
+        .expectOne('https://api.themoviedb.org/3/tv/501')
+        .flush({ ...tmdbShow, id: 501, name: 'Library Show' });
+      httpMock
+        .expectOne('https://api.themoviedb.org/3/tv/502')
+        .flush({ ...tmdbShow, id: 502, name: 'Surfed Show' });
+      await vi.waitFor(() => {
+        expect(queries()[0].data()?.id).toBe(501);
+        expect(queries()[1].data()?.id).toBe(502);
+        expect(queries()[2].data()?.id).toBe(503);
+      });
+
+      const cache = queryClient.getQueryCache();
+      const libraryQuery = cache.find({
+        queryKey: queryKeys.tmdbShow(501, 'en-US'),
+        exact: true,
+      })!;
+      const surfedQuery = cache.find({
+        queryKey: queryKeys.tmdbShow(502, 'en-US'),
+        exact: true,
+      })!;
+      const alreadyPersistedQuery = cache.find({
+        queryKey: queryKeys.tmdbShow(503, 'en-US'),
+        exact: true,
+      })!;
+
+      expect(shouldDehydrateQuery(libraryQuery)).toBe(true);
+      expect(shouldDehydrateQuery(surfedQuery)).toBe(false);
+      expect(surfedQuery.gcTime).toBeLessThan(TIER_2_GC_TIME);
+      expect(shouldDehydrateQuery(alreadyPersistedQuery)).toBe(true);
+
+      await service.ensureTmdbShow(surfedShow, 'en-US');
+      httpMock.expectNone('https://api.themoviedb.org/3/tv/502');
+      expect(shouldDehydrateQuery(surfedQuery)).toBe(true);
+    });
+
+    it('disarms the discovery GC timer when promoting an observerless surfed show and notifies cache subscribers on option upgrade', async () => {
+      vi.useFakeTimers();
+      try {
+        const surfedShow: Show = {
+          ...mockShow,
+          title: 'Promoted Show',
+          ids: { trakt: 14, slug: 'promoted-show', tmdb: 504 },
+        };
+        const libraryLaterShow: Show = {
+          ...mockShow,
+          title: 'Added Later Show',
+          ids: { trakt: 15, slug: 'added-later-show', tmdb: 505 },
+        };
+
+        const showsSignal = signal<Show[]>([surfedShow, libraryLaterShow]);
+        const persistSet = signal<ReadonlySet<number>>(new Set());
+        const queries = TestBed.runInInjectionContext(() =>
+          service.getTmdbShowQueries(showsSignal, {
+            shouldPersist: (show: Show) => persistSet().has(show.ids.trakt),
+          }),
+        );
+        TestBed.tick();
+        await Promise.resolve();
+
+        httpMock
+          .expectOne('https://api.themoviedb.org/3/tv/504')
+          .flush({ ...tmdbShow, id: 504, name: 'Promoted Show' });
+        httpMock
+          .expectOne('https://api.themoviedb.org/3/tv/505')
+          .flush({ ...tmdbShow, id: 505, name: 'Added Later Show' });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(queries()[0].data()?.id).toBe(504);
+        expect(queries()[1].data()?.id).toBe(505);
+
+        // Removing surfedShow from the People page unmounts its observer and arms DISCOVERY_GC_TIME.
+        showsSignal.set([libraryLaterShow]);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(0);
+
+        // Promoting without an observer (e.g. Show page detail load or ensureTmdbShow) must disarm GC.
+        await service.ensureTmdbShow(surfedShow, 'en-US');
+        await vi.advanceTimersByTimeAsync(DISCOVERY_GC_TIME + 1000);
+
+        const promotedQuery = queryClient
+          .getQueryCache()
+          .find({ queryKey: queryKeys.tmdbShow(504, 'en-US'), exact: true });
+        expect(promotedQuery?.state.data).toEqual({ ...tmdbShow, id: 504, name: 'Promoted Show' });
+        expect(promotedQuery && shouldDehydrateQuery(promotedQuery)).toBe(true);
+
+        // Upgrading via shouldPersist flipping true emits an 'updated' event so IndexedDB dehydrates.
+        const updatedKeys: unknown[][] = [];
+        const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === 'updated') {
+            updatedKeys.push([...event.query.queryKey]);
+          }
+        });
+        try {
+          persistSet.set(new Set([libraryLaterShow.ids.trakt]));
+          TestBed.tick();
+          await vi.advanceTimersByTimeAsync(0);
+
+          const upgradedQuery = queryClient
+            .getQueryCache()
+            .find({ queryKey: queryKeys.tmdbShow(505, 'en-US'), exact: true })!;
+          expect(shouldDehydrateQuery(upgradedQuery)).toBe(true);
+          expect(updatedKeys).toContainEqual([...queryKeys.tmdbShow(505, 'en-US')]);
+        } finally {
+          unsubscribe();
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

@@ -43,4 +43,30 @@ describe('ViewTransitionService', () => {
     await expect(service.whenFinished()).resolves.toBeUndefined();
     expect(service.isTransitioning).toBe(false);
   });
+
+  it('keeps waiting when a replacement transition starts while awaiting the first', async () => {
+    let abortFirst!: (reason?: unknown) => void;
+    let finishSecond!: () => void;
+    const firstFinished = new Promise<void>((_, reject) => (abortFirst = reject));
+    const secondFinished = new Promise<void>((resolve) => (finishSecond = resolve));
+
+    service.track({ finished: firstFinished } as ViewTransition);
+    let resolved = false;
+    const waiter = service.whenFinished().then(() => {
+      resolved = true;
+    });
+
+    service.track({ finished: secondFinished } as ViewTransition);
+    abortFirst(new Error('aborted'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(resolved).toBe(false);
+    expect(service.isTransitioning).toBe(true);
+
+    finishSecond();
+    await waiter;
+    expect(resolved).toBe(true);
+    expect(service.isTransitioning).toBe(false);
+  });
 });

@@ -31,11 +31,14 @@ therefore divided into three explicit tiers.
   advances or a Show's `showsProgressOverview` (`completed`, `aired`, `last_watched_at`) changes
   during Sync, cached per-Show `showProgress` entries are invalidated so cross-device Plays and
   newly aired Episodes never leave stale Season checkmarks for up to 14 days.
-- **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset)**: Search, non-weekly
-  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`), Show People, and
-  full-show Episodes map (all with 15-minute `staleTime` and `refetchOnWindowFocus: false`),
-  Upcoming airings, and failed queries. These stay out of IndexedDB so snapshots remain small and
-  time-sensitive views stay live.
+- **Tier 3 — Ephemeral, memory-only (TanStack defaults, `persist` unset or `false`)**: Search, non-weekly
+  discovery chips (`anticipated`, `trending`, `popular`, `recommended`, `played`), Show People,
+  People profile & credit queries (`person`, `personShows`, `personTmdbLookup`, `tmdbPerson`),
+  People-page-only `tmdbShow` summaries for Shows not yet in the User's library (explicitly marked
+  `meta: { persist: false }` with `DISCOVERY_GC_TIME`, and promoted to Tier 2 if the Show is opened
+  or enters the library), full-show Episodes map (all with 15-minute `staleTime` and
+  `refetchOnWindowFocus: false`), Upcoming airings, and failed queries. These stay out of IndexedDB
+  so snapshots remain small and time-sensitive views stay live.
 
 ## Why Tier 1 and Tier 2 are not merged
 

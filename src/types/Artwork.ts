@@ -1,1 +1,1 @@
-export type ArtworkName = 'poster' | 'still';
+export type ArtworkName = 'poster' | 'still' | 'profile';

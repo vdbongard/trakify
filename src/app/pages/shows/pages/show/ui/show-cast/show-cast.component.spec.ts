@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { ShowCastComponent } from './show-cast.component';
 import type { Cast } from '@type/tmdb/credits';
@@ -51,7 +52,7 @@ describe('ShowCastComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ShowCastComponent],
-      providers: [provideTmdbImageLoader()],
+      providers: [provideRouter([]), provideTmdbImageLoader()],
     }).compileComponents();
   });
 
@@ -62,43 +63,40 @@ describe('ShowCastComponent', () => {
 
   it('should render nothing when cast is undefined', () => {
     createComponent();
-    const castElements = fixture.nativeElement.querySelectorAll('.cast');
-    expect(castElements.length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.carousel-card').length).toBe(0);
   });
 
   it('should say so when TMDB has no cast for the show', () => {
     createComponent([]);
-    const noCast = fixture.nativeElement.querySelector('.no-cast');
+    const noCast = fixture.nativeElement.querySelector('.carousel-empty');
     expect(noCast).toBeTruthy();
     expect(noCast.textContent.trim()).toBe('No cast available.');
-    expect(fixture.nativeElement.querySelectorAll('.cast').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.carousel-card').length).toBe(0);
   });
 
   it('should not claim there is no cast while the data is still loading', () => {
     createComponent();
-    expect(fixture.nativeElement.querySelector('.no-cast')).toBeFalsy();
+    expect(fixture.nativeElement.querySelector('.carousel-empty')).toBeFalsy();
   });
 
   it('should reserve the cast space before the data arrives', () => {
     createComponent();
-    expect(fixture.nativeElement.querySelector('.cast-wrapper')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.carousel-track')).toBeTruthy();
   });
 
   it('should keep the reserved space when there is no cast', () => {
     createComponent([]);
-    expect(fixture.nativeElement.querySelector('.cast-wrapper')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.no-cast')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.carousel-track')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.carousel-empty')).toBeTruthy();
   });
 
   it('should render cast members with profile images', () => {
     createComponent(mockCast);
 
-    const castElements = fixture.nativeElement.querySelectorAll('.cast');
-    expect(castElements.length).toBe(2);
+    const cards = fixture.nativeElement.querySelectorAll('.carousel-card');
+    expect(cards.length).toBe(2);
 
-    const profileImage = castElements[0].querySelector(
-      'img.cast-profile',
-    ) as HTMLImageElement | null;
+    const profileImage = cards[0].querySelector('img.carousel-poster') as HTMLImageElement | null;
     expect(profileImage).toBeTruthy();
     expect(profileImage!.src).toBe('https://image.tmdb.org/t/p/w185/path1.jpg');
     expect(profileImage!.srcset).toBe(
@@ -115,8 +113,8 @@ describe('ShowCastComponent', () => {
   it('should render placeholder image when profile_path is missing', () => {
     createComponent(mockCast);
 
-    const castElements = fixture.nativeElement.querySelectorAll('.cast');
-    const placeholderImage = castElements[1].querySelector(
+    const cards = fixture.nativeElement.querySelectorAll('.carousel-card');
+    const placeholderImage = cards[1].querySelector(
       'img[alt="Actor Two"]',
     ) as HTMLImageElement | null;
     expect(placeholderImage).toBeTruthy();
@@ -126,11 +124,15 @@ describe('ShowCastComponent', () => {
   it('should render the placeholder image when a profile image fails to load', () => {
     createComponent(mockCast.slice(0, 1));
 
-    const profileImage = fixture.nativeElement.querySelector('.cast img') as HTMLImageElement;
+    const profileImage = fixture.nativeElement.querySelector(
+      '.carousel-card img',
+    ) as HTMLImageElement;
     profileImage.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    const fallbackImage = fixture.nativeElement.querySelector('.cast img') as HTMLImageElement;
+    const fallbackImage = fixture.nativeElement.querySelector(
+      '.carousel-card img',
+    ) as HTMLImageElement;
     expect(fallbackImage.src).toContain('/poster.png');
     expect(fallbackImage.alt).toBe('Actor One');
   });
@@ -138,12 +140,12 @@ describe('ShowCastComponent', () => {
   it('should render cast name and character', () => {
     createComponent(mockCast);
 
-    const names = fixture.nativeElement.querySelectorAll('.cast-name');
+    const names = fixture.nativeElement.querySelectorAll('.carousel-primary');
     expect(names.length).toBe(2);
     expect(names[0].textContent.trim()).toBe('Actor One');
     expect(names[1].textContent.trim()).toBe('Actor Two');
 
-    const characters = fixture.nativeElement.querySelectorAll('.cast-character');
+    const characters = fixture.nativeElement.querySelectorAll('.carousel-secondary');
     expect(characters.length).toBe(2);
     expect(characters[0].textContent.trim()).toBe('Character One');
     expect(characters[1].textContent.trim()).toBe('Character Two');
@@ -152,11 +154,11 @@ describe('ShowCastComponent', () => {
   it('should render a fallback when a cast member has no credited roles', () => {
     createComponent([{ ...mockCast[0], id: 3, roles: [] }]);
 
-    const character = fixture.nativeElement.querySelector('.cast-character');
+    const character = fixture.nativeElement.querySelector('.carousel-secondary');
     expect(character.textContent.trim()).toBe('Role not listed');
   });
 
-  it('should use the Trakt slug when it is available for the TMDB person', () => {
+  it('should link internally to the Trakt person slug without setting resting view-transition-name', () => {
     createComponent(mockCast, {
       1: 'actor-one-7b945d92-1b09-47d3-b5dd-64d194700ca1',
       2: 'actor-two-4b945d92-1b09-47d3-b5dd-64d194700ca2',
@@ -164,19 +166,28 @@ describe('ShowCastComponent', () => {
 
     const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
     expect(links.length).toBe(2);
-    expect(links[0].href).toBe(
-      'https://app.trakt.tv/people/actor-one-7b945d92-1b09-47d3-b5dd-64d194700ca1',
+    expect(links[0].getAttribute('href')).toBe(
+      '/people/actor-one-7b945d92-1b09-47d3-b5dd-64d194700ca1',
     );
-    expect(links[1].href).toBe(
-      'https://app.trakt.tv/people/actor-two-4b945d92-1b09-47d3-b5dd-64d194700ca2',
+    expect(links[1].getAttribute('href')).toBe(
+      '/people/actor-two-4b945d92-1b09-47d3-b5dd-64d194700ca2',
     );
+    const portrait = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
+    expect(portrait.style.getPropertyValue('view-transition-name')).toBe('');
   });
 
-  it('should use the TMDB person page when no Trakt match is available', () => {
-    createComponent(mockCast);
+  it('should link to the TMDB fallback route and name the returning cast portrait when coming back from a person page', () => {
+    fixture = TestBed.createComponent(ShowCastComponent);
+    fixture.componentRef.setInput('cast', mockCast);
+    fixture.componentRef.setInput('previousUrl', '/people/tmdb/1');
+    fixture.detectChanges();
 
     const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
-    expect(links[0].href).toBe('https://www.themoviedb.org/person/1/actor-one');
-    expect(links[1].href).toBe('https://www.themoviedb.org/person/2/actor-two');
+    expect(links[0].getAttribute('href')).toBe('/people/tmdb/1');
+    expect(links[1].getAttribute('href')).toBe('/people/tmdb/2');
+    const firstPortrait = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
+    const secondPortrait = links[1].querySelector('img.carousel-poster') as HTMLImageElement;
+    expect(firstPortrait.style.getPropertyValue('view-transition-name')).toBe('person-tmdb-1');
+    expect(secondPortrait.style.getPropertyValue('view-transition-name')).toBe('');
   });
 });

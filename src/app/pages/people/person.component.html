@@ -1,0 +1,45 @@
+@if (state.isInitialLoading()) {
+  <t-spinner />
+} @else if (!state.displayName()) {
+  @if (state.initialError(); as error) {
+    <t-error-text [error]="error" showRetry (retry)="state.refetchFailed()" />
+  } @else {
+    <p class="mat-body-medium">Person not found.</p>
+  }
+} @else {
+  <div class="container">
+    <t-person-header
+      [name]="state.displayName()"
+      [knownForDepartment]="state.knownForDepartment()"
+      [biography]="state.biography()"
+      [profilePath]="state.profilePath()"
+      [isDefaultPortrait]="state.isDefaultPortrait()"
+      [transitionName]="portraitTransitionName()"
+      [disablePortraitFadeIn]="!!preview()?.profilePath"
+    />
+
+    @if (state.isDetailsReady()) {
+      <t-person-details
+        [birthday]="state.birthday()"
+        [deathday]="state.deathday()"
+        [birthplace]="state.birthplace()"
+        [height]="state.height()"
+      />
+    }
+
+    @if (state.isCreditsReady()) {
+      @for (section of state.allSections(); track section.id) {
+        <t-person-credits-carousel
+          [section]="section"
+          [visibleCount]="visibleCounts()[section.id]"
+          [isLoggedIn]="authService.isLoggedIn()"
+          [backUrl]="currentUrl()"
+          [returningShowSlug]="returningShowSlugBySection()[section.id]"
+          (loadMore)="loadMore(section.id)"
+        />
+      }
+
+      <t-person-links [links]="state.links()" />
+    }
+  </div>
+}

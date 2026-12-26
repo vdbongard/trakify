@@ -1,0 +1,80 @@
+<section class="carousel-section" [attr.aria-labelledby]="headingId() || null">
+  <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ title() }}</h2>
+
+  <div class="carousel-track" #trackElement>
+    @for (item of items(); track item.id) {
+      <a
+        class="carousel-card"
+        [routerLink]="item.routerLink"
+        [info]="item.navigationInfo"
+        [state]="item.navigationState"
+        [attr.title]="item.tooltip || null"
+      >
+        <div class="poster-wrapper">
+          @if (resolvedImagePath(item); as path) {
+            <img
+              [ngSrc]="IMAGE_PREFIX_W185 + path"
+              ngSrcset="92w, 154w, 185w"
+              sizes="(min-width: 576px) 144px, 80px"
+              width="185"
+              height="278"
+              [alt]="item.imageAlt"
+              [attr.decoding]="isImageLoaded(path) ? 'sync' : null"
+              class="carousel-poster"
+              [class.not-loaded]="!isImageLoaded(path)"
+              [style.view-transition-name]="item.viewTransitionName || null"
+              (load)="onImageLoad(path, $event)"
+              (error)="onImageError(item)"
+              #posterElement
+            />
+          } @else if (isMissingImage(item)) {
+            <img
+              ngSrc="/poster.png"
+              disableOptimizedSrcset
+              width="154"
+              height="231"
+              [alt]="item.imageAlt"
+              class="carousel-poster"
+              [style.view-transition-name]="item.viewTransitionName || null"
+              #posterElement
+            />
+            @if (item.fallbackOverlayText) {
+              <span class="poster-fallback-title" aria-hidden="true">{{
+                item.fallbackOverlayText
+              }}</span>
+            }
+          } @else {
+            <div
+              class="carousel-poster poster-loading"
+              role="img"
+              [attr.aria-label]="item.imageAlt"
+              [style.view-transition-name]="item.viewTransitionName || null"
+              #posterElement
+            ></div>
+          }
+
+          @if (item.badge; as badge) {
+            <span class="carousel-badge" [matTooltip]="badge.label" [attr.aria-label]="badge.label">
+              <mat-icon class="carousel-badge-icon" [svgIcon]="badge.icon" />
+            </span>
+          }
+        </div>
+
+        <div class="carousel-info">
+          <p class="mat-body-medium carousel-primary" tTicker>{{ item.primaryText }}</p>
+          @if (item.secondaryText) {
+            <p class="mat-body-medium carousel-secondary" tTicker>{{ item.secondaryText }}</p>
+          }
+        </div>
+      </a>
+    }
+
+    @if (isEmpty()) {
+      <p class="mat-body-medium carousel-empty">{{ emptyText() }}</p>
+    }
+
+    @if (hasMore()) {
+      <div class="load-more-sentinel" #loadMoreSentinel aria-hidden="true"></div>
+    }
+  </div>
+</section>

@@ -13,7 +13,7 @@ import { TranslationService } from './translation.service';
 import { TmdbApiService } from './tmdb.api.service';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { isHttpNotFound } from '@helper/queryRetry';
-import { dedupeByKey } from '@helper/dedupeByKey';
+import { uniqueTmdbShows } from './tmdb-show-queries.helpers';
 import { translated } from '@helper/translation';
 import type { ShowInfo } from '@type/Show';
 import type { TmdbEpisode, TmdbSeason } from '@type/tmdb/episode';
@@ -60,6 +60,7 @@ export class TmdbService {
 
   ensureTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
     if (show.ids.tmdb == null) throw new Error('No TMDB id');
+    this.tmdbApi.promoteTmdbShowPersistence(show.ids.tmdb, language);
     return this.queryClient.query({
       ...this.tmdbApi.tmdbShowQueryOptions(show, language),
       staleTime: 'static',
@@ -160,15 +161,19 @@ export class TmdbService {
     this.queryClient.removeQueries({ queryKey: queryKeys.tmdbEpisodes() });
   }
 
-  getTmdbShowQueries(shows: Signal<Show[] | undefined>): Signal<CreateQueryResult<TmdbShow>[]> {
+  getTmdbShowQueries(
+    shows: Signal<Show[] | undefined>,
+    options?: { shouldPersist?: (show: Show) => boolean },
+  ): Signal<CreateQueryResult<TmdbShow>[]> {
     return injectQueries(() => {
       const language = this.currentLanguage();
-      const uniqueShows = dedupeByKey(
-        (shows() ?? []).filter((show) => show.ids.tmdb != null),
-        (show) => show.ids.tmdb!,
-      );
+      const uniqueShows = uniqueTmdbShows(shows() ?? []);
       return {
-        queries: uniqueShows.map((show) => this.tmdbApi.tmdbShowQueryOptions(show, language)),
+        queries: uniqueShows.map((show) =>
+          this.tmdbApi.tmdbShowQueryOptions(show, language, {
+            persist: options?.shouldPersist ? options.shouldPersist(show) : true,
+          }),
+        ),
       };
     });
   }

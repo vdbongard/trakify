@@ -15,6 +15,23 @@
   }
 }
 
+.creator-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--text-color-dim);
+  text-underline-offset: 2px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
 .votes {
   color: var(--text-color-dim);
 }

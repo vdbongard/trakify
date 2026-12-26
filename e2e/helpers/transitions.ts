@@ -97,6 +97,71 @@ export async function stretchStillTransition(page: Page): Promise<void> {
   });
 }
 
+export interface OverlayTransitionProbe {
+  openedDuringTransition: boolean;
+  viewTransitionCount: number;
+}
+
+export async function probeOverlayDuringViewTransition(
+  page: Page,
+  selector: string,
+): Promise<void> {
+  await page.addInitScript((overlaySelector: string) => {
+    const probeWindow = window as unknown as {
+      overlayTransitionProbe?: OverlayTransitionProbe;
+    };
+    const originalStartViewTransition = document.startViewTransition?.bind(document);
+    if (!originalStartViewTransition) return;
+
+    let activeTransitions = 0;
+    const probe: OverlayTransitionProbe = {
+      openedDuringTransition: false,
+      viewTransitionCount: 0,
+    };
+    probeWindow.overlayTransitionProbe = probe;
+
+    const observer = new MutationObserver(() => {
+      if (activeTransitions > 0 && document.querySelector(overlaySelector)) {
+        probe.openedDuringTransition = true;
+      }
+    });
+    observer.observe(document, { childList: true, subtree: true });
+
+    document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
+      let skipped = false;
+      activeTransitions += 1;
+      probe.viewTransitionCount += 1;
+      const transition = originalStartViewTransition(update);
+      const originalSkip = transition.skipTransition.bind(transition);
+      transition.skipTransition = (): void => {
+        skipped = true;
+        originalSkip();
+      };
+      void transition.ready
+        .then(() => {
+          if (!skipped && document.querySelector(overlaySelector)) {
+            probe.openedDuringTransition = true;
+          }
+        })
+        .catch(() => undefined);
+      void transition.finished
+        .catch(() => undefined)
+        .finally(() => {
+          activeTransitions -= 1;
+        });
+      return transition;
+    }) as typeof document.startViewTransition;
+  }, selector);
+}
+
+export function readOverlayTransitionProbe(page: Page): Promise<OverlayTransitionProbe> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { overlayTransitionProbe?: OverlayTransitionProbe })
+        .overlayTransitionProbe ?? { openedDuringTransition: false, viewTransitionCount: 0 },
+  );
+}
+
 export function recordedNames(page: Page): Promise<RecordedNames> {
   return page.evaluate(() => {
     const recorded = (window as unknown as { recorded: RecordedNames }).recorded;

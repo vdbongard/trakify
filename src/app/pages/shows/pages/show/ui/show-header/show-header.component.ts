@@ -31,12 +31,12 @@ import { getTrailer } from '@helper/getTrailer';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import {
-  clearOverviewInlineStyles,
-  createPosterVisibilityObserver,
-  measureCollapsedOverviewHeight,
-  nextShowOverviewId,
-  toggleOverviewHeight,
-} from './show-header.helpers';
+  clearCollapsibleInlineStyles,
+  measureCollapsedTextHeight,
+  nextCollapsibleTextId,
+  toggleCollapsibleTextHeight,
+} from '@helper/collapsibleText';
+import { createViewTransitionVisibilityObserver } from '@helper/viewTransitionVisibility';
 
 @Component({
   selector: 't-show-header',
@@ -135,7 +135,7 @@ export class ShowHeaderComponent implements OnDestroy {
   );
 
   styleSheet: HTMLStyleElement | undefined;
-  readonly overviewId = nextShowOverviewId();
+  readonly overviewId = nextCollapsibleTextId('show-overview');
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
   protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
   protected readonly COLLAPSED_OVERVIEW_LINES = COLLAPSED_OVERVIEW_LINES;
@@ -148,7 +148,7 @@ export class ShowHeaderComponent implements OnDestroy {
       const wrapper = this.overviewWrapper()?.nativeElement;
       const overview = this.overviewText()?.nativeElement;
       if (wrapper) {
-        clearOverviewInlineStyles(wrapper);
+        clearCollapsibleInlineStyles(wrapper);
       }
       return { wrapper, overview };
     },
@@ -214,7 +214,7 @@ export class ShowHeaderComponent implements OnDestroy {
     });
 
     this.observer.set(
-      createPosterVisibilityObserver(
+      createViewTransitionVisibilityObserver(
         () => this.posterThumbnail()?.nativeElement,
         () => getShowId(this.show()),
       ),
@@ -254,7 +254,7 @@ export class ShowHeaderComponent implements OnDestroy {
   }
 
   toggleOverview(): void {
-    toggleOverviewHeight(
+    toggleCollapsibleTextHeight(
       this.overviewWrapper()?.nativeElement,
       this.overviewText()?.nativeElement,
       !this.isMoreOverviewShown(),
@@ -265,7 +265,7 @@ export class ShowHeaderComponent implements OnDestroy {
 
   onOverviewTransitionEnd(event: TransitionEvent): void {
     if (event.propertyName !== 'height' || event.target !== event.currentTarget) return;
-    clearOverviewInlineStyles(event.currentTarget as HTMLElement);
+    clearCollapsibleInlineStyles(event.currentTarget as HTMLElement);
   }
 
   private updateOverviewOverflow(wrapper: HTMLElement, overview: HTMLElement): void {
@@ -275,7 +275,7 @@ export class ShowHeaderComponent implements OnDestroy {
   }
 
   private getCollapsedOverviewHeight(wrapper: HTMLElement): number {
-    const { height, cachedMaxBlockSize } = measureCollapsedOverviewHeight(
+    const { height, cachedMaxBlockSize } = measureCollapsedTextHeight(
       wrapper,
       this.collapsedOverviewHeightPx,
     );

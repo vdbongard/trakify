@@ -1,0 +1,7 @@
+<t-poster-carousel
+  [title]="section().title"
+  [headingId]="headingId()"
+  [items]="carouselItems()"
+  [hasMore]="hasMore()"
+  (loadMore)="loadMore.emit()"
+/>

@@ -1,0 +1,20 @@
+@use '../../../../shared/styles/variables' as vars;
+
+.details {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+
+  @media (min-width: vars.$breakpoint-sm) {
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  > * {
+    margin: 0;
+  }
+}
+
+.detail-meta {
+  color: var(--text-color-dim);
+}

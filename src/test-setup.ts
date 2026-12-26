@@ -1,4 +1,9 @@
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
+import { resetRateLimit } from '@operator/rateLimit';
+
+beforeEach(() => {
+  resetRateLimit();
+});
 
 const FAST_WAIT_FOR_PATCH = Symbol.for('trakify/fast-wait-for');
 const DEFAULT_WAIT_FOR_INTERVAL_MS = 5;

@@ -17,6 +17,8 @@ import {
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
+  probeOverlayDuringViewTransition,
+  readOverlayTransitionProbe,
   recordedNames,
   recordTransitionNames,
   stretchStillTransition,
@@ -671,7 +673,9 @@ test.describe('Show page', () => {
     await expect(page).toHaveURL(/#artwork=poster$/);
   });
 
-  test('opens the poster named by a shared URL on load', async ({ page }) => {
+  test('opens the poster named by a shared URL on load and waits for the view transition on reload', async ({
+    page,
+  }) => {
     await seedApp(page);
     await mockShowPageApi(page, breakingBad);
     await mockTmdb(
@@ -680,11 +684,19 @@ test.describe('Show page', () => {
       makeTmdbShow(breakingBad, { posterPath: '/poster.jpg' }),
     );
     await mockTmdbPosterSizes(page);
+    await probeOverlayDuringViewTransition(page, '.pswp');
 
     await page.goto('/shows/s/breaking-bad#artwork=poster');
 
     await expect(page.locator('.pswp--open')).toBeVisible();
     await expect(page).toHaveURL(/#artwork=poster$/);
+
+    await page.reload();
+
+    await expect(page.locator('.pswp--open')).toBeVisible();
+    const probe = await readOverlayTransitionProbe(page);
+    expect(probe.viewTransitionCount).toBeGreaterThan(0);
+    expect(probe.openedDuringTransition).toBe(false);
   });
 
   test('does not leave focus on the poster link when closing the lightbox with Escape', async ({

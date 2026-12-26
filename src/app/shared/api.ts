@@ -13,6 +13,9 @@ export const API = {
 
   showProgress: `${Config.traktBaseUrl}/shows/%/progress/watched`,
   showPeople: `${Config.traktBaseUrl}/shows/%/people`,
+  person: `${Config.traktBaseUrl}/people/%?extended=full`,
+  personShows: `${Config.traktBaseUrl}/people/%/shows`,
+  personSearchByTmdb: `${Config.traktBaseUrl}/search/tmdb/%?type=person`,
   showsHidden: `${Config.traktBaseUrl}/users/hidden/progress_watched?type=show&page=%&limit=%`,
   show: `${Config.traktBaseUrl}/shows/%`,
   showSearch: `${Config.traktBaseUrl}/search/show?query=%&page=%&limit=%`,
@@ -47,4 +50,5 @@ export const API = {
   tmdbShow: `${Config.tmdbBaseUrl}/tv/%%`,
   tmdbSeason: `${Config.tmdbBaseUrl}/tv/%/season/%`,
   tmdbEpisode: `${Config.tmdbBaseUrl}/tv/%/season/%/episode/%`,
+  tmdbPerson: `${Config.tmdbBaseUrl}/person/%?append_to_response=external_ids&language=%`,
 };

@@ -1,0 +1,148 @@
+@use '../../styles/variables' as vars;
+
+.carousel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mat-title-medium {
+  margin: 0;
+}
+
+.carousel-empty {
+  margin: 0;
+  color: var(--text-color-dim);
+  align-self: center;
+  transform: translateY(-0.75rem);
+}
+
+.carousel-track {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+  padding-bottom: 0.5rem;
+  height: 195px;
+
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+
+  @media (min-width: vars.$breakpoint-sm) {
+    height: 291px;
+  }
+}
+
+.carousel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 5rem;
+  text-decoration: none;
+  color: inherit;
+  border-radius: var(--border-radius);
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: vars.$breakpoint-sm) {
+    width: 9rem;
+  }
+}
+
+.poster-wrapper {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--border-radius);
+  background-color: var(--mat-sys-surface-container-high);
+  overflow: hidden;
+}
+
+.carousel-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--border-radius);
+  contain: paint;
+  transition: opacity 0.15s ease-out;
+
+  &.not-loaded {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.poster-loading {
+  background-color: var(--mat-sys-surface-container-high);
+}
+
+.poster-fallback-title {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0.375rem;
+  border-radius: 0 0 var(--border-radius) var(--border-radius);
+  background: linear-gradient(to top, rgba(8, 16, 12, 0.9), rgba(8, 16, 12, 0.55) 70%, transparent);
+  color: #f6fef7;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.carousel-badge {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background-color: rgba(8, 16, 12, 0.78);
+  color: #f6fef7;
+  pointer-events: auto;
+}
+
+.carousel-badge-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  font-size: 0.95rem;
+  line-height: 0.95rem;
+}
+
+.carousel-info {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.carousel-primary,
+.carousel-secondary {
+  margin: 0;
+}
+
+.carousel-secondary {
+  color: var(--text-color-dim);
+}
+
+.load-more-sentinel {
+  flex: 0 0 1px;
+  height: 1px;
+}

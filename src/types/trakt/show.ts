@@ -10,20 +10,18 @@ export const showSchema = z.object({
 });
 export type Show = z.infer<typeof showSchema>;
 
+const showPersonEntrySchema = z.object({
+  person: z.object({
+    ids: z.object({
+      slug: z.string(),
+      tmdb: z.number().nullable().optional(),
+    }),
+  }),
+});
+
 export const showPeopleSchema = z.object({
-  cast: z
-    .array(
-      z.object({
-        person: z.object({
-          ids: z.object({
-            slug: z.string(),
-            tmdb: z.number().nullable().optional(),
-          }),
-        }),
-      }),
-    )
-    .nullable()
-    .optional(),
+  cast: z.array(showPersonEntrySchema).nullable().optional(),
+  crew: z.record(z.string(), z.array(showPersonEntrySchema)).nullable().optional(),
 });
 export type ShowPeople = z.infer<typeof showPeopleSchema>;
 

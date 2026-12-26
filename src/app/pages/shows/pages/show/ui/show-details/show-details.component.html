@@ -5,7 +5,19 @@
       <p class="mat-body-medium">Genre: {{ genres() }}</p>
     }
     @if (tmdbShow.created_by.length) {
-      <p class="mat-body-medium">Created by: {{ createdBy() }}</p>
+      <p class="mat-body-medium">
+        Created by:
+        @for (creator of tmdbShow.created_by; track creator.id) {
+          <a
+            class="creator-link"
+            [routerLink]="getCreatorLink(creator)"
+            [info]="getCreatorPreview(creator)"
+            [state]="getCreatorState(creator)"
+            >{{ creator.name }}</a
+          >@if (!$last) {,
+          }
+        }
+      </p>
     }
     @if (tmdbShow.first_air_date) {
       <p class="mat-body-medium">

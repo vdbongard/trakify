@@ -1,0 +1,27 @@
+<h2 class="mat-title-medium">Details</h2>
+<div class="details">
+  @if (hasDetails()) {
+    @if (birthday(); as birthdayValue) {
+      <p class="mat-body-medium">Birthday: {{ birthdayValue | date: 'd. MMM. yyyy' }}</p>
+    }
+    @if (currentAge() !== undefined) {
+      <p class="mat-body-medium">Age: {{ currentAge() }}</p>
+    }
+    @if (deathday(); as deathdayValue) {
+      <p class="mat-body-medium">
+        Died: {{ deathdayValue | date: 'd. MMM. yyyy' }}
+        @if (ageAtDeath() !== undefined) {
+          <span class="detail-meta">(aged {{ ageAtDeath() }})</span>
+        }
+      </p>
+    }
+    @if (formattedHeight(); as heightValue) {
+      <p class="mat-body-medium">Height: {{ heightValue }}</p>
+    }
+    @if (birthplace(); as birthplaceValue) {
+      <p class="mat-body-medium">Birthplace: {{ birthplaceValue }}</p>
+    }
+  } @else {
+    <p class="mat-body-medium">No details available.</p>
+  }
+</div>

@@ -1,9 +1,7 @@
 import {
-  afterNextRender,
   Component,
   computed,
   effect,
-  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -34,8 +32,7 @@ import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.co
 import { seasonTitle } from '@helper/seasonTitle';
 import { buildShowBreadcrumbParts } from '@helper/breadcrumb';
 import { episodeTitle } from '@helper/episodeTitle';
-import type { ArtworkLightbox } from '@helper/artworkLightbox';
-import { createLazyArtworkLightbox } from '@helper/lazyArtworkLightbox';
+import { registerArtworkLightbox } from '@helper/lazyArtworkLightbox';
 import { EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
@@ -71,7 +68,6 @@ export default class EpisodeComponent implements OnDestroy {
   title = inject(Title);
   authService = inject(AuthService);
   queryErrorNotice = inject(QueryErrorNoticeService);
-  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly episodeMutationsPending = injectIsMutating(() => ({
     mutationKey: mutationKeys.progress(),
@@ -180,8 +176,6 @@ export default class EpisodeComponent implements OnDestroy {
     ),
   );
 
-  lightbox?: ArtworkLightbox;
-
   private readonly refreshErrorNotice = effect(() => {
     const hasEpisode = this.episodeQuery.data() !== undefined;
     noticeRefreshErrors(
@@ -237,13 +231,10 @@ export default class EpisodeComponent implements OnDestroy {
   });
 
   constructor() {
-    afterNextRender(() => {
-      this.lightbox = createLazyArtworkLightbox(this.host.nativeElement, 'still');
-    });
+    registerArtworkLightbox('still');
   }
 
   ngOnDestroy(): void {
-    this.lightbox?.destroy();
     this.showService.activeShow.set(undefined);
   }
 }

@@ -50,6 +50,17 @@ export class ShowService {
     ...this.listService.watchlist().map((watchlistItem) => watchlistItem.show),
   ]);
 
+  readonly libraryShowIds = computed<ReadonlySet<number>>(() => {
+    const ids = new Set<number>();
+    for (const show of this.shows()) {
+      ids.add(show.ids.trakt);
+    }
+    for (const showId of this.listService.listShowIds()) {
+      ids.add(showId);
+    }
+    return ids;
+  });
+
   showsTranslated = computed(() =>
     this.shows().map((show) => this.translationService.translateShow(show)),
   );

@@ -26,13 +26,18 @@ describe('show page helpers and reactive facades', () => {
     expect(matchingShowInfo(info, 'other')).toBeUndefined();
   });
 
-  it('maps cast person tmdb ids to trakt slugs', () => {
+  it('maps cast and crew person tmdb ids to trakt slugs', () => {
     expect(
-      mapTraktPersonSlugs([
-        { person: { ids: { slug: 'actor-a', tmdb: 10 } } },
-        { person: { ids: { slug: 'actor-b', tmdb: null } } },
-      ]),
-    ).toEqual({ 10: 'actor-a' });
+      mapTraktPersonSlugs({
+        cast: [
+          { person: { ids: { slug: 'actor-a', tmdb: 10 } } },
+          { person: { ids: { slug: 'actor-b', tmdb: null } } },
+        ],
+        crew: {
+          writing: [{ person: { ids: { slug: 'creator-c', tmdb: 11 } } }],
+        },
+      }),
+    ).toEqual({ 10: 'actor-a', 11: 'creator-c' });
   });
 
   it('reverses seasons when progress exists and moves season 0 to the end', () => {

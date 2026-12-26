@@ -13,7 +13,6 @@ import { Router } from '@angular/router';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 import { getPersonId } from '@helper/IdGetters';
-import { registerArtworkLightbox } from '@helper/lazyArtworkLightbox';
 import {
   getPersonTransitionKey,
   parseShowSlugFromUrl,
@@ -24,6 +23,7 @@ import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { PersonTransitionService } from '@services/person-transition.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { registerArtworkLightbox } from '@services/register-artwork-lightbox';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';

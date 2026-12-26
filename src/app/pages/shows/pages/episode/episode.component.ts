@@ -24,6 +24,7 @@ import { getMutationShowId } from '@helper/mutationScope';
 import { BreadcrumbPart } from '@type/Breadcrumb';
 import { AuthService } from '@services/auth.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
+import { registerArtworkLightbox } from '@services/register-artwork-lightbox';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -32,7 +33,6 @@ import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.co
 import { seasonTitle } from '@helper/seasonTitle';
 import { buildShowBreadcrumbParts } from '@helper/breadcrumb';
 import { episodeTitle } from '@helper/episodeTitle';
-import { registerArtworkLightbox } from '@helper/lazyArtworkLightbox';
 import { EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import { EpisodeInfo } from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';

@@ -142,7 +142,43 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/app/shared/zod.ts'],
+    ignores: [
+      'src/app/shared/zod.ts',
+      'src/app/shared/helper/**/*.ts',
+      'src/app/shared/services/register-artwork-lightbox.ts',
+      '**/*.spec.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'zod',
+              message:
+                "Import from '@shared/zod' instead so Zod stays in jitless mode under strict CSP.",
+            },
+            {
+              name: '@helper/artworkLightbox',
+              message:
+                "Use registerArtworkLightbox from '@services/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
+            },
+            {
+              name: '@helper/lazyArtworkLightbox',
+              message:
+                "Use registerArtworkLightbox from '@services/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/app/shared/helper/**/*.ts',
+      'src/app/shared/services/register-artwork-lightbox.ts',
+      'src/**/*.spec.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

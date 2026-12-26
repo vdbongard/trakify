@@ -34,6 +34,7 @@ export class ShowCastComponent {
   cast = input<Cast[]>();
   traktPersonSlugs = input<Record<number, string>>({});
   previousUrl = input<string>();
+  resetKey = input<unknown>();
 
   private readonly router = inject(Router);
   private readonly personTransition = inject(PersonTransitionService);

@@ -1,8 +1,29 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { SHOWS_PAGE_SIZE } from '@constants';
+import { stubIntersectionObserver } from '@shared/mocks/mockIntersectionObserver';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { ShowCastComponent } from './show-cast.component';
 import type { Cast } from '@type/tmdb/credits';
+
+function makeCastMembers(count: number, offset = 0): Cast[] {
+  return Array.from({ length: count }, (_, index) => {
+    const id = offset + index + 1;
+    return {
+      adult: false,
+      gender: 2,
+      id,
+      known_for_department: 'Acting',
+      name: `Actor ${id}`,
+      original_name: `Actor ${id}`,
+      popularity: 10,
+      profile_path: `/actor-${id}.jpg`,
+      roles: [{ credit_id: `credit-${id}`, character: `Character ${id}`, episode_count: 10 }],
+      total_episode_count: 10,
+      order: index,
+    };
+  });
+}
 
 describe('ShowCastComponent', () => {
   let fixture: ComponentFixture<ShowCastComponent>;
@@ -202,5 +223,43 @@ describe('ShowCastComponent', () => {
     const secondPortrait = links[1].querySelector('img.carousel-poster') as HTMLImageElement;
     expect(firstPortrait.style.getPropertyValue('view-transition-name')).toBe('person-tmdb-1');
     expect(secondPortrait.style.getPropertyValue('view-transition-name')).toBe('');
+  });
+
+  it('paginates long cast lists horizontally and resets when resetKey changes', async () => {
+    const observer = stubIntersectionObserver();
+    try {
+      const firstShowCast = makeCastMembers(SHOWS_PAGE_SIZE + 6);
+      const secondShowCast = makeCastMembers(SHOWS_PAGE_SIZE + 4, 100);
+
+      fixture = TestBed.createComponent(ShowCastComponent);
+      fixture.componentRef.setInput('cast', firstShowCast);
+      fixture.componentRef.setInput('resetKey', 'breaking-bad');
+      await fixture.whenStable();
+
+      const sentinel = fixture.nativeElement.querySelector('.load-more-sentinel') as Element;
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE,
+      );
+      expect(sentinel).toBeTruthy();
+
+      observer.trigger(sentinel, true);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        firstShowCast.length,
+      );
+      expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeNull();
+
+      fixture.componentRef.setInput('cast', secondShowCast);
+      fixture.componentRef.setInput('resetKey', 'the-wire');
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
+        SHOWS_PAGE_SIZE,
+      );
+      expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeTruthy();
+    } finally {
+      observer.restore();
+    }
   });
 });

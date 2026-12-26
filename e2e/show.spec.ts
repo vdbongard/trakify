@@ -1190,4 +1190,65 @@ test.describe('Show page', () => {
     await expect(still).toHaveCSS('view-transition-name', STILL_TRANSITION_NAME);
     await expect(still).not.toHaveCSS('view-transition-name', STILL_TRANSITION_NAME);
   });
+
+  test('loads additional Cast cards when scrolling the horizontal carousel to the end', async ({
+    page,
+  }) => {
+    const castCount = 45;
+    await seedApp(page, {}, { auth: false });
+    await mockTmdbPosterSizes(page);
+    await mockShowPageApi(page, breakingBad);
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+      aggregate_credits: {
+        cast: Array.from({ length: castCount }, (_, index) => {
+          const number = index + 1;
+          return {
+            adult: false,
+            gender: 2,
+            id: 5000 + number,
+            known_for_department: 'Acting',
+            name: `Cast Member ${number}`,
+            original_name: `Cast Member ${number}`,
+            popularity: 100 - number,
+            profile_path: `/cast-${number}.jpg`,
+            roles: [
+              {
+                credit_id: `credit-${number}`,
+                character: `Character ${number}`,
+                episode_count: 10,
+              },
+            ],
+            total_episode_count: 10,
+            order: index,
+          };
+        }),
+      },
+    });
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/people`), {
+      cast: [],
+      crew: {},
+    });
+
+    await page.goto('/shows/s/breaking-bad');
+
+    const castRegion = page.getByRole('region', { name: 'Cast' });
+    const track = castRegion.locator('.carousel-track');
+    await expect(castRegion.getByRole('link')).toHaveCount(20);
+    await expect(castRegion.getByText('Cast Member 1', { exact: true })).toBeVisible();
+    await expect(castRegion.getByText('Cast Member 21', { exact: true })).toHaveCount(0);
+
+    await track.evaluate((element) => {
+      element.scrollTo({ left: element.scrollWidth, behavior: 'instant' });
+    });
+    await expect(castRegion.getByRole('link')).toHaveCount(40);
+    await expect(castRegion.getByText('Cast Member 40', { exact: true })).toBeAttached();
+
+    await track.evaluate((element) => {
+      element.scrollTo({ left: element.scrollWidth, behavior: 'instant' });
+    });
+    await expect(castRegion.getByRole('link')).toHaveCount(castCount);
+    await expect(castRegion.getByText(`Cast Member ${castCount}`, { exact: true })).toBeAttached();
+    await expect(castRegion.locator('.load-more-sentinel')).toHaveCount(0);
+  });
 });

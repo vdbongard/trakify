@@ -50,7 +50,7 @@ export function parseTmdbShowDetail(tmdbShow: TmdbShow): TmdbShowDetail {
   );
   if (tmdbShowDetail.aggregate_credits) {
     tmdbShowDetail.aggregate_credits = {
-      cast: tmdbShowDetail.aggregate_credits.cast.slice(0, 20),
+      cast: tmdbShowDetail.aggregate_credits.cast,
     };
   }
   if (tmdbShowDetail.videos) {

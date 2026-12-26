@@ -11,9 +11,9 @@ import { MatButtonModule } from '@angular/material/button';
   styleUrl: './login.component.scss',
 })
 export default class LoginComponent {
-  router = inject(Router);
-  authService = inject(AuthService);
-  oauthService = inject(OAuthService);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly oauthService = inject(OAuthService);
 
   readonly navigateRoot = effect(() => {
     if (this.authService.isLoggedIn()) {

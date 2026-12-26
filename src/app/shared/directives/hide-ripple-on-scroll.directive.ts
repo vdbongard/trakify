@@ -11,8 +11,8 @@ import type { Position } from '@type/Number';
   },
 })
 export class HideRippleOnScrollDirective implements OnInit, OnDestroy {
-  elementRef = inject(ElementRef);
-  matRipple = inject(MatRipple);
+  private readonly elementRef = inject(ElementRef);
+  private readonly matRipple = inject(MatRipple);
   private readonly configService = inject(ConfigService);
 
   private readonly destroy$ = new Subject<void>();

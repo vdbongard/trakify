@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Config } from '@type/Config';
 import { createMockConfig } from '@shared/mocks/mockConfig';
 import { provideAppIcons } from '@shared/app-icons';
+import { ConfigService } from '@services/config.service';
 import { HeaderFilterSortComponent } from './header-filter-sort.component';
 
 describe('HeaderFilterSortComponent', () => {
@@ -32,7 +33,7 @@ describe('HeaderFilterSortComponent', () => {
     const fixture = await createComponent({ config });
     const component = fixture.componentInstance;
 
-    const syncSpy = vi.spyOn(component.configService.config, 'sync');
+    const syncSpy = vi.spyOn(TestBed.inject(ConfigService).config, 'sync');
     component.onFilterChange(config.filters[0]);
 
     expect(config.filters[1].value).toBe(false);
@@ -42,7 +43,7 @@ describe('HeaderFilterSortComponent', () => {
   it('onFilterChange exits when config input is missing', async () => {
     const fixture = await createComponent();
     const component = fixture.componentInstance;
-    const syncSpy = vi.spyOn(component.configService.config, 'sync');
+    const syncSpy = vi.spyOn(TestBed.inject(ConfigService).config, 'sync');
 
     component.onFilterChange({ category: 'hide', name: 'No new episodes', value: true } as never);
 

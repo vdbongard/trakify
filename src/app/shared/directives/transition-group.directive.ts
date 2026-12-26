@@ -16,7 +16,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 export class TransitionGroupDirective implements AfterViewInit {
   transitionDisabled = input<boolean>();
 
-  destroyRef = inject(DestroyRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   items = contentChildren(TransitionGroupItemDirective);
 

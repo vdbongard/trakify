@@ -11,7 +11,7 @@ import { HistoryApiService } from './history.api.service';
   providedIn: 'root',
 })
 export class HistoryService {
-  queryClient = inject(QueryClient);
+  private readonly queryClient = inject(QueryClient);
   private readonly historyApi = inject(HistoryApiService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 

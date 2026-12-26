@@ -34,12 +34,12 @@ import { compareWatchlistShows, toFirstEpisodeFromTmdb } from './watchlist.helpe
   providers: [QueryErrorNoticeService],
 })
 export default class WatchlistComponent {
-  tmdbService = inject(TmdbService);
-  listService = inject(ListService);
-  episodeService = inject(EpisodeService);
-  executeService = inject(ExecuteService);
-  router = inject(Router);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly listService = inject(ListService);
+  private readonly episodeService = inject(EpisodeService);
+  private readonly executeService = inject(ExecuteService);
+  private readonly router = inject(Router);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 

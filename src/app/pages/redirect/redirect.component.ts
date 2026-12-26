@@ -13,10 +13,10 @@ import { onError } from '@helper/error';
   styleUrl: './redirect.component.scss',
 })
 export default class RedirectComponent implements OnInit {
-  oauthService = inject(OAuthService);
-  router = inject(Router);
-  authService = inject(AuthService);
-  snackBar = inject(MatSnackBar);
+  private readonly oauthService = inject(OAuthService);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly snackBar = inject(MatSnackBar);
 
   async ngOnInit(): Promise<void> {
     try {

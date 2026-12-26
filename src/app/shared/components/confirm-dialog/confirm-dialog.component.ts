@@ -10,5 +10,5 @@ import { MatButtonModule } from '@angular/material/button';
   styleUrl: './confirm-dialog.component.scss',
 })
 export class ConfirmDialogComponent {
-  data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
+  private readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
 }

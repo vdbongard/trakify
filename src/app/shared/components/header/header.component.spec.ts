@@ -246,7 +246,7 @@ describe('HeaderComponent', () => {
     it('goBack navigates only when url is provided', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
-      const navigateSpy = vi.spyOn(component.router, 'navigateByUrl');
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
       await component.goBack(undefined);
       expect(navigateSpy).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe('HeaderComponent', () => {
 
     it('computed helpers react to url, state and active show', async () => {
       const fixture = await createComponent(true);
-      const component = fixture.componentInstance;
+      const router = TestBed.inject(Router);
       const showService = TestBed.inject(ShowService);
       const controls = fixture.debugElement.query(
         By.directive(HeaderAuthenticatedControlsComponent),
@@ -314,7 +314,7 @@ describe('HeaderComponent', () => {
       const isFavoriteSpy = vi.spyOn(showService, 'isFavorite').mockReturnValue(true);
       const isHiddenSpy = vi.spyOn(showService, 'isHidden').mockReturnValue(true);
 
-      await component.router.navigateByUrl('/shows/s/show-1/season/1');
+      await router.navigateByUrl('/shows/s/show-1/season/1');
       fixture.detectChanges();
 
       expect(controls.hasFilter()).toBe(false);
@@ -326,12 +326,12 @@ describe('HeaderComponent', () => {
       expect(isFavoriteSpy).toHaveBeenCalled();
       expect(isHiddenSpy).toHaveBeenCalled();
 
-      await component.router.navigateByUrl('/shows/progress');
+      await router.navigateByUrl('/shows/progress');
       fixture.detectChanges();
       expect(controls.hasFilter()).toBe(true);
       expect(controls.hasSort()).toBe(true);
 
-      await component.router.navigateByUrl('/lists');
+      await router.navigateByUrl('/lists');
       fixture.detectChanges();
       expect(controls.isList()).toBe(true);
     });

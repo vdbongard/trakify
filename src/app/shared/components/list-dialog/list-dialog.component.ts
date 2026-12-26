@@ -12,8 +12,8 @@ import { MatButtonModule } from '@angular/material/button';
   styleUrl: './list-dialog.component.scss',
 })
 export class ListDialogComponent {
-  dialogRef = inject(MatDialogRef<ListDialogComponent>);
-  data = inject(MAT_DIALOG_DATA) as ListsDialogData;
+  private readonly dialogRef = inject(MatDialogRef<ListDialogComponent>);
+  private readonly data = inject(MAT_DIALOG_DATA) as ListsDialogData;
 
   added = signal<number[]>([]);
   removed = signal<number[]>([]);

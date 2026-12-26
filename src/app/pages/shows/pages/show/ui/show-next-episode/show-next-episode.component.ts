@@ -44,7 +44,7 @@ export class ShowNextEpisodeComponent {
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
 
-  private viewTransition = inject(ViewTransitionService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   private clickedStillTransitionName = signal<string | undefined>(undefined);
   private returnMorphRan = signal(false);

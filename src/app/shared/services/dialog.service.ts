@@ -18,10 +18,10 @@ import { Video } from '@type/tmdb/show';
   providedIn: 'root',
 })
 export class DialogService {
-  dialog = inject(MatDialog);
-  showService = inject(ShowService);
-  listService = inject(ListService);
-  snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly showService = inject(ShowService);
+  private readonly listService = inject(ListService);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly listMutations = inject(ListMutationsService);
   private readonly listItemsMutations = inject(ListItemsMutationsService);
   private readonly viewTransition = inject(ViewTransitionService);

@@ -33,14 +33,14 @@ import {
   providedIn: 'root',
 })
 export class SyncService {
-  http = inject(HttpClient);
-  showService = inject(ShowService);
-  configService = inject(ConfigService);
-  authService = inject(AuthService);
-  snackBar = inject(MatSnackBar);
-  queryClient = inject(QueryClient);
-  queryPersistence = inject(QueryPersistenceService, { optional: true });
-  injector = inject(Injector);
+  private readonly http = inject(HttpClient);
+  private readonly showService = inject(ShowService);
+  private readonly configService = inject(ConfigService);
+  private readonly authService = inject(AuthService);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly queryClient = inject(QueryClient);
+  private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
+  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly steps = inject(SyncStepsService);
 

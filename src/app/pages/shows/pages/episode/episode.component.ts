@@ -56,18 +56,18 @@ export default class EpisodeComponent implements OnDestroy {
   season = input<string>('');
   episode = input<string>('');
 
-  tmdbService = inject(TmdbService);
-  tmdbApi = inject(TmdbApiService);
-  showService = inject(ShowService);
-  showApi = inject(ShowApiService);
-  episodeService = inject(EpisodeService);
-  episodeApi = inject(EpisodeApiService);
-  translationService = inject(TranslationService);
-  executeService = inject(ExecuteService);
-  seasonApi = inject(SeasonApiService);
-  title = inject(Title);
-  authService = inject(AuthService);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly tmdbApi = inject(TmdbApiService);
+  private readonly showService = inject(ShowService);
+  private readonly showApi = inject(ShowApiService);
+  private readonly episodeService = inject(EpisodeService);
+  private readonly episodeApi = inject(EpisodeApiService);
+  private readonly translationService = inject(TranslationService);
+  private readonly executeService = inject(ExecuteService);
+  private readonly seasonApi = inject(SeasonApiService);
+  private readonly title = inject(Title);
+  private readonly authService = inject(AuthService);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
 
   private readonly episodeMutationsPending = injectIsMutating(() => ({
     mutationKey: mutationKeys.progress(),

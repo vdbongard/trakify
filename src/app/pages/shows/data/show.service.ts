@@ -20,8 +20,8 @@ export class ShowService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly showApi = inject(ShowApiService);
   private readonly showProgressCache = inject(ShowProgressCacheService);
-  listService = inject(ListService);
-  translationService = inject(TranslationService);
+  private readonly listService = inject(ListService);
+  private readonly translationService = inject(TranslationService);
 
   activeShow = signal<Show | undefined>(undefined);
   favorites = createLocalStorageArraySignal<number>(LocalStorage.FAVORITES);

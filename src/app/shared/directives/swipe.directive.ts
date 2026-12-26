@@ -12,7 +12,7 @@ export class SwipeDirective implements OnInit, OnDestroy {
   swipeUp = output<Event>();
   swipeDown = output<Event>();
 
-  document = inject(DOCUMENT);
+  private readonly document = inject(DOCUMENT);
 
   xDown: number | null = null;
   yDown: number | null = null;

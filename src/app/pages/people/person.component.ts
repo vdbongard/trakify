@@ -53,8 +53,8 @@ export default class PersonComponent {
   person = input<string | undefined>(undefined);
   tmdbId = input<string | undefined>(undefined);
 
-  authService = inject(AuthService);
-  state = inject(PersonStateService);
+  private readonly authService = inject(AuthService);
+  private readonly state = inject(PersonStateService);
   private readonly configService = inject(ConfigService);
   private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly personTransition = inject(PersonTransitionService);

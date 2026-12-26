@@ -9,5 +9,5 @@ import { SyncService } from '@services/sync.service';
   styleUrl: './header-sync-spinner.component.scss',
 })
 export class HeaderSyncSpinnerComponent {
-  syncService = inject(SyncService);
+  private readonly syncService = inject(SyncService);
 }

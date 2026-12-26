@@ -26,7 +26,7 @@ import {
   providedIn: 'root',
 })
 export class EpisodeService {
-  translationService = inject(TranslationService);
+  private readonly translationService = inject(TranslationService);
   private readonly showProgressCache = inject(ShowProgressCacheService);
   private readonly queryClient = inject(QueryClient);
   private readonly episodeApi = inject(EpisodeApiService);

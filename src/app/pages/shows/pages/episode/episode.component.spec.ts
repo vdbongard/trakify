@@ -273,7 +273,7 @@ describe('EpisodeComponent', () => {
       mockEpisode,
       secondEpisode,
     ]);
-    vi.mocked(component.episodeService.fetchEpisode).mockImplementation(
+    vi.mocked(TestBed.inject(EpisodeService).fetchEpisode).mockImplementation(
       () => new Promise(() => {}),
     );
 

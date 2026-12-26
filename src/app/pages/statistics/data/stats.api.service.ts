@@ -13,7 +13,7 @@ import { type Stats, statsSchema } from '@type/trakt/user';
   providedIn: 'root',
 })
 export class StatsApiService {
-  http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
   statsQueryOptions(): TaggedQueryOptions<Stats | null, ReturnType<typeof queryKeys.stats>> {
     return queryOptions({

@@ -41,9 +41,9 @@ import { Show } from '@type/trakt/show';
 export default class SearchComponent {
   q = input<string>();
 
-  showService = inject(ShowService);
-  tmdbService = inject(TmdbService);
-  router = inject(Router);
+  private readonly showService = inject(ShowService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly router = inject(Router);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 

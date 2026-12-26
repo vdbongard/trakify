@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthenticatedNavComponent } from './authenticated-nav.component';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import type { Link } from '@type/Router';
 import { provideAppIcons } from '@shared/app-icons';
 import { ViewTransitionService } from '@services/view-transition.service';
@@ -135,7 +135,7 @@ describe('AuthenticatedNavComponent', () => {
   });
 
   it('does not navigate in previous when tabs are unavailable', async () => {
-    const navigateByUrl = vi.spyOn(component.router, 'navigateByUrl');
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
     component.tabs = (() => undefined) as never;
 
     await component.previous();
@@ -144,7 +144,7 @@ describe('AuthenticatedNavComponent', () => {
   });
 
   it('does not navigate in previous when computed link is missing', async () => {
-    const navigateByUrl = vi.spyOn(component.router, 'navigateByUrl');
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
     fixture.componentRef.setInput('tabLinks', []);
     component.tabs = (() => ({ selectedIndex: 0 })) as never;
 
@@ -156,7 +156,7 @@ describe('AuthenticatedNavComponent', () => {
 
   it('navigates to previous tab using wrapped index', async () => {
     const navigateByUrl = vi
-      .spyOn(component.router, 'navigateByUrl')
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
       .mockResolvedValue(true as never);
     const tabLinks: Link[] = [
       { name: 'Progress', url: '/shows/progress' },
@@ -174,7 +174,7 @@ describe('AuthenticatedNavComponent', () => {
 
   it('navigates to next tab using wrapped index', async () => {
     const navigateByUrl = vi
-      .spyOn(component.router, 'navigateByUrl')
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
       .mockResolvedValue(true as never);
     const tabLinks: Link[] = [
       { name: 'Progress', url: '/shows/progress' },

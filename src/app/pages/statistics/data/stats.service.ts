@@ -11,7 +11,7 @@ import type { ShowHidden } from '@type/trakt/show';
   providedIn: 'root',
 })
 export class StatsService {
-  showService = inject(ShowService);
+  private readonly showService = inject(ShowService);
   private readonly showProgressCache = inject(ShowProgressCacheService);
 
   getEpisodeStats(): Signal<EpisodeStats> {

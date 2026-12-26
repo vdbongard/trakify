@@ -10,7 +10,7 @@ import { Params } from '@angular/router';
   providedIn: 'root',
 })
 export class ParamService {
-  snackBar = inject(MatSnackBar);
+  private readonly snackBar = inject(MatSnackBar);
 
   params$<T>(
     params: Observable<Params>,

@@ -13,8 +13,8 @@ import { isInList } from '@helper/isInList';
   styleUrl: './list-items-dialog.component.scss',
 })
 export class ListItemsDialogComponent {
-  dialogRef = inject(MatDialogRef<ListItemsDialogComponent>);
-  data = inject(MAT_DIALOG_DATA) as ListItemsDialogData;
+  private readonly dialogRef = inject(MatDialogRef<ListItemsDialogComponent>);
+  private readonly data = inject(MAT_DIALOG_DATA) as ListItemsDialogData;
 
   added = signal<number[]>([]);
   removed = signal<number[]>([]);

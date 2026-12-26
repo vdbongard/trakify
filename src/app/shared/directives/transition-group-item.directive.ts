@@ -4,7 +4,7 @@ import { Directive, ElementRef, inject } from '@angular/core';
   selector: '[tTransitionGroupItem]',
 })
 export class TransitionGroupItemDirective {
-  elementRef = inject(ElementRef);
+  private readonly elementRef = inject(ElementRef);
 
   previousPosition?: DOMRect;
   newPosition?: DOMRect;

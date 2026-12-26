@@ -48,10 +48,10 @@ export default class ShowsWithSearchComponent {
   slug = input<string>('watched');
   q = input<string>();
 
-  tmdbService = inject(TmdbService);
-  router = inject(Router);
-  authService = inject(AuthService);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly environmentInjector = inject(EnvironmentInjector);
   private readonly queries = inject(ShowsDiscoveryQueriesService);
 

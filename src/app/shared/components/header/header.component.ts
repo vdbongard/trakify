@@ -32,7 +32,7 @@ export class HeaderComponent {
   isLoggedIn = input<boolean>();
   state = input<State>();
 
-  router = inject(Router);
+  private readonly router = inject(Router);
   private readonly lazySnackBar = inject(LazySnackBarService);
 
   guestMenuActivated = signal(false);

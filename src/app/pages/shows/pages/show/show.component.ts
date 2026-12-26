@@ -57,21 +57,21 @@ import { ShowSeasonsComponent } from './ui/show-seasons/show-seasons.component';
 export default class ShowComponent implements OnDestroy {
   show = input<string>('');
 
-  showService = inject(ShowService);
-  showProgressCache = inject(ShowProgressCacheService);
-  showApi = inject(ShowApiService);
-  showProgressService = inject(ShowProgressService);
-  snackBar = inject(MatSnackBar);
-  executeService = inject(ExecuteService);
-  queryErrorNotice = inject(QueryErrorNoticeService);
-  observer = inject(BreakpointObserver);
-  title = inject(Title);
-  listService = inject(ListService);
-  authService = inject(AuthService);
-  router = inject(Router);
-  configService = inject(ConfigService);
-  translationService = inject(TranslationService);
-  metadata = inject(ShowMetadataService);
+  private readonly showService = inject(ShowService);
+  private readonly showProgressCache = inject(ShowProgressCacheService);
+  private readonly showApi = inject(ShowApiService);
+  private readonly showProgressService = inject(ShowProgressService);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly executeService = inject(ExecuteService);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly observer = inject(BreakpointObserver);
+  private readonly title = inject(Title);
+  private readonly listService = inject(ListService);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly configService = inject(ConfigService);
+  private readonly translationService = inject(TranslationService);
+  private readonly metadata = inject(ShowMetadataService);
   private readonly nextEpisodeState = inject(ShowNextEpisodeService);
 
   private readonly showMutationsPending = injectIsMutating(() => ({

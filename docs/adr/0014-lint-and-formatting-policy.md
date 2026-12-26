@@ -34,6 +34,15 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   `linkedSignal({ source: this.someComputed })`, `createPagedSlice(this.showsInfos)`, and
   `this.signal.asReadonly()` remain runtime-safe. The rule is diagnostic-only (no `--fix`) for the
   same ES2022 initializer-safety reason as `@typescript-eslint/member-ordering`.
+- `trakify/property-modifiers` (`eslint-rules/property-modifiers.js`) is an error on non-spec,
+  non-`.d.ts` `src/**/*.ts` files. Neither `typescript-eslint` nor `angular-eslint` ships a rule
+  that enforces arbitrary TypeScript modifier keywords (such as `private readonly`) on properties
+  matched by their initializer call without type-aware linting. `trakify/property-modifiers` is
+  configured with declarative `{ match, modifiers }` specs (supporting `initializerCall` with module
+  source resolution, `namePattern`, `static`, `decorators`, `classDecorators`, and TypeScript
+  keywords `accessibility`, `readonly`, `static`, `override`, `declare`) so future property-keyword
+  conventions can be added via `eslint.config.mjs` without new rule files. It currently enforces
+  `private readonly` on `@angular/core` `inject()` properties and supports `--fix`.
 - `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`) and
   `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`) are errors on
   non-spec, non-`.d.ts` `src/**/*.ts` files. They enforce a hard ceiling against monolithic services,

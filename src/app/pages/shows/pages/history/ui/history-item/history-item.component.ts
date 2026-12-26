@@ -29,7 +29,7 @@ export class HistoryItemComponent {
   tmdbEpisode = input<TmdbEpisode | null>();
   index = input<number>();
 
-  translationService = inject(TranslationService);
+  private readonly translationService = inject(TranslationService);
 
   thumbnailImage = viewChild<ElementRef<HTMLImageElement>>('thumbnailImage');
 

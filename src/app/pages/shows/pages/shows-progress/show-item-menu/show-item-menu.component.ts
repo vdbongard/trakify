@@ -17,8 +17,8 @@ export class ShowItemMenuComponent extends MatMenu {
   isFavorite = input.required<boolean>();
   isHidden = input.required<boolean>();
 
-  dialogService = inject(DialogService);
-  listService = inject(ListService);
-  executeService = inject(ExecuteService);
-  showService = inject(ShowService);
+  private readonly dialogService = inject(DialogService);
+  private readonly listService = inject(ListService);
+  private readonly executeService = inject(ExecuteService);
+  private readonly showService = inject(ShowService);
 }

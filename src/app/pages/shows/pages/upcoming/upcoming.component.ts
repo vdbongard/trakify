@@ -29,10 +29,10 @@ import { UpcomingCalendarService } from './upcoming-calendar.service';
   providers: [QueryErrorNoticeService, UpcomingCalendarService],
 })
 export default class UpcomingComponent {
-  configService = inject(ConfigService);
-  listService = inject(ListService);
-  router = inject(Router);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly configService = inject(ConfigService);
+  private readonly listService = inject(ListService);
+  private readonly router = inject(Router);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly calendar = inject(UpcomingCalendarService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);

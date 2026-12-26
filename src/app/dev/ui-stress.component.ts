@@ -67,8 +67,8 @@ export default class UiStressComponent {
   data = input<string>('demo');
   surface = input<string>('shows');
 
-  router = inject(Router);
-  stats = inject(StressStats);
+  private readonly router = inject(Router);
+  private readonly stats = inject(StressStats);
 
   isSmall = toSignal(
     inject(BreakpointObserver)

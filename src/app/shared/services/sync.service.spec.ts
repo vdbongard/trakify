@@ -477,7 +477,7 @@ describe('SyncService', () => {
     it('records the sync timestamp when only isolated items failed, but withholds the last activity', async () => {
       const activity = lastActivity('2024-05-01T00:00:00.000Z');
       configSignal.update((cfg) => ({ ...cfg, language: 'de-DE' }));
-      vi.spyOn(service.showService, 'shows').mockReturnValue([mockShow(10), mockShow(11)]);
+      showServiceMock.shows.mockReturnValue([mockShow(10), mockShow(11)]);
       translationServiceMock.ensureShowTranslation
         .mockRejectedValueOnce(new Error('translation failed'))
         .mockResolvedValueOnce(undefined);

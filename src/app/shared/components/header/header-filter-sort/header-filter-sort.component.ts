@@ -27,7 +27,7 @@ export class HeaderFilterSortComponent {
   url = input.required<string>();
   config = input<Config>();
 
-  configService = inject(ConfigService);
+  private readonly configService = inject(ConfigService);
 
   activeFilters = computed(() => {
     const config = this.config();

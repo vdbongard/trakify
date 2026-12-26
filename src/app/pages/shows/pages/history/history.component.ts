@@ -47,14 +47,14 @@ import type { TmdbShow } from '@type/tmdb/show';
   providers: [QueryErrorNoticeService],
 })
 export default class HistoryComponent {
-  historyApi = inject(HistoryApiService);
-  tmdbService = inject(TmdbService);
-  tmdbApi = inject(TmdbApiService);
-  translationApi = inject(TranslationApiService);
-  configService = inject(ConfigService);
-  router = inject(Router);
-  viewTransition = inject(ViewTransitionService);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly historyApi = inject(HistoryApiService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly tmdbApi = inject(TmdbApiService);
+  private readonly translationApi = inject(TranslationApiService);
+  private readonly configService = inject(ConfigService);
+  private readonly router = inject(Router);
+  private readonly viewTransition = inject(ViewTransitionService);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
 
   private rows = viewChildren(HistoryItemComponent);

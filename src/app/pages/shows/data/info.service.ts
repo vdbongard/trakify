@@ -12,12 +12,12 @@ import { ShowProgressService } from './show-progress.service';
   providedIn: 'root',
 })
 export class InfoService {
-  showService = inject(ShowService);
+  private readonly showService = inject(ShowService);
   private readonly showProgressCache = inject(ShowProgressCacheService);
-  tmdbService = inject(TmdbService);
-  configService = inject(ConfigService);
-  episodeService = inject(EpisodeService);
-  showProgressService = inject(ShowProgressService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly configService = inject(ConfigService);
+  private readonly episodeService = inject(EpisodeService);
+  private readonly showProgressService = inject(ShowProgressService);
 
   getShowsFilteredAndSorted(): Signal<ShowInfo[]> {
     return computed<ShowInfo[]>(() => {

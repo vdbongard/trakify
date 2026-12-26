@@ -25,13 +25,13 @@ import type { PendingEpisodeBatch } from './execute.types';
   providedIn: 'root',
 })
 export class ExecuteService {
-  tmdbService = inject(TmdbService);
-  showService = inject(ShowService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly showService = inject(ShowService);
   private readonly showProgressCache = inject(ShowProgressCacheService);
-  configService = inject(ConfigService);
-  snackBar = inject(MatSnackBar);
-  dialogService = inject(DialogService);
-  syncService = inject(SyncService);
+  private readonly configService = inject(ConfigService);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly dialogService = inject(DialogService);
+  private readonly syncService = inject(SyncService);
   private readonly episodeMutations = inject(EpisodeMutationsService);
   private readonly episodeOptimistic = inject(EpisodeOptimisticService);
   private readonly watchlistMutations = inject(WatchlistMutationsService);

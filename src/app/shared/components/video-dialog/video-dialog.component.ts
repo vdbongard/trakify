@@ -11,8 +11,8 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 export class VideoDialogComponent {
   private static readonly youtubeVideoKeyPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
-  data = inject(MAT_DIALOG_DATA) as VideoDialogData;
-  sanitizer = inject(DomSanitizer);
+  private readonly data = inject(MAT_DIALOG_DATA) as VideoDialogData;
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly SafeUrl: SafeResourceUrl | null =
     VideoDialogComponent.youtubeVideoKeyPattern.test(this.data.video.key)

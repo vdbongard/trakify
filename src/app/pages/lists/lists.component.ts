@@ -44,14 +44,14 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 export default class ListsComponent {
   slug = input<string>();
 
-  router = inject(Router);
-  listService = inject(ListService);
-  listApi = inject(ListApiService);
-  dialogService = inject(DialogService);
-  tmdbService = inject(TmdbService);
-  translationService = inject(TranslationService);
-  title = inject(Title);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly router = inject(Router);
+  private readonly listService = inject(ListService);
+  private readonly listApi = inject(ListApiService);
+  private readonly dialogService = inject(DialogService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly translationService = inject(TranslationService);
+  private readonly title = inject(Title);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
 

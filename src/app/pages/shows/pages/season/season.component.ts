@@ -31,16 +31,16 @@ export default class SeasonComponent implements OnDestroy {
   show = input<string>('');
   season = input<string>('');
 
-  showService = inject(ShowService);
-  showApi = inject(ShowApiService);
-  seasonService = inject(SeasonService);
-  seasonApi = inject(SeasonApiService);
-  showProgressService = inject(ShowProgressService);
-  translationService = inject(TranslationService);
-  executeService = inject(ExecuteService);
-  title = inject(Title);
-  authService = inject(AuthService);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly showService = inject(ShowService);
+  private readonly showApi = inject(ShowApiService);
+  private readonly seasonService = inject(SeasonService);
+  private readonly seasonApi = inject(SeasonApiService);
+  private readonly showProgressService = inject(ShowProgressService);
+  private readonly translationService = inject(TranslationService);
+  private readonly executeService = inject(ExecuteService);
+  private readonly title = inject(Title);
+  private readonly authService = inject(AuthService);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
 
   showQuery = injectQuery(() => this.showApi.showQueryOptions(this.show()));
 

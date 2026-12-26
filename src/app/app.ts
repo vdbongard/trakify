@@ -22,13 +22,13 @@ import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.servic
   styleUrl: './app.scss',
 })
 export class App {
-  oauthService = inject(OAuthService);
-  configService = inject(ConfigService);
+  private readonly oauthService = inject(OAuthService);
+  private readonly configService = inject(ConfigService);
   // Eagerly instantiate to register service-worker update listeners at startup.
-  appStatus = inject(AppStatusService);
-  router = inject(Router);
-  authService = inject(AuthService);
-  observer = inject(BreakpointObserver);
+  private readonly appStatus = inject(AppStatusService);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly observer = inject(BreakpointObserver);
   private readonly environmentInjector = inject(EnvironmentInjector);
   private readonly showsDiscovery = inject(ShowsDiscoveryService);
 

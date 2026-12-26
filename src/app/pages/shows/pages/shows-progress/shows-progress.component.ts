@@ -32,11 +32,11 @@ import { ShowItemMenuComponent } from './show-item-menu/show-item-menu.component
   styleUrl: './shows-progress.component.scss',
 })
 export default class ShowsProgressComponent {
-  showService = inject(ShowService);
-  infoService = inject(InfoService);
-  tmdbService = inject(TmdbService);
-  router = inject(Router);
-  authService = inject(AuthService);
+  private readonly showService = inject(ShowService);
+  private readonly infoService = inject(InfoService);
+  private readonly tmdbService = inject(TmdbService);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
   private readonly configService = inject(ConfigService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);

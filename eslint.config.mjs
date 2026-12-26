@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import angular from 'angular-eslint';
 import singleAngularDeclaration from './eslint-rules/single-angular-declaration.js';
 import memberOrdering from './eslint-rules/member-ordering.js';
+import propertyModifiers from './eslint-rules/property-modifiers.js';
 
 export default defineConfig([
   {
@@ -129,12 +130,29 @@ export default defineConfig([
         rules: {
           'single-angular-declaration': singleAngularDeclaration,
           'member-ordering': memberOrdering,
+          'property-modifiers': propertyModifiers,
         },
       },
     },
     rules: {
       'trakify/single-angular-declaration': 'error',
       'trakify/member-ordering': 'error',
+      'trakify/property-modifiers': [
+        'error',
+        {
+          match: {
+            initializerCall: {
+              from: '@angular/core',
+              name: 'inject',
+            },
+          },
+          modifiers: {
+            accessibility: 'private',
+            readonly: true,
+          },
+          description: 'Injected property',
+        },
+      ],
       '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
       'max-lines': ['error', { max: 250, skipBlankLines: true, skipComments: true }],
       'max-lines-per-function': ['error', { max: 75, skipBlankLines: true, skipComments: true }],

@@ -17,9 +17,9 @@ import { noticeRefreshErrors } from '@helper/queryErrorNotice';
   providers: [QueryErrorNoticeService],
 })
 export default class StatisticsComponent {
-  statsApi = inject(StatsApiService);
-  statsService = inject(StatsService);
-  queryErrorNotice = inject(QueryErrorNoticeService);
+  private readonly statsApi = inject(StatsApiService);
+  private readonly statsService = inject(StatsService);
+  private readonly queryErrorNotice = inject(QueryErrorNoticeService);
 
   statsQuery = injectQuery(() => this.statsApi.statsQueryOptions());
 

@@ -29,7 +29,7 @@ export class TmdbService {
   private readonly configService = inject(ConfigService);
   private readonly tmdbApi = inject(TmdbApiService);
   private readonly destroyRef = inject(DestroyRef);
-  translationService = inject(TranslationService);
+  private readonly translationService = inject(TranslationService);
 
   private readonly showVersions = new Map<number, WritableSignal<number>>();
   private readonly seasonVersions = new Map<number, WritableSignal<number>>();

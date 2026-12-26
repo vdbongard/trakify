@@ -7,6 +7,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
 import { provideAppIcons } from '@shared/app-icons';
+import { AppStatusService } from '@services/app-status.service';
 import { HistoryService } from './pages/shows/data/history.service';
 import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
 
@@ -32,7 +33,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(app).toBeTruthy();
-    expect(app.appStatus).toBeTruthy();
+    expect(TestBed.inject(AppStatusService)).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-header')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-nav')).toBeTruthy();
   });

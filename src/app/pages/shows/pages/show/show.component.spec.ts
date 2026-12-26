@@ -383,7 +383,7 @@ describe('ShowComponent', () => {
   });
 
   it('records the seen episode once the add request succeeds', async () => {
-    vi.spyOn(component.executeService, 'addEpisode').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(ExecuteService), 'addEpisode').mockResolvedValue(true);
 
     await component.addToHistory(
       {
@@ -1179,11 +1179,8 @@ describe('ShowComponent', () => {
 
   describe('methods', () => {
     it('calls execute service when adding episode to history', async () => {
-      const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
-      methodComponent.executeService = {
-        addEpisode: vi.fn(() => Promise.resolve(true)),
-      } as never;
-      methodComponent.seenFeedbackEpisodeId = signal<number | undefined>(undefined);
+      const executeService = TestBed.inject(ExecuteService);
+      const addEpisodeSpy = vi.spyOn(executeService, 'addEpisode').mockResolvedValue(true);
 
       const episode: Episode = {
         ids: {
@@ -1198,23 +1195,19 @@ describe('ShowComponent', () => {
         title: 'Episode 1',
       };
 
-      await methodComponent.addToHistory(episode, mockShow);
+      await component.addToHistory(episode, mockShow);
 
-      expect(methodComponent.executeService.addEpisode).toHaveBeenCalledWith(episode, mockShow);
-      expect(methodComponent.seenFeedbackEpisodeId()).toBe(1);
+      expect(addEpisodeSpy).toHaveBeenCalledWith(episode, mockShow);
+      expect(component.seenFeedbackEpisodeId()).toBe(1);
     });
 
     it('handles addToHistory errors and leaves seen feedback unset', async () => {
-      const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
-      methodComponent.executeService = {
-        addEpisode: vi.fn(() => Promise.reject(new Error('failed to add'))),
-      } as never;
-      methodComponent.seenFeedbackEpisodeId = signal<number | undefined>(undefined);
-      methodComponent.snackBar = {
-        open: vi.fn(() => ({
-          onAction: (): typeof EMPTY => EMPTY,
-        })),
-      } as never;
+      const executeService = TestBed.inject(ExecuteService);
+      const snackBar = TestBed.inject(MatSnackBar);
+      vi.spyOn(executeService, 'addEpisode').mockRejectedValue(new Error('failed to add'));
+      const openSpy = vi.spyOn(snackBar, 'open').mockReturnValue({
+        onAction: (): typeof EMPTY => EMPTY,
+      } as never);
 
       const episode: Episode = {
         ids: {
@@ -1229,21 +1222,17 @@ describe('ShowComponent', () => {
         title: 'Episode 1',
       };
 
-      await methodComponent.addToHistory(episode, mockShow);
+      await component.addToHistory(episode, mockShow);
 
-      expect(methodComponent.seenFeedbackEpisodeId()).toBeUndefined();
-      expect(methodComponent.snackBar.open).toHaveBeenCalled();
+      expect(component.seenFeedbackEpisodeId()).toBeUndefined();
+      expect(openSpy).toHaveBeenCalled();
     });
 
     it('clears active show on destroy', () => {
-      const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
-      const activeShowSet = vi.fn();
+      const showService = TestBed.inject(ShowService);
+      const activeShowSet = vi.spyOn(showService.activeShow, 'set');
 
-      methodComponent.showService = {
-        activeShow: { set: activeShowSet },
-      } as never;
-
-      methodComponent.ngOnDestroy();
+      component.ngOnDestroy();
 
       expect(activeShowSet).toHaveBeenCalledWith(undefined);
     });

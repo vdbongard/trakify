@@ -25,13 +25,13 @@ export class HeaderAuthenticatedControlsComponent {
 
   share = output<void>();
 
-  executeService = inject(ExecuteService);
-  listService = inject(ListService);
-  authService = inject(AuthService);
-  router = inject(Router);
-  seasonService = inject(SeasonService);
-  dialogService = inject(DialogService);
-  showService = inject(ShowService);
+  private readonly executeService = inject(ExecuteService);
+  private readonly listService = inject(ListService);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly seasonService = inject(SeasonService);
+  private readonly dialogService = inject(DialogService);
+  private readonly showService = inject(ShowService);
 
   isList = computed(() => this.url().startsWith('/lists'));
   hasFilter = computed(() => ['/shows/progress', '/shows/upcoming'].includes(this.url()));

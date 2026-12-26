@@ -14,10 +14,10 @@ import { cleanupLegacyServerCacheStorage } from '@shared/query-persistence';
   providedIn: 'root',
 })
 export class AuthService {
-  oauthService = inject(OAuthService);
-  router = inject(Router);
-  http = inject(HttpClient);
-  queryPersistence = inject(QueryPersistenceService);
+  private readonly oauthService = inject(OAuthService);
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly queryPersistence = inject(QueryPersistenceService);
 
   isLoggedIn = signal(this.oauthService.hasValidAccessToken());
   isRefreshing = signal(false);

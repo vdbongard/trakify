@@ -30,7 +30,7 @@ export class AuthenticatedNavComponent {
   activeTabLink = input<Link>();
   tabLinks = input<Link[]>([]);
 
-  router = inject(Router);
+  private readonly router = inject(Router);
   private readonly viewTransitionService = inject(ViewTransitionService);
 
   tabs = viewChild(MatTabNav);

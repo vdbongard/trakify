@@ -51,6 +51,7 @@ describe('createArtworkLightbox', () => {
         await popped;
       }
       lightbox?.destroy();
+      lightbox = undefined;
       window.pswp?.destroy();
       if (window.pswp) await vi.waitFor(() => expect(window.pswp).toBeFalsy(), { timeout: 5000 });
       document.querySelector('.pswp')?.remove();
@@ -247,6 +248,7 @@ describe('createArtworkLightbox', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
     await vi.waitFor(() => expect(window.pswp).toBeFalsy());
+    await vi.waitFor(() => expect(history.state?.pswp).toBeUndefined());
     expect(document.activeElement).not.toBe(link);
   });
 

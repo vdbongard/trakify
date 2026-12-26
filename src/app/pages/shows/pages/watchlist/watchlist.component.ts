@@ -86,7 +86,7 @@ export default class WatchlistComponent {
     this.showsInfosWithoutTmdb,
   );
 
-  private readonly tmdbErrorNotice = effect(() => {
+  readonly tmdbErrorNotice = effect(() => {
     const queries = this.tmdbShowQueries();
     if (queries.length === 0 || !queries.every((query) => query.status() === 'error')) return;
     const error = queries.find((query) => query.error())?.error();

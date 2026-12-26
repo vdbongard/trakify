@@ -26,7 +26,7 @@ export class TranslationService {
   private readonly showCacheVersion = signal(0);
   private readonly episodeCacheVersion = signal(0);
 
-  private readonly syncLanguageEviction = effect(() => {
+  readonly syncLanguageEviction = effect(() => {
     const language = this.currentLanguage();
     if (this.queryPersistence?.isRestoring()) return;
     this.evictOutdatedTranslations(language);

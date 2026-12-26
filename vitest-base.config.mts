@@ -6,5 +6,10 @@ export default defineConfig({
     isolate: false,
     // Caps concurrent Playwright browser pages to reduce Vite server contention and TestBed init overhead.
     maxWorkers: Math.min(4, availableParallelism()),
+    sequence: {
+      shuffle: {
+        files: Boolean(process.env['CI']),
+      },
+    },
   },
 });

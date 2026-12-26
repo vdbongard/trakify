@@ -1121,7 +1121,10 @@ test.describe('Show page', () => {
       const newStyle = (): CSSStyleDeclaration =>
         getComputedStyle(document.documentElement, '::view-transition-new(episode-still)');
       const deadline = performance.now() + 2000;
-      while (performance.now() < deadline && newStyle().mixBlendMode !== 'normal') {
+      while (
+        performance.now() < deadline &&
+        (newStyle().mixBlendMode !== 'normal' || oldStyle().animationName !== 'none')
+      ) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
       return {

@@ -75,6 +75,9 @@ const RULE_SPEC_SCHEMA = {
 
 /**
  * @typedef {{ source: string, imported: string }} ImportBinding
+ * @typedef {{ named: Map<string, ImportBinding>, namespaces: Map<string, string> }} ProgramImports
+ * @typedef {{ spec: any, namePattern: RegExp | null }} CompiledSpec
+ * @typedef {{ required: string[], forbidden: string[], accessibilityOptions: string[] | null }} ModifierEvaluation
  */
 
 /**
@@ -88,29 +91,38 @@ function toArray(value) {
 
 /**
  * @param {any} program
- * @returns {Map<string, ImportBinding>}
+ * @returns {ProgramImports}
  */
 function collectImports(program) {
   /** @type {Map<string, ImportBinding>} */
-  const imports = new Map();
+  const named = new Map();
+  /** @type {Map<string, string>} */
+  const namespaces = new Map();
+
   for (const statement of program.body ?? []) {
     if (statement.type !== 'ImportDeclaration') continue;
     const source = statement.source?.value;
     if (typeof source !== 'string') continue;
 
     for (const specifier of statement.specifiers ?? []) {
-      if (specifier.type !== 'ImportSpecifier') continue;
-      const imported =
-        specifier.imported?.type === 'Identifier'
-          ? specifier.imported.name
-          : String(specifier.imported?.value ?? '');
-      const local = specifier.local?.name;
-      if (imported && local) {
-        imports.set(local, { source, imported });
+      if (specifier.type === 'ImportSpecifier') {
+        const imported =
+          specifier.imported?.type === 'Identifier'
+            ? specifier.imported.name
+            : String(specifier.imported?.value ?? '');
+        const local = specifier.local?.name;
+        if (imported && local) {
+          named.set(local, { source, imported });
+        }
+      } else if (specifier.type === 'ImportNamespaceSpecifier') {
+        const local = specifier.local?.name;
+        if (local) {
+          namespaces.set(local, source);
+        }
       }
     }
   }
-  return imports;
+  return { named, namespaces };
 }
 
 /**
@@ -130,6 +142,13 @@ function unwrapExpression(node) {
       current = current.expression;
       continue;
     }
+    if (
+      current.type === 'LogicalExpression' &&
+      (current.operator === '??' || current.operator === '||')
+    ) {
+      current = current.left;
+      continue;
+    }
     break;
   }
   return current;
@@ -137,18 +156,42 @@ function unwrapExpression(node) {
 
 /**
  * @param {any} decorator
+ * @param {ProgramImports} imports
  * @returns {string | null}
  */
-function getDecoratorName(decorator) {
+function getDecoratorName(decorator, imports) {
   const expression = decorator?.expression;
   if (!expression) return null;
-  if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
-    return expression.callee.name;
+  const target = expression.type === 'CallExpression' ? expression.callee : expression;
+  if (!target) return null;
+
+  if (target.type === 'Identifier') {
+    const binding = imports.named.get(target.name);
+    return binding ? binding.imported : target.name;
   }
-  if (expression.type === 'Identifier') {
-    return expression.name;
+  if (
+    target.type === 'MemberExpression' &&
+    !target.computed &&
+    target.object?.type === 'Identifier' &&
+    target.property?.type === 'Identifier' &&
+    imports.namespaces.has(target.object.name)
+  ) {
+    return target.property.name;
   }
   return null;
+}
+
+/**
+ * @param {any[] | undefined} decorators
+ * @param {string[]} expectedNames
+ * @param {ProgramImports} imports
+ * @returns {boolean}
+ */
+function hasMatchingDecorator(decorators, expectedNames, imports) {
+  const actualNames = new Set(
+    (decorators ?? []).map((decorator) => getDecoratorName(decorator, imports)).filter(Boolean),
+  );
+  return expectedNames.some((name) => actualNames.has(name));
 }
 
 /**
@@ -166,9 +209,60 @@ function getPropertyName(member, sourceCode) {
 }
 
 /**
+ * Resolves the callee of a CallExpression to `{ source, name }`, handling named imports,
+ * namespace imports (`ns.fn()`), and optional member calls (`fn.required()` / `ns.fn.required()`).
+ * @param {any} callee
+ * @param {boolean} allowMemberCall
+ * @param {ProgramImports} imports
+ * @returns {{ source: string | null, name: string } | null}
+ */
+function resolveCallee(callee, allowMemberCall, imports) {
+  if (!callee) return null;
+
+  if (callee.type === 'Identifier') {
+    const binding = imports.named.get(callee.name);
+    return binding
+      ? { source: binding.source, name: binding.imported }
+      : { source: null, name: callee.name };
+  }
+
+  if (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.property?.type === 'Identifier'
+  ) {
+    if (callee.object?.type === 'Identifier') {
+      const namespaceSource = imports.namespaces.get(callee.object.name);
+      if (namespaceSource !== undefined) {
+        return { source: namespaceSource, name: callee.property.name };
+      }
+      if (allowMemberCall) {
+        const binding = imports.named.get(callee.object.name);
+        return binding
+          ? { source: binding.source, name: binding.imported }
+          : { source: null, name: callee.object.name };
+      }
+    } else if (
+      allowMemberCall &&
+      callee.object?.type === 'MemberExpression' &&
+      !callee.object.computed &&
+      callee.object.object?.type === 'Identifier' &&
+      callee.object.property?.type === 'Identifier'
+    ) {
+      const namespaceSource = imports.namespaces.get(callee.object.object.name);
+      if (namespaceSource !== undefined) {
+        return { source: namespaceSource, name: callee.object.property.name };
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
  * @param {any} valueNode
  * @param {any} callMatcher
- * @param {Map<string, ImportBinding>} imports
+ * @param {ProgramImports} imports
  * @returns {boolean}
  */
 function matchesInitializerCall(valueNode, callMatcher, imports) {
@@ -176,48 +270,31 @@ function matchesInitializerCall(valueNode, callMatcher, imports) {
   const expression = unwrapExpression(valueNode);
   if (!expression || expression.type !== 'CallExpression') return false;
 
-  let localName = null;
-  if (expression.callee?.type === 'Identifier') {
-    localName = expression.callee.name;
-  } else if (
-    callMatcher.allowMemberCall &&
-    expression.callee?.type === 'MemberExpression' &&
-    !expression.callee.computed &&
-    expression.callee.object?.type === 'Identifier' &&
-    expression.callee.property?.type === 'Identifier'
-  ) {
-    localName = expression.callee.object.name;
-  }
-
-  if (!localName) return false;
+  const resolved = resolveCallee(expression.callee, Boolean(callMatcher.allowMemberCall), imports);
+  if (!resolved) return false;
 
   const expectedNames = toArray(callMatcher.name);
-  const expectedSources = toArray(callMatcher.from);
+  if (!expectedNames?.includes(resolved.name)) return false;
 
+  const expectedSources = toArray(callMatcher.from);
   if (expectedSources) {
-    const binding = imports.get(localName);
-    if (!binding) return false;
-    return (
-      expectedSources.includes(binding.source) &&
-      (expectedNames?.includes(binding.imported) ?? false)
-    );
+    return resolved.source !== null && expectedSources.includes(resolved.source);
   }
 
-  const binding = imports.get(localName);
-  const resolvedName = binding ? binding.imported : localName;
-  return expectedNames?.includes(resolvedName) ?? false;
+  return true;
 }
 
 /**
  * @param {any} member
  * @param {any} classNode
- * @param {any} match
- * @param {RegExp | null} compiledNamePattern
- * @param {Map<string, ImportBinding>} imports
+ * @param {CompiledSpec} compiledSpec
+ * @param {ProgramImports} imports
  * @param {any} sourceCode
  * @returns {boolean}
  */
-function matchesProperty(member, classNode, match, compiledNamePattern, imports, sourceCode) {
+function matchesProperty(member, classNode, compiledSpec, imports, sourceCode) {
+  const { match } = compiledSpec.spec;
+
   if (match.static !== undefined && Boolean(member.static) !== match.static) {
     return false;
   }
@@ -228,31 +305,22 @@ function matchesProperty(member, classNode, match, compiledNamePattern, imports,
     }
   }
 
-  if (compiledNamePattern !== null) {
+  if (compiledSpec.namePattern !== null) {
     const propertyName = getPropertyName(member, sourceCode);
-    if (!compiledNamePattern.test(propertyName)) {
+    if (!compiledSpec.namePattern.test(propertyName)) {
       return false;
     }
   }
 
-  if (match.decorators) {
-    const memberDecorators = new Set(
-      (member.decorators ?? []).map(getDecoratorName).filter(Boolean),
-    );
-    if (!match.decorators.some((/** @type {string} */ name) => memberDecorators.has(name))) {
-      return false;
-    }
+  if (match.decorators && !hasMatchingDecorator(member.decorators, match.decorators, imports)) {
+    return false;
   }
 
-  if (match.classDecorators) {
-    const classDecoratorNames = new Set(
-      (classNode?.decorators ?? []).map(getDecoratorName).filter(Boolean),
-    );
-    if (
-      !match.classDecorators.some((/** @type {string} */ name) => classDecoratorNames.has(name))
-    ) {
-      return false;
-    }
+  if (
+    match.classDecorators &&
+    !hasMatchingDecorator(classNode?.decorators, match.classDecorators, imports)
+  ) {
+    return false;
   }
 
   return true;
@@ -261,7 +329,7 @@ function matchesProperty(member, classNode, match, compiledNamePattern, imports,
 /**
  * @param {any} member
  * @param {any} modifiers
- * @returns {{ required: string[], forbidden: string[], accessibilityOptions: string[] | null }}
+ * @returns {ModifierEvaluation}
  */
 function evaluateModifiers(member, modifiers) {
   /** @type {string[]} */
@@ -312,28 +380,26 @@ function evaluateModifiers(member, modifiers) {
 }
 
 /**
- * @param {string[]} required
- * @param {string[]} forbidden
- * @param {string[] | null} accessibilityOptions
+ * @param {ModifierEvaluation} evaluation
  * @returns {string}
  */
-function formatRequirement(required, forbidden, accessibilityOptions) {
+function formatRequirement(evaluation) {
   /** @type {string[]} */
   const parts = [];
 
-  if (accessibilityOptions) {
-    const formatted = accessibilityOptions
+  if (evaluation.accessibilityOptions) {
+    const formatted = evaluation.accessibilityOptions
       .map((value) => (value === 'none' ? 'no accessibility modifier' : `"${value}"`))
       .join(' or ');
     parts.push(`use ${formatted}`);
   }
 
-  if (required.length > 0) {
-    parts.push(`be declared with "${required.join(' ')}"`);
+  if (evaluation.required.length > 0) {
+    parts.push(`be declared with "${evaluation.required.join(' ')}"`);
   }
 
-  if (forbidden.length > 0) {
-    parts.push(`not be declared with "${forbidden.join(' ')}"`);
+  if (evaluation.forbidden.length > 0) {
+    parts.push(`not be declared with "${evaluation.forbidden.join(' ')}"`);
   }
 
   return parts.join(' and ');
@@ -361,6 +427,24 @@ function buildFixer(member, modifiers, sourceCode) {
     return null;
   }
 
+  const isDeclare = modifiers.declare ?? Boolean(member.declare);
+  const isStatic = modifiers.static ?? Boolean(member.static);
+  const isAbstract =
+    member.type === 'TSAbstractPropertyDefinition' || member.type === 'TSAbstractAccessorProperty';
+  const isOverride = modifiers.override ?? Boolean(member.override);
+  const isReadonly = modifiers.readonly ?? Boolean(member.readonly);
+  const isAccessor =
+    member.type === 'AccessorProperty' || member.type === 'TSAbstractAccessorProperty';
+
+  // Skip autofix when the resulting modifier combination is invalid TypeScript syntax.
+  if (
+    (isReadonly && isAccessor) ||
+    (isDeclare && (isOverride || isAccessor || isAbstract || Boolean(member.value))) ||
+    (isAbstract && (isStatic || targetAccessibility === 'private'))
+  ) {
+    return null;
+  }
+
   const lastDecorator =
     member.decorators && member.decorators.length > 0
       ? member.decorators[member.decorators.length - 1]
@@ -385,29 +469,20 @@ function buildFixer(member, modifiers, sourceCode) {
     return null;
   }
 
-  const hasInterveningComments = sourceCode
-    .getCommentsBefore(keyStartToken)
-    .some((/** @type {any} */ comment) => comment.range[0] >= prefixStart);
-  if (hasInterveningComments) {
+  if (
+    prefixStart < prefixEnd &&
+    sourceCode.commentsExistBetween(firstModifierOrKeyToken, keyStartToken)
+  ) {
     return null;
   }
-
-  const isDeclare = modifiers.declare ?? Boolean(member.declare);
-  const isStatic = modifiers.static ?? Boolean(member.static);
-  const isOverride = modifiers.override ?? Boolean(member.override);
-  const isAbstract =
-    member.type === 'TSAbstractPropertyDefinition' || member.type === 'TSAbstractAccessorProperty';
-  const isReadonly = modifiers.readonly ?? Boolean(member.readonly);
-  const isAccessor =
-    member.type === 'AccessorProperty' || member.type === 'TSAbstractAccessorProperty';
 
   /** @type {string[]} */
   const tokens = [];
   if (isDeclare) tokens.push('declare');
   if (targetAccessibility !== 'none') tokens.push(targetAccessibility);
   if (isStatic) tokens.push('static');
-  if (isOverride) tokens.push('override');
   if (isAbstract) tokens.push('abstract');
+  if (isOverride) tokens.push('override');
   if (isReadonly) tokens.push('readonly');
   if (isAccessor) tokens.push('accessor');
 
@@ -435,13 +510,14 @@ const propertyModifiers = {
     },
   },
   create(context) {
+    /** @type {CompiledSpec[]} */
     const compiledSpecs = context.options.map((spec) => ({
       spec,
       namePattern: spec.match.namePattern !== undefined ? new RegExp(spec.match.namePattern) : null,
     }));
     const sourceCode = context.sourceCode;
-    /** @type {Map<string, ImportBinding>} */
-    let imports = new Map();
+    /** @type {ProgramImports} */
+    let imports = { named: new Map(), namespaces: new Map() };
 
     /**
      * @param {any} classNode
@@ -459,22 +535,24 @@ const propertyModifiers = {
           continue;
         }
 
-        for (const { spec, namePattern } of compiledSpecs) {
-          if (!matchesProperty(member, classNode, spec.match, namePattern, imports, sourceCode)) {
+        for (const compiledSpec of compiledSpecs) {
+          if (!matchesProperty(member, classNode, compiledSpec, imports, sourceCode)) {
             continue;
           }
 
-          const { required, forbidden, accessibilityOptions } = evaluateModifiers(
-            member,
-            spec.modifiers,
-          );
-          if (required.length === 0 && forbidden.length === 0 && !accessibilityOptions) {
+          const { spec } = compiledSpec;
+          const evaluation = evaluateModifiers(member, spec.modifiers);
+          if (
+            evaluation.required.length === 0 &&
+            evaluation.forbidden.length === 0 &&
+            !evaluation.accessibilityOptions
+          ) {
             continue;
           }
 
           const name = getPropertyName(member, sourceCode);
           const subject = spec.description ?? 'Property';
-          const requirement = formatRequirement(required, forbidden, accessibilityOptions);
+          const requirement = formatRequirement(evaluation);
           const fix = buildFixer(member, spec.modifiers, sourceCode);
 
           context.report({

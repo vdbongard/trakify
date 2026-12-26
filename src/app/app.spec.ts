@@ -12,7 +12,11 @@ import { HistoryService } from './pages/shows/data/history.service';
 import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
 
 describe('App', () => {
+  let appStatusInstantiated = false;
+
   beforeEach(async () => {
+    appStatusInstantiated = false;
+
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -23,6 +27,13 @@ describe('App', () => {
         provideTanStackQuery(() => new QueryClient()),
         mockSwUpdateProvider,
         provideOAuthClient(),
+        {
+          provide: AppStatusService,
+          useFactory: (): AppStatusService => {
+            appStatusInstantiated = true;
+            return new AppStatusService();
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -33,7 +44,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(app).toBeTruthy();
-    expect(TestBed.inject(AppStatusService)).toBeTruthy();
+    expect(appStatusInstantiated).toBe(true);
     expect(fixture.nativeElement.querySelector('t-header')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('t-nav')).toBeTruthy();
   });

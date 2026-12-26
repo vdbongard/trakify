@@ -149,6 +149,16 @@ ruleTester.run('property-modifiers', rule, {
         }
       `,
     },
+    {
+      name: 'allows private readonly on optional inject() with nullish fallback and namespace import',
+      options: INJECT_PRIVATE_READONLY,
+      code: `
+        import * as ng from '@angular/core';
+        export class Example {
+          private readonly persister = ng.inject(QUERY_PERSISTER, { optional: true }) ?? createFallback();
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -406,6 +416,98 @@ ruleTester.run('property-modifiers', rule, {
         const KEY = 'svc';
         export class Example {
           private readonly [KEY] = inject(SomeService);
+        }
+      `,
+      errors: [{ messageId: 'invalidModifiers' }],
+    },
+    {
+      name: 'flags optional inject() with nullish fallback and namespace import',
+      options: INJECT_PRIVATE_READONLY,
+      code: `
+        import * as ng from '@angular/core';
+        export class Example {
+          persister = ng.inject(QUERY_PERSISTER, { optional: true }) ?? createFallback();
+        }
+      `,
+      output: `
+        import * as ng from '@angular/core';
+        export class Example {
+          private readonly persister = ng.inject(QUERY_PERSISTER, { optional: true }) ?? createFallback();
+        }
+      `,
+      errors: [{ messageId: 'invalidModifiers' }],
+    },
+    {
+      name: 'skips autofix when a comment sits between two modifiers',
+      options: INJECT_PRIVATE_READONLY,
+      code: `
+        import { inject } from '@angular/core';
+        export class Example {
+          public /* keep */ readonly configService = inject(ConfigService);
+        }
+      `,
+      output: null,
+      errors: [{ messageId: 'invalidModifiers' }],
+    },
+    {
+      name: 'emits abstract before override in canonical TypeScript order',
+      options: [
+        {
+          match: { namePattern: '^value$' },
+          modifiers: { readonly: true },
+        },
+      ],
+      code: `
+        export abstract class Derived extends Base {
+          abstract override value: number;
+        }
+      `,
+      output: `
+        export abstract class Derived extends Base {
+          abstract override readonly value: number;
+        }
+      `,
+      errors: [{ messageId: 'invalidModifiers' }],
+    },
+    {
+      name: 'skips autofix when resulting modifier combination is invalid TypeScript',
+      options: [
+        {
+          match: { namePattern: '^count$' },
+          modifiers: { readonly: true },
+        },
+      ],
+      code: `
+        export class Example {
+          accessor count = 0;
+        }
+      `,
+      output: null,
+      errors: [{ messageId: 'invalidModifiers' }],
+    },
+    {
+      name: 'resolves aliased class decorators when matching classDecorators',
+      options: [
+        {
+          match: {
+            classDecorators: ['Component'],
+            namePattern: '^title$',
+          },
+          modifiers: { readonly: true },
+        },
+      ],
+      code: `
+        import { Component as NgComponent } from '@angular/core';
+        @NgComponent({ selector: 't-x', template: '' })
+        export class Example {
+          title = 'Hello';
+        }
+      `,
+      output: `
+        import { Component as NgComponent } from '@angular/core';
+        @NgComponent({ selector: 't-x', template: '' })
+        export class Example {
+          readonly title = 'Hello';
         }
       `,
       errors: [{ messageId: 'invalidModifiers' }],

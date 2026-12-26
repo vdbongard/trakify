@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
+import { vi } from 'vitest';
 import { PosterCarouselComponent } from './poster-carousel.component';
 
 describe('PosterCarouselComponent', () => {
@@ -50,7 +51,7 @@ describe('PosterCarouselComponent', () => {
     expect(fixture.nativeElement.getAttribute('title')).toBeNull();
 
     const cards = fixture.nativeElement.querySelectorAll(
-      'a.carousel-card',
+      'a.poster-wrapper',
     ) as NodeListOf<HTMLAnchorElement>;
     expect(cards).toHaveLength(2);
     expect(cards[0].getAttribute('href')).toBe('/shows/s/lioness');
@@ -168,5 +169,28 @@ describe('PosterCarouselComponent', () => {
     expect(fixture.nativeElement.querySelector('.carousel-empty')?.textContent?.trim()).toBe(
       'No cast available.',
     );
+  });
+
+  it('keeps ticker text outside the link so clicking text underneath does not navigate', () => {
+    fixture = TestBed.createComponent(PosterCarouselComponent);
+    fixture.componentRef.setInput('heading', 'Cast');
+    fixture.componentRef.setInput('items', sampleItems);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const primaryText = fixture.nativeElement.querySelector('.carousel-primary') as HTMLElement;
+    const secondaryText = fixture.nativeElement.querySelector('.carousel-secondary') as HTMLElement;
+    expect(primaryText.closest('a')).toBeNull();
+    expect(secondaryText.closest('a')).toBeNull();
+
+    primaryText.click();
+    secondaryText.click();
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    const posterLink = fixture.nativeElement.querySelector('.carousel-card a') as HTMLAnchorElement;
+    posterLink.click();
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
   });
 });

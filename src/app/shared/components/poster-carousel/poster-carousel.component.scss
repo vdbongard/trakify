@@ -43,14 +43,6 @@
   flex-shrink: 0;
   overflow: hidden;
   width: 5rem;
-  text-decoration: none;
-  color: inherit;
-  border-radius: var(--border-radius);
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
-  }
 
   @media (min-width: vars.$breakpoint-sm) {
     width: 9rem;
@@ -65,6 +57,13 @@
   border-radius: var(--border-radius);
   background-color: var(--mat-sys-surface-container-high);
   overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
 }
 
 .carousel-poster {

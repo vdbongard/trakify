@@ -186,7 +186,10 @@ test.describe('People page', () => {
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
 
     await expect(page.locator('t-show-cast t-poster-carousel')).not.toHaveAttribute('title');
-    const castLink = page.getByRole('region', { name: 'Cast' }).getByRole('link').first();
+    const showCastRegion = page.getByRole('region', { name: 'Cast' });
+    await showCastRegion.getByText('Bryan Cranston').click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    const castLink = showCastRegion.getByRole('link').first();
     await expect(castLink).toHaveAttribute('href', `/people/${actorSlug}`);
     await expect(castLink).toHaveAttribute('title', 'Bryan Cranston');
     await castLink.click();
@@ -218,6 +221,8 @@ test.describe('People page', () => {
     await expect(castRegion.getByRole('link')).toHaveCount(2);
     await expect(castRegion.getByRole('link').first()).toHaveAttribute('title', breakingBad.title);
     await expect(castRegion.getByText('Walter White')).toBeVisible();
+    await castRegion.getByText('Walter White').click();
+    await expect(page).toHaveURL(`/people/${actorSlug}`);
     await expect(castRegion.getByText(`${breakingBad.year} · 62 eps`)).toBeVisible();
     await expect(castRegion.getByText('Guest Executive')).toBeVisible();
     await expect(castRegion.getByText(`${theWire.year} · 4 eps`)).toBeVisible();
@@ -575,7 +580,7 @@ test.describe('People page', () => {
     await expect.poll(readPersistedQueryKeys).toContain(breakingBadKey);
     expect(await readPersistedQueryKeys()).not.toContain(theWireKey);
 
-    await castRegion.getByRole('link', { name: /Guest Role/ }).click();
+    await castRegion.getByRole('link', { name: /The Wire/ }).click();
     await expect(page).toHaveURL(/\/shows\/s\/the-wire$/);
     await expect(page.getByRole('heading', { level: 1, name: 'The Wire' })).toBeVisible();
 

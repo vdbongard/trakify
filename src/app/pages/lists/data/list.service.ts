@@ -38,6 +38,18 @@ export class ListService {
     })),
   );
 
+  readonly listShowIds = computed<ReadonlySet<number>>(() => {
+    this.listItemsCacheVersion();
+    const ids = new Set<number>();
+    for (const list of this.lists()) {
+      const items = this.queryClient.getQueryData<ListItem[]>(queryKeys.listItems(list.ids.trakt));
+      for (const item of items ?? []) {
+        ids.add(item.show.ids.trakt);
+      }
+    }
+    return ids;
+  });
+
   constructor() {
     this.queryClient.setQueryDefaults(queryKeys.watchlist(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.lists(), TIER_1_QUERY_DEFAULTS);

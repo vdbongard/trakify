@@ -117,6 +117,7 @@ export const tmdbShowSchema = z.object({
     z.literal('Canceled'),
     z.literal('In Production'),
     z.literal('Planned'),
+    z.literal('Pilot'),
   ]),
   tagline: z.string().optional(),
   type: z.union([

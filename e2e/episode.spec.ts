@@ -10,7 +10,12 @@ import {
   pathEquals,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
-import { recordTransitionNames, STILL_TRANSITION_NAME } from './helpers/transitions';
+import {
+  probeOverlayDuringViewTransition,
+  readOverlayTransitionProbe,
+  recordTransitionNames,
+  STILL_TRANSITION_NAME,
+} from './helpers/transitions';
 import {
   breakingBad,
   makeEpisodeFull,
@@ -503,18 +508,28 @@ test.describe('Episode page', () => {
     await expect(page).toHaveURL(/\/shows\/s\/breaking-bad\/season\/1\/episode\/1$/);
   });
 
-  test('opens the still named by a shared URL on load', async ({ page }) => {
+  test('opens the still named by a shared URL on load and waits for the view transition on reload', async ({
+    page,
+  }) => {
     await seedApp(page);
     await mockTmdb(
       page,
       pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1/episode/1`),
       makeTmdbEpisode(breakingBad, 1, 1, 'Pilot', '/still.jpg'),
     );
+    await probeOverlayDuringViewTransition(page, '.pswp');
 
     await page.goto('/shows/s/breaking-bad/season/1/episode/1#artwork=still');
 
     await expect(page.locator('.pswp--open')).toBeVisible();
     await expect(page).toHaveURL(/#artwork=still$/);
+
+    await page.reload();
+
+    await expect(page.locator('.pswp--open')).toBeVisible();
+    const probe = await readOverlayTransitionProbe(page);
+    expect(probe.viewTransitionCount).toBeGreaterThan(0);
+    expect(probe.openedDuringTransition).toBe(false);
   });
 
   test('toggles an episode from seen to unseen and back through history actions', async ({

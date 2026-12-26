@@ -30,6 +30,7 @@ export const createdBySchema = z.object({
   name: z.string(),
   profile_path: z.string().nullable(),
 });
+export type CreatedBy = z.infer<typeof createdBySchema>;
 
 const roleSchema = z.object({
   credit_id: z.string(),

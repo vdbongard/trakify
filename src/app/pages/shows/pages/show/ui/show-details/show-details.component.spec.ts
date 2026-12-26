@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ShowDetailsComponent } from './show-details.component';
 import type { TmdbShow } from '@type/tmdb/show';
 
@@ -15,10 +16,13 @@ describe('ShowDetailsComponent', () => {
     type: 'Scripted' as const,
   } as unknown as TmdbShow;
 
-  function createComponent(tmdbShow?: TmdbShow): void {
+  function createComponent(tmdbShow?: TmdbShow, traktPersonSlugs?: Record<number, string>): void {
     fixture = TestBed.createComponent(ShowDetailsComponent);
     if (tmdbShow !== undefined) {
       fixture.componentRef.setInput('tmdbShow', tmdbShow);
+    }
+    if (traktPersonSlugs !== undefined) {
+      fixture.componentRef.setInput('traktPersonSlugs', traktPersonSlugs);
     }
     fixture.detectChanges();
   }
@@ -30,6 +34,7 @@ describe('ShowDetailsComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ShowDetailsComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
   });
 
@@ -60,13 +65,23 @@ describe('ShowDetailsComponent', () => {
     expect(paragraphText()).toBe('Genre: Drama, Comedy');
   });
 
-  it('should show created by when creators exist', () => {
+  it('should show created by as internal people links when creators exist', () => {
     const show = {
       ...emptyTmdbShow,
-      created_by: [{ id: 1, name: 'Creator One', credit_id: 'c1', gender: 0, profile_path: null }],
+      created_by: [
+        { id: 1, name: 'Creator One', credit_id: 'c1', gender: 0, profile_path: null },
+        { id: 2, name: 'Creator Two', credit_id: 'c2', gender: 0, profile_path: null },
+      ],
     } as unknown as TmdbShow;
-    createComponent(show);
-    expect(paragraphText()).toBe('Created by: Creator One');
+    createComponent(show, { 1: 'creator-one' });
+    expect(paragraphText()).toBe('Created by: Creator One, Creator Two');
+
+    const links = fixture.nativeElement.querySelectorAll(
+      'a.creator-link',
+    ) as NodeListOf<HTMLAnchorElement>;
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('href')).toBe('/people/creator-one');
+    expect(links[1].getAttribute('href')).toBe('/people/tmdb/2');
   });
 
   it('should show first aired date with past date', () => {

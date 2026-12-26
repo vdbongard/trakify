@@ -89,9 +89,7 @@ export class ShowMetadataService implements OnDestroy {
     );
   });
 
-  readonly traktPersonSlugs = computed(() =>
-    mapTraktPersonSlugs(this.showPeopleQuery.data()?.cast),
-  );
+  readonly traktPersonSlugs = computed(() => mapTraktPersonSlugs(this.showPeopleQuery.data()));
   readonly cast = computed(() => this.tmdbShow()?.aggregate_credits?.cast);
   readonly episodes = computed(() => this.episodesQuery.data());
 

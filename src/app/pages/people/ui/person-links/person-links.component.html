@@ -1,0 +1,10 @@
+@if (links().length) {
+  <h2 class="mat-title-medium">Links</h2>
+  <div class="links tertiary-button">
+    @for (link of links(); track link.label) {
+      <a matButton="outlined" [href]="link.href" target="_blank" rel="noopener noreferrer">
+        {{ link.label }}
+      </a>
+    }
+  </div>
+}

@@ -24,6 +24,11 @@ export class ViewTransitionService {
   }
 
   async whenFinished(): Promise<void> {
-    await this.transition?.finished.catch(() => undefined);
+    let current = this.transition;
+    while (current) {
+      await current.finished.catch(() => undefined);
+      if (this.transition === current) return;
+      current = this.transition;
+    }
   }
 }

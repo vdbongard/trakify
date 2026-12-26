@@ -24,9 +24,13 @@
       (showTrailer)="metadata.openTrailer($event)"
     />
 
-    <t-show-cast [cast]="cast()" [traktPersonSlugs]="traktPersonSlugs()" />
+    <t-show-cast
+      [cast]="cast()"
+      [traktPersonSlugs]="traktPersonSlugs()"
+      [previousUrl]="previousUrl"
+    />
 
-    <t-show-details [tmdbShow]="tmdbShow()" />
+    <t-show-details [tmdbShow]="tmdbShow()" [traktPersonSlugs]="traktPersonSlugs()" />
 
     <t-show-next-episode
       [isLoggedIn]="authService.isLoggedIn()"

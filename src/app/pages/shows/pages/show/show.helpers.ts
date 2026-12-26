@@ -35,12 +35,21 @@ export function matchingShowInfo(
     : undefined;
 }
 
-export function mapTraktPersonSlugs(cast: ShowPeople['cast']): Record<number, string> {
-  return Object.fromEntries(
-    (cast ?? []).flatMap(({ person }) =>
-      person.ids.tmdb != null ? [[person.ids.tmdb, person.ids.slug]] : [],
-    ),
-  );
+export function mapTraktPersonSlugs(showPeople: ShowPeople | undefined): Record<number, string> {
+  const entries: [number, string][] = [];
+  for (const member of showPeople?.cast ?? []) {
+    if (member.person.ids.tmdb != null) {
+      entries.push([member.person.ids.tmdb, member.person.ids.slug]);
+    }
+  }
+  for (const department of Object.values(showPeople?.crew ?? {})) {
+    for (const member of department) {
+      if (member.person.ids.tmdb != null) {
+        entries.push([member.person.ids.tmdb, member.person.ids.slug]);
+      }
+    }
+  }
+  return Object.fromEntries(entries);
 }
 
 export function orderTmdbShowSeasons(

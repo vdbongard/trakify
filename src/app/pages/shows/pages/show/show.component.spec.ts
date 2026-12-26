@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { page } from 'vitest/browser';
 import { signal } from '@angular/core';
 import ShowComponent from './show.component';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -291,12 +291,7 @@ describe('ShowComponent', () => {
           },
         },
         { provide: Title, useValue: { setTitle: vi.fn() } },
-        {
-          provide: Router,
-          useValue: {
-            currentNavigation: vi.fn(() => null),
-          },
-        },
+        provideRouter([]),
         {
           provide: MatSnackBar,
           useValue: {
@@ -382,8 +377,8 @@ describe('ShowComponent', () => {
     fixture.detectChanges();
 
     await vi.waitFor(() => {
-      const link = fixture.nativeElement.querySelector('.cast a') as HTMLAnchorElement | null;
-      expect(link?.href).toBe(`https://app.trakt.tv/people/${traktPersonSlug}`);
+      const link = fixture.nativeElement.querySelector('t-show-cast a') as HTMLAnchorElement | null;
+      expect(link?.getAttribute('href')).toBe(`/people/${traktPersonSlug}`);
     });
   });
 
@@ -1240,19 +1235,16 @@ describe('ShowComponent', () => {
       expect(methodComponent.snackBar.open).toHaveBeenCalled();
     });
 
-    it('destroys lightbox and clears active show on destroy', () => {
+    it('clears active show on destroy', () => {
       const methodComponent = Object.create(ShowComponent.prototype) as ShowComponent;
-      const destroy = vi.fn();
       const activeShowSet = vi.fn();
 
-      methodComponent.lightbox = { destroy } as never;
       methodComponent.showService = {
         activeShow: { set: activeShowSet },
       } as never;
 
       methodComponent.ngOnDestroy();
 
-      expect(destroy).toHaveBeenCalled();
       expect(activeShowSet).toHaveBeenCalledWith(undefined);
     });
   });

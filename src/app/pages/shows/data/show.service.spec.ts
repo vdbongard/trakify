@@ -117,6 +117,7 @@ describe('ShowService', () => {
   };
   let listServiceMock: {
     watchlist: ReturnType<typeof signal<{ show: Show }[]>>;
+    listShowIds: ReturnType<typeof signal<ReadonlySet<number>>>;
   };
 
   beforeEach(() => {
@@ -135,6 +136,7 @@ describe('ShowService', () => {
     };
     listServiceMock = {
       watchlist: signal<{ show: Show }[]>([]),
+      listShowIds: signal<ReadonlySet<number>>(new Set()),
     };
 
     TestBed.configureTestingModule({
@@ -422,6 +424,15 @@ describe('ShowService', () => {
       expect(service.showsWatchedTranslated()[0].show.title).toBe('Localized');
       expect(service.showsWatched()[0].show.title).toBe(mockShow.title);
       expect(service.showsTranslated()[0].title).toBe('Localized');
+    });
+
+    it('collects libraryShowIds across watched shows, watchlist, and cached custom lists', () => {
+      const watchlisted = makeShow(999, 'Watchlisted');
+      service.updateShowsWatched([makeWatched(mockShow)]);
+      listServiceMock.watchlist.set([{ show: watchlisted }]);
+      listServiceMock.listShowIds.set(new Set([1000]));
+
+      expect([...service.libraryShowIds()]).toEqual([mockShow.ids.trakt, 999, 1000]);
     });
 
     it('updates, reorders, and removes watched shows immutably without writing to localStorage', () => {

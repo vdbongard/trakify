@@ -56,4 +56,38 @@ describe('trackViewTransitions', () => {
     expect(skipTransition).toHaveBeenCalledTimes(1);
     expect(trackSpy).toHaveBeenCalledWith(transition);
   });
+
+  it('skips same-route fragment-only transitions while keeping cross-route transitions active', () => {
+    const { transition: fragmentTransition, skipTransition: skipFragment } = createTransition();
+    const makeSnapshot = (
+      segments: string[],
+      fragment: string | null,
+      queryParams: Record<string, string> = {},
+    ): ViewTransitionInfo['from'] =>
+      ({
+        url: segments.map((path) => ({ path })),
+        fragment,
+        queryParams,
+        firstChild: null,
+      }) as unknown as ViewTransitionInfo['from'];
+
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({
+        transition: fragmentTransition,
+        from: makeSnapshot(['people', 'fiona-rene'], 'artwork=profile'),
+        to: makeSnapshot(['people', 'fiona-rene'], null),
+      });
+    });
+    expect(skipFragment).toHaveBeenCalledTimes(1);
+
+    const { transition: routeTransition, skipTransition: skipRoute } = createTransition();
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({
+        transition: routeTransition,
+        from: makeSnapshot(['shows', 's', 'lioness'], null),
+        to: makeSnapshot(['people', 'fiona-rene'], 'artwork=profile'),
+      });
+    });
+    expect(skipRoute).not.toHaveBeenCalled();
+  });
 });

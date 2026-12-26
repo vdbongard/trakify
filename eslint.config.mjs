@@ -67,6 +67,7 @@ export default defineConfig([
               'origin_country|original_language|original_title|play_count|production_code|' +
               'production_companies|production_countries|published_at|social_ids|spoken_languages|' +
               'tvdb_id|tvrage_id|user_count|watcher_count|access_token|access_token_stored_at|' +
+              'series_regular|place_of_birth|' +
               'already_in_list|expires_at|first-list|id_token|keep-watching|refresh_token|' +
               'grant_type|client_id|redirect_uri|expires_in|error_description|Content-Type|Retry-After|' +
               'firebase_screen|firebase_screen_class|theme_color|background_color|' +

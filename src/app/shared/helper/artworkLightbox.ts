@@ -7,43 +7,60 @@ export interface ArtworkLightbox {
   destroy(): void;
 }
 
+export interface ArtworkLightboxOptions {
+  initialOpenIndex?: number;
+  waitForViewTransition?: () => Promise<void>;
+}
+
 export function createArtworkLightbox(
   gallery: HTMLElement,
   artworkName: ArtworkName,
-  initialOpenIndex?: number,
+  options?: ArtworkLightboxOptions,
 ): ArtworkLightbox {
-  const lightbox = new PhotoSwipeLightbox({
-    gallery,
-    children: ARTWORK_LINK,
-    returnFocus: false,
-    pswpModule: async (): Promise<unknown> => {
-      const [pswp] = await Promise.all([import('photoswipe'), loadPhotoSwipeStylesheet()]);
-      return pswp;
-    },
-  });
+  const waitForViewTransition = options?.waitForViewTransition;
+  const lightbox = createPhotoSwipeLightbox(gallery, waitForViewTransition);
 
   let closeAfterOpening = false;
-  const opener = createLinkReadyOpener(gallery, lightbox);
+  let cancelNextOpen = false;
+  const opener = createLinkReadyOpener(gallery, lightbox, waitForViewTransition);
   const overlayHistory = createHashOverlayHistory<number>({
     hash: `${ARTWORK_OPEN_HASH}${artworkName}`,
     isOwnedEntry: (state) => typeof (state as { pswp?: unknown } | null)?.pswp === 'number',
     createEntryState: (index) => ({ pswp: index }),
-    onOpenFromHistory: () => opener.open(entryIndex()),
+    onOpenFromHistory: () => {
+      cancelNextOpen = false;
+      opener.open(entryIndex());
+    },
     onCloseFromHistory: () => {
+      opener.cancel();
       if (lightbox.pswp) {
         closeAfterOpening = true;
         lightbox.pswp.close();
+      } else {
+        cancelNextOpen = true;
       }
     },
   });
 
+  const onGalleryClickCapture = (): void => {
+    cancelNextOpen = false;
+  };
+  gallery.addEventListener('click', onGalleryClickCapture, true);
+
   lightbox.on('beforeOpen', () => {
-    closeAfterOpening = false;
-    const activeElement = document.activeElement;
-    if (activeElement instanceof HTMLElement && gallery.contains(activeElement)) {
-      activeElement.blur();
+    if (cancelNextOpen) {
+      closeAfterOpening = true;
+      return;
     }
+    closeAfterOpening = false;
+    blurActiveGalleryElement(gallery);
     overlayHistory.pushEntry(lightbox.options?.index ?? 0);
+  });
+
+  lightbox.on('afterInit', () => {
+    if (!cancelNextOpen) return;
+    cancelNextOpen = false;
+    lightbox.pswp?.close();
   });
 
   lightbox.on('openingAnimationEnd', () => {
@@ -52,6 +69,7 @@ export function createArtworkLightbox(
 
   lightbox.on('close', () => {
     closeAfterOpening = false;
+    cancelNextOpen = false;
     opener.cancel();
     overlayHistory.releaseEntry();
   });
@@ -62,14 +80,15 @@ export function createArtworkLightbox(
 
   lightbox.init();
 
-  if (initialOpenIndex !== undefined) {
-    opener.open(initialOpenIndex);
+  if (options?.initialOpenIndex !== undefined) {
+    opener.open(options.initialOpenIndex);
   } else if (overlayHistory.matchesUrl()) {
     opener.open(entryIndex());
   }
 
   return {
     destroy: (): void => {
+      gallery.removeEventListener('click', onGalleryClickCapture, true);
       overlayHistory.destroy();
       opener.disconnect();
       lightbox.destroy();
@@ -84,11 +103,40 @@ interface LinkReadyOpener {
   disconnect(): void;
 }
 
+function createPhotoSwipeLightbox(
+  gallery: HTMLElement,
+  waitForViewTransition?: () => Promise<void>,
+): PhotoSwipeLightbox {
+  return new PhotoSwipeLightbox({
+    gallery,
+    children: ARTWORK_LINK,
+    returnFocus: false,
+    pswpModule: async (): Promise<unknown> => {
+      const [[pswp]] = await Promise.all([
+        loadPhotoSwipeAssets(),
+        waitForViewTransition?.().catch(() => undefined),
+      ]);
+      return pswp;
+    },
+  });
+}
+
+function blurActiveGalleryElement(gallery: HTMLElement): void {
+  const activeElement = document.activeElement;
+  if (activeElement instanceof HTMLElement && gallery.contains(activeElement)) {
+    activeElement.blur();
+  }
+}
+
 function entryIndex(): number {
   return typeof history.state?.pswp === 'number' ? history.state.pswp : 0;
 }
 
 let stylesheetPromise: Promise<void> | undefined;
+
+function loadPhotoSwipeAssets(): Promise<[unknown, void]> {
+  return Promise.all([import('photoswipe'), loadPhotoSwipeStylesheet()]);
+}
 
 function loadPhotoSwipeStylesheet(): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve();
@@ -115,20 +163,50 @@ function loadPhotoSwipeStylesheet(): Promise<void> {
 function createLinkReadyOpener(
   gallery: HTMLElement,
   lightbox: PhotoSwipeLightbox,
+  waitForViewTransition?: () => Promise<void>,
 ): LinkReadyOpener {
   let pendingIndex: number | undefined;
   let artworkWatch: MutationObserver | undefined;
+  let waitingForTransition = false;
+  let disconnected = false;
+
+  const flushPendingOpen = (): void => {
+    if (disconnected || pendingIndex === undefined || window.pswp) return;
+    if (!gallery.querySelector(ARTWORK_LINK)) {
+      watchForArtworkLink();
+      return;
+    }
+    const index = pendingIndex;
+    pendingIndex = undefined;
+    lightbox.loadAndOpen(index);
+  };
+
+  const watchForArtworkLink = (): void => {
+    artworkWatch ??= new MutationObserver(() => {
+      if (!gallery.querySelector(ARTWORK_LINK)) return;
+      artworkWatch?.disconnect();
+      artworkWatch = undefined;
+      openWhenReady();
+    });
+    artworkWatch.observe(gallery, { childList: true, subtree: true });
+  };
 
   const openWhenReady = (): void => {
-    if (pendingIndex === undefined || window.pswp) return;
+    if (disconnected || pendingIndex === undefined || window.pswp) return;
     if (!gallery.querySelector(ARTWORK_LINK)) {
-      artworkWatch ??= new MutationObserver(() => {
-        if (!gallery.querySelector(ARTWORK_LINK)) return;
-        artworkWatch?.disconnect();
-        artworkWatch = undefined;
-        openWhenReady();
-      });
-      artworkWatch.observe(gallery, { childList: true, subtree: true });
+      watchForArtworkLink();
+      return;
+    }
+    if (waitForViewTransition) {
+      if (waitingForTransition) return;
+      waitingForTransition = true;
+      void loadPhotoSwipeAssets().catch(() => undefined);
+      void waitForViewTransition()
+        .catch(() => undefined)
+        .finally(() => {
+          waitingForTransition = false;
+          flushPendingOpen();
+        });
       return;
     }
     const index = pendingIndex;
@@ -146,6 +224,8 @@ function createLinkReadyOpener(
       pendingIndex = undefined;
     },
     disconnect: (): void => {
+      disconnected = true;
+      pendingIndex = undefined;
       artworkWatch?.disconnect();
     },
   };

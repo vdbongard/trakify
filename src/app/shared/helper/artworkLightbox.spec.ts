@@ -249,4 +249,75 @@ describe('createArtworkLightbox', () => {
     await vi.waitFor(() => expect(window.pswp).toBeFalsy());
     expect(document.activeElement).not.toBe(link);
   });
+
+  it('waits for an active view transition to finish before opening a hash-named artwork on load', async () => {
+    history.pushState({ pswp: 0 }, '', '#artwork=still');
+    addArtworkLink(gallery);
+
+    let finishTransition!: () => void;
+    const transitionFinished = new Promise<void>((resolve) => {
+      finishTransition = resolve;
+    });
+
+    lightbox = createArtworkLightbox(gallery, STILL, {
+      waitForViewTransition: () => transitionFinished,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(window.pswp).toBeFalsy();
+    expect(document.querySelector('.pswp')).toBeNull();
+
+    finishTransition();
+    await waitForOpenViewer();
+    expect(window.pswp?.opener.isOpen).toBe(true);
+  });
+
+  it('cancels a pending open if destroyed before the view transition finishes', async () => {
+    history.pushState({ pswp: 0 }, '', '#artwork=still');
+    addArtworkLink(gallery);
+
+    let finishTransition!: () => void;
+    const transitionFinished = new Promise<void>((resolve) => {
+      finishTransition = resolve;
+    });
+
+    lightbox = createArtworkLightbox(gallery, STILL, {
+      waitForViewTransition: () => transitionFinished,
+    });
+    await Promise.resolve();
+
+    lightbox.destroy();
+    lightbox = undefined;
+    finishTransition();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(window.pswp).toBeFalsy();
+    expect(document.querySelector('.pswp')).toBeNull();
+  });
+
+  it('cancels a pending open if browser back arrives before the view transition finishes', async () => {
+    history.pushState({ pswp: 0 }, '', '#artwork=still');
+    addArtworkLink(gallery);
+
+    let finishTransition!: () => void;
+    const transitionFinished = new Promise<void>((resolve) => {
+      finishTransition = resolve;
+    });
+
+    lightbox = createArtworkLightbox(gallery, STILL, {
+      waitForViewTransition: () => transitionFinished,
+    });
+    await Promise.resolve();
+
+    const popped = new Promise<void>((resolve) => {
+      window.addEventListener('popstate', () => resolve(), { once: true });
+    });
+    history.back();
+    await popped;
+
+    finishTransition();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(window.pswp).toBeFalsy();
+    expect(document.querySelector('.pswp')).toBeNull();
+  });
 });

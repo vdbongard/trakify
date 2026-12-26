@@ -2,6 +2,11 @@ export const queryKeys = {
   shows: () => ['show'] as const,
   show: (slug: string) => ['show', slug] as const,
   showPeople: (traktId?: number) => ['showPeople', traktId] as const,
+  person: (slug?: string) => ['person', slug ?? null] as const,
+  personShows: (slug?: string) => ['personShows', slug ?? null] as const,
+  personTmdbLookup: (tmdbId?: number | null) => ['personTmdbLookup', tmdbId ?? null] as const,
+  tmdbPerson: (tmdbId: number | null | undefined, language: string) =>
+    ['tmdbPerson', tmdbId ?? null, language] as const,
   tmdbShows: () => ['tmdbShow'] as const,
   tmdbShowById: (tmdbId: number) => ['tmdbShow', tmdbId] as const,
   tmdbShow: (tmdbId: number | null | undefined, language: string) =>

@@ -1,40 +1,6 @@
-<h2 class="mat-title-medium">Cast</h2>
-<div class="cast-wrapper">
-  @for (castSingle of cast(); track castSingle.id) {
-    <div class="cast">
-      <a [href]="getPersonUrl(castSingle.id, castSingle.name)" target="_blank" rel="noopener">
-        @if (castSingle.profile_path && !hasFailedProfileImage(castSingle)) {
-          <img
-            [ngSrc]="IMAGE_PREFIX_W185 + castSingle.profile_path"
-            ngSrcset="92w, 154w, 185w"
-            sizes="(min-width: 576px) 144px, 80px"
-            width="185"
-            height="278"
-            [alt]="castSingle.name"
-            class="cast-profile"
-            (error)="onProfileImageError(castSingle)"
-          />
-        } @else {
-          <img
-            ngSrc="/poster.png"
-            disableOptimizedSrcset
-            width="154"
-            height="231"
-            [alt]="castSingle.name"
-          />
-        }
-      </a>
-
-      <div class="cast-info">
-        <p class="mat-body-medium cast-name" tTicker>{{ castSingle.name }}</p>
-        <p class="mat-body-medium cast-character" tTicker>
-          {{ castSingle.roles[0]?.character || 'Role not listed' }}
-        </p>
-      </div>
-    </div>
-  }
-
-  @if (cast()?.length === 0) {
-    <h3 class="mat-body-medium no-cast">No cast available.</h3>
-  }
-</div>
+<t-poster-carousel
+  title="Cast"
+  headingId="show-cast"
+  [items]="carouselItems()"
+  emptyText="No cast available."
+/>

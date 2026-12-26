@@ -159,7 +159,7 @@ describe('ShowCastComponent', () => {
     expect(carouselHost.querySelector('h2')?.textContent?.trim()).toBe('Cast');
 
     const cards = fixture.nativeElement.querySelectorAll(
-      'a.carousel-card',
+      'a.poster-wrapper',
     ) as NodeListOf<HTMLAnchorElement>;
     expect(cards).toHaveLength(2);
     expect(cards[0].getAttribute('title')).toBe('Actor One');

@@ -82,7 +82,7 @@ describe('PersonCreditsCarouselComponent', () => {
     expect(carouselHost.getAttribute('title')).toBeNull();
 
     const links = fixture.nativeElement.querySelectorAll(
-      'a.carousel-card',
+      'a.poster-wrapper',
     ) as NodeListOf<HTMLAnchorElement>;
     expect(links).toHaveLength(2);
     expect(links[0].getAttribute('href')).toBe('/shows/s/lioness');
@@ -176,7 +176,7 @@ describe('PersonCreditsCarouselComponent', () => {
     fixture.componentRef.setInput('visibleCount', 1);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('a.carousel-card')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('a.poster-wrapper')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeTruthy();
   });
 });

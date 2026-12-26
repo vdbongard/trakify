@@ -1,8 +1,10 @@
 import { beforeEach, vi } from 'vitest';
 import { resetRateLimit } from '@operator/rateLimit';
+import { resetPaintedStills } from '@shared/components/episode-still/episode-still-cache';
 
 beforeEach(() => {
   resetRateLimit();
+  resetPaintedStills();
 });
 
 const FAST_WAIT_FOR_PATCH = Symbol.for('trakify/fast-wait-for');

@@ -299,6 +299,46 @@ describe('SettingsComponent', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps standard button icon spacing between the spinner and label while downloading', async () => {
+    let resolveCheck!: (value: boolean) => void;
+    const fixture = await setup({ serviceWorkerEnabled: true });
+    mockSwUpdate.checkForUpdate.mockImplementation(
+      () => new Promise<boolean>((resolve) => (resolveCheck = resolve)),
+    );
+
+    const checkButton = page.getByRole('button', { name: 'Check for updates' });
+    const idleButton = fixture.nativeElement.querySelector(
+      '.action-button:has(mat-icon[svgicon="update"])',
+    ) as HTMLButtonElement;
+    const idleIcon = idleButton.querySelector('mat-icon') as HTMLElement;
+    const idleLabel = idleButton.querySelector('.mdc-button__label') as HTMLElement;
+    const idleLeadingInset =
+      idleIcon.getBoundingClientRect().left - idleButton.getBoundingClientRect().left;
+    const idleGap = idleLabel.getBoundingClientRect().left - idleIcon.getBoundingClientRect().right;
+
+    await checkButton.click();
+    mockSwUpdate.versionUpdates.next({ type: 'VERSION_DETECTED' });
+    fixture.detectChanges();
+
+    await expect.element(page.getByRole('button', { name: 'Downloading...' })).toBeVisible();
+
+    const busyButton = fixture.nativeElement.querySelector(
+      '.action-button:has(mat-spinner)',
+    ) as HTMLButtonElement;
+    const spinner = busyButton.querySelector('mat-spinner') as HTMLElement;
+    const busyLabel = busyButton.querySelector('.mdc-button__label') as HTMLElement;
+    const busyLeadingInset =
+      spinner.getBoundingClientRect().left - busyButton.getBoundingClientRect().left;
+    const busyGap = busyLabel.getBoundingClientRect().left - spinner.getBoundingClientRect().right;
+
+    resolveCheck(false);
+    await fixture.whenStable();
+
+    expect(idleGap).toBeCloseTo(8, 0);
+    expect(busyGap).toBeCloseTo(idleGap, 0);
+    expect(busyLeadingInset).toBeCloseTo(idleLeadingInset, 0);
+  });
+
   it('re-enables Check for updates when no update is available', async () => {
     let resolveCheck!: (value: boolean) => void;
     const fixture = await setup({ serviceWorkerEnabled: true });

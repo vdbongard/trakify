@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { TmdbService } from '../../data/tmdb.service';
 import { InfoService } from '../../data/info.service';
 import { ShowService } from '../../data/show.service';
@@ -68,6 +68,4 @@ export default class ShowsProgressComponent {
     this.tmdbShowQueries,
     this.pagedShowsInfosWithoutTmdb.items,
   );
-
-  readonly logShows = effect(() => console.debug('showsInfos', this.showsInfos()));
 }

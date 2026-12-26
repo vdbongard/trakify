@@ -15,7 +15,7 @@
 - Strict mode on (`strict`, `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `strictTemplates`, `strictInjectionParameters`), see `tsconfig.json`.
 - Target `ES2022`, module `preserve`.
 - Explicit function return types required (`@typescript-eslint/explicit-function-return-type` in `eslint.config.mjs`).
-- Prefer pure helpers in `src/app/shared/helper/` and RxJS operators in `src/app/shared/operator/`.
+- Prefer pure, framework-agnostic helpers in `src/app/shared/helper/` and RxJS operators in `src/app/shared/operator/`. Place Angular DI/lifecycle helpers that call `inject()` (such as `track-view-transitions.ts` or `register-artwork-lightbox.ts`) in `src/app/shared/services/`.
 - Validate external API responses with Zod via `parseResponse` operator.
 - Path aliases only, no deep relative imports:
   - `@constants`, `@helper/*`, `@operator/*`, `@services/*`, `@shared/*`, `@type/*`

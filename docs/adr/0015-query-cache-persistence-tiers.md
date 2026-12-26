@@ -83,7 +83,10 @@ instead of re-fetching deep scrolled pages.
 Every new TanStack Query must choose a tier explicitly: omit `meta: { persist: true }` for Tier 3
 ephemeral data, or opt into persistence and declare whether it belongs to Sync-managed Tier 1
 (`gcTime: Infinity`) or auto-expiring Tier 2 (`gcTime: 14 days`, registered in the Tier 2 key
-prefix set). Any optimistic Episode mutation must update both `showsProgressOverview` and any cached
+prefix set). When promoting an existing query to a longer `gcTime` while `getObserversCount() === 0`,
+remove and rebuild the `Query` entry (see `setEpisodeQueryTier` and `promoteTmdbShowPersistence`) so
+TanStack Query clears any previously armed shorter GC timer instead of evicting the promoted entry.
+Any optimistic Episode mutation must update both `showsProgressOverview` and any cached
 per-Show `showProgress` entry, and invalidate `history` (trimmed to page 1) and `stats`. Any Sync
 that observes a newer `episodes.watched_at` (or changed `showsProgressOverview` counts) must
 invalidate `stats`, reset/invalidate `history`, and invalidate affected cached `showProgress`

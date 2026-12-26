@@ -26,7 +26,7 @@ import type { PosterCarouselItem } from '@type/PosterCarousel';
   styleUrl: './poster-carousel.component.scss',
 })
 export class PosterCarouselComponent {
-  title = input.required<string>();
+  heading = input.required<string>();
   headingId = input<string>();
   items = input<PosterCarouselItem[] | undefined>();
   emptyText = input<string>();

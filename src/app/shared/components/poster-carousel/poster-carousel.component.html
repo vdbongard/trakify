@@ -1,5 +1,5 @@
 <section class="carousel-section" [attr.aria-labelledby]="headingId() || null">
-  <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ title() }}</h2>
+  <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ heading() }}</h2>
 
   <div class="carousel-track" #trackElement>
     @for (item of items(); track item.id) {

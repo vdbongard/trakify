@@ -185,8 +185,10 @@ test.describe('People page', () => {
     await page.goto('/shows/s/breaking-bad');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
 
+    await expect(page.locator('t-show-cast t-poster-carousel')).not.toHaveAttribute('title');
     const castLink = page.getByRole('region', { name: 'Cast' }).getByRole('link').first();
     await expect(castLink).toHaveAttribute('href', `/people/${actorSlug}`);
+    await expect(castLink).toHaveAttribute('title', 'Bryan Cranston');
     await castLink.click();
 
     await expect(page).toHaveURL(`/people/${actorSlug}`);
@@ -214,6 +216,7 @@ test.describe('People page', () => {
       'Links',
     ]);
     await expect(castRegion.getByRole('link')).toHaveCount(2);
+    await expect(castRegion.getByRole('link').first()).toHaveAttribute('title', breakingBad.title);
     await expect(castRegion.getByText('Walter White')).toBeVisible();
     await expect(castRegion.getByText(`${breakingBad.year} · 62 eps`)).toBeVisible();
     await expect(castRegion.getByText('Guest Executive')).toBeVisible();

@@ -2,17 +2,19 @@ import { inject } from '@angular/core';
 import type { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router';
 import { ConfigService } from './config.service';
 import { ViewTransitionService } from './view-transition.service';
+import { VirtualKeyboardService } from './virtual-keyboard.service';
 
 const LOCAL_SEARCH_ROUTE_PATH = 'shows/search';
 
 export function trackViewTransitions({ transition, from, to }: ViewTransitionInfo): void {
   const configService = inject(ConfigService);
   const viewTransitionService = inject(ViewTransitionService);
+  const virtualKeyboardService = inject(VirtualKeyboardService);
   if (
     !configService.config.signal().viewTransitions ||
     isSameRouteFragmentChange(from, to) ||
-    isLocalSearchQueryChange(from, to) ||
-    viewTransitionService.shouldSkipForVirtualKeyboard()
+    isWithinLocalSearchRoute(from, to) ||
+    virtualKeyboardService.isActiveOrSettling()
   ) {
     transition.skipTransition();
   }
@@ -30,7 +32,7 @@ function isSameRouteFragmentChange(
   );
 }
 
-function isLocalSearchQueryChange(
+function isWithinLocalSearchRoute(
   from: ActivatedRouteSnapshot | undefined,
   to: ActivatedRouteSnapshot | undefined,
 ): boolean {

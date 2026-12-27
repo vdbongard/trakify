@@ -3,6 +3,7 @@ import type { ViewTransitionInfo } from '@angular/router';
 import { ConfigService } from './config.service';
 import { trackViewTransitions } from './track-view-transitions';
 import { ViewTransitionService } from './view-transition.service';
+import { VirtualKeyboardService } from './virtual-keyboard.service';
 
 describe('trackViewTransitions', () => {
   beforeEach(() => {
@@ -26,6 +27,19 @@ describe('trackViewTransitions', () => {
       skipTransition,
     } as unknown as ViewTransition;
     return { transition, skipTransition };
+  }
+
+  function makeSnapshot(
+    segments: string[],
+    fragment: string | null = null,
+    queryParams: Record<string, string> = {},
+  ): ViewTransitionInfo['from'] {
+    return {
+      url: segments.map((path) => ({ path })),
+      fragment,
+      queryParams,
+      firstChild: null,
+    } as unknown as ViewTransitionInfo['from'];
   }
 
   it('tracks the transition without skipping when viewTransitions is enabled', () => {
@@ -59,17 +73,6 @@ describe('trackViewTransitions', () => {
 
   it('skips same-route fragment-only transitions while keeping cross-route transitions active', () => {
     const { transition: fragmentTransition, skipTransition: skipFragment } = createTransition();
-    const makeSnapshot = (
-      segments: string[],
-      fragment: string | null,
-      queryParams: Record<string, string> = {},
-    ): ViewTransitionInfo['from'] =>
-      ({
-        url: segments.map((path) => ({ path })),
-        fragment,
-        queryParams,
-        firstChild: null,
-      }) as unknown as ViewTransitionInfo['from'];
 
     TestBed.runInInjectionContext(() => {
       trackViewTransitions({
@@ -91,24 +94,13 @@ describe('trackViewTransitions', () => {
     expect(skipRoute).not.toHaveBeenCalled();
   });
 
-  it('skips same-route local search query changes while keeping navigation into and out of search active', () => {
-    const makeSnapshot = (
-      segments: string[],
-      queryParams: Record<string, string> = {},
-    ): ViewTransitionInfo['from'] =>
-      ({
-        url: segments.map((path) => ({ path })),
-        fragment: null,
-        queryParams,
-        firstChild: null,
-      }) as unknown as ViewTransitionInfo['from'];
-
+  it('skips same-route local search navigations while keeping navigation out of search active', () => {
     const { transition: queryTransition, skipTransition: skipQuery } = createTransition();
     TestBed.runInInjectionContext(() => {
       trackViewTransitions({
         transition: queryTransition,
-        from: makeSnapshot(['shows', 'search'], { q: 'br' }),
-        to: makeSnapshot(['shows', 'search'], { q: 'bre' }),
+        from: makeSnapshot(['shows', 'search'], null, { q: 'br' }),
+        to: makeSnapshot(['shows', 'search'], null, { q: 'bre' }),
       });
     });
     expect(skipQuery).toHaveBeenCalledTimes(1);
@@ -117,16 +109,16 @@ describe('trackViewTransitions', () => {
     TestBed.runInInjectionContext(() => {
       trackViewTransitions({
         transition: openShowTransition,
-        from: makeSnapshot(['shows', 'search'], { q: 'bre' }),
+        from: makeSnapshot(['shows', 'search'], null, { q: 'bre' }),
         to: makeSnapshot(['shows', 's', 'breaking-bad']),
       });
     });
     expect(skipOpenShow).not.toHaveBeenCalled();
   });
 
-  it('skips the transition when the virtual keyboard guard requests skipping', () => {
-    const viewTransitionService = TestBed.inject(ViewTransitionService);
-    vi.spyOn(viewTransitionService, 'shouldSkipForVirtualKeyboard').mockReturnValue(true);
+  it('skips the transition when the virtual keyboard is active or settling', () => {
+    const virtualKeyboardService = TestBed.inject(VirtualKeyboardService);
+    vi.spyOn(virtualKeyboardService, 'isActiveOrSettling').mockReturnValue(true);
     const { transition, skipTransition } = createTransition();
 
     TestBed.runInInjectionContext(() => {

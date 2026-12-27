@@ -20,7 +20,7 @@ export function isCoarsePointerDevice(): boolean {
   );
 }
 
-export function isTextEntryElement(target: EventTarget | null): boolean {
+export function isTextEntryElement(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target.tagName === 'TEXTAREA') return true;
   if (target.tagName !== 'INPUT') return false;

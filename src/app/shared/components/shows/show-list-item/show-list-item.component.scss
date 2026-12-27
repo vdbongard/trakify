@@ -9,11 +9,11 @@
   height: 100%;
 
   @media (min-width: vars.$breakpoint-sm) {
-    grid-template-columns: 6rem 1fr;
+    grid-template-columns: 8rem 1fr;
   }
 
   @media (min-width: vars.$breakpoint-xl) {
-    grid-template-columns: 8rem 1fr;
+    grid-template-columns: 10rem 1fr;
   }
 }
 

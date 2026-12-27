@@ -129,7 +129,7 @@ test.describe('Shows progress', () => {
     await expect(page.getByText('2 remaining')).toBeVisible();
   });
 
-  test('requests a w154 poster on 1x desktop via responsive srcset and preserves poster view transitions', async ({
+  test('requests a w185 poster on 1x desktop via responsive srcset and preserves poster view transitions', async ({
     page,
   }) => {
     const nextEpisode = makeEpisode(breakingBad, { season: 1, number: 2, title: 'The Next' });
@@ -197,12 +197,12 @@ test.describe('Shows progress', () => {
     const poster = page.getByRole('img', { name: 'Breaking Bad Poster' });
     await expectLoadedResponsivePoster(poster, {
       posterPath: '/desktop-poster.jpg',
-      expectedSize: 'w154',
-      expectedWidth: 128,
+      expectedSize: 'w185',
+      expectedWidth: 160,
     });
 
-    expect(posterRequests).toContain(`${tmdbImageBaseUrl}/t/p/w154/desktop-poster.jpg`);
-    expect(posterRequests).not.toContain(`${tmdbImageBaseUrl}/t/p/w185/desktop-poster.jpg`);
+    expect(posterRequests).toContain(`${tmdbImageBaseUrl}/t/p/w185/desktop-poster.jpg`);
+    expect(posterRequests).not.toContain(`${tmdbImageBaseUrl}/t/p/w342/desktop-poster.jpg`);
 
     await page.getByRole('link', { name: /Breaking Bad/ }).click();
     await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);

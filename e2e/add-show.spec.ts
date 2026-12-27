@@ -635,3 +635,47 @@ test.describe('Responsive Show list posters (2x mobile)', () => {
     expect(ngImageWarnings).toEqual([]);
   });
 });
+
+test.describe('Responsive Show list posters (1x tablet)', () => {
+  test.use({
+    viewport: { width: 768, height: 1024 },
+    deviceScaleFactor: 1,
+  });
+
+  test('loads the matching responsive TMDB poster width on a 1x tablet viewport without NgOptimizedImage warnings', async ({
+    page,
+  }) => {
+    const { posterRequests, ngImageWarnings } = trackPosterRequestsAndImageWarnings(page);
+
+    await blockExternalTraffic(page);
+    await mockTmdbPosterSizes(page);
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      {
+        watcher_count: 1000,
+        play_count: 1200,
+        collected_count: 0,
+        collector_count: 0,
+        show: breakingBad,
+      },
+    ]);
+    await mockTmdbShow(
+      page,
+      breakingBad,
+      makeTmdbShow(breakingBad, { posterPath: '/tablet-poster.jpg' }),
+    );
+
+    await page.goto('/shows');
+
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    const poster = page.getByRole('img', { name: 'Breaking Bad Poster' });
+    await expectLoadedResponsivePoster(poster, {
+      posterPath: '/tablet-poster.jpg',
+      expectedSize: 'w154',
+      expectedWidth: 128,
+    });
+
+    expect(posterRequests).toContain(`${tmdbImageBaseUrl}/t/p/w154/tablet-poster.jpg`);
+    expect(posterRequests).not.toContain(`${tmdbImageBaseUrl}/t/p/w185/tablet-poster.jpg`);
+    expect(ngImageWarnings).toEqual([]);
+  });
+});

@@ -13,11 +13,11 @@
     contain-intrinsic-block-size: auto 8.3rem;
 
     @media (min-width: vars.$breakpoint-sm) {
-      contain-intrinsic-block-size: auto 10.5rem;
+      contain-intrinsic-block-size: auto 13.5rem;
     }
 
     @media (min-width: vars.$breakpoint-xl) {
-      contain-intrinsic-block-size: auto 13.5rem;
+      contain-intrinsic-block-size: auto 16.5rem;
     }
   }
 }

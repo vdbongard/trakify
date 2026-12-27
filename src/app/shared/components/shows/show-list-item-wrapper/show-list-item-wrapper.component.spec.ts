@@ -99,4 +99,26 @@ describe('ShowListItemWrapperComponent', () => {
     expect(deferredLink).toBeTruthy();
     expect(getComputedStyle(deferredLink!).contentVisibility).toBe('auto');
   });
+
+  it('matches deferred row intrinsic block size to the responsive poster height', async () => {
+    createComponent({ index: 6 });
+    const deferredLink = fixture.nativeElement.querySelector(
+      'a.show-link.deferred-row',
+    ) as HTMLElement;
+    const initialWidth = window.innerWidth;
+    const initialHeight = window.innerHeight;
+
+    try {
+      await page.viewport(390, 844);
+      expect(getComputedStyle(deferredLink).containIntrinsicBlockSize).toBe('auto 132.8px');
+
+      await page.viewport(768, 1024);
+      expect(getComputedStyle(deferredLink).containIntrinsicBlockSize).toBe('auto 216px');
+
+      await page.viewport(1280, 800);
+      expect(getComputedStyle(deferredLink).containIntrinsicBlockSize).toBe('auto 264px');
+    } finally {
+      await page.viewport(initialWidth, initialHeight);
+    }
+  });
 });

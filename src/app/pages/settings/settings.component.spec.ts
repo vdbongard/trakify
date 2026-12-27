@@ -299,6 +299,18 @@ describe('SettingsComponent', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
+  function measureButtonIconSpacing(
+    button: Element,
+    iconSelector: string,
+  ): { leadingInset: number; gap: number } {
+    const icon = button.querySelector(iconSelector) as HTMLElement;
+    const label = button.querySelector('.mdc-button__label') as HTMLElement;
+    return {
+      leadingInset: icon.getBoundingClientRect().left - button.getBoundingClientRect().left,
+      gap: label.getBoundingClientRect().left - icon.getBoundingClientRect().right,
+    };
+  }
+
   it('keeps standard button icon spacing between the spinner and label while downloading', async () => {
     let resolveCheck!: (value: boolean) => void;
     const fixture = await setup({ serviceWorkerEnabled: true });
@@ -307,36 +319,23 @@ describe('SettingsComponent', () => {
     );
 
     const checkButton = page.getByRole('button', { name: 'Check for updates' });
-    const idleButton = fixture.nativeElement.querySelector(
-      '.action-button:has(mat-icon[svgicon="update"])',
-    ) as HTMLButtonElement;
-    const idleIcon = idleButton.querySelector('mat-icon') as HTMLElement;
-    const idleLabel = idleButton.querySelector('.mdc-button__label') as HTMLElement;
-    const idleLeadingInset =
-      idleIcon.getBoundingClientRect().left - idleButton.getBoundingClientRect().left;
-    const idleGap = idleLabel.getBoundingClientRect().left - idleIcon.getBoundingClientRect().right;
+    const idleSpacing = measureButtonIconSpacing(checkButton.element(), 'mat-icon');
 
     await checkButton.click();
     mockSwUpdate.versionUpdates.next({ type: 'VERSION_DETECTED' });
     fixture.detectChanges();
 
-    await expect.element(page.getByRole('button', { name: 'Downloading...' })).toBeVisible();
+    const downloadingButton = page.getByRole('button', { name: 'Downloading...' });
+    await expect.element(downloadingButton).toBeVisible();
 
-    const busyButton = fixture.nativeElement.querySelector(
-      '.action-button:has(mat-spinner)',
-    ) as HTMLButtonElement;
-    const spinner = busyButton.querySelector('mat-spinner') as HTMLElement;
-    const busyLabel = busyButton.querySelector('.mdc-button__label') as HTMLElement;
-    const busyLeadingInset =
-      spinner.getBoundingClientRect().left - busyButton.getBoundingClientRect().left;
-    const busyGap = busyLabel.getBoundingClientRect().left - spinner.getBoundingClientRect().right;
+    const busySpacing = measureButtonIconSpacing(downloadingButton.element(), 'mat-spinner');
 
     resolveCheck(false);
     await fixture.whenStable();
 
-    expect(idleGap).toBeCloseTo(8, 0);
-    expect(busyGap).toBeCloseTo(idleGap, 0);
-    expect(busyLeadingInset).toBeCloseTo(idleLeadingInset, 0);
+    expect(idleSpacing.gap).toBeCloseTo(8, 0);
+    expect(busySpacing.gap).toBeCloseTo(idleSpacing.gap, 0);
+    expect(busySpacing.leadingInset).toBeCloseTo(idleSpacing.leadingInset, 0);
   });
 
   it('re-enables Check for updates when no update is available', async () => {

@@ -1,9 +1,17 @@
 @use '../../styles/variables' as vars;
 
 .carousel-section {
+  --carousel-card-width: 5rem;
+  --carousel-card-gap: 0.75rem;
+  --carousel-track-padding-bottom: 0.5rem;
+
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+
+  @media (min-width: vars.$breakpoint-sm) {
+    --carousel-card-width: 9rem;
+  }
 }
 
 .mat-title-medium {
@@ -24,29 +32,27 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   touch-action: manipulation;
-  padding-bottom: 0.5rem;
-  height: 195px;
+  padding-bottom: var(--carousel-track-padding-bottom);
 
   @media (prefers-reduced-motion: no-preference) {
     scroll-behavior: smooth;
   }
 
-  @media (min-width: vars.$breakpoint-sm) {
-    height: 291px;
+  &:not(:has(.carousel-card)) {
+    min-height: calc(
+      var(--carousel-card-width) * 1.5 + var(--carousel-card-gap) + 2 *
+        var(--mat-sys-body-medium-line-height, 1.25rem) + var(--carousel-track-padding-bottom)
+    );
   }
 }
 
 .carousel-card {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--carousel-card-gap);
   flex-shrink: 0;
   overflow: hidden;
-  width: 5rem;
-
-  @media (min-width: vars.$breakpoint-sm) {
-    width: 9rem;
-  }
+  width: var(--carousel-card-width);
 }
 
 .poster-wrapper {

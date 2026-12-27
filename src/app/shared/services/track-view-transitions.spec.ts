@@ -90,4 +90,49 @@ describe('trackViewTransitions', () => {
     });
     expect(skipRoute).not.toHaveBeenCalled();
   });
+
+  it('skips same-route local search query changes while keeping navigation into and out of search active', () => {
+    const makeSnapshot = (
+      segments: string[],
+      queryParams: Record<string, string> = {},
+    ): ViewTransitionInfo['from'] =>
+      ({
+        url: segments.map((path) => ({ path })),
+        fragment: null,
+        queryParams,
+        firstChild: null,
+      }) as unknown as ViewTransitionInfo['from'];
+
+    const { transition: queryTransition, skipTransition: skipQuery } = createTransition();
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({
+        transition: queryTransition,
+        from: makeSnapshot(['shows', 'search'], { q: 'br' }),
+        to: makeSnapshot(['shows', 'search'], { q: 'bre' }),
+      });
+    });
+    expect(skipQuery).toHaveBeenCalledTimes(1);
+
+    const { transition: openShowTransition, skipTransition: skipOpenShow } = createTransition();
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({
+        transition: openShowTransition,
+        from: makeSnapshot(['shows', 'search'], { q: 'bre' }),
+        to: makeSnapshot(['shows', 's', 'breaking-bad']),
+      });
+    });
+    expect(skipOpenShow).not.toHaveBeenCalled();
+  });
+
+  it('skips the transition when the virtual keyboard guard requests skipping', () => {
+    const viewTransitionService = TestBed.inject(ViewTransitionService);
+    vi.spyOn(viewTransitionService, 'shouldSkipForVirtualKeyboard').mockReturnValue(true);
+    const { transition, skipTransition } = createTransition();
+
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({ transition } as ViewTransitionInfo);
+    });
+
+    expect(skipTransition).toHaveBeenCalledTimes(1);
+  });
 });

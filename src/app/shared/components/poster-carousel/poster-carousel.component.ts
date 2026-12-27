@@ -6,7 +6,6 @@ import {
   ElementRef,
   inject,
   input,
-  linkedSignal,
   output,
   signal,
   viewChild,
@@ -15,7 +14,8 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { IMAGE_PREFIX_W185, SHOWS_PAGE_SIZE } from '@constants';
+import { IMAGE_PREFIX_W185 } from '@constants';
+import { createPagedSlice } from '@helper/pagedSlice';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
@@ -31,7 +31,6 @@ export class PosterCarouselComponent {
   headingId = input<string>();
   items = input<PosterCarouselItem[] | undefined>();
   emptyText = input<string>();
-  pageSize = input<number>(SHOWS_PAGE_SIZE);
   resetKey = input<unknown>();
   hasMore = input<boolean>(false);
 
@@ -45,27 +44,15 @@ export class PosterCarouselComponent {
 
   failedImages = signal<ReadonlySet<string>>(new Set());
 
-  private readonly effectivePageSize = computed(() => Math.max(1, this.pageSize()));
+  private readonly allItems = computed<readonly PosterCarouselItem[]>(() => this.items() ?? []);
 
-  private readonly visibleCount = linkedSignal({
-    source: () => ({ resetKey: this.resetKey(), pageSize: this.effectivePageSize() }),
-    computation: ({ pageSize }) => pageSize,
-  });
-
-  visibleItems = computed<PosterCarouselItem[] | undefined>(() => {
-    const items = this.items();
-    if (items === undefined) return undefined;
-    return items.slice(0, this.visibleCount());
-  });
+  visibleItems = computed<PosterCarouselItem[] | undefined>(() =>
+    this.items() === undefined ? undefined : this.pagedItems.items(),
+  );
 
   private readonly visibleItemCount = computed(() => this.visibleItems()?.length ?? 0);
 
-  private readonly hasMoreInternal = computed(() => {
-    const items = this.items();
-    return items !== undefined && items.length > this.visibleCount();
-  });
-
-  showLoadMoreSentinel = computed(() => this.hasMoreInternal() || this.hasMore());
+  showLoadMoreSentinel = computed(() => this.pagedItems.hasMore() || this.hasMore());
 
   isEmpty = computed(() => {
     const items = this.items();
@@ -73,6 +60,9 @@ export class PosterCarouselComponent {
   });
 
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
+  private readonly pagedItems = createPagedSlice(this.allItems, {
+    resetOn: () => this.resetKey(),
+  });
   private activeOutboundElement?: HTMLElement;
   private lastResetKey: unknown;
   private hasInitializedResetKey = false;
@@ -89,7 +79,7 @@ export class PosterCarouselComponent {
       this.lastResetKey = key;
       const track = this.trackElement()?.nativeElement;
       if (track) {
-        track.scrollLeft = 0;
+        track.scrollTo({ left: 0, behavior: 'instant' });
       }
     },
   });
@@ -160,14 +150,12 @@ export class PosterCarouselComponent {
   }
 
   private handleReachEnd(): void {
-    const pageSize = this.effectivePageSize();
-    if (this.hasMoreInternal()) {
-      this.visibleCount.update((count) => count + pageSize);
+    if (this.pagedItems.hasMore()) {
+      this.pagedItems.loadNextPage();
       return;
     }
     if (this.hasMore()) {
-      const currentLength = this.items()?.length ?? 0;
-      this.visibleCount.update((count) => Math.max(count, currentLength) + pageSize);
+      this.pagedItems.loadNextPage();
       this.loadMore.emit();
     }
   }

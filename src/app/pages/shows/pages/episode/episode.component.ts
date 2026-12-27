@@ -176,7 +176,7 @@ export default class EpisodeComponent implements OnDestroy {
     ),
   );
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     const hasEpisode = this.episodeQuery.data() !== undefined;
     noticeRefreshErrors(
       this.queryErrorNotice,

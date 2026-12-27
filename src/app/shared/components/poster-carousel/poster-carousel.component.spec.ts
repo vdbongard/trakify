@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
+import { vi } from 'vitest';
 import { PosterCarouselComponent } from './poster-carousel.component';
 
 describe('PosterCarouselComponent', () => {
@@ -40,20 +41,22 @@ describe('PosterCarouselComponent', () => {
 
   it('renders poster items with responsive TMDB srcset, badges, and fallback overlay without overriding link aria-label', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('headingId', 'person-credits-cast');
     fixture.componentRef.setInput('items', sampleItems);
     fixture.detectChanges();
 
-    const cards = fixture.nativeElement.querySelectorAll(
-      'a.carousel-card',
-    ) as NodeListOf<HTMLAnchorElement>;
-    expect(cards).toHaveLength(2);
-    expect(cards[0].getAttribute('href')).toBe('/shows/s/lioness');
-    expect(cards[0].getAttribute('aria-label')).toBeNull();
-    expect(cards[0].getAttribute('title')).toBe('Lioness');
+    const heading = fixture.nativeElement.querySelector('h2') as HTMLHeadingElement;
+    expect(heading.textContent?.trim()).toBe('Cast');
+    expect(fixture.nativeElement.getAttribute('title')).toBeNull();
 
-    const firstImage = cards[0].querySelector('img.carousel-poster') as HTMLImageElement;
+    const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('href')).toBe('/shows/s/lioness');
+    expect(links[0].getAttribute('aria-label')).toBeNull();
+    expect(links[0].getAttribute('title')).toBe('Lioness');
+
+    const firstImage = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
     expect(firstImage.src).toBe('https://image.tmdb.org/t/p/w185/lioness.jpg');
     expect(firstImage.alt).toBe('Lioness');
     expect(firstImage.classList.contains('not-loaded')).toBe(true);
@@ -61,14 +64,14 @@ describe('PosterCarouselComponent', () => {
     fixture.detectChanges();
     expect(firstImage.classList.contains('not-loaded')).toBe(false);
 
-    const fallbackOverlay = cards[1].querySelector('.poster-fallback-title');
+    const fallbackOverlay = links[1].querySelector('.poster-fallback-title');
     expect(fallbackOverlay?.textContent?.trim()).toBe('El Macho');
-    expect(cards[0].querySelector('.carousel-badge')?.getAttribute('aria-label')).toBe('Watched');
+    expect(links[0].querySelector('.carousel-badge')?.getAttribute('aria-label')).toBe('Watched');
   });
 
   it('renders a calm loading placeholder without /poster.png while imagePath is undefined', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', [
       {
         id: 3,
@@ -92,7 +95,7 @@ describe('PosterCarouselComponent', () => {
 
   it('renders /poster.png and fallback overlay when imagePath is an empty string', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', [
       {
         id: 4,
@@ -116,7 +119,7 @@ describe('PosterCarouselComponent', () => {
 
   it('falls back to /poster.png and shows fallback overlay when an image fails to load', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', [{ ...sampleItems[0], fallbackOverlayText: 'Lioness' }]);
     fixture.detectChanges();
 
@@ -135,7 +138,7 @@ describe('PosterCarouselComponent', () => {
 
   it('sets and clears outbound view-transition-name on a specific poster', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('items', sampleItems);
     fixture.detectChanges();
 
@@ -152,7 +155,7 @@ describe('PosterCarouselComponent', () => {
 
   it('reserves track space while loading and shows emptyText only when items is empty', () => {
     fixture = TestBed.createComponent(PosterCarouselComponent);
-    fixture.componentRef.setInput('title', 'Cast');
+    fixture.componentRef.setInput('heading', 'Cast');
     fixture.componentRef.setInput('emptyText', 'No cast available.');
     fixture.detectChanges();
 
@@ -164,5 +167,70 @@ describe('PosterCarouselComponent', () => {
     expect(fixture.nativeElement.querySelector('.carousel-empty')?.textContent?.trim()).toBe(
       'No cast available.',
     );
+  });
+
+  it('keeps ticker text outside the link so clicking text underneath does not navigate', () => {
+    fixture = TestBed.createComponent(PosterCarouselComponent);
+    fixture.componentRef.setInput('heading', 'Cast');
+    fixture.componentRef.setInput('items', sampleItems);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const primaryText = fixture.nativeElement.querySelector('.carousel-primary') as HTMLElement;
+    const secondaryText = fixture.nativeElement.querySelector('.carousel-secondary') as HTMLElement;
+    expect(primaryText.closest('a')).toBeNull();
+    expect(secondaryText.closest('a')).toBeNull();
+
+    primaryText.click();
+    secondaryText.click();
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    const posterLink = fixture.nativeElement.querySelector('.carousel-card a') as HTMLAnchorElement;
+    posterLink.click();
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('sizes the track dynamically to its cards while still reserving space when loading or empty', () => {
+    fixture = TestBed.createComponent(PosterCarouselComponent);
+    fixture.componentRef.setInput('heading', 'Cast');
+    fixture.componentRef.setInput('emptyText', 'No cast available.');
+    fixture.detectChanges();
+
+    const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
+    const measureExpectedTrackHeight = (): number => {
+      const card = track.querySelector('.carousel-card') as HTMLElement;
+      const poster = card.querySelector('.poster-wrapper') as HTMLElement;
+      const info = card.querySelector('.carousel-info') as HTMLElement;
+      const cardGap = parseFloat(getComputedStyle(card).rowGap);
+      const paddingBottom = parseFloat(getComputedStyle(track).paddingBottom);
+      return Math.round(
+        poster.getBoundingClientRect().height +
+          cardGap +
+          info.getBoundingClientRect().height +
+          paddingBottom,
+      );
+    };
+
+    const loadingHeight = track.clientHeight;
+    expect(loadingHeight).toBeGreaterThan(0);
+
+    fixture.componentRef.setInput('items', []);
+    fixture.detectChanges();
+    expect(track.clientHeight).toBe(loadingHeight);
+
+    fixture.componentRef.setInput('items', sampleItems);
+    fixture.detectChanges();
+    const twoLineTrackHeight = track.clientHeight;
+    expect(twoLineTrackHeight).toBe(measureExpectedTrackHeight());
+    expect(twoLineTrackHeight).toBe(loadingHeight);
+
+    fixture.componentRef.setInput('items', [
+      { ...sampleItems[0], id: 10, secondaryText: undefined },
+    ]);
+    fixture.detectChanges();
+    expect(track.clientHeight).toBe(measureExpectedTrackHeight());
+    expect(track.clientHeight).toBeLessThan(twoLineTrackHeight);
   });
 });

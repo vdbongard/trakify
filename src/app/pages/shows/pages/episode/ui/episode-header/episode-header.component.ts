@@ -1,10 +1,10 @@
-import { Component, computed, ElementRef, input, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, viewChild } from '@angular/core';
 import { BreadcrumbPart } from '@type/Breadcrumb';
 import { Episode, EpisodeFull } from '@type/trakt/episode';
 import { BreadcrumbComponent } from '@shared/components/breadcrumb/breadcrumb.component';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { onKeyArrow } from '@helper/onKeyArrow';
 import { SwipeDirective } from '@shared/directives/swipe.directive';
@@ -34,6 +34,8 @@ export class EpisodeHeaderComponent {
   breadcrumbParts = input<BreadcrumbPart[]>([]);
   episodes = input<Episode[]>();
 
+  private readonly router = inject(Router);
+
   previousButton = viewChild('previousButton', { read: ElementRef });
   nextButton = viewChild('nextButton', { read: ElementRef });
 
@@ -58,13 +60,15 @@ export class EpisodeHeaderComponent {
     ),
   );
 
-  back = history.state?.back;
-
   constructor() {
     onKeyArrow({
       arrowLeft: () => this.previous(),
       arrowRight: () => this.next(),
     });
+  }
+
+  get back(): string {
+    return this.router.url;
   }
 
   previous(event?: Event): void {

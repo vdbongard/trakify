@@ -1,16 +1,16 @@
 <section class="carousel-section" [attr.aria-labelledby]="headingId() || null">
-  <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ title() }}</h2>
+  <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ heading() }}</h2>
 
   <div class="carousel-track" #trackElement>
     @for (item of items(); track item.id) {
-      <a
-        class="carousel-card"
-        [routerLink]="item.routerLink"
-        [info]="item.navigationInfo"
-        [state]="item.navigationState"
-        [attr.title]="item.tooltip || null"
-      >
-        <div class="poster-wrapper">
+      <article class="carousel-card">
+        <a
+          class="poster-wrapper"
+          [routerLink]="item.routerLink"
+          [info]="item.navigationInfo"
+          [state]="item.navigationState"
+          [attr.title]="item.tooltip || null"
+        >
           @if (resolvedImagePath(item); as path) {
             <img
               [ngSrc]="IMAGE_PREFIX_W185 + path"
@@ -58,7 +58,7 @@
               <mat-icon class="carousel-badge-icon" [svgIcon]="badge.icon" />
             </span>
           }
-        </div>
+        </a>
 
         <div class="carousel-info">
           <p class="mat-body-medium carousel-primary" tTicker>{{ item.primaryText }}</p>
@@ -66,7 +66,7 @@
             <p class="mat-body-medium carousel-secondary" tTicker>{{ item.secondaryText }}</p>
           }
         </div>
-      </a>
+      </article>
     }
 
     @if (isEmpty()) {

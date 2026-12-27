@@ -187,6 +187,23 @@ test.describe('People page', () => {
 
     await expect(page.locator('t-show-cast t-poster-carousel')).not.toHaveAttribute('title');
     const showCastRegion = page.getByRole('region', { name: 'Cast' });
+    const trackMetrics = await showCastRegion.locator('.carousel-track').evaluate((track) => {
+      const card = track.querySelector('.carousel-card') as HTMLElement;
+      const poster = card.querySelector('.poster-wrapper') as HTMLElement;
+      const info = card.querySelector('.carousel-info') as HTMLElement;
+      const gap = parseFloat(getComputedStyle(card).rowGap);
+      const paddingBottom = parseFloat(getComputedStyle(track).paddingBottom);
+      return {
+        trackClientHeight: track.clientHeight,
+        expectedHeight: Math.round(
+          poster.getBoundingClientRect().height +
+            gap +
+            info.getBoundingClientRect().height +
+            paddingBottom,
+        ),
+      };
+    });
+    expect(trackMetrics.trackClientHeight).toBe(trackMetrics.expectedHeight);
     await showCastRegion.getByText('Bryan Cranston').click();
     await expect(page).toHaveURL('/shows/s/breaking-bad');
     const castLink = showCastRegion.getByRole('link').first();

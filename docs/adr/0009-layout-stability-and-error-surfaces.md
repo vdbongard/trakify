@@ -31,10 +31,12 @@ already on screen are not fetched again.
 
 ## Reserved boxes
 
-- The Show page's cast section has a fixed-height wrapper, so the sections below never move when the
-  cast arrives. It stays in place when the show has no cast, with a message inside it: sizing it to
-  the message instead would shift the page the other way. The message is centred with a transform
-  rather than a margin so the reserved height is unaffected.
+- The Show page's cast section reserves space with a CSS `min-height` derived from the card
+  dimensions when loading or empty, so the sections below never move when the cast arrives while
+  populated carousels size naturally to their cards. It stays in place when the show has no cast,
+  with a message inside it: sizing it to the message instead would shift the page the other way.
+  The message is centred with a transform rather than a margin so the reserved height is
+  unaffected.
 - The Episode page holds the still's slot open while the Episode loads. The page fetches the still
   itself, and a view transition into the page needs the named element there when the new view is
   captured (ADR 0006).

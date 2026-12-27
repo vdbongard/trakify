@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAriaHiddenFocusableElements,
   expectNoSearchFieldFocusTrapAnchors,
@@ -182,36 +182,49 @@ test.describe('Search', () => {
     await mockShowPageApi(page, breakingBad, makeShowProgress(breakingBad));
 
     await page.goto('/shows/progress');
-    await page.getByLabel('Search icon').click();
-    await expect(page).toHaveURL(/\/shows\/search$/);
-    await waitForViewTransition(page);
+    await openLocalSearchAndFilterBreakingBad(page, { assertTypingSkipped: true });
 
-    const searchInput = page.getByRole('searchbox', { name: 'Search added shows...' });
-    await expect(searchInput).toBeFocused();
     await clearRecordedViewTransitions(page);
-
-    await searchInput.pressSequentially('Break');
-    await expect(page).toHaveURL(/q=Break$/);
-    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await openBreakingBadShow(page);
     await waitForViewTransition(page);
 
+    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: false }]);
+  });
+});
+
+async function openLocalSearchAndFilterBreakingBad(
+  page: Page,
+  options: { assertTypingSkipped?: boolean } = {},
+): Promise<void> {
+  await page.getByLabel('Search icon').click();
+  await expect(page).toHaveURL(/\/shows\/search$/);
+  await waitForViewTransition(page);
+
+  const searchInput = page.getByRole('searchbox', { name: 'Search added shows...' });
+  await expect(searchInput).toBeFocused();
+  if (options.assertTypingSkipped) {
+    await clearRecordedViewTransitions(page);
+  }
+
+  await searchInput.pressSequentially('Break');
+  await expect(page).toHaveURL(/q=Break$/);
+  await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+  if (options.assertTypingSkipped) {
+    await waitForViewTransition(page);
     await expect
       .poll(async () => {
         const transitions = await readRecordedViewTransitions(page);
         return transitions.length > 0 && transitions.every((entry) => entry.skipped);
       })
       .toBe(true);
+  }
+}
 
-    await clearRecordedViewTransitions(page);
-
-    await page.getByRole('link', { name: /Breaking Bad/ }).click();
-    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
-    await expect(page.getByRole('heading', { name: 'Breaking Bad', level: 1 })).toBeVisible();
-    await waitForViewTransition(page);
-
-    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: false }]);
-  });
-});
+async function openBreakingBadShow(page: Page): Promise<void> {
+  await page.getByRole('link', { name: /Breaking Bad/ }).click();
+  await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
+  await expect(page.getByRole('heading', { name: 'Breaking Bad', level: 1 })).toBeVisible();
+}
 
 test.describe('Search on mobile touch devices', () => {
   test.use({
@@ -221,7 +234,7 @@ test.describe('Search on mobile touch devices', () => {
     colorScheme: 'dark',
   });
 
-  test('skips the view transition when opening a show after local search while keeping dark root surfaces painted', async ({
+  test('skips the view transition when opening a show after local search, paints dark root surfaces, and restores transitions afterwards', async ({
     page,
   }) => {
     await blockExternalTraffic(page);
@@ -231,9 +244,8 @@ test.describe('Search on mobile touch devices', () => {
       watchlist: [makeWatchlistItem(theWire)],
       config: { ...defaultConfig(), theme: Theme.DARK, viewTransitions: true },
     });
-    await mockShowPageApi(page, breakingBad, makeShowProgress(breakingBad));
-    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), makeTmdbShow(breakingBad));
     await mockTmdb(page, pathEquals(`/3/tv/${theWire.ids.tmdb}`), makeTmdbShow(theWire));
+    await mockShowPageApi(page, breakingBad, makeShowProgress(breakingBad));
 
     await page.goto('/shows/progress');
     await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
@@ -248,29 +260,18 @@ test.describe('Search on mobile touch devices', () => {
       bodyBackground: 'rgb(8, 16, 12)',
     });
 
+    await openLocalSearchAndFilterBreakingBad(page);
+
     await clearRecordedViewTransitions(page);
-    await page.getByRole('link', { name: /Breaking Bad/ }).click();
-    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
-    await expect(page.getByRole('heading', { name: 'Breaking Bad', level: 1 })).toBeVisible();
+    await openBreakingBadShow(page);
+    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: true }]);
+
+    // After the virtual keyboard settle window passes, transitions on other pages remain active.
+    await page.waitForTimeout(1100);
+    await clearRecordedViewTransitions(page);
+    await page.getByRole('link', { name: 'Trakify', exact: true }).click();
+    await expect(page).toHaveURL(/\/shows\/progress$/);
     await waitForViewTransition(page);
     await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: false }]);
-
-    await page.getByLabel('Search icon').click();
-    await expect(page).toHaveURL(/\/shows\/search$/);
-    await waitForViewTransition(page);
-
-    const searchInput = page.getByRole('searchbox', { name: 'Search added shows...' });
-    await expect(searchInput).toBeFocused();
-
-    await searchInput.pressSequentially('Break');
-    await expect(page).toHaveURL(/q=Break$/);
-    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
-
-    await clearRecordedViewTransitions(page);
-    await page.getByRole('link', { name: /Breaking Bad/ }).click();
-    await expect(page).toHaveURL(/\/shows\/s\/breaking-bad$/);
-    await expect(page.getByRole('heading', { name: 'Breaking Bad', level: 1 })).toBeVisible();
-
-    await expect.poll(() => readRecordedViewTransitions(page)).toEqual([{ skipped: true }]);
   });
 });

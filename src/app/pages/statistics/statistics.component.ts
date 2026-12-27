@@ -28,7 +28,7 @@ export default class StatisticsComponent {
   showStats = this.statsService.getShowStats();
   episodeStats = this.statsService.getEpisodeStats();
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.statsQuery.data()) return;
     noticeRefreshErrors(
       this.queryErrorNotice,

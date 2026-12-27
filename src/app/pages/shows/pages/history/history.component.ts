@@ -177,7 +177,7 @@ export default class HistoryComponent {
   private namedRow?: HistoryItemComponent;
   private previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.playsQuery.data()) return;
     noticeRefreshErrors(this.queryErrorNotice, [this.playsQuery.error()], () =>
       this.retryPlaysQuery(),

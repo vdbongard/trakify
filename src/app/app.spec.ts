@@ -1,7 +1,10 @@
+import { Location } from '@angular/common';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { App } from './app';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
@@ -12,6 +15,9 @@ import { HistoryService } from './pages/shows/data/history.service';
 import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
 
 describe('App', () => {
+  @Component({ template: '' })
+  class DummyRouteComponent {}
+
   let appStatusInstantiated = false;
 
   beforeEach(async () => {
@@ -21,7 +27,7 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideAppIcons(),
-        provideRouter([]),
+        provideRouter([{ path: '**', component: DummyRouteComponent }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTanStackQuery(() => new QueryClient()),
@@ -77,5 +83,91 @@ describe('App', () => {
     await vi.waitFor(() => {
       expect(prefetchSpy).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('keeps the header back button when stepping back from People to Show and hides it on Progress', async () => {
+    const router = TestBed.inject(Router);
+    router.initialNavigation();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await router.navigateByUrl('/shows/progress');
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+
+    await router.navigateByUrl('/shows/s/breaking-bad', {
+      state: { back: '/shows/progress' },
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await router.navigateByUrl('/people/bryan-cranston', {
+      state: { back: '/shows/s/breaking-bad' },
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await vi.waitFor(() => {
+      expect(router.url).toBe('/shows/s/breaking-bad');
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await vi.waitFor(() => {
+      expect(router.url).toBe('/shows/progress');
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+  });
+
+  it('steps back one entry at a time through Show, Season, and Episode like browser back', async () => {
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    router.initialNavigation();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await router.navigateByUrl('/shows/progress');
+    await router.navigateByUrl('/shows/s/breaking-bad', {
+      state: { back: '/shows/progress' },
+    });
+    await router.navigateByUrl('/shows/s/breaking-bad/season/1', {
+      state: { back: '/shows/progress' },
+    });
+    await router.navigateByUrl('/shows/s/breaking-bad/season/1/episode/1', {
+      state: { back: '/shows/progress' },
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await vi.waitFor(() => {
+      expect(router.url).toBe('/shows/s/breaking-bad/season/1');
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await vi.waitFor(() => {
+      expect(router.url).toBe('/shows/s/breaking-bad');
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await vi.waitFor(() => {
+      expect(router.url).toBe('/shows/progress');
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+
+    location.forward();
+    await vi.waitFor(() => {
+      expect(router.url).toBe('/shows/s/breaking-bad');
+    });
+    fixture.detectChanges();
+    await expect.element(page.getByRole('button', { name: 'Back' })).toBeVisible();
   });
 });

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   blockExternalTraffic,
+  mockShowPageApi,
   mockTmdb,
   mockTmdbPosterSizes,
   mockTmdbShow,
@@ -10,7 +11,10 @@ import {
 import {
   breakingBad,
   makeEpisode,
+  makeEpisodeFull,
   makeLastActivity,
+  makeShowProgress,
+  makeTmdbEpisode,
   makeTmdbSeason,
   makeTmdbShow,
   makeWatchedShowsSeed,
@@ -197,6 +201,77 @@ test.describe('Header', () => {
 
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('button', { name: 'Login to Trakt' })).toBeVisible();
+  });
+
+  test('steps back through browser history across Show, Season, and Episode with the header back button', async ({
+    page,
+  }) => {
+    const episode1 = makeEpisodeFull(breakingBad, { season: 1, number: 1, title: 'Pilot' });
+    const tmdbEpisode1 = makeTmdbEpisode(breakingBad, 1, 1, 'Pilot', '/pilot.jpg');
+    const tmdbSeason1 = makeTmdbSeason(breakingBad.ids.tmdb!, {
+      seasonNumber: 1,
+      episodes: [tmdbEpisode1],
+    });
+    const watchedSeed = makeWatchedShowsSeed([
+      { show: breakingBad, completed: 0, aired: 1, next: episode1 },
+    ]);
+    await seedApp(page, watchedSeed);
+    await mockTmdbPosterSizes(page);
+    await mockShowPageApi(
+      page,
+      breakingBad,
+      makeShowProgress(breakingBad, { completed: 0, aired: 1, nextEpisode: episode1 }),
+    );
+    await mockTmdbShow(page, breakingBad, makeTmdbShow(breakingBad, { seasons: [tmdbSeason1] }));
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons`), [
+      { number: 1, ids: { trakt: 101 } },
+    ]);
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1`), [episode1]);
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/1`),
+      episode1,
+    );
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1`), tmdbSeason1);
+    await mockTmdb(
+      page,
+      pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1/episode/1`),
+      tmdbEpisode1,
+    );
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+
+    await page
+      .getByRole('link', { name: /Breaking Bad/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page
+      .getByRole('link', { name: /Season 1/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad/season/1');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('link', { name: /Pilot/ }).first().click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad/season/1/episode/1');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad/season/1');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/shows/progress');
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   });
 });
 

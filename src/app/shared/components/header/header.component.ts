@@ -1,5 +1,5 @@
 import { Component, inject, input, signal } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { Location, NgOptimizedImage } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
@@ -33,6 +33,7 @@ export class HeaderComponent {
   state = input<State>();
 
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly lazySnackBar = inject(LazySnackBarService);
 
   guestMenuActivated = signal(false);
@@ -45,9 +46,9 @@ export class HeaderComponent {
     this.guestMenuActivated.set(true);
   }
 
-  async goBack(url: string | undefined): Promise<void> {
-    if (url === undefined) return;
-    await this.router.navigateByUrl(url);
+  goBack(): void {
+    if (!this.state()?.back) return;
+    this.location.back();
   }
 
   async onShare(): Promise<void> {

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, EnvironmentInjector, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -27,6 +28,7 @@ export class App {
   // Eagerly instantiate to register service-worker update listeners at startup.
   private readonly appStatus = inject(AppStatusService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly authService = inject(AuthService);
   private readonly observer = inject(BreakpointObserver);
   private readonly environmentInjector = inject(EnvironmentInjector);
@@ -78,7 +80,7 @@ export class App {
       .subscribe((event) => {
         this.activeTabLink.set(this.getActiveTabLink(event.urlAfterRedirects));
 
-        this.state.set(history.state);
+        this.state.set(this.location.getState() as State | undefined);
         console.debug('state', this.state());
       });
   }

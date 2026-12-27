@@ -1,7 +1,7 @@
 <mat-toolbar class="toolbar">
   <div class="toolbar-start">
-    @if (state()?.['back']) {
-      <button matIconButton class="back-link" aria-label="Back" (click)="goBack(state()?.['back'])">
+    @if (state()?.back) {
+      <button matIconButton class="back-link" aria-label="Back" (click)="goBack()">
         <mat-icon svgIcon="arrow_back" />
       </button>
     }

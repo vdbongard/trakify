@@ -104,13 +104,11 @@ export default class UiStressComponent {
     'Unable to load this show. Request to https://example.com/shows/donaudampfschifffahrtsgesellschaftskapitaen failed. Please try again.',
   );
 
-  constructor() {
-    effect(() =>
-      this.stats.count.set(
-        this.mode() === 'empty' ? 0 : this.mode() === 'huge' ? 1284 : this.mode() === 'one' ? 1 : 3,
-      ),
-    );
-  }
+  readonly syncStatsCount = effect(() =>
+    this.stats.count.set(
+      this.mode() === 'empty' ? 0 : this.mode() === 'huge' ? 1284 : this.mode() === 'one' ? 1 : 3,
+    ),
+  );
 
   async select(data: DataMode): Promise<void> {
     await this.router.navigate([], { queryParams: { data }, queryParamsHandling: 'merge' });

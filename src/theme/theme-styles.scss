@@ -28,7 +28,11 @@ html {
   color-scheme: light;
 }
 
+html,
 body {
   background: var(--mat-sys-surface);
+}
+
+body {
   color: var(--mat-sys-on-surface);
 }

@@ -81,6 +81,10 @@ carries no season list. The season detail is kept as a fallback, and the show-le
   outgoing artwork breaks that and washes the artwork out to near-white. The blend comes from a UA
   animation, so the override is `!important`.
 - Named UI layers (wrapper, toolbar and its shadow, snackbar) sit above the page transition.
+- Paint `html` and `::view-transition` with `var(--mat-sys-surface)`, skip same-route `/shows/search`
+  query updates, and skip router transitions on coarse-pointer devices while a virtual keyboard is
+  open or settling (`VirtualKeyboardService`) to avoid Chrome Android's dark-theme white flash when
+  a view transition overlaps virtual-keyboard dismissal (Chromium issue 524134457).
 
 ## Consequences
 

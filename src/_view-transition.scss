@@ -1,3 +1,8 @@
+// Paint the transition backdrop with the active theme surface to avoid white flashes on dark themes.
+::view-transition {
+  background: var(--mat-sys-surface);
+}
+
 @media (prefers-reduced-motion) {
   ::view-transition-group(*),
   ::view-transition-old(*),

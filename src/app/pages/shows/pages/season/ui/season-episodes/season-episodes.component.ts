@@ -1,10 +1,10 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { Episode, EpisodeFull, SeasonProgress } from '@type/trakt/episode';
 import { Show } from '@type/trakt/show';
 import { MatListModule } from '@angular/material/list';
 import { MatRippleModule } from '@angular/material/core';
 import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-scroll.directive';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { SeasonEpisodeItemComponent } from '../season-episode-item/season-episode-item.component';
 import { getShowSlug } from '@helper/getShowSlug';
 
@@ -30,7 +30,11 @@ export class SeasonEpisodesComponent {
   addEpisode = output<{ episode: Episode; show: Show }>();
   removeEpisode = output<{ episode: Episode; show: Show }>();
 
+  private readonly router = inject(Router);
+
   showSlug = computed(() => getShowSlug(this.show()));
 
-  back = history.state?.back;
+  get back(): string {
+    return this.router.url;
+  }
 }

@@ -42,7 +42,9 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   source resolution, `namePattern`, `static`, `decorators`, `classDecorators`, and TypeScript
   keywords `accessibility`, `readonly`, `static`, `override`, `declare`) so future property-keyword
   conventions can be added via `eslint.config.mjs` without new rule files. It currently enforces
-  `private readonly` on `@angular/core` `inject()` properties and supports `--fix`.
+  `private readonly` on `@angular/core` `inject()` properties and `readonly` (without an
+  accessibility modifier) on `@angular/core` `effect()` and `afterRenderEffect()` properties, and
+  supports `--fix`.
 - `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`) and
   `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`) are errors on
   non-spec, non-`.d.ts` `src/**/*.ts` files. They enforce a hard ceiling against monolithic services,

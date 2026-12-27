@@ -3,12 +3,20 @@ import type { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router
 import { ConfigService } from './config.service';
 import { ViewTransitionService } from './view-transition.service';
 
+const LOCAL_SEARCH_ROUTE_PATH = 'shows/search';
+
 export function trackViewTransitions({ transition, from, to }: ViewTransitionInfo): void {
   const configService = inject(ConfigService);
-  if (!configService.config.signal().viewTransitions || isSameRouteFragmentChange(from, to)) {
+  const viewTransitionService = inject(ViewTransitionService);
+  if (
+    !configService.config.signal().viewTransitions ||
+    isSameRouteFragmentChange(from, to) ||
+    isLocalSearchQueryChange(from, to) ||
+    viewTransitionService.shouldSkipForVirtualKeyboard()
+  ) {
     transition.skipTransition();
   }
-  inject(ViewTransitionService).track(transition);
+  viewTransitionService.track(transition);
 }
 
 function isSameRouteFragmentChange(
@@ -19,6 +27,17 @@ function isSameRouteFragmentChange(
   return (
     routePathWithoutFragment(from) === routePathWithoutFragment(to) &&
     sameQueryParams(from.queryParams, to.queryParams)
+  );
+}
+
+function isLocalSearchQueryChange(
+  from: ActivatedRouteSnapshot | undefined,
+  to: ActivatedRouteSnapshot | undefined,
+): boolean {
+  if (!from || !to) return false;
+  return (
+    routePathWithoutFragment(from) === LOCAL_SEARCH_ROUTE_PATH &&
+    routePathWithoutFragment(to) === LOCAL_SEARCH_ROUTE_PATH
   );
 }
 

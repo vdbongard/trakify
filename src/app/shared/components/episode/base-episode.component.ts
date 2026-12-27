@@ -1,10 +1,18 @@
-import { booleanAttribute, Component, computed, input, output, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import type { EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
 import type { Show } from '@type/trakt/show';
 import type { TmdbEpisode } from '@type/tmdb/episode';
 import type { EpisodeInfo } from '@type/Episode';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { getShowSlug } from '@helper/getShowSlug';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
@@ -43,6 +51,8 @@ export class BaseEpisodeComponent {
   seenBurstFinished = output<void>();
   stillClick = output<void>();
 
+  private readonly router = inject(Router);
+
   seenClickBurst = signal(false);
   seenAction = signal<'seen' | 'unseen' | undefined>(undefined);
 
@@ -75,7 +85,9 @@ export class BaseEpisodeComponent {
     return new Date(dateString) > new Date();
   });
 
-  back = history.state?.back;
+  get back(): string {
+    return this.router.url;
+  }
 
   onStillClick(event: MouseEvent): void {
     if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {

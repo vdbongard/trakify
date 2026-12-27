@@ -129,7 +129,7 @@ export default class ListsComponent {
     this.pagedShowsInfosWithoutTmdb.items,
   );
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.listItemsQuery.data()) return;
     noticeRefreshErrors(
       this.queryErrorNotice,

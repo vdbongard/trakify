@@ -102,4 +102,18 @@
 .action-button {
   flex-shrink: 0;
   white-space: nowrap;
+
+  // Angular Material only applies outlined button icon spacing/offset to `.mat-icon`,
+  // not to custom `[matButtonIcon]` elements such as `mat-spinner`.
+  &:has(> mat-spinner) {
+    gap: var(--mat-button-outlined-icon-spacing, 8px);
+    padding-inline-start: calc(
+      var(--mat-button-outlined-horizontal-padding, 24px) +
+        var(--mat-button-outlined-icon-offset, -8px)
+    );
+
+    > mat-spinner {
+      flex-shrink: 0;
+    }
+  }
 }

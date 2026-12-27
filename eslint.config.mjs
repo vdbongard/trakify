@@ -152,6 +152,19 @@ export default defineConfig([
           },
           description: 'Injected property',
         },
+        {
+          match: {
+            initializerCall: {
+              from: '@angular/core',
+              name: ['effect', 'afterRenderEffect'],
+            },
+          },
+          modifiers: {
+            accessibility: 'none',
+            readonly: true,
+          },
+          description: 'Effect property',
+        },
       ],
       '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
       'max-lines': ['error', { max: 250, skipBlankLines: true, skipComments: true }],

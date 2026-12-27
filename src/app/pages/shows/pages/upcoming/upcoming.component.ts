@@ -94,7 +94,7 @@ export default class UpcomingComponent {
   airings = this.calendar.airings;
   showInfos = this.calendar.showInfos;
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.calendar.upcomingEpisodesQuery.data()) return;
     noticeRefreshErrors(this.queryErrorNotice, [this.calendar.upcomingEpisodesQuery.error()], () =>
       this.retryUpcomingQuery(),

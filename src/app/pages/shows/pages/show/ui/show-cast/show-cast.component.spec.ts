@@ -151,19 +151,17 @@ describe('ShowCastComponent', () => {
     expect(characters[1].textContent.trim()).toBe('Character Two');
   });
 
-  it('should expose each cast member name as the card tooltip without setting a host title attribute', () => {
+  it('should expose each cast member name as the poster link tooltip without setting a host title attribute', () => {
     createComponent(mockCast);
 
     const carouselHost = fixture.nativeElement.querySelector('t-poster-carousel') as HTMLElement;
     expect(carouselHost.getAttribute('title')).toBeNull();
     expect(carouselHost.querySelector('h2')?.textContent?.trim()).toBe('Cast');
 
-    const cards = fixture.nativeElement.querySelectorAll(
-      'a.poster-wrapper',
-    ) as NodeListOf<HTMLAnchorElement>;
-    expect(cards).toHaveLength(2);
-    expect(cards[0].getAttribute('title')).toBe('Actor One');
-    expect(cards[1].getAttribute('title')).toBe('Actor Two');
+    const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('title')).toBe('Actor One');
+    expect(links[1].getAttribute('title')).toBe('Actor Two');
   });
 
   it('should render a fallback when a cast member has no credited roles', () => {

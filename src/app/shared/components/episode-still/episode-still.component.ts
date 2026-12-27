@@ -3,12 +3,13 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   signal,
   viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   IMAGE_PREFIX_ORIGINAL,
   IMAGE_PREFIX_W1280,
@@ -38,6 +39,8 @@ export class EpisodeStillComponent {
   transitionTarget = input(false, { transform: booleanAttribute });
   episodeInfo = input<EpisodeInfo>();
   priority = input(false, { transform: booleanAttribute });
+
+  private readonly router = inject(Router);
 
   imageElement = viewChild<ElementRef<HTMLImageElement>>('imageElement');
 
@@ -78,11 +81,10 @@ export class EpisodeStillComponent {
   });
 
   stateWithBack = computed<Record<string, unknown>>(() => ({
-    back: this.back,
+    back: this.router.url,
     episodeInfo: this.episodeInfo(),
   }));
 
-  back = history.state?.back;
   protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
   protected readonly LIGHTBOX_WIDTH = EpisodeStillComponent.lightboxDefaultWidth;
 

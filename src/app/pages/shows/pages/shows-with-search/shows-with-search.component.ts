@@ -89,7 +89,7 @@ export default class ShowsWithSearchComponent {
     this.showsInfosWithoutTmdb,
   );
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.hasShowsQueryData()) return;
     noticeRefreshErrors(this.queryErrorNotice, [this.showsQueryError()], () =>
       this.retryShowsQuery(),

@@ -338,9 +338,10 @@ test.describe('People page', () => {
     expect(transitions.old.at(-1)).toContain(`person-${secondActorSlug}`);
     expect(transitions.new.at(-1)).toContain(`person-${secondActorSlug}`);
 
-    // Header back button returns from Show B to Actor A with Show poster morph
+    // Header back button returns from Show B to Actor A with Show poster morph and keeps back state
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL(`/people/${actorSlug}`);
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
     await waitForViewTransition(page);
     transitions = await recordedNames(page);
     expect(transitions.old.at(-1)).toContain(`show-${theWire.ids.slug}`);
@@ -349,6 +350,95 @@ test.describe('People page', () => {
 
     // Confirm TMDB status "Pilot" triggered zero Zod validation errors
     expect(consoleErrors.filter((message) => message.includes('ZodErrors'))).toEqual([]);
+  });
+
+  test('keeps the header back button on the Show page when stepping back from the People page and returns to Progress', async ({
+    page,
+  }) => {
+    const watchedSeed = makeWatchedShowsSeed([{ show: breakingBad, completed: 1 }]);
+    await seedApp(page, watchedSeed);
+    await mockTmdbPosterSizes(page);
+    await mockShowPageApi(page, breakingBad, makeShowProgress(breakingBad, { completed: 1 }));
+
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...makeTmdbShow(breakingBad, { posterPath: '/bb-poster.jpg' }),
+      aggregate_credits: {
+        cast: [
+          {
+            adult: false,
+            gender: 2,
+            id: actorTmdbId,
+            known_for_department: 'Acting',
+            name: 'Bryan Cranston',
+            original_name: 'Bryan Cranston',
+            popularity: 50,
+            profile_path: '/cranston.jpg',
+            roles: [{ credit_id: 'role-1', character: 'Walter White', episode_count: 62 }],
+            total_episode_count: 62,
+            order: 0,
+          },
+        ],
+      },
+    });
+    await mockTrakt(page, pathEquals(`/shows/${breakingBad.ids.trakt}/people`), {
+      cast: [{ person: { ids: { slug: actorSlug, tmdb: actorTmdbId } } }],
+      crew: {},
+    });
+    await mockTrakt(page, pathEquals(`/people/${actorSlug}`), {
+      name: 'Bryan Cranston',
+      ids: { trakt: 1, slug: actorSlug, imdb: 'nm0186505', tmdb: actorTmdbId },
+      biography: 'Trakt bio.',
+    });
+    await mockTrakt(page, pathEquals(`/people/${actorSlug}/shows`), {
+      cast: [
+        { character: 'Walter White', episode_count: 62, series_regular: true, show: breakingBad },
+      ],
+      crew: {},
+    });
+    await mockTmdb(page, pathEquals(`/3/person/${actorTmdbId}`), {
+      id: actorTmdbId,
+      name: 'Bryan Cranston',
+      biography: 'TMDB bio.',
+      known_for_department: 'Acting',
+      profile_path: '/cranston.jpg',
+    });
+
+    await recordTransitionNames(page);
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+
+    await page
+      .getByRole('link', { name: /Breaking Bad/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('region', { name: 'Cast' }).getByRole('link').first().click();
+    await expect(page).toHaveURL(`/people/${actorSlug}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Bryan Cranston' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+    await waitForViewTransition(page);
+
+    // Header back from People to Show behaves like browser back and keeps the Show page back arrow
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+    await waitForViewTransition(page);
+    const transitions = await recordedNames(page);
+    expect(transitions.old.at(-1)).toContain(`person-${actorSlug}`);
+    expect(transitions.new.at(-1)).toContain(`person-${actorSlug}`);
+
+    // Header back from Show returns to Progress and hides the back arrow
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/shows/progress');
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+
+    // Browser forward still works because header back popped history rather than pushing a new entry
+    await page.goForward();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
   });
 
   test('opens a creator from Show Details with Crew ordered before Cast', async ({ page }) => {

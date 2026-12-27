@@ -1,9 +1,17 @@
 import { Component, inject, input, signal } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Location, NgOptimizedImage } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { Router, RouterLink } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { filter } from 'rxjs';
 import { Config } from '@type/Config';
 import { getUrl } from '@helper/getUrl';
 import { State } from '@type/State';
@@ -33,6 +41,7 @@ export class HeaderComponent {
   state = input<State>();
 
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly lazySnackBar = inject(LazySnackBarService);
 
   guestMenuActivated = signal(false);
@@ -40,14 +49,33 @@ export class HeaderComponent {
 
   url = getUrl(this.router);
 
+  private isNavigatingBack = false;
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter(
+          (event) =>
+            event instanceof NavigationEnd ||
+            event instanceof NavigationCancel ||
+            event instanceof NavigationError,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        this.isNavigatingBack = false;
+      });
+  }
+
   openGuestMenu(): void {
     this.guestMenuAutoOpen.set(true);
     this.guestMenuActivated.set(true);
   }
 
-  async goBack(url: string | undefined): Promise<void> {
-    if (url === undefined) return;
-    await this.router.navigateByUrl(url);
+  goBack(): void {
+    if (!this.state()?.back || this.isNavigatingBack) return;
+    this.isNavigatingBack = true;
+    this.location.back();
   }
 
   async onShare(): Promise<void> {

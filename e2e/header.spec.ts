@@ -3,6 +3,7 @@ import {
   blockExternalTraffic,
   mockShowPageApi,
   mockTmdb,
+  mockTmdbImageSize,
   mockTmdbPosterSizes,
   mockTmdbShow,
   mockTrakt,
@@ -217,6 +218,7 @@ test.describe('Header', () => {
     ]);
     await seedApp(page, watchedSeed);
     await mockTmdbPosterSizes(page);
+    await mockTmdbImageSize(page, 'w300', 300, 169);
     await mockShowPageApi(
       page,
       breakingBad,
@@ -271,6 +273,20 @@ test.describe('Header', () => {
 
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL('/shows/progress');
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+
+    // Direct-loaded Show -> Season also gets a header back arrow that returns to the Show page
+    await page.goto('/shows/s/breaking-bad');
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+    await page
+      .getByRole('link', { name: /Season 1/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad/season/1');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   });
 });

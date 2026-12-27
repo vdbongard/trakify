@@ -178,7 +178,6 @@ export default class ShowComponent implements OnDestroy {
   nextTraktEpisode = this.nextEpisodeState.nextTraktEpisode;
   nextEpisodeLoading = this.nextEpisodeState.nextEpisodeLoading;
   tmdbSeason = this.nextEpisodeState.tmdbSeason;
-  back = history.state?.back;
   previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
   private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
 
@@ -242,6 +241,10 @@ export default class ShowComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.showService.activeShow.set(undefined);
     clearTimeout(this.seenFeedbackTimer);
+  }
+
+  get back(): string {
+    return this.router.url;
   }
 
   async addToHistory(episode: Episode, show: Show): Promise<void> {

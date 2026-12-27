@@ -359,8 +359,10 @@ describe('PosterCarouselComponent', () => {
       await fixture.whenStable();
 
       const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
+      const scrollToSpy = vi.spyOn(track, 'scrollTo');
       const sentinel = fixture.nativeElement.querySelector('.load-more-sentinel') as Element;
-      track.scrollLeft = 400;
+      track.scrollTo({ left: 400, behavior: 'instant' });
+      scrollToSpy.mockClear();
       observer.trigger(sentinel, true);
       await fixture.whenStable();
 
@@ -375,6 +377,7 @@ describe('PosterCarouselComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('.carousel-card')).toHaveLength(
         SHOWS_PAGE_SIZE,
       );
+      expect(scrollToSpy).toHaveBeenCalledWith({ left: 0, behavior: 'instant' });
       expect(track.scrollLeft).toBe(0);
       expect(fixture.nativeElement.querySelector('.load-more-sentinel')).toBeTruthy();
     });

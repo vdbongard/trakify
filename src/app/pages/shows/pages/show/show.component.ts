@@ -185,7 +185,7 @@ export default class ShowComponent implements OnDestroy {
     | ShowInfo
     | undefined;
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.showData()) return;
     noticeRefreshErrors(
       this.queryErrorNotice,

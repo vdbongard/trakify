@@ -72,7 +72,7 @@ export default class SeasonComponent implements OnDestroy {
     return show ? this.showProgressService.progress(show)() : undefined;
   });
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     noticeRefreshErrors(
       this.queryErrorNotice,
       [

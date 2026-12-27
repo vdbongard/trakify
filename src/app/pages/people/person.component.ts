@@ -147,7 +147,7 @@ export default class PersonComponent {
   );
   private readonly returningCreditSection = this.personTransition.leavingCreditSection();
 
-  private readonly refreshErrorNotice = effect(() => {
+  readonly refreshErrorNotice = effect(() => {
     if (!this.state.displayName()) return;
     noticeRefreshErrors(
       this.queryErrorNotice,

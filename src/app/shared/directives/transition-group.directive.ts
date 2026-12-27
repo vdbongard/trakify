@@ -30,11 +30,12 @@ export class TransitionGroupDirective implements AfterViewInit {
   private measureFrameId: number | null = null;
   private transitionFrameId: number | null = null;
   private pendingItems: TransitionGroupItemDirective[] = [];
-  private lastScrollPosition: Position = { x: window.scrollX, y: window.scrollY };
+  private lastScrollPosition: Position = this.readScrollPosition();
   private ignoredScrollPosition: Position | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.ignoredScrollPosition = null;
       this.cancelInitFrame();
       this.cancelPendingAnimation();
     });
@@ -84,7 +85,7 @@ export class TransitionGroupDirective implements AfterViewInit {
         }
         this.positionsRefreshedAfterScroll = false;
         items.forEach((item) => item.onMove?.());
-        this.measureNewPositions();
+        this.measureNewPositionsAndTrackScrollAnchor();
         items.forEach(
           (item) => (item.previousPosition = item.previousPosition || item.newPosition),
         );
@@ -97,7 +98,10 @@ export class TransitionGroupDirective implements AfterViewInit {
               movedItems.push(item);
             }
           });
-          if (movedItems.length === 0) return;
+          if (movedItems.length === 0) {
+            this.ignoredScrollPosition = null;
+            return;
+          }
 
           this.pendingItems = movedItems;
           this.scheduleTransition();
@@ -117,7 +121,7 @@ export class TransitionGroupDirective implements AfterViewInit {
           this.measureFrameId = requestAnimationFrame(() => {
             this.measureFrameId = null;
             if (this.transitionDisabled() || this.isScrolling) return;
-            this.measureNewPositions();
+            this.measureNewPositionsAndTrackScrollAnchor();
             animate();
           });
         }
@@ -209,14 +213,30 @@ export class TransitionGroupDirective implements AfterViewInit {
     this.recordScrollPosition();
   }
 
-  private measureNewPositions(): void {
+  private measureNewPositionsAndTrackScrollAnchor(): void {
+    // Reordering rows off-screen triggers browser scroll anchoring during layout,
+    // which keeps anchored items stationary in the viewport and queues an async scroll event.
     const previousScroll = this.lastScrollPosition;
     this.refreshPosition('newPosition');
     const currentScroll = this.readScrollPosition();
-    if (currentScroll.x !== previousScroll.x || currentScroll.y !== previousScroll.y) {
+    const scrollChanged =
+      currentScroll.x !== previousScroll.x || currentScroll.y !== previousScroll.y;
+    if (scrollChanged && this.hasAnchoredItem()) {
       this.ignoredScrollPosition = currentScroll;
     }
     this.lastScrollPosition = currentScroll;
+  }
+
+  private hasAnchoredItem(): boolean {
+    return (
+      this.items()?.some(
+        (item) =>
+          item.previousPosition !== undefined &&
+          item.newPosition !== undefined &&
+          Math.abs(item.previousPosition.left - item.newPosition.left) < 1 &&
+          Math.abs(item.previousPosition.top - item.newPosition.top) < 1,
+      ) ?? false
+    );
   }
 
   private readScrollPosition(): Position {

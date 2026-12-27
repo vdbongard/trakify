@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   blockExternalTraffic,
   expectLoadedResponsivePoster,
@@ -30,6 +30,18 @@ import {
   makeWatchedShowsSeed,
   type Show,
 } from './helpers/fixtures';
+
+interface FavoriteTransitionsLog {
+  started: string[];
+  ended: string[];
+}
+
+function readFavoriteTransitions(page: Page): Promise<FavoriteTransitionsLog> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { favoriteTransitions: FavoriteTransitionsLog }).favoriteTransitions,
+  );
+}
 
 const watchedSeed = makeWatchedShowsSeed([
   {
@@ -295,29 +307,21 @@ test.describe('Shows progress', () => {
     config.sortOptions = [{ name: 'Favorites first', value: true }];
 
     await seedApp(page, {
-      ...makeWatchedShowsSeed(
-        shows.map((show, index) => ({
-          show,
-          lastWatchedAt: new Date(Date.UTC(2026, 4, 25 - index, 12, 0, 0)).toISOString(),
-        })),
-      ),
-      tmdbShows: Object.fromEntries(
-        shows.map((show) => [String(show.ids.tmdb), makeTmdbShow(show)]),
-      ),
+      ...makeWatchedShowsSeed(shows.map((show) => ({ show }))),
       config,
     });
 
     await page.goto('/shows/progress');
-    await expect(page.getByRole('listitem')).toHaveCount(20);
+    const listItems = page.getByRole('listitem');
+    await expect(listItems).toHaveCount(20);
 
-    const targetRow = page
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('heading', { name: 'Favorite Scroll Show 16', exact: true }) });
+    const targetRow = listItems.filter({
+      has: page.getByRole('heading', { name: 'Favorite Scroll Show 16', exact: true }),
+    });
     await targetRow.scrollIntoViewIfNeeded();
-    await page.evaluate(
-      () =>
+    await targetRow.evaluate(
+      (element) =>
         new Promise<void>((resolve) => {
-          const rows = document.querySelectorAll('t-show-list-item-wrapper');
           const beforeScrollY = window.scrollY;
           let settled = false;
           const finish = (): void => {
@@ -326,7 +330,7 @@ test.describe('Shows progress', () => {
             setTimeout(resolve, 200);
           };
           window.addEventListener('scroll', finish, { once: true });
-          rows[15]?.scrollIntoView({ block: 'center' });
+          element.scrollIntoView({ block: 'center' });
           if (window.scrollY === beforeScrollY) {
             window.removeEventListener('scroll', finish);
             finish();
@@ -337,14 +341,14 @@ test.describe('Shows progress', () => {
     const scrollBeforeFavorite = await page.evaluate(() => window.scrollY);
     expect(scrollBeforeFavorite).toBeGreaterThan(0);
 
-    await page.evaluate(() => {
-      const state = {
-        started: [] as string[],
-        ended: [] as string[],
+    await listItems.evaluateAll((rows) => {
+      const state: FavoriteTransitionsLog = {
+        started: [],
+        ended: [],
       };
       (window as unknown as Record<string, unknown>)['favoriteTransitions'] = state;
-      document.querySelectorAll('t-show-list-item-wrapper').forEach((row) => {
-        const title = row.querySelector('h2')?.textContent?.trim() ?? '';
+      rows.forEach((row) => {
+        const title = row.querySelector('h2, [role="heading"]')?.textContent?.trim() ?? '';
         row.addEventListener('transitionstart', (event) => {
           if (event.target === row && event.propertyName === 'transform') {
             state.started.push(title);
@@ -361,34 +365,16 @@ test.describe('Shows progress', () => {
     await targetRow.getByRole('heading', { name: 'Favorite Scroll Show 16', exact: true }).hover();
     await targetRow.getByRole('button', { name: 'Favorite' }).click();
 
-    await expect(page.getByRole('listitem').first()).toContainText('Favorite Scroll Show 16');
+    await expect(listItems.first()).toContainText('Favorite Scroll Show 16');
 
     await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (
-              window as unknown as {
-                favoriteTransitions: { started: string[]; ended: string[] };
-              }
-            ).favoriteTransitions.started,
-        ),
-      )
+      .poll(async () => (await readFavoriteTransitions(page)).started)
       .toEqual(expect.arrayContaining(['Favorite Scroll Show 16', 'Favorite Scroll Show 17']));
 
     await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (
-              window as unknown as {
-                favoriteTransitions: { started: string[]; ended: string[] };
-              }
-            ).favoriteTransitions.ended,
-        ),
-      )
+      .poll(async () => (await readFavoriteTransitions(page)).ended)
       .toEqual(expect.arrayContaining(['Favorite Scroll Show 16', 'Favorite Scroll Show 17']));
 
-    await expect(page.locator('t-show-list-item-wrapper.move')).toHaveCount(0);
+    await expect(listItems.and(page.locator('.move'))).toHaveCount(0);
   });
 });

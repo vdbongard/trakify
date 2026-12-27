@@ -20,6 +20,24 @@ const waitForTransitionEnd = (element: HTMLElement): Promise<void> =>
     element.addEventListener('transitionend', () => resolve(), { once: true });
   });
 
+const setupScrolledList = async (
+  fixture: ComponentFixture<TestTransitionGroupComponent>,
+  scrollY = 1500,
+): Promise<number[]> => {
+  const initialItems = Array.from({ length: 60 }, (_, index) => index + 1);
+  fixture.componentInstance.items.set(initialItems);
+  fixture.detectChanges();
+  await waitAnimationFrames(2);
+
+  const scrollSettled = new Promise<void>((resolve) => {
+    window.addEventListener('scroll', () => setTimeout(resolve, 150), { once: true });
+  });
+  window.scrollTo(0, scrollY);
+  await scrollSettled;
+
+  return initialItems;
+};
+
 describe('TransitionGroupDirective', () => {
   let fixture: ComponentFixture<TestTransitionGroupComponent>;
 
@@ -179,16 +197,7 @@ describe('TransitionGroupDirective', () => {
   });
 
   it('should keep animating when moving an item above the viewport triggers browser scroll anchoring', async () => {
-    const initialItems = Array.from({ length: 60 }, (_, index) => index + 1);
-    fixture.componentInstance.items.set(initialItems);
-    fixture.detectChanges();
-    await waitAnimationFrames(2);
-
-    const scrollSettled = new Promise<void>((resolve) => {
-      window.addEventListener('scroll', () => setTimeout(resolve, 150), { once: true });
-    });
-    window.scrollTo(0, 1500);
-    await scrollSettled;
+    const initialItems = await setupScrolledList(fixture);
 
     const scrollBeforeReorder = window.scrollY;
     expect(scrollBeforeReorder).toBeGreaterThan(0);
@@ -222,17 +231,36 @@ describe('TransitionGroupDirective', () => {
     expect(shiftedVisibleElement.classList.contains('move')).toBe(false);
   });
 
-  it('should still cancel pending animation when user scrolls after scroll-anchored reorder', async () => {
-    const initialItems = Array.from({ length: 60 }, (_, index) => index + 1);
-    fixture.componentInstance.items.set(initialItems);
+  it('should keep animating when moving an item below the viewport triggers negative scroll anchoring', async () => {
+    const initialItems = await setupScrolledList(fixture, 500);
+
+    const scrollBeforeReorder = window.scrollY;
+    expect(scrollBeforeReorder).toBeGreaterThan(0);
+
+    const movedValue = 1;
+    const reordered = [...initialItems.filter((item) => item !== movedValue), movedValue];
+    fixture.componentInstance.items.set(reordered);
     fixture.detectChanges();
+
+    expect(window.scrollY).toBeLessThan(scrollBeforeReorder);
+
+    const divs = Array.from(
+      fixture.nativeElement.querySelectorAll('.item') as NodeListOf<HTMLDivElement>,
+    );
+    const movedElement = divs[divs.length - 1];
+
     await waitAnimationFrames(2);
 
-    const scrollSettled = new Promise<void>((resolve) => {
-      window.addEventListener('scroll', () => setTimeout(resolve, 150), { once: true });
-    });
-    window.scrollTo(0, 1500);
-    await scrollSettled;
+    expect(movedElement.classList.contains('move')).toBe(true);
+    expect(movedElement.style.transform).toBe('');
+
+    await waitForTransitionEnd(movedElement);
+
+    expect(movedElement.classList.contains('move')).toBe(false);
+  });
+
+  it('should still cancel pending animation when user scrolls after scroll-anchored reorder', async () => {
+    const initialItems = await setupScrolledList(fixture);
 
     const movedValue = 36;
     fixture.componentInstance.items.set([
@@ -255,17 +283,23 @@ describe('TransitionGroupDirective', () => {
     expect(divs.every((div) => !div.classList.contains('move'))).toBe(true);
   });
 
-  it('should animate consecutive reorders moving items above the viewport', async () => {
-    const initialItems = Array.from({ length: 60 }, (_, index) => index + 1);
-    fixture.componentInstance.items.set(initialItems);
+  it('should not misclassify a programmatic scroll before reorder as scroll anchoring', async () => {
+    const initialItems = await setupScrolledList(fixture, 1000);
+
+    window.scrollTo(0, 1400);
+    fixture.componentInstance.items.set([2, 1, ...initialItems.slice(2)]);
     fixture.detectChanges();
+
     await waitAnimationFrames(2);
 
-    const scrollSettled = new Promise<void>((resolve) => {
-      window.addEventListener('scroll', () => setTimeout(resolve, 150), { once: true });
-    });
-    window.scrollTo(0, 1500);
-    await scrollSettled;
+    const divs = Array.from(
+      fixture.nativeElement.querySelectorAll('.item') as NodeListOf<HTMLDivElement>,
+    );
+    expect(divs.every((div) => !div.classList.contains('move'))).toBe(true);
+  });
+
+  it('should animate consecutive reorders moving items above the viewport', async () => {
+    const initialItems = await setupScrolledList(fixture);
 
     const firstMoved = 36;
     const afterFirst = [firstMoved, ...initialItems.filter((item) => item !== firstMoved)];

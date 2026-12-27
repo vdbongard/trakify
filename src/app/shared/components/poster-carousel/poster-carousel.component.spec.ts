@@ -50,15 +50,13 @@ describe('PosterCarouselComponent', () => {
     expect(heading.textContent?.trim()).toBe('Cast');
     expect(fixture.nativeElement.getAttribute('title')).toBeNull();
 
-    const cards = fixture.nativeElement.querySelectorAll(
-      'a.poster-wrapper',
-    ) as NodeListOf<HTMLAnchorElement>;
-    expect(cards).toHaveLength(2);
-    expect(cards[0].getAttribute('href')).toBe('/shows/s/lioness');
-    expect(cards[0].getAttribute('aria-label')).toBeNull();
-    expect(cards[0].getAttribute('title')).toBe('Lioness');
+    const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('href')).toBe('/shows/s/lioness');
+    expect(links[0].getAttribute('aria-label')).toBeNull();
+    expect(links[0].getAttribute('title')).toBe('Lioness');
 
-    const firstImage = cards[0].querySelector('img.carousel-poster') as HTMLImageElement;
+    const firstImage = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
     expect(firstImage.src).toBe('https://image.tmdb.org/t/p/w185/lioness.jpg');
     expect(firstImage.alt).toBe('Lioness');
     expect(firstImage.classList.contains('not-loaded')).toBe(true);
@@ -66,9 +64,9 @@ describe('PosterCarouselComponent', () => {
     fixture.detectChanges();
     expect(firstImage.classList.contains('not-loaded')).toBe(false);
 
-    const fallbackOverlay = cards[1].querySelector('.poster-fallback-title');
+    const fallbackOverlay = links[1].querySelector('.poster-fallback-title');
     expect(fallbackOverlay?.textContent?.trim()).toBe('El Macho');
-    expect(cards[0].querySelector('.carousel-badge')?.getAttribute('aria-label')).toBe('Watched');
+    expect(links[0].querySelector('.carousel-badge')?.getAttribute('aria-label')).toBe('Watched');
   });
 
   it('renders a calm loading placeholder without /poster.png while imagePath is undefined', () => {

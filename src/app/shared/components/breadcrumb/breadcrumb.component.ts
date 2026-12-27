@@ -1,6 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import type { BreadcrumbPart } from '@type/Breadcrumb';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 
 @Component({
@@ -12,5 +12,9 @@ import { TickerComponent } from '@shared/components/ticker/ticker.component';
 export class BreadcrumbComponent {
   parts = input<BreadcrumbPart[]>([]);
 
-  back = history.state?.back;
+  private readonly router = inject(Router);
+
+  get back(): string {
+    return this.router.url;
+  }
 }

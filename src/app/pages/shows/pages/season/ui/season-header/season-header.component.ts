@@ -1,10 +1,10 @@
-import { Component, computed, ElementRef, input, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, viewChild } from '@angular/core';
 import { BreadcrumbPart } from '@type/Breadcrumb';
 import { Season, SeasonProgress } from '@type/trakt/episode';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import { BreadcrumbComponent } from '@shared/components/breadcrumb/breadcrumb.component';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { onKeyArrow } from '@helper/onKeyArrow';
@@ -33,6 +33,8 @@ export class SeasonHeaderComponent {
   progressView = input<ShowProgressSummary>();
   breadcrumbParts = input<BreadcrumbPart[]>([]);
 
+  private readonly router = inject(Router);
+
   previousButton = viewChild('previousButton', { read: ElementRef });
   nextButton = viewChild('nextButton', { read: ElementRef });
 
@@ -58,13 +60,15 @@ export class SeasonHeaderComponent {
     return this.progressView()?.seasons.get(seasonNumber)?.aired ?? 0;
   });
 
-  back = history.state?.back;
-
   constructor() {
     onKeyArrow({
       arrowLeft: () => void this.previous(),
       arrowRight: () => void this.next(),
     });
+  }
+
+  get back(): string {
+    return this.router.url;
   }
 
   previous(): void {

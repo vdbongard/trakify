@@ -244,12 +244,13 @@ describe('HeaderComponent', () => {
   });
 
   describe('component methods and computed state', () => {
-    it('navigates back via browser history only when back state is present', async () => {
+    it('navigates back via browser history only when back state is present and ignores duplicate clicks until navigation finishes', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
+      const router = TestBed.inject(Router);
       const location = TestBed.inject(Location);
       const locationBackSpy = vi.spyOn(location, 'back').mockImplementation(() => undefined);
-      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const navigateSpy = vi.spyOn(router, 'navigateByUrl');
 
       component.goBack();
       expect(locationBackSpy).not.toHaveBeenCalled();
@@ -258,9 +259,15 @@ describe('HeaderComponent', () => {
       fixture.componentRef.setInput('state', { back: '/shows/s/breaking-bad' } as State);
       fixture.detectChanges();
 
-      await page.getByRole('button', { name: 'Back' }).click();
+      const backButton = page.getByRole('button', { name: 'Back' });
+      await backButton.click();
+      await backButton.click();
       expect(locationBackSpy).toHaveBeenCalledTimes(1);
       expect(navigateSpy).not.toHaveBeenCalled();
+
+      await router.navigateByUrl('/shows/s/breaking-bad');
+      await backButton.click();
+      expect(locationBackSpy).toHaveBeenCalledTimes(2);
     });
 
     it('onShare calls navigator.share and handles errors', async () => {

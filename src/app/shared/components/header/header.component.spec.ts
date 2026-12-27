@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { page } from 'vitest/browser';
@@ -243,16 +244,23 @@ describe('HeaderComponent', () => {
   });
 
   describe('component methods and computed state', () => {
-    it('goBack navigates only when url is provided', async () => {
+    it('navigates back via browser history only when back state is present', async () => {
       const fixture = await createComponent(true);
       const component = fixture.componentInstance;
+      const location = TestBed.inject(Location);
+      const locationBackSpy = vi.spyOn(location, 'back').mockImplementation(() => undefined);
       const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
-      await component.goBack(undefined);
+      component.goBack();
+      expect(locationBackSpy).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
 
-      await component.goBack('/shows/progress');
-      expect(navigateSpy).toHaveBeenCalledWith('/shows/progress');
+      fixture.componentRef.setInput('state', { back: '/shows/s/breaking-bad' } as State);
+      fixture.detectChanges();
+
+      await page.getByRole('button', { name: 'Back' }).click();
+      expect(locationBackSpy).toHaveBeenCalledTimes(1);
+      expect(navigateSpy).not.toHaveBeenCalled();
     });
 
     it('onShare calls navigator.share and handles errors', async () => {

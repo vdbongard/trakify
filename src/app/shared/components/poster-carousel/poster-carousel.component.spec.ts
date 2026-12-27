@@ -199,7 +199,20 @@ describe('PosterCarouselComponent', () => {
     fixture.detectChanges();
 
     const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
-    const paddingBottom = parseFloat(getComputedStyle(track).paddingBottom);
+    const measureExpectedTrackHeight = (): number => {
+      const card = track.querySelector('.carousel-card') as HTMLElement;
+      const poster = card.querySelector('.poster-wrapper') as HTMLElement;
+      const info = card.querySelector('.carousel-info') as HTMLElement;
+      const cardGap = parseFloat(getComputedStyle(card).rowGap);
+      const paddingBottom = parseFloat(getComputedStyle(track).paddingBottom);
+      return Math.round(
+        poster.getBoundingClientRect().height +
+          cardGap +
+          info.getBoundingClientRect().height +
+          paddingBottom,
+      );
+    };
+
     const loadingHeight = track.clientHeight;
     expect(loadingHeight).toBeGreaterThan(0);
 
@@ -209,28 +222,15 @@ describe('PosterCarouselComponent', () => {
 
     fixture.componentRef.setInput('items', sampleItems);
     fixture.detectChanges();
-    const twoLineCard = fixture.nativeElement.querySelector('.carousel-card') as HTMLElement;
-    const poster = twoLineCard.querySelector('.poster-wrapper') as HTMLElement;
-    const info = twoLineCard.querySelector('.carousel-info') as HTMLElement;
-    const cardGap = parseFloat(getComputedStyle(twoLineCard).rowGap);
-    const twoLineContentHeight =
-      poster.getBoundingClientRect().height + cardGap + info.getBoundingClientRect().height;
     const twoLineTrackHeight = track.clientHeight;
-    expect(twoLineTrackHeight).toBe(Math.round(twoLineContentHeight + paddingBottom));
+    expect(twoLineTrackHeight).toBe(measureExpectedTrackHeight());
     expect(twoLineTrackHeight).toBe(loadingHeight);
 
     fixture.componentRef.setInput('items', [
       { ...sampleItems[0], id: 10, secondaryText: undefined },
     ]);
     fixture.detectChanges();
-    const oneLineCard = fixture.nativeElement.querySelector('.carousel-card') as HTMLElement;
-    const oneLinePoster = oneLineCard.querySelector('.poster-wrapper') as HTMLElement;
-    const oneLineInfo = oneLineCard.querySelector('.carousel-info') as HTMLElement;
-    const oneLineContentHeight =
-      oneLinePoster.getBoundingClientRect().height +
-      cardGap +
-      oneLineInfo.getBoundingClientRect().height;
-    expect(track.clientHeight).toBe(Math.round(oneLineContentHeight + paddingBottom));
+    expect(track.clientHeight).toBe(measureExpectedTrackHeight());
     expect(track.clientHeight).toBeLessThan(twoLineTrackHeight);
   });
 });

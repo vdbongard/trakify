@@ -516,6 +516,7 @@ test.describe('Show page', () => {
   test('keeps the list poster painted during the view transition while the header poster size loads', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
     await seedApp(page, {
       ...watchedSeed,
       tmdbShows: {

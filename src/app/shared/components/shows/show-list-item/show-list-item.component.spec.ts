@@ -63,12 +63,34 @@ describe('ShowListItemComponent', () => {
         'https://image.tmdb.org/t/p/w154/test-poster.jpg 154w',
         'https://image.tmdb.org/t/p/w185/test-poster.jpg 185w',
         'https://image.tmdb.org/t/p/w342/test-poster.jpg 342w',
+        'https://image.tmdb.org/t/p/w500/test-poster.jpg 500w',
       ].join(', '),
     );
-    expect(image.sizes).toBe('auto, (min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
+    expect(image.sizes).toBe('auto, (min-width: 1200px) 160px, (min-width: 576px) 128px, 80px');
 
     const priorityImage = renderPoster({ index: 0 });
-    expect(priorityImage.sizes).toBe('(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px');
+    expect(priorityImage.sizes).toBe('(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px');
+  });
+
+  it('sizes the poster column to 80px on mobile, 128px on tablet, and 160px on desktop', async () => {
+    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+    fixture.detectChanges();
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    const initialWidth = window.innerWidth;
+    const initialHeight = window.innerHeight;
+
+    try {
+      await page.viewport(390, 844);
+      expect(image.getBoundingClientRect().width).toBeCloseTo(80, 0);
+
+      await page.viewport(768, 1024);
+      expect(image.getBoundingClientRect().width).toBeCloseTo(128, 0);
+
+      await page.viewport(1280, 800);
+      expect(image.getBoundingClientRect().width).toBeCloseTo(160, 0);
+    } finally {
+      await page.viewport(initialWidth, initialHeight);
+    }
   });
 
   it('should use a fallback show name in the poster description', () => {

@@ -113,9 +113,9 @@ export async function expectLoadedResponsivePoster(
   await expect(poster).toBeVisible();
   await expect(poster).toHaveAttribute(
     'sizes',
-    '(min-width: 1200px) 128px, (min-width: 576px) 96px, 80px',
+    '(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px',
   );
-  for (const width of [92, 154, 185, 342]) {
+  for (const width of [92, 154, 185, 342, 500]) {
     await expect(poster).toHaveAttribute(
       'srcset',
       new RegExp(`/w${width}${options.posterPath.replaceAll('.', '\\.')} ${width}w`),
@@ -126,12 +126,14 @@ export async function expectLoadedResponsivePoster(
       poster.evaluate((img: HTMLImageElement) => ({
         complete: img.complete,
         naturalWidth: img.naturalWidth,
+        renderedWidth: Math.round(img.getBoundingClientRect().width),
         currentSrc: img.currentSrc,
       })),
     )
     .toEqual({
       complete: true,
       naturalWidth: options.expectedWidth,
+      renderedWidth: options.expectedWidth,
       currentSrc: `${tmdbImageBaseUrl}/t/p/${options.expectedSize}${options.posterPath}`,
     });
 }

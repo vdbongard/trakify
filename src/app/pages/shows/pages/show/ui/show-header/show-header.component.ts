@@ -162,6 +162,7 @@ export class ShowHeaderComponent implements OnDestroy {
       if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() => this.updateOverviewOverflow(wrapper, overview));
       observer.observe(overview);
+      observer.observe(wrapper);
       onCleanup(() => observer.disconnect());
     },
   });

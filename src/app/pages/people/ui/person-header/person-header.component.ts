@@ -161,6 +161,7 @@ export class PersonHeaderComponent implements OnDestroy {
       if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() => this.updateBiographyOverflow(wrapper, content));
       observer.observe(content);
+      observer.observe(wrapper);
       onCleanup(() => observer.disconnect());
     },
   });

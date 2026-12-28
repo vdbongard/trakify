@@ -1,3 +1,4 @@
+@use '../../../../../../shared/styles/mixins' as mixins;
 @use '../../../../../../shared/styles/variables' as vars;
 
 :host {
@@ -148,22 +149,7 @@
 }
 
 .overview-wrapper {
-  --overview-collapsed-lines: 6;
-  --overview-collapsed-height: calc(var(--overview-collapsed-lines) * 1lh);
-  overflow: clip;
-  transition: height var(--transition-duration) var(--ease-out);
-
-  @media (min-width: vars.$breakpoint-sm) {
-    --overview-collapsed-lines: 10;
-  }
-
-  &.collapsed {
-    max-block-size: var(--overview-collapsed-height);
-  }
-
-  &.faded {
-    mask-image: linear-gradient(to top, transparent, black 1lh);
-  }
+  @include mixins.collapsible-overview;
 }
 
 .show-buttons {

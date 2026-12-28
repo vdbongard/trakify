@@ -517,6 +517,7 @@ test.describe('Show page', () => {
           'Albuquerque',
           'Heisenberg',
         ];
+        const overviewRect = overview.getBoundingClientRect();
         return {
           wrapperHeight: Math.round(wrapper.getBoundingClientRect().height),
           inlineHeight: wrapper.style.height,
@@ -529,8 +530,8 @@ test.describe('Show page', () => {
             const rect = range.getBoundingClientRect();
             return {
               word,
-              left: Math.round(rect.left),
-              top: Math.round(rect.top),
+              left: Math.round(rect.left - overviewRect.left),
+              top: Math.round(rect.top - overviewRect.top),
             };
           }),
         };

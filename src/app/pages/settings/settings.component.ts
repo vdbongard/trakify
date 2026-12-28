@@ -32,27 +32,23 @@ import { Theme } from '@type/Enum';
 export default class SettingsComponent {
   private static readonly updateStatusUi: Record<
     AppUpdateStatus,
-    { busy: boolean; buttonLabel: string; description: string }
+    { busy: boolean; buttonLabel: string }
   > = {
     idle: {
       busy: false,
       buttonLabel: 'Check for updates',
-      description: 'Check if a newer version of Trakify is ready to install.',
     },
     checking: {
       busy: true,
       buttonLabel: 'Checking...',
-      description: 'Checking for a newer version of Trakify...',
     },
     downloading: {
       busy: true,
       buttonLabel: 'Downloading...',
-      description: 'A new version was found and is downloading in the background...',
     },
     ready: {
       busy: false,
       buttonLabel: 'Install update',
-      description: 'A new version of Trakify is ready to install.',
     },
   };
 
@@ -73,15 +69,13 @@ export default class SettingsComponent {
   readonly updateButtonLabel = computed(
     () => SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].buttonLabel,
   );
-  readonly updateDescription = computed(() =>
-    this.appStatus.isUpdateCheckEnabled
-      ? SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].description
-      : 'Update checks are only available in production builds with service worker support.',
-  );
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly isSyncing = this.syncService.isSyncing;
   readonly isUpdateCheckEnabled = this.appStatus.isUpdateCheckEnabled;
   readonly updateStatus = this.appStatus.updateStatus;
+  readonly updateDescription = this.appStatus.isUpdateCheckEnabled
+    ? 'Check if a newer version of Trakify is ready to install.'
+    : 'Update checks are only available in production builds with service worker support.';
 
   protected readonly Theme = Theme;
   protected readonly Languages: readonly Language[] = [

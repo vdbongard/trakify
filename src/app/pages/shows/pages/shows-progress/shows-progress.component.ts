@@ -11,6 +11,8 @@ import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { createPagedSlice } from '@helper/pagedSlice';
+import { matchShowSlug } from '@helper/getShowSlug';
+import { ViewTransitionService } from '@services/view-transition.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -40,6 +42,7 @@ export default class ShowsProgressComponent {
   private readonly configService = inject(ConfigService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   isRestoring = computed(() => this.queryPersistence?.isRestoring() ?? false);
 
@@ -60,6 +63,10 @@ export default class ShowsProgressComponent {
 
   pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
     resetOn: () => this.paginationResetKey(),
+    ensureVisible: matchShowSlug(
+      this.viewTransition.returningShowSlug(),
+      (showInfo) => showInfo.show,
+    ),
   });
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);

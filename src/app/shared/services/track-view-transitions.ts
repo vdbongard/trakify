@@ -18,7 +18,16 @@ export function trackViewTransitions({ transition, from, to }: ViewTransitionInf
   ) {
     transition.skipTransition();
   }
-  viewTransitionService.track(transition);
+  viewTransitionService.track(transition, showRouteSlug(from));
+}
+
+function showRouteSlug(snapshot: ActivatedRouteSnapshot | undefined): string | undefined {
+  if (!snapshot) return undefined;
+  const segments = routeSegments(snapshot);
+  if (segments.length === 3 && segments[0] === 'shows' && segments[1] === 's') {
+    return segments[2];
+  }
+  return undefined;
 }
 
 function isSameRouteFragmentChange(
@@ -44,6 +53,10 @@ function isWithinLocalSearchRoute(
 }
 
 function routePathWithoutFragment(snapshot: ActivatedRouteSnapshot): string {
+  return routeSegments(snapshot).join('/');
+}
+
+function routeSegments(snapshot: ActivatedRouteSnapshot): string[] {
   const segments: string[] = [];
   let current: ActivatedRouteSnapshot | null = snapshot;
   while (current) {
@@ -52,7 +65,7 @@ function routePathWithoutFragment(snapshot: ActivatedRouteSnapshot): string {
     }
     current = current.firstChild;
   }
-  return segments.join('/');
+  return segments;
 }
 
 function sameQueryParams(

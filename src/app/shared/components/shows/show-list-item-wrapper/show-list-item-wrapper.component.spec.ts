@@ -85,7 +85,7 @@ describe('ShowListItemWrapperComponent', () => {
     expect(getComputedStyle(title).cursor).toBe('pointer');
   });
 
-  it('applies content-visibility deferral only to below-the-fold rows', () => {
+  it('applies content-visibility deferral only to below-the-fold rows unless disabled', () => {
     createComponent({ index: 0 });
     expect(fixture.nativeElement.querySelector('a.show-link.deferred-row')).toBeNull();
 
@@ -98,6 +98,10 @@ describe('ShowListItemWrapperComponent', () => {
     ) as HTMLElement | null;
     expect(deferredLink).toBeTruthy();
     expect(getComputedStyle(deferredLink!).contentVisibility).toBe('auto');
+
+    fixture.componentRef.setInput('disableDeferral', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a.show-link.deferred-row')).toBeNull();
   });
 
   it('matches deferred row intrinsic block size to the responsive poster height', async () => {

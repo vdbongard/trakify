@@ -151,6 +151,8 @@ export default class ShowComponent implements OnDestroy {
     if (!show) return undefined;
     const showProgress = this.showProgress();
     if (showProgress) return showProgress.completed === 0;
+    if (this.showWatched()) return false;
+    if (this.hasSyncedLibraryCache()) return true;
     return this.showProgressPending() ? undefined : true;
   });
 

@@ -327,6 +327,52 @@ test.describe('Show page', () => {
     expect(Math.abs(seasonsTopAfter - seasonsTopBefore)).toBeLessThanOrEqual(48);
   });
 
+  test('renders the Add to watchlist button immediately when opening an unstarted show from the weekly shows list', async ({
+    page,
+  }) => {
+    const showWithSeason = makeTmdbShow(breakingBad, {
+      seasons: [makeTmdbShowSeason(1)],
+    });
+    await seedApp(page, {
+      showsWatched: [],
+      showsProgressOverview: {},
+      watchlist: [],
+    });
+
+    const progressGate = createResponseGate();
+
+    await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+      { watcher_count: 100, play_count: 500, collected_count: 50, show: breakingBad },
+    ]);
+    await mockShowPageApi(page, breakingBad);
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...showWithSeason,
+      aggregate_credits: { cast: [] },
+    });
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/progress/watched`),
+      makeShowProgress(breakingBad, {
+        completed: 0,
+        aired: 10,
+        nextEpisode: makeEpisode(breakingBad, { season: 1, number: 1, title: 'Pilot' }),
+      }),
+      { gate: progressGate.wait },
+    );
+
+    await page.goto('/shows/add-show');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+
+    await page.locator('t-show-list-item-wrapper a').first().click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+
+    // Add to watchlist is visible immediately while show progress is still gated.
+    await expect(page.getByRole('button', { name: 'Add to watchlist' })).toBeVisible();
+
+    progressGate.release();
+    await expect(page.getByRole('button', { name: 'Add to watchlist' })).toBeVisible();
+  });
+
   test('shows the first episode when viewing a show page while logged out', async ({ page }) => {
     const progressRequests: string[] = [];
     page.on('request', (request) => {

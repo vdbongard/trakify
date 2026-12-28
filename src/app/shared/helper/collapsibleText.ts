@@ -14,9 +14,10 @@ export function measureCollapsedTextHeight(
   cachedHeight?: number,
 ): { height: number; cachedMaxBlockSize?: number } {
   const style = getComputedStyle(wrapper);
+  const collapsedLines = getCollapsedLineCount(style);
   const lineHeight = Number.parseFloat(style.lineHeight);
   if (Number.isFinite(lineHeight)) {
-    return { height: lineHeight * COLLAPSED_OVERVIEW_LINES, cachedMaxBlockSize: cachedHeight };
+    return { height: lineHeight * collapsedLines, cachedMaxBlockSize: cachedHeight };
   }
   const maxBlockSize = Number.parseFloat(style.maxBlockSize);
   if (Number.isFinite(maxBlockSize)) {
@@ -26,7 +27,7 @@ export function measureCollapsedTextHeight(
     return { height: cachedHeight, cachedMaxBlockSize: cachedHeight };
   }
   return {
-    height: Number.parseFloat(style.fontSize) * 1.2 * COLLAPSED_OVERVIEW_LINES,
+    height: Number.parseFloat(style.fontSize) * 1.2 * collapsedLines,
     cachedMaxBlockSize: cachedHeight,
   };
 }
@@ -53,6 +54,11 @@ export function toggleCollapsibleTextHeight(
 }
 
 let nextId = 0;
+
+function getCollapsedLineCount(style: CSSStyleDeclaration): number {
+  const parsed = Number.parseFloat(style.getPropertyValue('--overview-collapsed-lines'));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : COLLAPSED_OVERVIEW_LINES;
+}
 
 function hasHeightTransition(wrapper: HTMLElement): boolean {
   return getComputedStyle(wrapper)

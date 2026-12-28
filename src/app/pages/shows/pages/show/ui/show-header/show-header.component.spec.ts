@@ -384,6 +384,35 @@ describe('ShowHeaderComponent', () => {
     expect(wrapper.classList.contains('faded')).toBe(false);
   });
 
+  it('uses a taller collapsed overview on tablet and desktop viewports than on mobile', async () => {
+    const initialWidth = window.innerWidth;
+    const initialHeight = window.innerHeight;
+    const longOverview =
+      'Walter White is an overqualified high school chemistry teacher struggling with a recent diagnosis. '.repeat(
+        18,
+      );
+
+    try {
+      await page.viewport(390, 844);
+      const { wrapper } = renderOverview({ overview: longOverview, width: '360px', isSmall: true });
+      await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+      const mobileCollapsedHeight = Math.round(wrapper.getBoundingClientRect().height);
+
+      await page.viewport(768, 1024);
+      fixture.nativeElement.style.width = '720px';
+      fixture.componentRef.setInput('isSmall', false);
+      fixture.detectChanges();
+
+      await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+      await vi.waitFor(() => {
+        expect(Math.round(wrapper.getBoundingClientRect().height)).toBe(200);
+      });
+      expect(mobileCollapsedHeight).toBe(120);
+    } finally {
+      await page.viewport(initialWidth, initialHeight);
+    }
+  });
+
   it('animates overview height smoothly and clears inline styles after transitionend', async () => {
     const { wrapper } = renderOverview({ transitionDuration: '60ms' });
 

@@ -9,7 +9,7 @@
   </a>
 } @else {
   <div class="still-wrapper" [style.view-transition-name]="transitionName()">
-    @if (tmdbEpisode()?.still_path) {
+    @if (hasLightboxStill()) {
       <a
         class="image-link"
         [href]="originalStillSrc()"
@@ -27,45 +27,26 @@
 }
 
 <ng-template #stillContent>
-  @if (tmdbEpisode()?.still_path) {
-    <ng-container *ngTemplateOutlet="image" />
-  } @else if (!isStillLoading() && (tmdbEpisode() || hasEpisode())) {
-    <img
-      [alt]="withLink() ? 'Open episode' : ''"
-      src="/still.png"
-      [attr.fetchpriority]="priority() ? 'high' : null"
-      [attr.loading]="priority() ? 'eager' : 'lazy'"
-      width="800"
-      height="450"
-    />
-  } @else {
-    <div class="still-thumbnail" #imageElement></div>
-  }
-</ng-template>
-
-<ng-template #image>
-  @if (transitionTarget()) {
-    <img
-      class="still-thumbnail still-stand-in"
-      [src]="IMAGE_PREFIX_W300 + tmdbEpisode()?.still_path"
-      decoding="sync"
-      width="300"
-      height="169"
-      alt=""
-    />
-  }
-  <img
+  <t-artwork-image
+    class="still-artwork"
     [src]="stillSrc()"
     [srcset]="stillSrcset()"
     sizes="(min-width: 55rem) 53rem, calc(100vw - 2rem)"
-    [attr.fetchpriority]="priority() ? 'high' : null"
-    [attr.loading]="priority() ? 'eager' : 'lazy'"
-    width="780"
-    height="439"
+    [width]="780"
+    [height]="439"
     alt="Episode still"
-    (load)="onStillImageLoad()"
-    class="image still-thumbnail"
-    [class.not-loaded]="!stillLoaded() && !transitionTarget()"
-    #imageElement
+    [fallbackAlt]="fallbackAlt()"
+    fallbackVariant="still"
+    [isMissing]="isStillMissing()"
+    [priority]="priority()"
+    [disableFadeIn]="transitionTarget()"
+    [standInSrc]="standInStillSrc()"
+    standInClass="still-thumbnail still-stand-in"
+    [standInWidth]="300"
+    [standInHeight]="169"
+    imageClass="image still-thumbnail"
+    placeholderClass="still-thumbnail"
+    (imageLoad)="onStillImageLoad($event)"
+    (imageError)="onStillImageError()"
   />
 </ng-template>

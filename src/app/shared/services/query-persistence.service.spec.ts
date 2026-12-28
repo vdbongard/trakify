@@ -317,7 +317,26 @@ describe('QueryPersistenceService', () => {
     });
     await firstClient.query({
       queryKey: queryKeys.tmdbSeason(1399, 1),
-      queryFn: () => Promise.resolve({ id: 10, name: 'Season 1', episodes: [] }),
+      queryFn: () =>
+        Promise.resolve({
+          id: 10,
+          name: 'Season 1',
+          poster_path: '/season-1.jpg',
+          episodes: [{ episode_number: 1, still_path: '/still.jpg' }],
+        }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
+    await firstClient.query({
+      queryKey: queryKeys.tmdbSeason(1399, 2),
+      queryFn: () =>
+        Promise.resolve({
+          id: 11,
+          name: 'Season 2',
+          poster_path: '/season-2.jpg',
+          episodes: [{ episode_number: 1, still_path: null }],
+        }),
       staleTime: Infinity,
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
@@ -329,8 +348,15 @@ describe('QueryPersistenceService', () => {
       gcTime: TIER_2_GC_TIME,
       meta: { persist: true },
     });
+    await firstClient.query({
+      queryKey: queryKeys.tmdbEpisode(1399, 1, 2),
+      queryFn: () => Promise.resolve({ id: 21, name: 'Missing Still', still_path: null }),
+      staleTime: Infinity,
+      gcTime: TIER_2_GC_TIME,
+      meta: { persist: true },
+    });
 
-    expect((await firstPersister.restoreClient())?.clientState.queries).toHaveLength(4);
+    expect((await firstPersister.restoreClient())?.clientState.queries).toHaveLength(6);
 
     TestBed.resetTestingModule();
 
@@ -373,9 +399,15 @@ describe('QueryPersistenceService', () => {
       const restoredSeasonQuery = secondClient
         .getQueryCache()
         .find({ queryKey: queryKeys.tmdbSeason(1399, 1) });
+      const restoredMissingStillSeasonQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbSeason(1399, 2) });
       const restoredEpisodeQuery = secondClient
         .getQueryCache()
         .find({ queryKey: queryKeys.tmdbEpisode(1399, 1, 1) });
+      const restoredMissingStillEpisodeQuery = secondClient
+        .getQueryCache()
+        .find({ queryKey: queryKeys.tmdbEpisode(1399, 1, 2) });
 
       expect(restoredShowQuery?.state.data).toEqual({ id: 1399, poster_path: '/old-poster.jpg' });
       expect(restoredShowQuery?.state.isInvalidated).toBe(false);
@@ -400,7 +432,9 @@ describe('QueryPersistenceService', () => {
       expect(restoredShowQuery?.state.isInvalidated).toBe(true);
       expect(restoredShowDetailQuery?.state.isInvalidated).toBe(true);
       expect(restoredSeasonQuery?.state.isInvalidated).toBe(false);
+      expect(restoredMissingStillSeasonQuery?.state.isInvalidated).toBe(true);
       expect(restoredEpisodeQuery?.state.isInvalidated).toBe(false);
+      expect(restoredMissingStillEpisodeQuery?.state.isInvalidated).toBe(true);
 
       const fetchShow = vi.fn().mockResolvedValue({ id: 1399, poster_path: '/new-poster.jpg' });
       const revalidated = await secondClient.query({

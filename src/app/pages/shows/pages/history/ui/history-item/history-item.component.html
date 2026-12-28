@@ -1,18 +1,15 @@
 <div class="thumb">
-  @if (stillPath()) {
-    <img
-      class="thumb-image"
-      #thumbnailImage
-      [ngSrc]="IMAGE_PREFIX_W300 + stillPath()"
-      disableOptimizedSrcset
-      [priority]="isPriority()"
-      width="300"
-      height="169"
-      [alt]="episodeTitle()"
-    />
-  } @else {
-    <div class="thumb-placeholder"></div>
-  }
+  <t-artwork-image
+    [src]="stillSrc()"
+    fallbackVariant="still"
+    [isMissing]="isStillMissing()"
+    [priority]="isPriority()"
+    [width]="300"
+    [height]="169"
+    [alt]="episodeTitle()"
+    imageClass="thumb-image"
+    placeholderClass="thumb-placeholder"
+  />
 </div>
 
 <div class="details">

@@ -5,6 +5,7 @@ import { Injectable, signal } from '@angular/core';
 })
 export class PosterCacheService {
   static readonly defaultPosterUrl = '/poster.png';
+  static readonly defaultStillUrl = '/still.png';
 
   private readonly paintedPosterUrls = signal<ReadonlySet<string>>(new Set());
   private readonly paintedPosterUrlsByPath = signal<ReadonlyMap<string, string>>(new Map());

@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { EpisodeStillComponent } from './episode-still.component';
-import { resetPaintedStills } from './episode-still-cache';
 import { provideRouter } from '@angular/router';
 import type { TmdbEpisode } from '@type/tmdb/episode';
 
@@ -12,7 +11,6 @@ describe('EpisodeStillComponent', () => {
   let nativeElement: HTMLElement;
 
   beforeEach(async () => {
-    resetPaintedStills();
     await TestBed.configureTestingModule({
       imports: [EpisodeStillComponent],
       providers: [provideRouter([])],

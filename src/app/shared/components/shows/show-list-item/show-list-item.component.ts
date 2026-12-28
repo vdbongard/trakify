@@ -2,8 +2,6 @@ import {
   afterEveryRender,
   Component,
   computed,
-  ElementRef,
-  inject,
   input,
   linkedSignal,
   output,
@@ -16,22 +14,23 @@ import type { Show, ShowWatched } from '@type/trakt/show';
 import type { TmdbSeason } from '@type/tmdb/episode';
 import type { TmdbShow } from '@type/tmdb/show';
 import { IMAGE_PREFIX_W185 } from '@constants';
-import { NgOptimizedImage } from '@angular/common';
+import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { ShowListItemContentComponent } from '@shared/components/shows/show-list-item-content/show-list-item-content.component';
 import { ShowListItemActionsComponent } from './show-list-item-actions/show-list-item-actions.component';
 import { ShowMeta } from '@type/Chip';
 import { getShowId } from '@helper/IdGetters';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
-import { PosterCacheService } from '@services/poster-cache.service';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 
 @Component({
   selector: 't-show-list-item',
-  imports: [NgOptimizedImage, ShowListItemContentComponent, ShowListItemActionsComponent],
+  imports: [ArtworkImageComponent, ShowListItemContentComponent, ShowListItemActionsComponent],
   templateUrl: './show-list-item.component.html',
   styleUrl: './show-list-item.component.scss',
 })
 export class ShowListItemComponent {
+  private static readonly posterSrcsetWidths = [92, 154, 185, 342, 500] as const;
+
   show = input.required<Show>();
   showMeta = input<ShowMeta[]>();
   showWatched = input<ShowWatched>();
@@ -61,9 +60,7 @@ export class ShowListItemComponent {
   addShow = output<Show>();
   removeShow = output<Show>();
 
-  private readonly posterCache = inject(PosterCacheService);
-
-  posterImage = viewChild<ElementRef<HTMLImageElement>>('posterImage');
+  posterArtwork = viewChild(ArtworkImageComponent);
 
   posterPath = computed(() => {
     const nextEpisode = this.progressView()?.nextEpisode;
@@ -74,11 +71,21 @@ export class ShowListItemComponent {
     return getShowPosterPath(this.tmdbShow(), seasonNumber, this.tmdbSeason());
   });
 
-  posterLoaded = computed(() => {
-    const posterPath = this.posterPath();
-    if (!posterPath) return this.posterCache.isUrlPainted(PosterCacheService.defaultPosterUrl);
-    return this.posterCache.getPaintedUrl(posterPath) !== undefined;
+  posterSrc = computed(() => {
+    const path = this.posterPath();
+    return path ? IMAGE_PREFIX_W185 + path : undefined;
   });
+
+  isPosterMissing = computed(() => {
+    const tmdbShow = this.tmdbShow();
+    return Boolean((tmdbShow && !tmdbShow.poster_path) || tmdbShow === null);
+  });
+
+  posterAlt = computed(() =>
+    this.tmdbShow() || this.show()
+      ? `${this.tmdbShow()?.name || this.show().title || 'Unknown show'} Poster`
+      : 'Poster',
+  );
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
     source: () => this.index(),
@@ -93,11 +100,11 @@ export class ShowListItemComponent {
 
   isPriority = computed(() => (this.initialIndex() ?? Infinity) <= 4);
 
-  imageLoading = computed(() =>
+  imageLoading = computed<'eager' | 'lazy' | undefined>(() =>
     !this.isPriority() && this.initialWithEagerImage() ? 'eager' : undefined,
   );
 
-  protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
+  protected readonly POSTER_SRCSET_WIDTHS = ShowListItemComponent.posterSrcsetWidths;
 
   constructor() {
     afterEveryRender(() => {
@@ -105,16 +112,8 @@ export class ShowListItemComponent {
     });
   }
 
-  onPosterLoad(event: Event): void {
-    this.posterCache.recordPosterFromEvent(this.posterPath(), event);
-  }
-
-  onDefaultPosterLoad(): void {
-    this.posterCache.recordUrl(PosterCacheService.defaultPosterUrl);
-  }
-
   private setViewTransitionName(): void {
-    const posterImage = this.posterImage()?.nativeElement;
+    const posterImage = this.posterArtwork()?.imageElement()?.nativeElement;
     if (!posterImage) return;
     if (this.withoutCustomProperty() || !this.show()) {
       posterImage.style.removeProperty('view-transition-name');

@@ -1,16 +1,9 @@
-import {
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-  linkedSignal,
-  viewChild,
-} from '@angular/core';
-import { DecimalPipe, formatDate, NgOptimizedImage } from '@angular/common';
+import { Component, computed, inject, input, linkedSignal, viewChild } from '@angular/core';
+import { DecimalPipe, formatDate } from '@angular/common';
 import { EPISODE_STILL_TRANSITION_NAME, IMAGE_PREFIX_W300 } from '@constants';
 import { episodeTitle as toEpisodeTitle } from '@helper/episodeTitle';
 import { translated } from '@helper/translation';
+import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { TranslationService } from '../../../../data/translation.service';
 import type { HistoryPlay } from '@type/trakt/show';
@@ -19,7 +12,7 @@ import type { TmdbShow } from '@type/tmdb/show';
 
 @Component({
   selector: 't-history-item',
-  imports: [DecimalPipe, NgOptimizedImage, TickerComponent],
+  imports: [DecimalPipe, ArtworkImageComponent, TickerComponent],
   templateUrl: './history-item.component.html',
   styleUrl: './history-item.component.scss',
 })
@@ -31,7 +24,7 @@ export class HistoryItemComponent {
 
   private readonly translationService = inject(TranslationService);
 
-  thumbnailImage = viewChild<ElementRef<HTMLImageElement>>('thumbnailImage');
+  thumbnailArtwork = viewChild(ArtworkImageComponent);
 
   initialIndex = linkedSignal<number | undefined, number | undefined>({
     source: () => this.index(),
@@ -59,18 +52,25 @@ export class HistoryItemComponent {
   );
 
   stillPath = computed(() => this.tmdbEpisode()?.still_path);
+  stillSrc = computed(() => {
+    const path = this.stillPath();
+    return path ? IMAGE_PREFIX_W300 + path : undefined;
+  });
+  isStillMissing = computed(() => {
+    const episode = this.tmdbEpisode();
+    return episode !== undefined && !episode?.still_path;
+  });
   watchedAt = computed(() => formatDate(this.play().watched_at, 'HH:mm', 'en-US'));
 
-  protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
-
   prepareViewTransition(): void {
-    this.thumbnailImage()?.nativeElement.style.setProperty(
-      'view-transition-name',
-      EPISODE_STILL_TRANSITION_NAME,
-    );
+    this.thumbnailArtwork()
+      ?.imageElement()
+      ?.nativeElement.style.setProperty('view-transition-name', EPISODE_STILL_TRANSITION_NAME);
   }
 
   clearViewTransition(): void {
-    this.thumbnailImage()?.nativeElement.style.removeProperty('view-transition-name');
+    this.thumbnailArtwork()
+      ?.imageElement()
+      ?.nativeElement.style.removeProperty('view-transition-name');
   }
 }

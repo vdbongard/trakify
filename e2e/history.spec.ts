@@ -198,7 +198,10 @@ test.describe('History', () => {
       'src',
       /\/t\/p\/w300\/still\.jpg$/,
     );
-    await expect(page.getByRole('link', { name: /S01E01/ }).getByRole('img')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /S01E01/ }).getByRole('img')).toHaveAttribute(
+      'src',
+      '/still.png',
+    );
 
     await expect(episode.getByText('09:00')).toHaveCSS('cursor', 'default');
     await expect(page.getByRole('img', { name: 'Breakage' })).toHaveCSS('cursor', 'pointer');
@@ -213,6 +216,41 @@ test.describe('History', () => {
     expect(
       imageWarnings.filter((text) => IMAGE_DIAGNOSTICS.some((code) => text.includes(code))),
     ).toEqual([]);
+  });
+
+  test('refreshes a cached Episode missing still_path on reload and swaps in the new still', async ({
+    page,
+  }) => {
+    let episodeRequests = 0;
+
+    await seedApp(page);
+    await mockTmdbImageSize(page, 'w300', 300, 169);
+    await mockTrakt(page, pathEquals('/users/me/history/episodes'), [todayPlay]);
+    await mockTmdb(page, pathEquals('/3/tv/1399'), {
+      ...makeTmdbShow(breakingBad),
+      poster_path: '/poster.jpg',
+    });
+    await page.route('https://api.themoviedb.org/3/tv/1399/season/2/episode/5**', async (route) => {
+      episodeRequests += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...makeTmdbEpisode(breakingBad, 2, 5, 'Breakage'),
+          still_path: episodeRequests === 1 ? null : '/newly-added-still.jpg',
+        }),
+      });
+    });
+
+    await page.goto('/shows/history');
+    const rowImage = page.getByRole('img', { name: 'Breakage' });
+    await expect(rowImage).toHaveAttribute('src', '/still.png');
+
+    await page.reload();
+    await expect(rowImage).toHaveAttribute('src', /\/t\/p\/w300\/newly-added-still\.jpg$/, {
+      timeout: 10_000,
+    });
+    expect(episodeRequests).toBe(2);
   });
 
   test("shows the Show and Episode titles in the viewer's language", async ({ page }) => {

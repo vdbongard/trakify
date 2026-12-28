@@ -130,8 +130,7 @@ export class QueryPersistenceService {
       } else {
         query.gcTime = TIER_2_GC_TIME;
         query.setOptions({ ...query.options, gcTime: TIER_2_GC_TIME });
-        const prefix = query.queryKey[0];
-        if (prefix === queryKeyPrefixes.tmdbShows || prefix === queryKeyPrefixes.tmdbShowDetails) {
+        if (this.shouldRevalidateRestoredTmdbQuery(query)) {
           restoredTmdbUpdatedAt.set(query.queryHash, query.state.dataUpdatedAt);
         }
       }
@@ -140,6 +139,29 @@ export class QueryPersistenceService {
     if (restoredTmdbUpdatedAt.size > 0) {
       this.scheduleTmdbRevalidation(restoredTmdbUpdatedAt);
     }
+  }
+
+  private shouldRevalidateRestoredTmdbQuery(query: {
+    queryKey: readonly unknown[];
+    state: { data: unknown };
+  }): boolean {
+    const prefix = query.queryKey[0];
+    if (prefix === queryKeyPrefixes.tmdbShows || prefix === queryKeyPrefixes.tmdbShowDetails) {
+      return true;
+    }
+    if (prefix === queryKeyPrefixes.tmdbEpisodes) {
+      const episode = query.state.data as { still_path?: string | null } | undefined;
+      return !episode?.still_path;
+    }
+    if (prefix === queryKeyPrefixes.tmdbSeasons) {
+      const season = query.state.data as
+        | { poster_path?: string | null; episodes?: { still_path?: string | null }[] }
+        | undefined;
+      return (
+        !season?.poster_path || Boolean(season.episodes?.some((episode) => !episode.still_path))
+      );
+    }
+    return false;
   }
 
   private scheduleTmdbRevalidation(restoredTmdbUpdatedAt: ReadonlyMap<string, number>): void {
@@ -175,6 +197,8 @@ export class QueryPersistenceService {
 
     void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShows(), predicate });
     void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbShowDetails(), predicate });
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbSeasons(), predicate });
+    void this.queryClient.invalidateQueries({ queryKey: queryKeys.tmdbEpisodes(), predicate });
   }
 
   private cancelPendingRevalidation(): void {

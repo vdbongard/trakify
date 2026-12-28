@@ -64,7 +64,6 @@ export default class HistoryComponent {
   private showQueries = injectQueries(() => ({
     queries: this.uniqueShowsWithTmdb().map((show) => ({
       ...this.tmdbApi.tmdbShowQueryOptions(show, this.language()),
-      refetchOnMount: false,
       retryOnMount: false,
     })),
   }));
@@ -76,7 +75,6 @@ export default class HistoryComponent {
         play.episode.season,
         play.episode.number,
       ),
-      refetchOnMount: false,
       retryOnMount: false,
     })),
   }));
@@ -158,19 +156,20 @@ export default class HistoryComponent {
 
   private tmdbEpisodesByKey = computed(() => {
     const results = this.episodeQueries();
-    return new Map(
-      this.uniqueEpisodesWithTmdb().map(
-        (play, index) =>
-          [
-            playKey(play),
-            this.tmdbService.translateTmdbEpisode(
-              play.show,
-              play.episode.season,
-              play.episode.number,
-              results[index]?.data(),
-            ),
-          ] as const,
-      ),
+    return new Map<string, TmdbEpisode | null | undefined>(
+      this.uniqueEpisodesWithTmdb().map((play, index) => {
+        const query = results[index];
+        if (!query || this.isQueryLoadingWithoutData(query)) {
+          return [playKey(play), undefined] as const;
+        }
+        const episode = this.tmdbService.translateTmdbEpisode(
+          play.show,
+          play.episode.season,
+          play.episode.number,
+          query.data(),
+        );
+        return [playKey(play), episode ?? null] as const;
+      }),
     );
   });
 
@@ -216,6 +215,7 @@ export default class HistoryComponent {
   }
 
   tmdbEpisodeFor(play: HistoryPlay): TmdbEpisode | null | undefined {
+    if (play.show.ids.tmdb == null) return null;
     return this.tmdbEpisodesByKey().get(playKey(play));
   }
 

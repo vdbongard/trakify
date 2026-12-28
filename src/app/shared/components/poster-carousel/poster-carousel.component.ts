@@ -1,10 +1,8 @@
-import { NgOptimizedImage } from '@angular/common';
 import {
   afterRenderEffect,
   Component,
   computed,
   ElementRef,
-  inject,
   input,
   output,
   signal,
@@ -16,17 +14,19 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { IMAGE_PREFIX_W185 } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
-import { PosterCacheService } from '@services/poster-cache.service';
+import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
 
 @Component({
   selector: 't-poster-carousel',
-  imports: [NgOptimizedImage, RouterLink, MatIconModule, MatTooltipModule, TickerComponent],
+  imports: [ArtworkImageComponent, RouterLink, MatIconModule, MatTooltipModule, TickerComponent],
   templateUrl: './poster-carousel.component.html',
   styleUrl: './poster-carousel.component.scss',
 })
 export class PosterCarouselComponent {
+  private static readonly carouselSrcsetWidths = [92, 154, 185] as const;
+
   heading = input.required<string>();
   headingId = input<string>();
   items = input<PosterCarouselItem[] | undefined>();
@@ -36,11 +36,9 @@ export class PosterCarouselComponent {
 
   loadMore = output<void>();
 
-  private readonly posterCache = inject(PosterCacheService);
-
   trackElement = viewChild<ElementRef<HTMLElement>>('trackElement');
   loadMoreSentinel = viewChild<ElementRef<HTMLElement>>('loadMoreSentinel');
-  posterElements = viewChildren<ElementRef<HTMLElement>>('posterElement');
+  posterArtworks = viewChildren(ArtworkImageComponent);
 
   failedImages = signal<ReadonlySet<string>>(new Set());
 
@@ -59,7 +57,7 @@ export class PosterCarouselComponent {
     return items !== undefined && items.length === 0 && Boolean(this.emptyText());
   });
 
-  protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
+  protected readonly CAROUSEL_SRCSET_WIDTHS = PosterCarouselComponent.carouselSrcsetWidths;
   private readonly pagedItems = createPagedSlice(this.allItems, {
     resetOn: () => this.resetKey(),
   });
@@ -111,22 +109,15 @@ export class PosterCarouselComponent {
     },
   });
 
-  resolvedImagePath(item: PosterCarouselItem): string | null {
+  resolvedImageSrc(item: PosterCarouselItem): string | undefined {
     const path = item.imagePath;
-    if (!path) return null;
-    return this.failedImages().has(this.imageKey(item, path)) ? null : path;
+    if (!path) return undefined;
+    if (this.failedImages().has(this.imageKey(item, path))) return undefined;
+    return IMAGE_PREFIX_W185 + path;
   }
 
   isMissingImage(item: PosterCarouselItem): boolean {
-    return item.imagePath !== undefined && this.resolvedImagePath(item) === null;
-  }
-
-  isImageLoaded(path: string): boolean {
-    return this.posterCache.getPaintedUrl(path) !== undefined;
-  }
-
-  onImageLoad(path: string, event: Event): void {
-    this.posterCache.recordPosterFromEvent(path, event);
+    return item.imagePath !== undefined && this.resolvedImageSrc(item) === undefined;
   }
 
   onImageError(item: PosterCarouselItem): void {
@@ -138,7 +129,7 @@ export class PosterCarouselComponent {
   setOutboundTransitionName(index: number, transitionName: string): void {
     this.clearOutboundTransitionName();
     if (!transitionName) return;
-    const element = this.posterElements()[index]?.nativeElement;
+    const element = this.posterArtworks()[index]?.imageElement()?.nativeElement;
     if (!element) return;
     element.style.setProperty('view-transition-name', transitionName);
     this.activeOutboundElement = element;

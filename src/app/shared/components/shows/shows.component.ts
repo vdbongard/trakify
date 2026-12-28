@@ -2,7 +2,7 @@ import { booleanAttribute, Component, computed, inject, input, output } from '@a
 import type { MatMenu } from '@angular/material/menu';
 import type { ShowInfo } from '@type/Show';
 import { Show } from '@type/trakt/show';
-import { DEFERRED_SHOW_ROW_START_INDEX } from '@constants';
+import { RETURNING_SHOW_EAGER_ROW_RADIUS } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 import { getShowWithEpisodeId } from '@helper/IdGetters';
 import { ViewTransitionService } from '@services/view-transition.service';
@@ -56,6 +56,8 @@ export class ShowsComponent {
 
   isRowNearReturningShow(index: number): boolean {
     const returningIndex = this.returningShowIndex();
-    return returningIndex >= 0 && Math.abs(index - returningIndex) <= DEFERRED_SHOW_ROW_START_INDEX;
+    return (
+      returningIndex >= 0 && Math.abs(index - returningIndex) <= RETURNING_SHOW_EAGER_ROW_RADIUS
+    );
   }
 }

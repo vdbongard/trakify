@@ -13,9 +13,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { createPagedSlice } from '@helper/pagedSlice';
+import { matchShowSlug } from '@helper/getShowSlug';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
+import { ViewTransitionService } from '@services/view-transition.service';
 import { compareWatchlistShows, toFirstEpisodeFromTmdb } from './watchlist.helpers';
 
 @Component({
@@ -42,6 +44,7 @@ export default class WatchlistComponent {
   private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   private showsInfosWithoutTmdb = computed<ShowInfo[]>(() => {
     const items = this.watchlistItems();
@@ -76,7 +79,12 @@ export default class WatchlistComponent {
       .sort(compareWatchlistShows),
   );
 
-  pagedShowsInfos = createPagedSlice(this.showsInfos);
+  pagedShowsInfos = createPagedSlice(this.showsInfos, {
+    ensureVisible: matchShowSlug(
+      this.viewTransition.returningShowSlug(),
+      (showInfo) => showInfo.show,
+    ),
+  });
   private watchlistItems = this.listService.watchlistItems;
   private episodes = this.episodeService.episodes;
   private tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);

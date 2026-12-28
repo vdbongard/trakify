@@ -212,6 +212,25 @@ describe('ShowListItemComponent', () => {
     expect(image.loading).toBe('eager');
   });
 
+  it('keeps loading frozen when withEagerImage changes after initialization', () => {
+    const row = TestBed.createComponent(ShowListItemComponent);
+    row.componentRef.setInput('show', mockShow);
+    row.componentRef.setInput('tmdbShow', mockTmdbShow);
+    row.componentRef.setInput('index', 20);
+    row.componentRef.setInput('withEagerImage', true);
+    row.detectChanges();
+
+    const image: HTMLImageElement = row.nativeElement.querySelector('img');
+    expect(image.loading).toBe('eager');
+
+    expect(() => {
+      row.componentRef.setInput('withEagerImage', false);
+      row.detectChanges();
+    }).not.toThrow();
+
+    expect(image.loading).toBe('eager');
+  });
+
   it('leaves a later page to load as the reader scrolls', () => {
     const image = renderPoster({ index: 8 });
 
@@ -260,6 +279,22 @@ describe('ShowListItemComponent', () => {
 
     expect(image.classList.contains('not-loaded')).toBe(false);
     expect(image.getAttribute('decoding')).toBe('sync');
+  });
+
+  it('removes and restores view-transition-name when withoutCustomProperty toggles', () => {
+    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+    fixture.detectChanges();
+
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
+
+    fixture.componentRef.setInput('withoutCustomProperty', true);
+    fixture.detectChanges();
+    expect(image.style.getPropertyValue('view-transition-name')).toBe('');
+
+    fixture.componentRef.setInput('withoutCustomProperty', false);
+    fixture.detectChanges();
+    expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
   });
 });
 

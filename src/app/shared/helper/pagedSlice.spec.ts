@@ -36,4 +36,39 @@ describe('createPagedSlice', () => {
     expect(paged.items()).toHaveLength(SHOWS_PAGE_SIZE);
     expect(paged.hasMore()).toBe(true);
   });
+
+  it('expands the initial slice to include the page containing ensureVisible and advances cleanly from there', () => {
+    const query = signal('');
+    const allItems = signal(Array.from({ length: 65 }, (_, index) => index + 1));
+    const paged = createPagedSlice(allItems, {
+      resetOn: () => query(),
+      ensureVisible: (item) => item === 21,
+    });
+
+    expect(paged.isFirstPage()).toBe(false);
+    expect(paged.items()).toHaveLength(40);
+    expect(paged.hasMore()).toBe(true);
+
+    paged.loadNextPage();
+    expect(paged.items()).toHaveLength(60);
+
+    query.set('filtered');
+    expect(paged.isFirstPage()).toBe(true);
+    expect(paged.items()).toHaveLength(SHOWS_PAGE_SIZE);
+  });
+
+  it('resets back to the first page on resetOn even when loadNextPage was not called after ensureVisible expanded the slice', () => {
+    const query = signal('');
+    const allItems = signal(Array.from({ length: 45 }, (_, index) => index + 1));
+    const paged = createPagedSlice(allItems, {
+      resetOn: () => query(),
+      ensureVisible: (item) => item === 21,
+    });
+
+    expect(paged.items()).toHaveLength(40);
+
+    query.set('filtered');
+    expect(paged.isFirstPage()).toBe(true);
+    expect(paged.items()).toHaveLength(SHOWS_PAGE_SIZE);
+  });
 });

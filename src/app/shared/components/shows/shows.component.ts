@@ -1,11 +1,14 @@
-import { booleanAttribute, Component, input, output } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
 import type { MatMenu } from '@angular/material/menu';
 import type { ShowInfo } from '@type/Show';
 import { Show } from '@type/trakt/show';
+import { RETURNING_SHOW_EAGER_ROW_RADIUS } from '@constants';
+import { getShowSlug } from '@helper/getShowSlug';
+import { getShowWithEpisodeId } from '@helper/IdGetters';
+import { ViewTransitionService } from '@services/view-transition.service';
 import { TransitionGroupDirective } from '../../directives/transition-group.directive';
 import { TransitionGroupItemDirective } from '../../directives/transition-group-item.directive';
 import { ShowListItemWrapperComponent } from '@shared/components/shows/show-list-item-wrapper/show-list-item-wrapper.component';
-import { getShowWithEpisodeId } from '@helper/IdGetters';
 
 @Component({
   selector: 't-shows',
@@ -37,7 +40,28 @@ export class ShowsComponent {
   add = output<Show>();
   remove = output<Show>();
 
+  private readonly viewTransition = inject(ViewTransitionService);
+
+  private readonly returningShowIndex = computed(() => {
+    const returningShowSlug = this.viewTransition.returningShowSlug();
+    if (!returningShowSlug) return -1;
+    const showsInfos = this.showsInfos();
+    if (!showsInfos) return -1;
+    return showsInfos.findIndex((showInfo) => getShowSlug(showInfo.show) === returningShowSlug);
+  });
+
   id(showInfo: ShowInfo): string {
     return getShowWithEpisodeId(showInfo.show, showInfo.nextEpisode);
+  }
+
+  isRowNearReturningShow(index: number): boolean {
+    const returningIndex = this.returningShowIndex();
+    return (
+      returningIndex >= 0 && Math.abs(index - returningIndex) <= RETURNING_SHOW_EAGER_ROW_RADIUS
+    );
+  }
+
+  isOtherRowDuringReturn(index: number): boolean {
+    return Boolean(this.viewTransition.returningShowSlug()) && index !== this.returningShowIndex();
   }
 }

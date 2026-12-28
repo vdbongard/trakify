@@ -52,7 +52,7 @@ describe('trackViewTransitions', () => {
     });
 
     expect(skipTransition).not.toHaveBeenCalled();
-    expect(trackSpy).toHaveBeenCalledWith(transition);
+    expect(trackSpy).toHaveBeenCalledWith(transition, undefined);
   });
 
   it('skips and tracks the transition when viewTransitions is disabled', () => {
@@ -68,7 +68,7 @@ describe('trackViewTransitions', () => {
     });
 
     expect(skipTransition).toHaveBeenCalledTimes(1);
-    expect(trackSpy).toHaveBeenCalledWith(transition);
+    expect(trackSpy).toHaveBeenCalledWith(transition, undefined);
   });
 
   it('skips same-route fragment-only transitions while keeping cross-route transitions active', () => {
@@ -126,5 +126,28 @@ describe('trackViewTransitions', () => {
     });
 
     expect(skipTransition).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the outgoing show slug only when leaving a show detail route', () => {
+    const viewTransitionService = TestBed.inject(ViewTransitionService);
+    const { transition: fromShow } = createTransition();
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({
+        transition: fromShow,
+        from: makeSnapshot(['shows', 's', 'weekly-show-21']),
+        to: makeSnapshot(['shows', 'add-show']),
+      });
+    });
+    expect(viewTransitionService.returningShowSlug()).toBe('weekly-show-21');
+
+    const { transition: fromSeason } = createTransition();
+    TestBed.runInInjectionContext(() => {
+      trackViewTransitions({
+        transition: fromSeason,
+        from: makeSnapshot(['shows', 's', 'weekly-show-21', 'season', '1']),
+        to: makeSnapshot(['shows', 's', 'weekly-show-21']),
+      });
+    });
+    expect(viewTransitionService.returningShowSlug()).toBeUndefined();
   });
 });

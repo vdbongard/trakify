@@ -34,13 +34,16 @@ export class ShowListItemWrapperComponent {
   withProgressbar = input<boolean>();
   withRelativeDate = input<boolean>();
   withoutCustomProperty = input<boolean>();
+  disableDeferral = input<boolean>();
 
   addFavorite = output<Show>();
   removeFavorite = output<Show>();
   add = output<Show>();
   remove = output<Show>();
 
-  isDeferredRow = computed(() => (this.index() ?? 0) >= DEFERRED_SHOW_ROW_START_INDEX);
+  isDeferredRow = computed(
+    () => !this.disableDeferral() && (this.index() ?? 0) >= DEFERRED_SHOW_ROW_START_INDEX,
+  );
   showSlug = computed(() => getShowSlug(this.showInfo().show));
   episodeLink = computed(
     () => `/shows/s/${this.showSlug()}/season/${this.showInfo().nextEpisode!.season}`,

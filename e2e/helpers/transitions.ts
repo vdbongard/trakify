@@ -171,3 +171,43 @@ export function recordedNames(page: Page): Promise<RecordedNames> {
     };
   });
 }
+
+export async function recordAnimatedTransitionGroups(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const transitionWindow = window as unknown as {
+      animatedTransitionGroups?: string[][];
+    };
+    transitionWindow.animatedTransitionGroups = [];
+
+    const originalStartViewTransition = document.startViewTransition?.bind(document);
+    if (!originalStartViewTransition) return;
+
+    document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
+      const groups: string[] = [];
+      transitionWindow.animatedTransitionGroups?.push(groups);
+      const transition = originalStartViewTransition(update);
+      void transition.ready
+        .then(() => {
+          const seen = new Set<string>();
+          for (const animation of document.getAnimations({ subtree: true })) {
+            const pseudoElement = (animation.effect as KeyframeEffect | null)?.pseudoElement;
+            const match = pseudoElement?.match(/^::view-transition-group\((.+)\)$/);
+            if (match && !seen.has(match[1])) {
+              seen.add(match[1]);
+              groups.push(match[1]);
+            }
+          }
+        })
+        .catch(() => undefined);
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+}
+
+export function readAnimatedTransitionGroups(page: Page): Promise<string[][]> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { animatedTransitionGroups?: string[][] }).animatedTransitionGroups ??
+      [],
+  );
+}

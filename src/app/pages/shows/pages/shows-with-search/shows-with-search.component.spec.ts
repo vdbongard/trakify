@@ -659,4 +659,26 @@ describe('ShowsWithSearchComponent', () => {
     await fixture.whenStable();
     expect(showServiceMock.fetchWatchedShows).not.toHaveBeenCalled();
   });
+
+  it('deduplicates shows that overlap across paginated discovery pages', () => {
+    const overlappingShow = makeShow(910, 'Overlapping show');
+    const uniqueShow = makeShow(911, 'Page 2 unique show');
+    queryClient.setQueryData(queryKeys.watchedShows(), {
+      pages: [
+        [{ show: overlappingShow, meta: [] }],
+        [
+          { show: overlappingShow, meta: [] },
+          { show: uniqueShow, meta: [] },
+        ],
+      ],
+      pageParams: [1, 2],
+    });
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ShowsWithSearchComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.shows().map((show) => show.ids.trakt)).toEqual([910, 911]);
+  });
 });

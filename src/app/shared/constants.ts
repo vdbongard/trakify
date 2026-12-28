@@ -30,6 +30,7 @@ export const EPISODE_URL = /\/shows\/s\/([^/]+)\/season\/(\d+)\/episode\/(\d+)/;
 export const TRAKT_PAGE_SIZE = 250;
 export const SHOWS_PAGE_SIZE = 20;
 export const DEFERRED_SHOW_ROW_START_INDEX = 6;
+export const RETURNING_SHOW_EAGER_ROW_RADIUS = DEFERRED_SHOW_ROW_START_INDEX;
 export const HISTORY_PAGE_SIZE = 20;
 export const HISTORY_WARM_TIMEOUT_MS = 500;
 export const UPCOMING_DAYS = 33;

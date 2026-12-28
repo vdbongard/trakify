@@ -85,10 +85,16 @@ export class ShowListItemComponent {
     computation: (index, previous) => previous?.value ?? index,
   });
 
+  initialWithEagerImage = linkedSignal<boolean | undefined, boolean>({
+    source: () => this.withEagerImage(),
+    computation: (withEagerImage, previous) =>
+      previous ? previous.value : Boolean(withEagerImage),
+  });
+
   isPriority = computed(() => (this.initialIndex() ?? Infinity) <= 4);
 
   imageLoading = computed(() =>
-    !this.isPriority() && this.withEagerImage() ? 'eager' : undefined,
+    !this.isPriority() && this.initialWithEagerImage() ? 'eager' : undefined,
   );
 
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
@@ -108,10 +114,12 @@ export class ShowListItemComponent {
   }
 
   private setViewTransitionName(): void {
-    if (this.withoutCustomProperty() || !this.show()) return;
-    this.posterImage()?.nativeElement.style.setProperty(
-      'view-transition-name',
-      getShowId(this.show()),
-    );
+    const posterImage = this.posterImage()?.nativeElement;
+    if (!posterImage) return;
+    if (this.withoutCustomProperty() || !this.show()) {
+      posterImage.style.removeProperty('view-transition-name');
+      return;
+    }
+    posterImage.style.setProperty('view-transition-name', getShowId(this.show()));
   }
 }

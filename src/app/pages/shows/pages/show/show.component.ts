@@ -169,11 +169,11 @@ export default class ShowComponent implements OnDestroy {
       (this.showProgressQuery.isPending() || this.showProgressQuery.isLoading()),
   );
 
-  private readonly hasSyncedProgressOverview = computed(
+  private readonly hasSyncedLibraryCache = computed(
     () =>
       this.authService.isLoggedIn() &&
-      (this.showProgressCache.hasShowsProgressOverviewCache?.() ?? false) &&
-      (this.showService.hasShowsWatchedCache?.() ?? false),
+      this.showProgressCache.hasShowsProgressOverviewCache() &&
+      this.showService.hasShowsWatchedCache(),
   );
 
   tmdbShow = this.metadata.tmdbShow;
@@ -237,7 +237,7 @@ export default class ShowComponent implements OnDestroy {
       showData: this.showData,
       showProgress: this.showProgress,
       showProgressPending: this.showProgressPending,
-      hasSyncedProgressOverview: this.hasSyncedProgressOverview,
+      hasSyncedLibraryCache: this.hasSyncedLibraryCache,
       isLoggedIn: this.isAuthenticatedOrRefreshing,
       tmdbShow: this.tmdbShow,
       showWatched: this.showWatched,

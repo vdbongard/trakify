@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { injectQuery, keepPreviousData } from '@tanstack/angular-query';
-import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
+import { injectQuery } from '@tanstack/angular-query';
+import { isShowEnded } from '@helper/isShowEnded';
 import type { NextEpisode } from '@type/Episode';
 import type { TmdbSeason } from '@type/tmdb/episode';
 import type { EpisodeFull } from '@type/trakt/episode';
@@ -10,6 +10,8 @@ import { TmdbApiService } from '../../data/tmdb.api.service';
 import { TmdbService } from '../../data/tmdb.service';
 import {
   findEpisodeProgress,
+  findMatchingFallbackEpisode,
+  keepPreviousForShow,
   resolveNextEpisodeCoordinates,
   type ShowNextEpisodeSources,
 } from './show.helpers';
@@ -32,7 +34,7 @@ export class ShowNextEpisodeService {
     );
     return {
       ...options,
-      placeholderData: keepPreviousData,
+      placeholderData: keepPreviousForShow(show?.ids.trakt),
       enabled: Boolean(options.enabled) && !!show && !!numbers,
     };
   });
@@ -48,7 +50,7 @@ export class ShowNextEpisodeService {
     );
     return {
       ...options,
-      placeholderData: keepPreviousData,
+      placeholderData: keepPreviousForShow(show?.ids.tmdb),
       enabled: Boolean(options.enabled) && !!show && !!numbers,
     };
   });
@@ -60,7 +62,7 @@ export class ShowNextEpisodeService {
     const options = this.tmdbApi.tmdbSeasonQueryOptions(show?.ids.tmdb, numbers?.season);
     return {
       ...options,
-      placeholderData: keepPreviousData,
+      placeholderData: keepPreviousForShow(show?.ids.tmdb),
       enabled: Boolean(options.enabled) && !!show && !!numbers,
     };
   });
@@ -70,13 +72,28 @@ export class ShowNextEpisodeService {
   private readonly isKnownUnstartedShow = computed(() => {
     const sources = this.sources();
     if (!sources) return false;
+    const tmdbShow = sources.tmdbShow();
+    const infoNextEpisode = sources.info()?.nextEpisode;
+    const hasAiredOrUpcomingEpisodes =
+      (tmdbShow != null &&
+        tmdbShow.number_of_episodes > 0 &&
+        (!isShowEnded(tmdbShow) || Boolean(tmdbShow.first_air_date))) ||
+      (infoNextEpisode != null && infoNextEpisode.season > 0);
     return (
       sources.isLoggedIn() &&
-      sources.hasSyncedProgressOverview() &&
+      sources.hasSyncedLibraryCache() &&
       !sources.showProgress() &&
       !sources.showWatched() &&
-      ((sources.tmdbShow()?.number_of_episodes ?? 0) > 0 || sources.info()?.nextEpisode != null)
+      hasAiredOrUpcomingEpisodes
     );
+  });
+
+  private readonly isProgressUnresolved = computed(() => {
+    const sources = this.sources();
+    if (!sources?.isLoggedIn()) return false;
+    const showProgress = sources.showProgress();
+    if (!showProgress) return !this.isKnownUnstartedShow();
+    return showProgress.next_episode === undefined;
   });
 
   private readonly nextEpisodeCoordinates = computed(() => {
@@ -89,16 +106,7 @@ export class ShowNextEpisodeService {
   });
 
   private readonly nextEpisodeNumbers = computed(() => {
-    const sources = this.sources();
-    if (!sources) return undefined;
-    if (sources.isLoggedIn()) {
-      const showProgress = sources.showProgress();
-      if (!showProgress) {
-        if (!this.isKnownUnstartedShow()) return undefined;
-      } else if (showProgress.next_episode === undefined) {
-        return undefined;
-      }
-    }
+    if (!this.sources() || this.isProgressUnresolved()) return undefined;
     return this.nextEpisodeCoordinates() ?? undefined;
   });
 
@@ -108,27 +116,11 @@ export class ShowNextEpisodeService {
     const coordinates = this.nextEpisodeNumbers();
     if (!sources || !show || !coordinates) return undefined;
 
-    const infoEpisode = sources.info()?.nextEpisode;
-    if (
-      infoEpisode &&
-      infoEpisode.ids?.trakt !== SYNTHETIC_EPISODE_TRAKT_ID &&
-      infoEpisode.season === coordinates.season &&
-      infoEpisode.number === coordinates.episode
-    ) {
-      return this.episodeService.translateEpisode(show, infoEpisode);
-    }
-
-    const progressEpisode = sources.showProgress()?.next_episode;
-    if (
-      progressEpisode &&
-      progressEpisode.ids?.trakt !== SYNTHETIC_EPISODE_TRAKT_ID &&
-      progressEpisode.season === coordinates.season &&
-      progressEpisode.number === coordinates.episode
-    ) {
-      return this.episodeService.translateEpisode(show, progressEpisode as EpisodeFull);
-    }
-
-    return undefined;
+    const fallback = findMatchingFallbackEpisode(
+      [sources.info()?.nextEpisode, sources.showProgress()?.next_episode],
+      coordinates,
+    );
+    return fallback ? this.episodeService.translateEpisode(show, fallback) : undefined;
   });
 
   readonly nextEpisode = computed<NextEpisode | undefined>(() => {
@@ -164,20 +156,9 @@ export class ShowNextEpisodeService {
 
   readonly nextEpisodeLoading = computed(() => {
     const sources = this.sources();
-    if (sources?.isError()) return false;
-    if (!sources?.showData()) return false;
-
-    if (sources.isLoggedIn()) {
-      const showProgress = sources.showProgress();
-      if (!showProgress) {
-        return !this.isKnownUnstartedShow() && sources.showProgressPending();
-      }
-      if (showProgress.next_episode === undefined) {
-        return true;
-      }
-    }
-
-    return false;
+    if (sources?.isError() || !sources?.showData()) return false;
+    if (!this.isProgressUnresolved()) return false;
+    return sources.showProgress() ? true : sources.showProgressPending();
   });
 
   readonly nextEpisodeDetailsLoading = computed(

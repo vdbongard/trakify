@@ -92,8 +92,13 @@ export class ShowNextEpisodeComponent {
 
   isUnaired = computed(() => this.showProgress()?.aired === 0);
 
+  private readonly hasEpisodes = computed(() => {
+    const tmdbShow = this.tmdbShow();
+    return tmdbShow ? tmdbShow.number_of_episodes > 0 : Boolean(this.displayedTraktEpisode());
+  });
+
   showNextEpisode = computed(() =>
-    Boolean((this.displayedTraktEpisode() || this.isDetailsLoading()) && this.episodes()),
+    Boolean((this.displayedTraktEpisode() || this.isDetailsLoading()) && this.hasEpisodes()),
   );
 
   showNoNextEpisode = computed(

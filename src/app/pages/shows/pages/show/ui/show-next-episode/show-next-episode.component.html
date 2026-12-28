@@ -12,7 +12,7 @@
       }
     </h2>
 
-    @if (show() && tmdbShow()) {
+    @if (show()) {
       <t-episode
         [isLoggedIn]="!!isLoggedIn()"
         [show]="show()"

@@ -156,14 +156,22 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should reserve the description area without flashing fallback copy while details are loading', () => {
+      fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', { ...createMockEpisode(), overview: undefined });
+      fixture.componentRef.setInput('episode', {
+        ...createMockEpisode(),
+        first_aired: undefined,
+        overview: undefined,
+      });
       fixture.componentRef.setInput('isDetailsLoading', true);
       fixture.componentRef.setInput('isStillLoading', true);
       fixture.detectChanges();
 
       expect(nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
       expect(nativeElement.querySelector('t-episode-still img[src="/still.png"]')).toBeFalsy();
+      expect(
+        nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button')?.disabled,
+      ).toBe(true);
 
       const descriptionElement = nativeElement.querySelector('.description');
       expect(descriptionElement).toBeTruthy();

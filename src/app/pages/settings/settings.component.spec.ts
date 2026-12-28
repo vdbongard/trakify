@@ -248,15 +248,18 @@ describe('SettingsComponent', () => {
       .toBeVisible();
   });
 
-  it('shows checking, downloading, and install states during an update check', async () => {
+  it('shows checking, downloading, and install states during an update check without changing the description', async () => {
     let resolveCheck!: (value: boolean) => void;
     const fixture = await setup({ serviceWorkerEnabled: true });
     mockSwUpdate.checkForUpdate.mockImplementation(
       () => new Promise<boolean>((resolve) => (resolveCheck = resolve)),
     );
 
+    const staticDescription = 'Check if a newer version of Trakify is ready to install.';
     const checkButton = page.getByRole('button', { name: 'Check for updates' });
     await expect.element(checkButton).toBeEnabled();
+    await expect.element(page.getByText(staticDescription)).toBeVisible();
+    const initialButtonTop = checkButton.element().getBoundingClientRect().top;
 
     await checkButton.click();
     fixture.detectChanges();
@@ -264,9 +267,8 @@ describe('SettingsComponent', () => {
     const checkingButton = page.getByRole('button', { name: 'Checking...' });
     await expect.element(checkingButton).toBeDisabled();
     await expect.element(checkingButton).toHaveAttribute('aria-busy', 'true');
-    await expect
-      .element(page.getByText('Checking for a newer version of Trakify...'))
-      .toBeVisible();
+    await expect.element(page.getByText(staticDescription)).toBeVisible();
+    expect(checkingButton.element().getBoundingClientRect().top).toBe(initialButtonTop);
     expect(fixture.nativeElement.querySelector('.action-button mat-spinner')).toBeTruthy();
 
     mockSwUpdate.versionUpdates.next({ type: 'VERSION_DETECTED' });
@@ -275,9 +277,8 @@ describe('SettingsComponent', () => {
     const downloadingButton = page.getByRole('button', { name: 'Downloading...' });
     await expect.element(downloadingButton).toBeDisabled();
     await expect.element(downloadingButton).toHaveAttribute('aria-busy', 'true');
-    await expect
-      .element(page.getByText('A new version was found and is downloading in the background...'))
-      .toBeVisible();
+    await expect.element(page.getByText(staticDescription)).toBeVisible();
+    expect(downloadingButton.element().getBoundingClientRect().top).toBe(initialButtonTop);
     expect(fixture.nativeElement.querySelector('.action-button mat-spinner')).toBeTruthy();
 
     mockSwUpdate.versionUpdates.next({ type: 'VERSION_READY' });
@@ -287,9 +288,8 @@ describe('SettingsComponent', () => {
 
     const installButton = page.getByRole('button', { name: 'Install update' });
     await expect.element(installButton).toBeEnabled();
-    await expect
-      .element(page.getByText('A new version of Trakify is ready to install.'))
-      .toBeVisible();
+    await expect.element(page.getByText(staticDescription)).toBeVisible();
+    expect(installButton.element().getBoundingClientRect().top).toBe(initialButtonTop);
     expect(fixture.nativeElement.querySelector('.action-button mat-spinner')).toBeNull();
 
     await installButton.click();

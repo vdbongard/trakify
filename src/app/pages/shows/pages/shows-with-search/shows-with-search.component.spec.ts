@@ -660,7 +660,7 @@ describe('ShowsWithSearchComponent', () => {
     expect(showServiceMock.fetchWatchedShows).not.toHaveBeenCalled();
   });
 
-  it('deduplicates shows that overlap across paginated discovery pages', async () => {
+  it('deduplicates shows that overlap across paginated discovery pages', () => {
     const overlappingShow = makeShow(910, 'Overlapping show');
     const uniqueShow = makeShow(911, 'Page 2 unique show');
     queryClient.setQueryData(queryKeys.watchedShows(), {

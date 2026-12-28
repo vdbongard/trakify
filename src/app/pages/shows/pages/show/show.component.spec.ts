@@ -115,6 +115,9 @@ describe('ShowComponent', () => {
   let component: ShowComponent;
   let fixture: ComponentFixture<ShowComponent>;
   let showsProgressOverviewSignal: ReturnType<typeof signal<Record<string, unknown>>>;
+  let showsWatchedSignal: ReturnType<typeof signal<{ show: { ids: { trakt: number } } }[]>>;
+  let hasShowsWatchedCacheSignal: ReturnType<typeof signal<boolean>>;
+  let hasShowsProgressOverviewCacheSignal: ReturnType<typeof signal<boolean>>;
   let watchlistSignal: ReturnType<typeof signal<{ show: { ids: { trakt: number } } }[]>>;
   let fetchShowProgressMock: ReturnType<typeof vi.fn<(traktId?: number) => Promise<unknown>>>;
   let queryClient: QueryClient;
@@ -135,6 +138,9 @@ describe('ShowComponent', () => {
 
   beforeEach(async () => {
     showsProgressOverviewSignal = signal<Record<string, unknown>>({});
+    showsWatchedSignal = signal<{ show: { ids: { trakt: number } } }[]>([]);
+    hasShowsWatchedCacheSignal = signal(false);
+    hasShowsProgressOverviewCacheSignal = signal(false);
     watchlistSignal = signal<{ show: { ids: { trakt: number } } }[]>([]);
     fetchShowProgressMock = vi.fn<(traktId?: number) => Promise<unknown>>(() =>
       Promise.resolve({
@@ -190,8 +196,8 @@ describe('ShowComponent', () => {
           useValue: {
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
-            showsWatched: signal([]),
-            hasShowsWatchedCache: (): boolean => false,
+            showsWatched: showsWatchedSignal,
+            hasShowsWatchedCache: (): boolean => hasShowsWatchedCacheSignal(),
             favorites: { signal: signal<number[]>([]) },
             isFavorite: vi.fn(() => false),
             activeShow: { set: vi.fn() },
@@ -203,7 +209,7 @@ describe('ShowComponent', () => {
           provide: ShowProgressCacheService,
           useValue: {
             showsProgressOverview: showsProgressOverviewSignal,
-            hasShowsProgressOverviewCache: (): boolean => false,
+            hasShowsProgressOverviewCache: (): boolean => hasShowsProgressOverviewCacheSignal(),
             getShowProgressOverview: (traktId: number): unknown =>
               showsProgressOverviewSignal()[String(traktId)],
           },
@@ -451,6 +457,53 @@ describe('ShowComponent', () => {
       expect(header).toBeTruthy();
       expect(header.componentInstance.isNewShow()).toBe(true);
       expect(page.getByText('Remove from watchlist')).toBeInTheDocument();
+    });
+
+    it('shows the Add to watchlist button immediately for an unstarted show when the library cache is synced', () => {
+      hasShowsWatchedCacheSignal.set(true);
+      hasShowsProgressOverviewCacheSignal.set(true);
+      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
+      fixture.destroy();
+      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
+      fixture = TestBed.createComponent(ShowComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('show', 'test-show');
+      fixture.detectChanges();
+
+      expect(component.isNewShow()).toBe(true);
+      expect(page.getByText('Add to watchlist')).toBeInTheDocument();
+    });
+
+    it('shows Remove from watchlist immediately for a watchlisted show when the library cache is synced', () => {
+      hasShowsWatchedCacheSignal.set(true);
+      hasShowsProgressOverviewCacheSignal.set(true);
+      watchlistSignal.set([{ show: mockShow }]);
+      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
+      fixture.destroy();
+      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
+      fixture = TestBed.createComponent(ShowComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('show', 'test-show');
+      fixture.detectChanges();
+
+      expect(component.isNewShow()).toBe(true);
+      expect(page.getByText('Remove from watchlist')).toBeInTheDocument();
+    });
+
+    it('is false and withholds the watchlist button when the show is already in showsWatched', () => {
+      hasShowsWatchedCacheSignal.set(true);
+      hasShowsProgressOverviewCacheSignal.set(true);
+      showsWatchedSignal.set([{ show: mockShow }]);
+      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
+      fixture.destroy();
+      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
+      fixture = TestBed.createComponent(ShowComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('show', 'test-show');
+      fixture.detectChanges();
+
+      expect(component.isNewShow()).toBe(false);
+      expect(page.getByText('Add to watchlist')).not.toBeInTheDocument();
     });
   });
 

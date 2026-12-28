@@ -72,10 +72,13 @@ render, and is frozen:
   It shows a TMDB title if one has landed, otherwise it stays blank. Falling back to the number is
   what flashed "Episode 2" during navigation.
 - `isNewShow` is tri-state: `undefined` while the parent is still working out whether the show is
-  already in progress. The header withholds the watchlist button during that window instead of
-  flashing it in and then removing it. The episode component coerces with `booleanAttribute`, which
-  would turn `undefined` into `false` and treat an unknown show as already started, so the page
-  passes the tri-state only to the header.
+  already in progress (cold load without a synced library cache or during auth refresh). When the
+  synced library cache (`showsProgressOverview` and `showsWatched`) is already present and the show
+  is absent from both, `isNewShow` resolves to `true` immediately so the watchlist button renders on
+  initial paint without waiting for per-show progress. During genuinely unknown windows, the header
+  withholds the watchlist button instead of flashing it in and then removing it. The episode
+  component coerces with `booleanAttribute`, which would turn `undefined` into `false` and treat an
+  unknown show as already started, so the page passes the tri-state only to the header.
 - The Trailer button is disabled only when TMDB has said there is no trailer. The bulk TMDB cache
   has no `videos` key, so an in-app navigation first sees a show without video data; treating that
   as "no trailer" made the button flip from disabled to enabled for the majority of shows. The

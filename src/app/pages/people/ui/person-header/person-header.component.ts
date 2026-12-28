@@ -56,14 +56,17 @@ export class PersonHeaderComponent implements OnDestroy {
   biographyText = viewChild<ElementRef<HTMLElement>>('biographyText');
 
   biographyOverflows = signal(false);
-  failedProfilePath = signal<string | null>(null);
   private readonly isPortraitInView = signal(true);
   private readonly suppressTransitionForShowCredit = signal(false);
 
   private readonly normalizedBiography = computed(() => this.biography()?.trim() || undefined);
+  private readonly hasPortraitError = linkedSignal<string | null | undefined, boolean>({
+    source: this.profilePath,
+    computation: () => false,
+  });
   readonly effectiveProfilePath = computed(() => {
     const path = this.profilePath();
-    return path && path !== this.failedProfilePath() ? path : undefined;
+    return path && !this.hasPortraitError() ? path : undefined;
   });
   readonly portraitUrl = computed(() => {
     const path = this.effectiveProfilePath();
@@ -79,9 +82,7 @@ export class PersonHeaderComponent implements OnDestroy {
     this.posterCache.getStandInUrl(this.effectiveProfilePath(), this.portraitUrl()),
   );
   showDefaultPortrait = computed(
-    () =>
-      !this.effectiveProfilePath() &&
-      (this.isDefaultPortrait() || this.failedProfilePath() !== null),
+    () => !this.effectiveProfilePath() && (this.isDefaultPortrait() || this.hasPortraitError()),
   );
   displayName = computed(() => this.name() || 'Unknown person');
   portraitAlt = computed(() => `${this.displayName()} Portrait`);
@@ -182,7 +183,7 @@ export class PersonHeaderComponent implements OnDestroy {
   }
 
   onPortraitError(): void {
-    this.failedProfilePath.set(this.profilePath() ?? null);
+    this.hasPortraitError.set(true);
   }
 
   toggleBiography(): void {

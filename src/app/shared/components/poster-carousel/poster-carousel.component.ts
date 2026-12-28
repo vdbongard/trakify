@@ -61,7 +61,7 @@ export class PosterCarouselComponent {
   private readonly pagedItems = createPagedSlice(this.allItems, {
     resetOn: () => this.resetKey(),
   });
-  private activeOutboundElement?: HTMLElement;
+  private activeOutboundArtwork?: ArtworkImageComponent;
   private lastResetKey: unknown;
   private hasInitializedResetKey = false;
 
@@ -129,15 +129,15 @@ export class PosterCarouselComponent {
   setOutboundTransitionName(index: number, transitionName: string): void {
     this.clearOutboundTransitionName();
     if (!transitionName) return;
-    const element = this.posterArtworks()[index]?.imageElement()?.nativeElement;
-    if (!element) return;
-    element.style.setProperty('view-transition-name', transitionName);
-    this.activeOutboundElement = element;
+    const artwork = this.posterArtworks()[index];
+    if (!artwork) return;
+    artwork.setTransitionName(transitionName);
+    this.activeOutboundArtwork = artwork;
   }
 
   clearOutboundTransitionName(): void {
-    this.activeOutboundElement?.style.removeProperty('view-transition-name');
-    this.activeOutboundElement = undefined;
+    this.activeOutboundArtwork?.setTransitionName(null);
+    this.activeOutboundArtwork = undefined;
   }
 
   private handleReachEnd(): void {

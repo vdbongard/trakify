@@ -78,7 +78,9 @@ export class ShowListItemComponent {
 
   isPosterMissing = computed(() => {
     const tmdbShow = this.tmdbShow();
-    return Boolean((tmdbShow && !tmdbShow.poster_path) || tmdbShow === null);
+    return Boolean(
+      this.show().ids.tmdb == null || (tmdbShow && !tmdbShow.poster_path) || tmdbShow === null,
+    );
   });
 
   posterAlt = computed(() =>
@@ -113,12 +115,8 @@ export class ShowListItemComponent {
   }
 
   private setViewTransitionName(): void {
-    const posterImage = this.posterArtwork()?.imageElement()?.nativeElement;
-    if (!posterImage) return;
-    if (this.withoutCustomProperty() || !this.show()) {
-      posterImage.style.removeProperty('view-transition-name');
-      return;
-    }
-    posterImage.style.setProperty('view-transition-name', getShowId(this.show()));
+    this.posterArtwork()?.setTransitionName(
+      this.withoutCustomProperty() || !this.show() ? null : getShowId(this.show()),
+    );
   }
 }

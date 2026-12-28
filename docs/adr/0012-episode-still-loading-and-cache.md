@@ -15,8 +15,8 @@ would flash the artwork from nothing.
 A named still never fades in, regardless of that memory: it has to be on screen when the browser
 takes the snapshot, and it is swapped out for a fresh instance when the request lands.
 
-The record is cleared by a test hook so each test starts with a fresh browser. Application code
-does not clear it.
+The record lives in the DI-scoped `PosterCacheService` (via `ArtworkImageComponent`), so each test
+starts with a fresh instance automatically. Application code does not clear it.
 
 ## Two layers cover the same box
 

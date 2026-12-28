@@ -31,6 +31,7 @@
       [episodeProgress]="episodeProgress() ?? undefined"
       [isNewShow]="seasonProgress() === undefined"
       [tmdbEpisode]="tmdbEpisode()"
+      [isStillLoading]="isStillLoading()"
       [isSeenLoading]="isSeenLoading() || showProgressQuery.isPending()"
       [transitionName]="episodeStillTransitionName()"
       [transitionTarget]="isStillTransitionTarget()"

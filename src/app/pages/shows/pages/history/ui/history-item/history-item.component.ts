@@ -63,14 +63,10 @@ export class HistoryItemComponent {
   watchedAt = computed(() => formatDate(this.play().watched_at, 'HH:mm', 'en-US'));
 
   prepareViewTransition(): void {
-    this.thumbnailArtwork()
-      ?.imageElement()
-      ?.nativeElement.style.setProperty('view-transition-name', EPISODE_STILL_TRANSITION_NAME);
+    this.thumbnailArtwork()?.setTransitionName(EPISODE_STILL_TRANSITION_NAME);
   }
 
   clearViewTransition(): void {
-    this.thumbnailArtwork()
-      ?.imageElement()
-      ?.nativeElement.style.removeProperty('view-transition-name');
+    this.thumbnailArtwork()?.setTransitionName(null);
   }
 }

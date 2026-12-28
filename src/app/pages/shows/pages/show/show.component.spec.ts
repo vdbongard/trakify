@@ -409,7 +409,7 @@ describe('ShowComponent', () => {
   });
 
   describe('isNewShow', () => {
-    it('is undefined while the progress record is still unknown', () => {
+    function remountWithPendingProgress(): void {
       fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
       fixture.destroy();
       queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
@@ -417,6 +417,10 @@ describe('ShowComponent', () => {
       component = fixture.componentInstance;
       fixture.componentRef.setInput('show', 'test-show');
       fixture.detectChanges();
+    }
+
+    it('is undefined while the progress record is still unknown', () => {
+      remountWithPendingProgress();
 
       expect(component.isNewShow()).toBeUndefined();
     });
@@ -462,13 +466,7 @@ describe('ShowComponent', () => {
     it('shows the Add to watchlist button immediately for an unstarted show when the library cache is synced', () => {
       hasShowsWatchedCacheSignal.set(true);
       hasShowsProgressOverviewCacheSignal.set(true);
-      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
-      fixture.destroy();
-      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
-      fixture = TestBed.createComponent(ShowComponent);
-      component = fixture.componentInstance;
-      fixture.componentRef.setInput('show', 'test-show');
-      fixture.detectChanges();
+      remountWithPendingProgress();
 
       expect(component.isNewShow()).toBe(true);
       expect(page.getByText('Add to watchlist')).toBeInTheDocument();
@@ -478,13 +476,7 @@ describe('ShowComponent', () => {
       hasShowsWatchedCacheSignal.set(true);
       hasShowsProgressOverviewCacheSignal.set(true);
       watchlistSignal.set([{ show: mockShow }]);
-      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
-      fixture.destroy();
-      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
-      fixture = TestBed.createComponent(ShowComponent);
-      component = fixture.componentInstance;
-      fixture.componentRef.setInput('show', 'test-show');
-      fixture.detectChanges();
+      remountWithPendingProgress();
 
       expect(component.isNewShow()).toBe(true);
       expect(page.getByText('Remove from watchlist')).toBeInTheDocument();
@@ -494,13 +486,7 @@ describe('ShowComponent', () => {
       hasShowsWatchedCacheSignal.set(true);
       hasShowsProgressOverviewCacheSignal.set(true);
       showsWatchedSignal.set([{ show: mockShow }]);
-      fetchShowProgressMock.mockImplementation(() => new Promise(() => {}));
-      fixture.destroy();
-      queryClient.removeQueries({ queryKey: queryKeys.showProgress(mockShow.ids.trakt) });
-      fixture = TestBed.createComponent(ShowComponent);
-      component = fixture.componentInstance;
-      fixture.componentRef.setInput('show', 'test-show');
-      fixture.detectChanges();
+      remountWithPendingProgress();
 
       expect(component.isNewShow()).toBe(false);
       expect(page.getByText('Add to watchlist')).not.toBeInTheDocument();

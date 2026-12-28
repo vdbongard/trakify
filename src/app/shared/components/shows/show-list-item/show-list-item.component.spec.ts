@@ -280,6 +280,22 @@ describe('ShowListItemComponent', () => {
     expect(image.classList.contains('not-loaded')).toBe(false);
     expect(image.getAttribute('decoding')).toBe('sync');
   });
+
+  it('removes and restores view-transition-name when withoutCustomProperty toggles', () => {
+    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+    fixture.detectChanges();
+
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
+
+    fixture.componentRef.setInput('withoutCustomProperty', true);
+    fixture.detectChanges();
+    expect(image.style.getPropertyValue('view-transition-name')).toBe('');
+
+    fixture.componentRef.setInput('withoutCustomProperty', false);
+    fixture.detectChanges();
+    expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
+  });
 });
 
 describe('ShowListItemComponent deferred action layout stability', () => {

@@ -62,7 +62,6 @@ export class ShowsComponent {
   }
 
   isOtherRowDuringReturn(index: number): boolean {
-    const returningIndex = this.returningShowIndex();
-    return returningIndex >= 0 && index !== returningIndex;
+    return Boolean(this.viewTransition.returningShowSlug()) && index !== this.returningShowIndex();
   }
 }

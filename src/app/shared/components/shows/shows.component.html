@@ -25,7 +25,7 @@
           [withEpisodesCount]="withEpisodesCount()"
           [withProgressbar]="withProgressbar()"
           [withRelativeDate]="withRelativeDate()"
-          [withoutCustomProperty]="withoutCustomProperty()"
+          [withoutCustomProperty]="withoutCustomProperty() || isOtherRowDuringReturn($index)"
           (addFavorite)="addFavorite.emit($event)"
           (removeFavorite)="removeFavorite.emit($event)"
           (add)="add.emit($event)"

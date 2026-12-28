@@ -619,6 +619,94 @@ test.describe('Add show', () => {
     expect(transitions.length).toBeGreaterThan(transitionsBeforeBack);
     expect(transitions[transitions.length - 1]).toContain(`show-${targetShow.ids.slug}`);
   });
+
+  test('deduplicates overlapping shows across discovery pages so page-2 back view transitions are not aborted', async ({
+    page,
+  }) => {
+    const weeklyPage1: Show[] = Array.from({ length: 20 }, (_, index) =>
+      makeShow({
+        trakt: 1000 + index + 1,
+        slug: `weekly-overlap-show-${index + 1}`,
+        title: `Weekly Overlap Show ${index + 1}`,
+        year: 2024,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      }),
+    );
+    const overlappingShow = weeklyPage1[19];
+    const weeklyPage2: Show[] = [
+      overlappingShow,
+      ...Array.from({ length: 5 }, (_, index) =>
+        makeShow({
+          trakt: 1021 + index,
+          slug: `weekly-overlap-show-${index + 21}`,
+          title: `Weekly Overlap Show ${index + 21}`,
+          year: 2025,
+          tmdb: 2021 + index,
+          tvdb: 3021 + index,
+        }),
+      ),
+    ];
+    const uniqueShows = [...weeklyPage1, ...weeklyPage2.slice(1)];
+    const targetShow = weeklyPage2[2];
+
+    await mockTmdbPosterSizes(page);
+    await page.route(
+      (url) => url.pathname === '/shows/watched/weekly',
+      async (route) => {
+        const url = new URL(route.request().url());
+        const shows = url.searchParams.get('page') === '1' ? weeklyPage1 : weeklyPage2;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(shows.map((show, index) => makeWeeklyEntry(show, index))),
+        });
+      },
+    );
+    await Promise.all(
+      uniqueShows.map((show, index) =>
+        mockTmdb(
+          page,
+          pathEquals(`/3/tv/${show.ids.tmdb}`),
+          makeTmdbShow(show, { posterPath: `/weekly-overlap-${index + 1}.jpg` }),
+        ),
+      ),
+    );
+    await mockTrakt(page, pathEquals(`/shows/${targetShow.ids.slug}`), targetShow);
+    await mockFirstEpisode(page, targetShow);
+    await recordAnimatedTransitionGroups(page);
+
+    await page.goto('/shows/add-show');
+    await expect(
+      page.getByRole('heading', { name: 'Weekly Overlap Show 20 (2024)', exact: true }),
+    ).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const targetHeading = page.getByRole('heading', {
+      name: 'Weekly Overlap Show 22 (2025)',
+      exact: true,
+    });
+    await expect(targetHeading).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Weekly Overlap Show 20 (2024)', exact: true }),
+    ).toHaveCount(1);
+    await targetHeading.scrollIntoViewIfNeeded();
+
+    await targetHeading.click();
+    await expect(page).toHaveURL(`/shows/s/${targetShow.ids.slug}`);
+    await expect(page.getByRole('heading', { name: 'Weekly Overlap Show 22' })).toBeVisible();
+    await waitForViewTransition(page);
+
+    const transitionsBeforeBack = (await readAnimatedTransitionGroups(page)).length;
+    await page.goBack();
+    await expect(page).toHaveURL('/shows/add-show');
+    await expect(targetHeading).toBeVisible();
+    await waitForViewTransition(page);
+
+    const transitions = await readAnimatedTransitionGroups(page);
+    expect(transitions.length).toBeGreaterThan(transitionsBeforeBack);
+    expect(transitions[transitions.length - 1]).toContain(`show-${targetShow.ids.slug}`);
+  });
 });
 
 test.describe('Shows discovery (logged out)', () => {

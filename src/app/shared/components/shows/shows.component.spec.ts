@@ -104,9 +104,12 @@ describe('ShowsComponent', () => {
     const rowWrappers = wrappers(fixture);
     expect(rowWrappers[20].disableDeferral()).toBe(true);
     expect(rowWrappers[20].withEagerImage()).toBe(true);
+    expect(rowWrappers[20].withoutCustomProperty()).toBe(false);
     expect(rowWrappers[14].disableDeferral()).toBe(true);
+    expect(rowWrappers[14].withoutCustomProperty()).toBe(true);
     expect(rowWrappers[13].disableDeferral()).toBe(false);
     expect(rowWrappers[13].withEagerImage()).toBe(false);
+    expect(rowWrappers[13].withoutCustomProperty()).toBe(true);
 
     finish();
     await viewTransition.whenFinished();
@@ -114,5 +117,6 @@ describe('ShowsComponent', () => {
 
     expect(rowWrappers[20].disableDeferral()).toBe(false);
     expect(rowWrappers[20].withEagerImage()).toBe(false);
+    expect(rowWrappers[14].withoutCustomProperty()).toBe(false);
   });
 });

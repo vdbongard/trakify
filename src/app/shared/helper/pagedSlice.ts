@@ -5,19 +5,18 @@ export function createPagedSlice<T>(
   allItems: Signal<readonly T[]>,
   options?: { resetOn?: () => unknown; ensureVisible?: (item: T) => boolean },
 ): PagedSlice<T> {
-  let hasReset = false;
-  const loadedCount = options?.resetOn
-    ? linkedSignal<unknown, number>({
+  const state = options?.resetOn
+    ? linkedSignal<unknown, PagedSliceState>({
         source: options.resetOn,
-        computation: (_source, previous): number => {
-          if (previous) hasReset = true;
-          return SHOWS_PAGE_SIZE;
-        },
+        computation: (_source, previous): PagedSliceState => ({
+          count: SHOWS_PAGE_SIZE,
+          hasReset: Boolean(previous),
+        }),
       })
-    : signal(SHOWS_PAGE_SIZE);
+    : signal<PagedSliceState>({ count: SHOWS_PAGE_SIZE, hasReset: false });
 
   const visibleCount = computed(() => {
-    const count = loadedCount();
+    const { count, hasReset } = state();
     if (hasReset || !options?.ensureVisible) return count;
     return Math.max(count, computeMinimumVisibleCount(allItems(), options.ensureVisible));
   });
@@ -31,7 +30,7 @@ export function createPagedSlice<T>(
     isFirstPage,
     hasMore,
     loadNextPage: (): void => {
-      loadedCount.set(visibleCount() + SHOWS_PAGE_SIZE);
+      state.set({ count: visibleCount() + SHOWS_PAGE_SIZE, hasReset: state().hasReset });
     },
   };
 }
@@ -43,6 +42,11 @@ function computeMinimumVisibleCount<T>(
   const index = allItems.findIndex(ensureVisible);
   if (index < SHOWS_PAGE_SIZE) return SHOWS_PAGE_SIZE;
   return Math.ceil((index + 1) / SHOWS_PAGE_SIZE) * SHOWS_PAGE_SIZE;
+}
+
+interface PagedSliceState {
+  readonly count: number;
+  readonly hasReset: boolean;
 }
 
 interface PagedSlice<T> {

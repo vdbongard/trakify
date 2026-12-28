@@ -132,6 +132,9 @@ export default class EpisodeComponent implements OnDestroy {
   );
 
   isSeenLoading = computed(() => this.episodeMutationsPending() > 0);
+  isStillLoading = computed(
+    () => this.untranslatedShow()?.ids.tmdb != null && this.tmdbEpisodeQuery.isPending(),
+  );
   private untranslatedShow = computed(() => this.showQuery.data() ?? this.episodeInfo()?.show);
 
   showData = computed(() => {

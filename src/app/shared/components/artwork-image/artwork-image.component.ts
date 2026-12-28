@@ -68,13 +68,13 @@ export class ArtworkImageComponent {
 
   showFallback = computed(() => !this.activeSrc() && (this.isMissing() || this.hasFailed()));
 
-  private readonly fallbackSpec = computed(
+  private readonly fallbackConfig = computed(
     () => ArtworkImageComponent.fallbackConfig[this.fallbackVariant()],
   );
 
-  fallbackSrc = computed(() => this.fallbackSpec().src);
-  fallbackWidth = computed(() => this.fallbackSpec().width);
-  fallbackHeight = computed(() => this.fallbackSpec().height);
+  fallbackSrc = computed(() => this.fallbackConfig().src);
+  fallbackWidth = computed(() => this.fallbackConfig().width);
+  fallbackHeight = computed(() => this.fallbackConfig().height);
   resolvedFallbackAlt = computed(() => this.fallbackAlt() ?? this.alt());
 
   resolvedSrcset = computed(() => {
@@ -144,11 +144,24 @@ export class ArtworkImageComponent {
   resolvedPlaceholderAriaLabel = computed(() => this.placeholderAriaLabel() || null);
   resolvedTransitionName = computed(() => this.transitionName() || null);
 
+  setTransitionName(name: string | null): void {
+    const element = this.imageElement()?.nativeElement;
+    if (!element) return;
+    if (name) {
+      element.style.setProperty('view-transition-name', name);
+    } else {
+      element.style.removeProperty('view-transition-name');
+    }
+  }
+
   onImageLoad(event: Event): void {
     const url = this.activeSrc();
     const key = this.cacheKey();
     if (key) {
       this.posterCache.recordPosterFromEvent(key, event, url);
+      if (!this.srcsetWidths()?.length && !this.srcset() && url) {
+        this.posterCache.recordUrl(url);
+      }
     } else if (url) {
       this.posterCache.recordUrl(url);
     }

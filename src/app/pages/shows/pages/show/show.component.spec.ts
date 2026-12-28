@@ -191,6 +191,7 @@ describe('ShowComponent', () => {
             fetchShow: vi.fn(() => Promise.resolve(mockShow)),
             fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
             showsWatched: signal([]),
+            hasShowsWatchedCache: (): boolean => false,
             favorites: { signal: signal<number[]>([]) },
             isFavorite: vi.fn(() => false),
             activeShow: { set: vi.fn() },
@@ -202,6 +203,7 @@ describe('ShowComponent', () => {
           provide: ShowProgressCacheService,
           useValue: {
             showsProgressOverview: showsProgressOverviewSignal,
+            hasShowsProgressOverviewCache: (): boolean => false,
             getShowProgressOverview: (traktId: number): unknown =>
               showsProgressOverviewSignal()[String(traktId)],
           },
@@ -547,6 +549,7 @@ describe('ShowComponent', () => {
               fetchShow: vi.fn(() => Promise.resolve(mockShow)),
               fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
+              hasShowsWatchedCache: (): boolean => false,
               favorites: { signal: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
@@ -556,6 +559,7 @@ describe('ShowComponent', () => {
             provide: ShowProgressCacheService,
             useValue: {
               showsProgressOverview: signal({}),
+              hasShowsProgressOverviewCache: (): boolean => false,
               getShowProgressOverview: vi.fn(() => undefined),
             },
           },
@@ -925,6 +929,7 @@ describe('ShowComponent', () => {
               fetchShow,
               fetchShowPeople: vi.fn(() => Promise.resolve({ cast: [] })),
               showsWatched: signal([]),
+              hasShowsWatchedCache: (): boolean => false,
               favorites: { signal: signal<number[]>([]) },
               isFavorite: vi.fn(() => false),
               activeShow: { set: vi.fn() },
@@ -936,6 +941,7 @@ describe('ShowComponent', () => {
             provide: ShowProgressCacheService,
             useValue: {
               showsProgressOverview: signal({}),
+              hasShowsProgressOverviewCache: (): boolean => false,
               getShowProgressOverview: vi.fn(() => undefined),
             },
           },

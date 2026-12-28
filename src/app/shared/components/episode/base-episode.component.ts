@@ -91,6 +91,10 @@ export class BaseEpisodeComponent {
 
   isDescriptionPending = computed(() => this.isDetailsLoading() && !this.episode()?.overview);
 
+  isFirstAiredPending = computed(
+    () => this.isDetailsLoading() && this.episode()?.first_aired === undefined,
+  );
+
   get back(): string {
     return this.router.url;
   }

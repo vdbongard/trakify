@@ -1,7 +1,8 @@
 import type { Signal } from '@angular/core';
+import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import { isShowEnded } from '@helper/isShowEnded';
 import type { ShowInfo } from '@type/Show';
-import type { EpisodeProgress } from '@type/trakt/episode';
+import type { Episode, EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
 import type { Show, ShowPeople, ShowWatched } from '@type/trakt/show';
 import type { TmdbShow, TmdbShowDetail } from '@type/tmdb/show';
@@ -18,7 +19,7 @@ export interface ShowNextEpisodeSources {
   showData: Signal<Show | undefined>;
   showProgress: Signal<ShowProgress | undefined>;
   showProgressPending: Signal<boolean>;
-  hasSyncedProgressOverview: Signal<boolean>;
+  hasSyncedLibraryCache: Signal<boolean>;
   isLoggedIn: Signal<boolean>;
   tmdbShow: Signal<TmdbShow | undefined>;
   showWatched: Signal<ShowWatched | undefined>;
@@ -103,6 +104,36 @@ export function resolveNextEpisodeCoordinates(
   }
 
   return { season: 1, episode: 1 };
+}
+
+export function findMatchingFallbackEpisode(
+  candidates: readonly (Episode | EpisodeFull | null | undefined)[],
+  coordinates: NextEpisodeCoordinates,
+): EpisodeFull | undefined {
+  for (const candidate of candidates) {
+    if (
+      candidate &&
+      candidate.ids?.trakt !== SYNTHETIC_EPISODE_TRAKT_ID &&
+      candidate.season === coordinates.season &&
+      candidate.number === coordinates.episode
+    ) {
+      return candidate as EpisodeFull;
+    }
+  }
+  return undefined;
+}
+
+export function keepPreviousForShow(
+  showId: number | null | undefined,
+): <T>(
+  previousData: T | undefined,
+  previousQuery?: { queryKey: readonly unknown[] },
+) => T | undefined {
+  return <T>(
+    previousData: T | undefined,
+    previousQuery?: { queryKey: readonly unknown[] },
+  ): T | undefined =>
+    showId != null && previousQuery?.queryKey[1] === showId ? previousData : undefined;
 }
 
 export function findEpisodeProgress(

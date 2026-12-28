@@ -36,7 +36,12 @@
           [class.seen-success]="isSeenFeedback()"
           [attr.aria-busy]="isSeenLoading() ? 'true' : null"
           [disabled]="
-            isSeenLoading() || isSeenFeedback() || seenClickBurst() || !episode() || isInFuture()
+            isSeenLoading() ||
+            isSeenFeedback() ||
+            seenClickBurst() ||
+            !episode() ||
+            isInFuture() ||
+            isFirstAiredPending()
           "
           [attr.aria-label]="isSeenFeedback() ? 'Marked as seen' : null"
           (click)="onSeenButtonClick()"

@@ -6,6 +6,7 @@ import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { ViewTransitionService } from '@services/view-transition.service';
 import type { NextEpisode } from '@type/Episode';
 import type { ShowProgressSummary } from '@type/ShowProgress';
+import type { EpisodeFull } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowWatched } from '@type/trakt/show';
 import type { TmdbEpisode } from '@type/tmdb/episode';
@@ -117,20 +118,17 @@ describe('ShowNextEpisodeComponent', () => {
   });
 
   it('should show compact next episode title without flashing fallback still or description while details load', () => {
+    const compactEpisode = {
+      ids: { trakt: 1 },
+      season: 1,
+      number: 5,
+      title: 'Ep 5',
+    } as EpisodeFull;
     createComponent({
       isLoading: false,
       isDetailsLoading: true,
       isStillLoading: true,
-      nextEpisode: [
-        {
-          ids: { trakt: 1 },
-          season: 1,
-          number: 5,
-          title: 'Ep 5',
-        } as unknown as null,
-        null,
-        null,
-      ],
+      nextEpisode: [compactEpisode, null, null],
       tmdbShow: baseTmdbShow,
       show: mockShow,
       progressView: {
@@ -149,6 +147,27 @@ describe('ShowNextEpisodeComponent', () => {
       fixture.nativeElement.querySelector('t-episode-still img[src="/still.png"]'),
     ).toBeFalsy();
     expect(fixture.nativeElement.textContent).not.toContain('No episode description.');
+  });
+
+  it('should paint the known next episode immediately even before tmdbShow has loaded', () => {
+    createComponent({
+      isLoading: false,
+      isDetailsLoading: true,
+      isStillLoading: true,
+      nextEpisode: baseNextEpisode,
+      show: mockShow,
+      showProgress: { aired: 12, completed: 4, next_episode: baseNextEpisode[0] } as ShowProgress,
+      progressView: {
+        completed: 4,
+        aired: 12,
+        remaining: 8,
+        nextEpisode: { state: 'episode', episode: baseNextEpisode[0]! },
+      } as ShowProgressSummary,
+    });
+
+    const heading = fixture.nativeElement.querySelector('h2');
+    expect(heading?.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 8 remaining');
+    expect(fixture.nativeElement.querySelector('t-episode')).toBeTruthy();
   });
 
   it('should show next episode heading when nextEpisode and episodes exist', () => {

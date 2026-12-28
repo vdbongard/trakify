@@ -114,10 +114,12 @@ export class ShowListItemComponent {
   }
 
   private setViewTransitionName(): void {
-    if (this.withoutCustomProperty() || !this.show()) return;
-    this.posterImage()?.nativeElement.style.setProperty(
-      'view-transition-name',
-      getShowId(this.show()),
-    );
+    const posterImage = this.posterImage()?.nativeElement;
+    if (!posterImage) return;
+    if (this.withoutCustomProperty() || !this.show()) {
+      posterImage.style.removeProperty('view-transition-name');
+      return;
+    }
+    posterImage.style.setProperty('view-transition-name', getShowId(this.show()));
   }
 }

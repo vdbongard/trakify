@@ -60,4 +60,9 @@ export class ShowsComponent {
       returningIndex >= 0 && Math.abs(index - returningIndex) <= RETURNING_SHOW_EAGER_ROW_RADIUS
     );
   }
+
+  isOtherRowDuringReturn(index: number): boolean {
+    const returningIndex = this.returningShowIndex();
+    return returningIndex >= 0 && index !== returningIndex;
+  }
 }

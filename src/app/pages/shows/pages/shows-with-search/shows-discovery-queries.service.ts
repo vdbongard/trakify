@@ -4,6 +4,7 @@ import {
   type InfiniteData,
   injectInfiniteQuery,
 } from '@tanstack/angular-query';
+import { dedupeByKey } from '@helper/dedupeByKey';
 import { queryKeys } from '@shared/query-keys';
 import type { Chip, ShowWithMeta } from '@type/Chip';
 import { ShowDiscoveryApiService } from '../../data/show-discovery.api.service';
@@ -30,7 +31,12 @@ export class ShowsDiscoveryQueriesService {
     return chip?.query ?? this.chips[0].query;
   });
 
-  readonly showsWithMeta = computed(() => this.showsQuery().data()?.pages.flat() ?? []);
+  readonly showsWithMeta = computed(() =>
+    dedupeByKey(
+      this.showsQuery().data()?.pages.flat() ?? [],
+      (showWithMeta) => showWithMeta.show.ids.trakt,
+    ),
+  );
   readonly isShowsQueryPending = computed(() => this.showsQuery().isPending());
   readonly showsQueryError = computed(() => this.showsQuery().error());
   readonly hasShowsQueryData = computed(() => this.showsQuery().data() !== undefined);

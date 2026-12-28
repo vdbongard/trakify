@@ -212,6 +212,25 @@ describe('ShowListItemComponent', () => {
     expect(image.loading).toBe('eager');
   });
 
+  it('keeps loading frozen when withEagerImage changes after initialization', () => {
+    const row = TestBed.createComponent(ShowListItemComponent);
+    row.componentRef.setInput('show', mockShow);
+    row.componentRef.setInput('tmdbShow', mockTmdbShow);
+    row.componentRef.setInput('index', 20);
+    row.componentRef.setInput('withEagerImage', true);
+    row.detectChanges();
+
+    const image: HTMLImageElement = row.nativeElement.querySelector('img');
+    expect(image.loading).toBe('eager');
+
+    expect(() => {
+      row.componentRef.setInput('withEagerImage', false);
+      row.detectChanges();
+    }).not.toThrow();
+
+    expect(image.loading).toBe('eager');
+  });
+
   it('leaves a later page to load as the reader scrolls', () => {
     const image = renderPoster({ index: 8 });
 

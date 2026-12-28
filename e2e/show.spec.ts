@@ -459,7 +459,9 @@ test.describe('Show page', () => {
       'to secure his family financial future before he dies, while navigating the dangers of the criminal underworld across Albuquerque ' +
       'and facing escalating consequences from rival cartels, federal investigators, and his own growing ambition as Heisenberg. ' +
       'Every decision pulls him deeper into a double life that threatens everyone he claims to protect and forces impossible choices ' +
-      'between loyalty, survival, and pride as his empire expands across the American Southwest and beyond the border.';
+      'between loyalty, survival, and pride as his empire expands across the American Southwest and beyond the border. ' +
+      'As his brother-in-law Hank closes in on the truth behind the blue meth operation, Walter must outmaneuver ruthless distributors, ' +
+      'corrupt lawyers, and his own deteriorating conscience while trying to keep Skyler and their children insulated from the fallout.';
 
     await seedApp(page, {
       ...watchedSeed,

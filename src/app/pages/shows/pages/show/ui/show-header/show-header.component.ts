@@ -19,7 +19,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
-  COLLAPSED_OVERVIEW_LINES,
   IMAGE_PREFIX_ORIGINAL,
   IMAGE_PREFIX_W185,
   OVERFLOW_TOLERANCE_PX,
@@ -138,7 +137,6 @@ export class ShowHeaderComponent implements OnDestroy {
   readonly overviewId = nextCollapsibleTextId('show-overview');
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
   protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
-  protected readonly COLLAPSED_OVERVIEW_LINES = COLLAPSED_OVERVIEW_LINES;
   private collapsedOverviewHeightPx: number | undefined;
 
   readonly observeOverviewOverflow = afterRenderEffect({

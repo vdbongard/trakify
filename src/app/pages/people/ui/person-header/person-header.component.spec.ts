@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { PersonHeaderComponent } from './person-header.component';
 
@@ -77,5 +78,45 @@ describe('PersonHeaderComponent', () => {
       'img.poster-thumbnail',
     ) as HTMLImageElement;
     expect(fallback.src).toContain('/poster.png');
+  });
+
+  it('uses a taller collapsed biography on tablet and desktop viewports than on mobile', async () => {
+    const initialWidth = window.innerWidth;
+    const initialHeight = window.innerHeight;
+    const longBiography =
+      'An acclaimed actor known for television drama and film performances across decades. '.repeat(
+        20,
+      );
+
+    try {
+      await page.viewport(390, 844);
+      createComponent({
+        name: 'Bryan Cranston',
+        knownForDepartment: 'Acting',
+        biography: longBiography,
+        profilePath: '/cranston.jpg',
+      });
+      fixture.nativeElement.style.display = 'block';
+      fixture.nativeElement.style.width = '360px';
+      const wrapper = fixture.nativeElement.querySelector('.overview-wrapper') as HTMLElement;
+      wrapper.style.fontSize = '14px';
+      wrapper.style.lineHeight = '20px';
+      fixture.detectChanges();
+
+      await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+      const mobileCollapsedHeight = Math.round(wrapper.getBoundingClientRect().height);
+
+      await page.viewport(768, 1024);
+      fixture.nativeElement.style.width = '720px';
+      fixture.detectChanges();
+
+      await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+      await vi.waitFor(() => {
+        expect(Math.round(wrapper.getBoundingClientRect().height)).toBe(200);
+      });
+      expect(mobileCollapsedHeight).toBe(120);
+    } finally {
+      await page.viewport(initialWidth, initialHeight);
+    }
   });
 });

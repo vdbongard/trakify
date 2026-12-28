@@ -15,7 +15,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { NavigationCancel, NavigationError, NavigationStart, Router } from '@angular/router';
 import {
-  COLLAPSED_OVERVIEW_LINES,
   IMAGE_PREFIX_ORIGINAL,
   IMAGE_PREFIX_W185,
   OVERFLOW_TOLERANCE_PX,
@@ -109,7 +108,6 @@ export class PersonHeaderComponent implements OnDestroy {
   readonly biographyId = nextCollapsibleTextId('person-biography');
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
   protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
-  protected readonly COLLAPSED_OVERVIEW_LINES = COLLAPSED_OVERVIEW_LINES;
 
   private styleSheet: HTMLStyleElement | undefined;
   private visibilityObserver: IntersectionObserver | undefined;

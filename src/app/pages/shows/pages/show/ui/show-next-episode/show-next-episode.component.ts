@@ -39,6 +39,8 @@ export class ShowNextEpisodeComponent {
   seenFeedbackEpisodeId = input<number>();
   isLoggedIn = input<boolean>();
   isLoading = input<boolean>();
+  isDetailsLoading = input(false);
+  isStillLoading = input(false);
   isNewShow = input<boolean>();
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
@@ -89,6 +91,22 @@ export class ShowNextEpisodeComponent {
   });
 
   isUnaired = computed(() => this.showProgress()?.aired === 0);
+
+  showNextEpisode = computed(() =>
+    Boolean((this.displayedTraktEpisode() || this.isDetailsLoading()) && this.episodes()),
+  );
+
+  showNoNextEpisode = computed(
+    () =>
+      !this.isUnaired() &&
+      !this.isDetailsLoading() &&
+      ((Boolean(this.tmdbShow()) && !this.episodes()) ||
+        (Boolean(this.showWatched()) &&
+          !this.displayedTraktEpisode() &&
+          !this.isShowEnded() &&
+          (this.progressView() === undefined ||
+            this.progressView()!.nextEpisode.state !== 'unknown'))),
+  );
 
   constructor() {
     afterNextRender(() => {

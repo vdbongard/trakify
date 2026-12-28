@@ -110,6 +110,10 @@
   }
 }
 
+.description-loading {
+  min-block-size: 2lh;
+}
+
 .source {
   color: var(--text-color-dim);
   font-style: italic;

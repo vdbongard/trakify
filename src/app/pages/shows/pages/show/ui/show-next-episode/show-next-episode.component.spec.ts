@@ -35,6 +35,8 @@ describe('ShowNextEpisodeComponent', () => {
 
   function createComponent(overrides?: {
     isLoading?: boolean;
+    isDetailsLoading?: boolean;
+    isStillLoading?: boolean;
     nextEpisode?: NextEpisode;
     tmdbShow?: TmdbShow;
     show?: typeof mockShow;
@@ -49,6 +51,10 @@ describe('ShowNextEpisodeComponent', () => {
     fixture = TestBed.createComponent(ShowNextEpisodeComponent);
     if (overrides?.isLoading !== undefined)
       fixture.componentRef.setInput('isLoading', overrides.isLoading);
+    if (overrides?.isDetailsLoading !== undefined)
+      fixture.componentRef.setInput('isDetailsLoading', overrides.isDetailsLoading);
+    if (overrides?.isStillLoading !== undefined)
+      fixture.componentRef.setInput('isStillLoading', overrides.isStillLoading);
     if (overrides?.nextEpisode !== undefined)
       fixture.componentRef.setInput('nextEpisode', overrides.nextEpisode);
     if (overrides?.tmdbShow !== undefined)
@@ -87,6 +93,62 @@ describe('ShowNextEpisodeComponent', () => {
     expect(fixture.nativeElement.querySelector('.loading')).toBeFalsy();
     expect(fixture.nativeElement.querySelector('h2')).toBeFalsy();
     expect(fixture.nativeElement.textContent.trim()).toBe('');
+  });
+
+  it('should render the next episode section immediately while episode details and still load', () => {
+    createComponent({
+      isLoading: false,
+      isDetailsLoading: true,
+      isStillLoading: true,
+      nextEpisode: [null, null, null],
+      tmdbShow: baseTmdbShow,
+      show: mockShow,
+    });
+
+    const heading = fixture.nativeElement.querySelector('h2');
+    expect(heading?.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 24 episodes');
+    expect(fixture.nativeElement.querySelector('t-episode')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('t-episode-still img[src="/still.png"]'),
+    ).toBeFalsy();
+    expect(fixture.nativeElement.querySelector('.description-loading')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.no-next-episode')).toBeFalsy();
+  });
+
+  it('should show compact next episode title without flashing fallback still or description while details load', () => {
+    createComponent({
+      isLoading: false,
+      isDetailsLoading: true,
+      isStillLoading: true,
+      nextEpisode: [
+        {
+          ids: { trakt: 1 },
+          season: 1,
+          number: 5,
+          title: 'Ep 5',
+        } as unknown as null,
+        null,
+        null,
+      ],
+      tmdbShow: baseTmdbShow,
+      show: mockShow,
+      progressView: {
+        completed: 4,
+        aired: 12,
+        remaining: 8,
+        nextEpisode: { state: 'episode', episode: baseNextEpisode[0]! },
+      } as ShowProgressSummary,
+    });
+
+    const heading = fixture.nativeElement.querySelector('h2');
+    expect(heading?.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 8 remaining');
+    expect(fixture.nativeElement.querySelector('a.title')?.textContent?.trim()).toBe('S01E05 Ep 5');
+    expect(fixture.nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('t-episode-still img[src="/still.png"]'),
+    ).toBeFalsy();
+    expect(fixture.nativeElement.textContent).not.toContain('No episode description.');
   });
 
   it('should show next episode heading when nextEpisode and episodes exist', () => {

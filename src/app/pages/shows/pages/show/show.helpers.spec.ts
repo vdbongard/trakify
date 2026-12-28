@@ -226,6 +226,7 @@ describe('show page helpers and reactive facades', () => {
       showData,
       showProgress,
       showProgressPending: signal(false),
+      hasSyncedProgressOverview: signal(false),
       isLoggedIn: signal(true),
       tmdbShow: metadata.tmdbShow,
       showWatched: signal(undefined),
@@ -236,5 +237,213 @@ describe('show page helpers and reactive facades', () => {
     expect(metadata.tmdbShow()?.name).toBe('Cached TMDB Show');
     expect(metadata.posterPath()).toBe('/poster.jpg');
     expect(nextEpisodeState.nextEpisode()).toEqual([null, null, null]);
+  });
+
+  it('exposes the known next episode from showProgress immediately while full details and still load', async () => {
+    let resolveEpisode!: (value: unknown) => void;
+    let resolveTmdbEpisode!: (value: unknown) => void;
+    const episodePromise = new Promise((resolve) => (resolveEpisode = resolve));
+    const tmdbEpisodePromise = new Promise((resolve) => (resolveTmdbEpisode = resolve));
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    TestBed.configureTestingModule({
+      providers: [
+        provideTanStackQuery(() => queryClient),
+        ShowNextEpisodeService,
+        {
+          provide: TmdbService,
+          useValue: {
+            translateTmdbEpisode: (
+              _show: unknown,
+              _season: unknown,
+              _episode: unknown,
+              episode: unknown,
+            ): unknown => episode ?? undefined,
+          },
+        },
+        {
+          provide: TmdbApiService,
+          useValue: {
+            tmdbEpisodeQueryOptions: (
+              tmdbId?: number | null,
+              season?: number,
+              episode?: number,
+            ): Record<string, unknown> => ({
+              queryKey: ['tmdbEpisode', tmdbId, season, episode],
+              queryFn: (): Promise<unknown> => tmdbEpisodePromise,
+              enabled: tmdbId != null && season != null && episode != null,
+            }),
+            tmdbSeasonQueryOptions: (): Record<string, unknown> => ({
+              queryKey: ['tmdbSeason', undefined],
+              queryFn: (): Promise<unknown> => Promise.resolve(undefined),
+              enabled: false,
+            }),
+          },
+        },
+        {
+          provide: EpisodeApiService,
+          useValue: {
+            episodeQueryOptions: (
+              showId?: number,
+              season?: number,
+              episode?: number,
+            ): Record<string, unknown> => ({
+              queryKey: ['episode', showId, season, episode],
+              queryFn: (): Promise<unknown> => episodePromise,
+              enabled: showId != null && season != null && episode != null,
+            }),
+          },
+        },
+        {
+          provide: EpisodeService,
+          useValue: {
+            translateEpisode: (
+              _show: unknown,
+              episode: { title?: string | null } | undefined,
+            ): { title?: string | null } | undefined =>
+              episode ? { ...episode, title: `Translated ${episode.title}` } : undefined,
+          },
+        },
+      ],
+    });
+
+    const nextEpisodeState = TestBed.inject(ShowNextEpisodeService);
+    nextEpisodeState.connect({
+      showData: signal(mockShow),
+      showProgress: signal({
+        aired: 10,
+        completed: 2,
+        last_episode: null,
+        next_episode: {
+          ids: { trakt: 901 },
+          season: 1,
+          number: 3,
+          title: 'Episode 3',
+        },
+        reset_at: null,
+      }),
+      showProgressPending: signal(true),
+      hasSyncedProgressOverview: signal(true),
+      isLoggedIn: signal(true),
+      tmdbShow: signal({
+        number_of_episodes: 10,
+        status: 'Returning Series',
+        seasons: [],
+      } as never),
+      showWatched: signal({ show: mockShow } as never),
+      info: signal(undefined),
+      isError: signal(false),
+    });
+
+    expect(nextEpisodeState.nextEpisodeLoading()).toBe(false);
+    expect(nextEpisodeState.nextEpisodeDetailsLoading()).toBe(true);
+    expect(nextEpisodeState.nextEpisodeStillLoading()).toBe(true);
+    expect(nextEpisodeState.nextTraktEpisode()).toMatchObject({
+      ids: { trakt: 901 },
+      season: 1,
+      number: 3,
+      title: 'Translated Episode 3',
+    });
+
+    resolveEpisode({
+      ids: { trakt: 901 },
+      season: 1,
+      number: 3,
+      title: 'Episode 3',
+      first_aired: '2024-05-01T00:00:00.000Z',
+      overview: 'Full description.',
+    });
+    resolveTmdbEpisode({
+      id: 901,
+      season_number: 1,
+      episode_number: 3,
+      name: 'Episode 3',
+      still_path: '/ep3.jpg',
+      air_date: '2024-05-01',
+    });
+
+    await vi.waitFor(() => {
+      expect(nextEpisodeState.nextEpisodeDetailsLoading()).toBe(false);
+      expect(nextEpisodeState.nextEpisodeStillLoading()).toBe(false);
+    });
+    expect(nextEpisodeState.nextTraktEpisode()).toMatchObject({
+      overview: 'Full description.',
+      first_aired: '2024-05-01T00:00:00.000Z',
+    });
+    expect(nextEpisodeState.nextEpisode()?.[1]?.still_path).toBe('/ep3.jpg');
+  });
+
+  it('starts loading S01E01 immediately for a known unstarted show when the library overview is synced', async () => {
+    const fetchEpisode = vi.fn<
+      (showId?: number, season?: number, episode?: number) => Promise<unknown>
+    >(() => new Promise(() => {}));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    TestBed.configureTestingModule({
+      providers: [
+        provideTanStackQuery(() => queryClient),
+        ShowNextEpisodeService,
+        {
+          provide: TmdbService,
+          useValue: { translateTmdbEpisode: (): undefined => undefined },
+        },
+        {
+          provide: TmdbApiService,
+          useValue: {
+            tmdbEpisodeQueryOptions: (
+              tmdbId?: number | null,
+              season?: number,
+              episode?: number,
+            ): Record<string, unknown> => ({
+              queryKey: ['tmdbEpisode', tmdbId, season, episode],
+              queryFn: (): Promise<unknown> => new Promise(() => {}),
+              enabled: tmdbId != null && season != null && episode != null,
+            }),
+            tmdbSeasonQueryOptions: (): Record<string, unknown> => ({
+              queryKey: ['tmdbSeason', undefined],
+              queryFn: (): Promise<unknown> => Promise.resolve(undefined),
+              enabled: false,
+            }),
+          },
+        },
+        {
+          provide: EpisodeApiService,
+          useValue: {
+            episodeQueryOptions: (
+              showId?: number,
+              season?: number,
+              episode?: number,
+            ): Record<string, unknown> => ({
+              queryKey: ['episode', showId, season, episode],
+              queryFn: (): Promise<unknown> => fetchEpisode(showId, season, episode),
+              enabled: showId != null && season != null && episode != null,
+            }),
+          },
+        },
+        {
+          provide: EpisodeService,
+          useValue: { translateEpisode: (_show: unknown, episode: unknown): unknown => episode },
+        },
+      ],
+    });
+
+    const nextEpisodeState = TestBed.inject(ShowNextEpisodeService);
+    nextEpisodeState.connect({
+      showData: signal(mockShow),
+      showProgress: signal(undefined),
+      showProgressPending: signal(true),
+      hasSyncedProgressOverview: signal(true),
+      isLoggedIn: signal(true),
+      tmdbShow: signal({ number_of_episodes: 8, status: 'Returning Series', seasons: [] } as never),
+      showWatched: signal(undefined),
+      info: signal(undefined),
+      isError: signal(false),
+    });
+
+    expect(nextEpisodeState.nextEpisodeLoading()).toBe(false);
+    expect(nextEpisodeState.nextEpisodeDetailsLoading()).toBe(true);
+    expect(nextEpisodeState.nextEpisodeStillLoading()).toBe(true);
+    await vi.waitFor(() => {
+      expect(fetchEpisode).toHaveBeenCalledWith(mockShow.ids.trakt, 1, 1);
+    });
   });
 });

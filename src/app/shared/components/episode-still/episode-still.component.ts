@@ -33,6 +33,7 @@ export class EpisodeStillComponent {
 
   tmdbEpisode = input<TmdbEpisode>();
   hasEpisode = input(false, { transform: booleanAttribute });
+  isStillLoading = input(false, { transform: booleanAttribute });
   withLink = input(false, { transform: booleanAttribute });
   episodeLink = input<string>();
   transitionName = input<string>();

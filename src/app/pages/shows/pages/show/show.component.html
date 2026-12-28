@@ -36,6 +36,8 @@
     <t-show-next-episode
       [isLoggedIn]="authService.isLoggedIn()"
       [isLoading]="nextEpisodeLoading()"
+      [isDetailsLoading]="nextEpisodeDetailsLoading()"
+      [isStillLoading]="nextEpisodeStillLoading()"
       [nextEpisode]="nextEpisode()"
       [previousUrl]="previousUrl"
       [showProgress]="showProgress()"

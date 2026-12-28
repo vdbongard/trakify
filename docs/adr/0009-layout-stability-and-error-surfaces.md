@@ -44,9 +44,15 @@ already on screen are not fetched again.
   its own aspect ratio so NgOptimizedImage never reports a distorted ratio.
 - A Show row's network line keeps its height before the network name arrives, so the text below does
   not jump.
-- The Next Episode block deliberately does _not_ reserve a placeholder. The block is up to ~700px
-  tall once the episode arrives, and a placeholder that size is not worth the flash it caused on
-  every page load.
+- The Next Episode block renders immediately whenever the app already knows a Next Episode exists
+  (from `showsProgressOverview`, navigation `ShowInfo`, or an unstarted / logged-out Show with TMDB
+  episodes), showing the heading, remaining/episode count, 16:9 still slot, known episode code and
+  title, and a reserved description box while per-episode details and still artwork finish loading —
+  preventing the ~700px layout shift of `Seasons` below. While those requests are in flight,
+  `<t-episode-still>` holds the 16:9 box without flashing `/still.png` and `<t-episode>` holds the
+  description box without flashing `"No episode description."`. When whether a Next Episode exists
+  is genuinely unknown (cold load without progress cache or during auth refresh), the block still
+  renders nothing rather than guessing.
 
 ## Images: preload decisions are frozen at first render
 

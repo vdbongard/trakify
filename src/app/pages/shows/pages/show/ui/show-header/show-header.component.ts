@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { TmdbShow, Video } from '@type/tmdb/show';
 import { Show, ShowWatched } from '@type/trakt/show';
-import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -27,6 +27,7 @@ import {
 import { getShowId } from '@helper/IdGetters';
 import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
+import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import {
@@ -39,7 +40,13 @@ import { createViewTransitionVisibilityObserver } from '@helper/viewTransitionVi
 
 @Component({
   selector: 't-show-header',
-  imports: [NgOptimizedImage, MatIconModule, MatButtonModule, MatTooltipModule, NgTemplateOutlet],
+  imports: [
+    ArtworkImageComponent,
+    MatIconModule,
+    MatButtonModule,
+    MatTooltipModule,
+    NgTemplateOutlet,
+  ],
   templateUrl: './show-header.component.html',
   styleUrl: './show-header.component.scss',
 })
@@ -64,7 +71,7 @@ export class ShowHeaderComponent implements OnDestroy {
   private readonly viewTransition = inject(ViewTransitionService);
   private readonly posterCache = inject(PosterCacheService);
 
-  posterThumbnail = viewChild<ElementRef<HTMLElement>>('posterThumbnail');
+  posterThumbnail = viewChild('posterThumbnail', { read: ElementRef<HTMLElement> });
   overviewWrapper = viewChild<ElementRef<HTMLElement>>('overviewWrapper');
   overviewText = viewChild<ElementRef<HTMLElement>>('overviewText');
 
@@ -72,14 +79,17 @@ export class ShowHeaderComponent implements OnDestroy {
   observer = signal<IntersectionObserver | undefined>(undefined);
 
   private readonly overviewContent = computed(() => this.tmdbShow()?.overview);
-  private readonly posterUrl = computed(() =>
+  readonly posterUrl = computed(() =>
     this.posterPath() ? IMAGE_PREFIX_W185 + this.posterPath() : undefined,
   );
 
-  posterLoaded = computed(() => this.posterCache.isUrlPainted(this.posterUrl()));
-  defaultPosterLoaded = computed(() =>
-    this.posterCache.isUrlPainted(PosterCacheService.defaultPosterUrl),
-  );
+  private readonly hasPosterError = linkedSignal<string | undefined, boolean>({
+    source: this.posterPath,
+    computation: () => false,
+  });
+
+  hasPoster = computed(() => Boolean(this.posterPath()) && !this.hasPosterError());
+
   standInPosterUrl = computed(() =>
     this.posterCache.getStandInUrl(
       this.posterPath(),
@@ -89,6 +99,7 @@ export class ShowHeaderComponent implements OnDestroy {
   );
   isDefaultPoster = computed(() =>
     Boolean(
+      this.hasPosterError() ||
       (this.tmdbShow() && !this.tmdbShow()?.poster_path) ||
       (this.show() && this.show()!.ids.tmdb == null),
     ),
@@ -113,12 +124,6 @@ export class ShowHeaderComponent implements OnDestroy {
   showTitle = computed(() => this.tmdbShow()?.name || this.show()?.title || 'Unknown show');
   posterAlt = computed(() =>
     this.tmdbShow() || this.show() ? `${this.showTitle()} Poster` : 'Poster',
-  );
-  isPosterHidden = computed(
-    () => !this.posterLoaded() && !this.disablePosterFadeIn() && !this.standInPosterUrl(),
-  );
-  isDefaultPosterHidden = computed(
-    () => !this.defaultPosterLoaded() && !this.disablePosterFadeIn(),
   );
   canFavorite = computed(() => Boolean(this.tmdbShow() && this.showWatched() && this.show()));
   favoriteIcon = computed(() => (this.isFavorite() ? 'star' : 'star_outline'));
@@ -225,12 +230,8 @@ export class ShowHeaderComponent implements OnDestroy {
     if (posterThumbnail) this.observer()?.unobserve(posterThumbnail);
   }
 
-  onPosterLoad(event: Event): void {
-    this.posterCache.recordPosterFromEvent(this.posterPath(), event, this.posterUrl());
-  }
-
-  onDefaultPosterLoad(): void {
-    this.posterCache.recordUrl(PosterCacheService.defaultPosterUrl);
+  onPosterError(): void {
+    this.hasPosterError.set(true);
   }
 
   onFavoriteClick(): void {

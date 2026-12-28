@@ -490,7 +490,7 @@ describe('HistoryComponent', () => {
     const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
     expect(row.querySelector('.show-title')!.textContent!.trim()).toBe('Breaking Bad');
     expect(row.querySelector('.episode-label')!.textContent).toContain('S02E05 Breakage');
-    expect(row.querySelector('.thumb-placeholder')).toBeTruthy();
+    expect(row.querySelector('img.thumb-image')?.getAttribute('src')).toBe('/still.png');
   });
 
   it('does not re-fetch or show a spinner on remount when a cached Play episode still previously returned 404', async () => {
@@ -515,6 +515,44 @@ describe('HistoryComponent', () => {
 
     expect(remounted.nativeElement.querySelector('t-spinner')).toBeNull();
     expect(remounted.nativeElement.querySelectorAll('t-history-item')).toHaveLength(1);
+    expect(fetchTmdbEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches an invalidated tmdbEpisode on mount and swaps in a newly available still without a spinner', async () => {
+    const cachedPlay = makePlay(10, earlierToday, 5);
+    const { fixture, fetchTmdbEpisode } = await setup(() => Promise.resolve([cachedPlay]), {
+      seedCache: (queryClient) => {
+        seedHistoryCache([cachedPlay])(queryClient);
+        queryClient.setQueryData(queryKeys.tmdbEpisode(1399, 2, 5), {
+          id: 42,
+          name: 'Breakage',
+          season_number: 2,
+          episode_number: 5,
+          air_date: '2009-04-05',
+          still_path: null,
+        } satisfies TmdbEpisode);
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.tmdbEpisode(1399, 2, 5),
+          refetchType: 'none',
+        });
+      },
+      tmdbEpisode$: () =>
+        of({
+          id: 42,
+          name: 'Breakage',
+          season_number: 2,
+          episode_number: 5,
+          air_date: '2009-04-05',
+          still_path: '/refreshed-still.jpg',
+        }),
+    });
+
+    expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const image = fixture.nativeElement.querySelector('img.thumb-image') as HTMLImageElement;
+      expect(image?.getAttribute('src')).toContain('/refreshed-still.jpg');
+    });
     expect(fetchTmdbEpisode).toHaveBeenCalledTimes(1);
   });
 

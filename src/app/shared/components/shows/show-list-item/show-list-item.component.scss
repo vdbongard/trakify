@@ -17,16 +17,11 @@
   }
 }
 
-.poster-image {
+.poster-slot {
   aspect-ratio: 2 / 3;
   cursor: pointer;
   contain: paint;
   border-radius: var(--border-radius);
-  transition: opacity 0.1s ease-in-out;
-
-  &.not-loaded {
-    opacity: 0;
-  }
 }
 
 .action-slot {

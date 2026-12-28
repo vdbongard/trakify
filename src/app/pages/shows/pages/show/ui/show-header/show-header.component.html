@@ -1,53 +1,45 @@
 <div class="header">
-  @if (posterPath(); as posterPath) {
+  @if (hasPoster()) {
     <a
       class="image-link poster-frame"
-      [href]="IMAGE_PREFIX_ORIGINAL + posterPath"
+      [href]="IMAGE_PREFIX_ORIGINAL + posterPath()"
       [attr.data-pswp-width]="2000"
       [attr.data-pswp-height]="3000"
       target="_blank"
       #posterThumbnail
     >
-      @if (standInPosterUrl(); as standInUrl) {
-        <img
-          class="poster-stand-in"
-          [src]="standInUrl"
-          decoding="sync"
-          [width]="185"
-          [height]="278"
-          alt=""
-          aria-hidden="true"
-        />
-      }
-      <img
-        [ngSrc]="IMAGE_PREFIX_W185 + posterPath"
-        disableOptimizedSrcset
-        priority
-        [attr.decoding]="posterLoaded() ? 'sync' : null"
+      <t-artwork-image
+        [src]="posterUrl()"
+        [cacheKey]="posterPath()"
+        [standInSrc]="standInPosterUrl()"
+        standInClass="poster-stand-in"
         [width]="185"
         [height]="278"
         [alt]="posterAlt()"
-        (load)="onPosterLoad($event)"
-        class="image poster-thumbnail"
-        [class.not-loaded]="isPosterHidden()"
+        fallbackAlt="Poster"
+        fallbackVariant="poster"
+        priority
+        [disableFadeIn]="disablePosterFadeIn() ?? false"
+        imageClass="image poster-thumbnail"
+        placeholderClass="poster-thumbnail"
+        (imageError)="onPosterError()"
       />
     </a>
-  } @else if (isDefaultPoster()) {
-    <img
-      ngSrc="/poster.png"
-      disableOptimizedSrcset
-      priority
-      [attr.decoding]="defaultPosterLoaded() ? 'sync' : null"
-      width="154"
-      height="231"
+  } @else {
+    <t-artwork-image
+      class="poster-frame"
+      [width]="185"
+      [height]="278"
       alt="Poster"
-      (load)="onDefaultPosterLoad()"
-      class="image poster-thumbnail"
-      [class.not-loaded]="isDefaultPosterHidden()"
+      fallbackAlt="Poster"
+      fallbackVariant="poster"
+      [isMissing]="isDefaultPoster()"
+      priority
+      [disableFadeIn]="disablePosterFadeIn() ?? false"
+      imageClass="image poster-thumbnail"
+      placeholderClass="poster-thumbnail"
       #posterThumbnail
     />
-  } @else {
-    <div class="poster-thumbnail" #posterThumbnail></div>
   }
 
   <div class="right">

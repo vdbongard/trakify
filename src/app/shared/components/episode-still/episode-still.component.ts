@@ -2,11 +2,10 @@ import {
   booleanAttribute,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
+  linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -17,13 +16,13 @@ import {
   IMAGE_PREFIX_W500,
   IMAGE_PREFIX_W780,
 } from '@constants';
+import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import type { EpisodeInfo } from '@type/Episode';
 import type { TmdbEpisode } from '@type/tmdb/episode';
-import { paintedStills } from './episode-still-cache';
 
 @Component({
   selector: 't-episode-still',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, ArtworkImageComponent],
   templateUrl: './episode-still.component.html',
   styleUrl: './episode-still.component.scss',
 })
@@ -43,8 +42,6 @@ export class EpisodeStillComponent {
 
   private readonly router = inject(Router);
 
-  imageElement = viewChild<ElementRef<HTMLImageElement>>('imageElement');
-
   stillWidth = signal<number | undefined>(undefined);
   stillHeight = signal<number | undefined>(undefined);
 
@@ -58,6 +55,18 @@ export class EpisodeStillComponent {
     return stillPath ? IMAGE_PREFIX_W780 + stillPath : undefined;
   });
 
+  private readonly hasStillError = linkedSignal<string | undefined, boolean>({
+    source: this.stillSrc,
+    computation: () => false,
+  });
+
+  hasLightboxStill = computed(() => Boolean(this.stillSrc()) && !this.hasStillError());
+
+  standInStillSrc = computed(() => {
+    const stillPath = this.tmdbEpisode()?.still_path;
+    return this.transitionTarget() && stillPath ? IMAGE_PREFIX_W300 + stillPath : undefined;
+  });
+
   stillSrcset = computed(() => {
     const stillPath = this.tmdbEpisode()?.still_path;
     if (!stillPath) return undefined;
@@ -69,6 +78,15 @@ export class EpisodeStillComponent {
     ].join(', ');
   });
 
+  isStillMissing = computed(
+    () =>
+      !this.stillSrc() &&
+      !this.isStillLoading() &&
+      Boolean(this.tmdbEpisode() || this.hasEpisode()),
+  );
+
+  fallbackAlt = computed(() => (this.withLink() ? 'Open episode' : ''));
+
   lightboxHeight = computed(() => {
     const width = this.stillWidth();
     const height = this.stillHeight();
@@ -76,23 +94,20 @@ export class EpisodeStillComponent {
     return Math.round((EpisodeStillComponent.lightboxDefaultWidth * height) / width);
   });
 
-  stillLoaded = computed(() => {
-    const src = this.stillSrc();
-    return src !== undefined && paintedStills().has(src);
-  });
-
   stateWithBack = computed<Record<string, unknown>>(() => ({
     back: this.router.url,
     episodeInfo: this.episodeInfo(),
   }));
 
-  protected readonly IMAGE_PREFIX_W300 = IMAGE_PREFIX_W300;
   protected readonly LIGHTBOX_WIDTH = EpisodeStillComponent.lightboxDefaultWidth;
 
-  onStillImageLoad(): void {
-    const src = this.stillSrc();
-    if (src) paintedStills.update((painted) => new Set(painted).add(src));
-    this.stillWidth.set(this.imageElement()?.nativeElement.naturalWidth);
-    this.stillHeight.set(this.imageElement()?.nativeElement.naturalHeight);
+  onStillImageLoad(event: Event): void {
+    const image = event.target as HTMLImageElement | null;
+    this.stillWidth.set(image?.naturalWidth);
+    this.stillHeight.set(image?.naturalHeight);
+  }
+
+  onStillImageError(): void {
+    this.hasStillError.set(true);
   }
 }

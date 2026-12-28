@@ -82,6 +82,7 @@ export const queryKeyPrefixes = {
   tmdbShows: queryKeys.tmdbShows()[0],
   tmdbShowDetails: queryKeys.tmdbShowDetails()[0],
   tmdbSeasons: queryKeys.tmdbSeasons()[0],
+  tmdbEpisodes: queryKeys.tmdbEpisodes()[0],
   showTranslations: queryKeys.showTranslations()[0],
   episodeTranslations: queryKeys.episodeTranslations()[0],
 } as const;

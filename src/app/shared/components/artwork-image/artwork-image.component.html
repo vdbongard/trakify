@@ -1,0 +1,53 @@
+@if (activeSrc(); as imageSrc) {
+  @if (standInSrc(); as standIn) {
+    <img
+      [class]="standInClasses()"
+      [src]="standIn"
+      decoding="sync"
+      [width]="resolvedStandInWidth()"
+      [height]="resolvedStandInHeight()"
+      alt=""
+      aria-hidden="true"
+    />
+  }
+  <img
+    [class]="imageClasses()"
+    [class.not-loaded]="isImageHidden()"
+    [src]="imageSrc"
+    [attr.srcset]="resolvedSrcset()"
+    [attr.sizes]="resolvedSizes()"
+    [width]="width()"
+    [height]="height()"
+    [alt]="alt()"
+    [attr.fetchpriority]="fetchPriority()"
+    [attr.loading]="resolvedLoading()"
+    [attr.decoding]="imageDecoding()"
+    [style.view-transition-name]="resolvedTransitionName()"
+    (load)="onImageLoad($event)"
+    (error)="onImageError()"
+    #imageElement
+  />
+} @else if (showFallback()) {
+  <img
+    [class]="imageClasses()"
+    [class.not-loaded]="isFallbackHidden()"
+    [src]="fallbackSrc()"
+    [width]="fallbackWidth()"
+    [height]="fallbackHeight()"
+    [alt]="resolvedFallbackAlt()"
+    [attr.fetchpriority]="fetchPriority()"
+    [attr.loading]="resolvedLoading()"
+    [attr.decoding]="fallbackDecoding()"
+    [style.view-transition-name]="resolvedTransitionName()"
+    (load)="onFallbackLoad()"
+    #imageElement
+  />
+} @else {
+  <div
+    [class]="placeholderClasses()"
+    [attr.role]="placeholderRole()"
+    [attr.aria-label]="resolvedPlaceholderAriaLabel()"
+    [style.view-transition-name]="resolvedTransitionName()"
+    #imageElement
+  ></div>
+}

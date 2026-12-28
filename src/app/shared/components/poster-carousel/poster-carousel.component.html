@@ -11,46 +11,26 @@
           [state]="item.navigationState"
           [attr.title]="item.tooltip || null"
         >
-          @if (resolvedImagePath(item); as path) {
-            <img
-              [ngSrc]="IMAGE_PREFIX_W185 + path"
-              ngSrcset="92w, 154w, 185w"
-              sizes="(min-width: 576px) 144px, 80px"
-              width="185"
-              height="278"
-              [alt]="item.imageAlt"
-              [attr.decoding]="isImageLoaded(path) ? 'sync' : null"
-              class="carousel-poster"
-              [class.not-loaded]="!isImageLoaded(path)"
-              [style.view-transition-name]="item.viewTransitionName || null"
-              (load)="onImageLoad(path, $event)"
-              (error)="onImageError(item)"
-              #posterElement
-            />
-          } @else if (isMissingImage(item)) {
-            <img
-              ngSrc="/poster.png"
-              disableOptimizedSrcset
-              width="154"
-              height="231"
-              [alt]="item.imageAlt"
-              class="carousel-poster"
-              [style.view-transition-name]="item.viewTransitionName || null"
-              #posterElement
-            />
-            @if (item.fallbackOverlayText) {
-              <span class="poster-fallback-title" aria-hidden="true">{{
-                item.fallbackOverlayText
-              }}</span>
-            }
-          } @else {
-            <div
-              class="carousel-poster poster-loading"
-              role="img"
-              [attr.aria-label]="item.imageAlt"
-              [style.view-transition-name]="item.viewTransitionName || null"
-              #posterElement
-            ></div>
+          <t-artwork-image
+            [src]="resolvedImageSrc(item)"
+            [cacheKey]="item.imagePath ?? undefined"
+            [srcsetWidths]="CAROUSEL_SRCSET_WIDTHS"
+            sizes="(min-width: 576px) 144px, 80px"
+            [width]="185"
+            [height]="278"
+            [alt]="item.imageAlt"
+            fallbackVariant="poster"
+            [isMissing]="isMissingImage(item)"
+            imageClass="carousel-poster"
+            placeholderClass="carousel-poster poster-loading"
+            [placeholderAriaLabel]="item.imageAlt"
+            [transitionName]="item.viewTransitionName || null"
+            (imageError)="onImageError(item)"
+          />
+          @if (isMissingImage(item) && item.fallbackOverlayText) {
+            <span class="poster-fallback-title" aria-hidden="true">{{
+              item.fallbackOverlayText
+            }}</span>
           }
 
           @if (item.badge; as badge) {

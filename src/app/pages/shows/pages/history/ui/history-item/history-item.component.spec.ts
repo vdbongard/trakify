@@ -119,6 +119,13 @@ describe('HistoryItemComponent', () => {
     expect(fixture.nativeElement.querySelector('.thumb-placeholder')).not.toBeNull();
   });
 
+  it('shows the Trakify fallback image when the episode has no still', () => {
+    fixture.componentRef.setInput('tmdbEpisode', { ...tmdbEpisode, still_path: null });
+    fixture.detectChanges();
+
+    expect(thumbnailImage(fixture).getAttribute('src')).toBe('/still.png');
+  });
+
   it('asks the browser to prioritise the artwork of the first Plays', () => {
     expect(artworkPriority(renderRow(0))).toBe('high');
   });

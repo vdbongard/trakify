@@ -1,39 +1,20 @@
-@if (posterPath(); as posterPath) {
-  <img
-    [ngSrc]="IMAGE_PREFIX_W185 + posterPath"
-    ngSrcset="92w, 154w, 185w, 342w, 500w"
-    sizes="(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px"
-    [priority]="isPriority()"
-    [loading]="imageLoading()"
-    width="185"
-    height="278"
-    [alt]="
-      tmdbShow() || show()
-        ? (tmdbShow()?.name || show().title || 'Unknown show') + ' Poster'
-        : 'Poster'
-    "
-    [attr.decoding]="posterLoaded() ? 'sync' : null"
-    (load)="onPosterLoad($event)"
-    class="poster-image"
-    [class.not-loaded]="!posterLoaded()"
-    #posterImage
-  />
-} @else if ((tmdbShow() && !tmdbShow()!.poster_path) || tmdbShow() === null) {
-  <img
-    src="/poster.png"
-    [attr.fetchpriority]="isPriority() ? 'high' : null"
-    [attr.decoding]="posterLoaded() ? 'sync' : null"
-    width="154"
-    height="231"
-    alt="Poster"
-    (load)="onDefaultPosterLoad()"
-    class="poster-image"
-    [class.not-loaded]="!posterLoaded()"
-    #posterImage
-  />
-} @else {
-  <div class="poster-image" #posterImage></div>
-}
+<t-artwork-image
+  class="poster-slot"
+  [src]="posterSrc()"
+  [cacheKey]="posterPath()"
+  [srcsetWidths]="POSTER_SRCSET_WIDTHS"
+  sizes="(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px"
+  [priority]="isPriority()"
+  [loading]="imageLoading()"
+  [width]="185"
+  [height]="278"
+  [alt]="posterAlt()"
+  fallbackAlt="Poster"
+  fallbackVariant="poster"
+  [isMissing]="isPosterMissing()"
+  imageClass="poster-image"
+  placeholderClass="poster-image"
+/>
 
 <t-show-list-item-content
   [isLoggedIn]="isLoggedIn()"

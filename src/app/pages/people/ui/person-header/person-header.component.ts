@@ -1,4 +1,3 @@
-import { NgOptimizedImage } from '@angular/common';
 import {
   afterRenderEffect,
   Component,
@@ -27,13 +26,14 @@ import {
   nextCollapsibleTextId,
   toggleCollapsibleTextHeight,
 } from '@helper/collapsibleText';
+import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { PersonTransitionService } from '@services/person-transition.service';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 
 @Component({
   selector: 't-person-header',
-  imports: [NgOptimizedImage, MatButtonModule],
+  imports: [ArtworkImageComponent, MatButtonModule],
   templateUrl: './person-header.component.html',
   styleUrl: './person-header.component.scss',
 })
@@ -51,7 +51,7 @@ export class PersonHeaderComponent implements OnDestroy {
   private readonly viewTransition = inject(ViewTransitionService);
   private readonly posterCache = inject(PosterCacheService);
 
-  portraitThumbnail = viewChild<ElementRef<HTMLElement>>('portraitThumbnail');
+  portraitThumbnail = viewChild('portraitThumbnail', { read: ElementRef<HTMLElement> });
   biographyWrapper = viewChild<ElementRef<HTMLElement>>('biographyWrapper');
   biographyText = viewChild<ElementRef<HTMLElement>>('biographyText');
 
@@ -61,11 +61,11 @@ export class PersonHeaderComponent implements OnDestroy {
   private readonly suppressTransitionForShowCredit = signal(false);
 
   private readonly normalizedBiography = computed(() => this.biography()?.trim() || undefined);
-  private readonly effectiveProfilePath = computed(() => {
+  readonly effectiveProfilePath = computed(() => {
     const path = this.profilePath();
     return path && path !== this.failedProfilePath() ? path : undefined;
   });
-  private readonly portraitUrl = computed(() => {
+  readonly portraitUrl = computed(() => {
     const path = this.effectiveProfilePath();
     return path ? IMAGE_PREFIX_W185 + path : undefined;
   });
@@ -75,10 +75,6 @@ export class PersonHeaderComponent implements OnDestroy {
     return name && this.isPortraitInView() && !this.suppressTransitionForShowCredit() ? name : null;
   });
 
-  portraitLoaded = computed(() => this.posterCache.isUrlPainted(this.portraitUrl()));
-  defaultPortraitLoaded = computed(() =>
-    this.posterCache.isUrlPainted(PosterCacheService.defaultPosterUrl),
-  );
   standInPortraitUrl = computed(() =>
     this.posterCache.getStandInUrl(this.effectiveProfilePath(), this.portraitUrl()),
   );
@@ -89,12 +85,6 @@ export class PersonHeaderComponent implements OnDestroy {
   );
   displayName = computed(() => this.name() || 'Unknown person');
   portraitAlt = computed(() => `${this.displayName()} Portrait`);
-  isPortraitHidden = computed(
-    () => !this.portraitLoaded() && !this.disablePortraitFadeIn() && !this.standInPortraitUrl(),
-  );
-  isDefaultPortraitHidden = computed(
-    () => !this.defaultPortraitLoaded() && !this.disablePortraitFadeIn(),
-  );
   biographyContent = computed(() => this.normalizedBiography());
 
   isMoreBiographyShown = linkedSignal<string | undefined, boolean>({
@@ -191,16 +181,8 @@ export class PersonHeaderComponent implements OnDestroy {
     this.visibilityObserver?.disconnect();
   }
 
-  onPortraitLoad(event: Event): void {
-    this.posterCache.recordPosterFromEvent(this.effectiveProfilePath(), event, this.portraitUrl());
-  }
-
   onPortraitError(): void {
     this.failedProfilePath.set(this.profilePath() ?? null);
-  }
-
-  onDefaultPortraitLoad(): void {
-    this.posterCache.recordUrl(PosterCacheService.defaultPosterUrl);
   }
 
   toggleBiography(): void {

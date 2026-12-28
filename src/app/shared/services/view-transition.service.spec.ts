@@ -69,4 +69,26 @@ describe('ViewTransitionService', () => {
     expect(resolved).toBe(true);
     expect(service.isTransitioning).toBe(false);
   });
+
+  it('tracks the returning show slug until the active transition finishes', async () => {
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    const firstFinished = new Promise<void>((resolve) => (finishFirst = resolve));
+    const secondFinished = new Promise<void>((resolve) => (finishSecond = resolve));
+
+    expect(service.returningShowSlug()).toBeUndefined();
+
+    service.track({ finished: firstFinished } as ViewTransition, 'breaking-bad');
+    expect(service.returningShowSlug()).toBe('breaking-bad');
+
+    service.track({ finished: secondFinished } as ViewTransition, 'the-wire');
+    finishFirst();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(service.returningShowSlug()).toBe('the-wire');
+
+    finishSecond();
+    await service.whenFinished();
+    expect(service.returningShowSlug()).toBeUndefined();
+  });
 });

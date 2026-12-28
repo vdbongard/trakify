@@ -23,6 +23,8 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { createPagedSlice } from '@helper/pagedSlice';
+import { matchShowSlug } from '@helper/getShowSlug';
+import { ViewTransitionService } from '@services/view-transition.service';
 import { Show } from '@type/trakt/show';
 
 @Component({
@@ -46,6 +48,7 @@ export default class SearchComponent {
   private readonly router = inject(Router);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
@@ -74,6 +77,7 @@ export default class SearchComponent {
 
   pagedShows = createPagedSlice(this.searchedShows, {
     resetOn: () => this.normalizedQuery(),
+    ensureVisible: matchShowSlug(this.viewTransition.returningShowSlug(), (show) => show),
   });
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.pagedShows.items);

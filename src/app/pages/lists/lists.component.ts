@@ -22,6 +22,8 @@ import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { createPagedSlice } from '@helper/pagedSlice';
+import { matchShowSlug } from '@helper/getShowSlug';
+import { ViewTransitionService } from '@services/view-transition.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 
 @Component({
@@ -54,6 +56,7 @@ export default class ListsComponent {
   private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   tabs = viewChild(MatTabNav);
 
@@ -120,6 +123,10 @@ export default class ListsComponent {
 
   pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
     resetOn: () => this.activeList()?.ids.trakt,
+    ensureVisible: matchShowSlug(
+      this.viewTransition.returningShowSlug(),
+      (showInfo) => showInfo.show,
+    ),
   });
 
   tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);

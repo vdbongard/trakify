@@ -6,6 +6,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { mockShow } from '@shared/mocks/mockShow';
+import { ViewTransitionService } from '@services/view-transition.service';
 import type { ShowInfo } from '@type/Show';
 
 const mockShowInfo: ShowInfo = {
@@ -83,5 +84,35 @@ describe('ShowsComponent', () => {
     fixture.detectChanges();
 
     expect(wrappers(fixture)[0].withEagerImage()).toBe(true);
+  });
+
+  it('disables deferral and enables eager images around the returning show during a view transition', async () => {
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    const viewTransition = TestBed.inject(ViewTransitionService);
+    viewTransition.track({ finished } as ViewTransition, 'show-21');
+
+    const showsInfos: ShowInfo[] = Array.from({ length: 25 }, (_, index) => ({
+      show: {
+        ...mockShow,
+        ids: { ...mockShow.ids, trakt: index + 1, slug: `show-${index + 1}` },
+      },
+    }));
+    fixture.componentRef.setInput('showsInfos', showsInfos);
+    fixture.detectChanges();
+
+    const rowWrappers = wrappers(fixture);
+    expect(rowWrappers[20].disableDeferral()).toBe(true);
+    expect(rowWrappers[20].withEagerImage()).toBe(true);
+    expect(rowWrappers[14].disableDeferral()).toBe(true);
+    expect(rowWrappers[13].disableDeferral()).toBe(false);
+    expect(rowWrappers[13].withEagerImage()).toBe(false);
+
+    finish();
+    await viewTransition.whenFinished();
+    fixture.detectChanges();
+
+    expect(rowWrappers[20].disableDeferral()).toBe(false);
+    expect(rowWrappers[20].withEagerImage()).toBe(false);
   });
 });

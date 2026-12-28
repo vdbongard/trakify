@@ -13,7 +13,13 @@ import {
   trackPosterRequestsAndImageWarnings,
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
-import { recordTransitionNames, recordedNames } from './helpers/transitions';
+import {
+  readAnimatedTransitionGroups,
+  recordAnimatedTransitionGroups,
+  recordTransitionNames,
+  recordedNames,
+  waitForViewTransition,
+} from './helpers/transitions';
 import {
   breakingBad,
   defaultConfig,
@@ -376,5 +382,74 @@ test.describe('Shows progress', () => {
       .toEqual(expect.arrayContaining(['Favorite Scroll Show 16', 'Favorite Scroll Show 17']));
 
     await expect(listItems.and(page.locator('.move'))).toHaveCount(0);
+  });
+
+  test('morphs the show poster when navigating back to a scrolled second page of progress shows', async ({
+    page,
+  }) => {
+    const shows: Show[] = Array.from({ length: 25 }, (_, index) =>
+      makeShow({
+        trakt: 1000 + index + 1,
+        slug: `progress-return-show-${index + 1}`,
+        title: `Progress Return Show ${index + 1}`,
+        year: 2024,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      }),
+    );
+    const targetShow = shows[20];
+
+    await mockTmdbPosterSizes(page);
+    await seedApp(
+      page,
+      makeWatchedShowsSeed(
+        shows.map((show, index) => ({
+          show,
+          lastWatchedAt: new Date(Date.UTC(2026, 4, 25 - index, 12, 0, 0)).toISOString(),
+        })),
+      ),
+    );
+    await page.route(`${tmdbBaseUrl}/tv/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const tmdbId = Number(url.pathname.split('/').pop());
+      const show = shows.find((item) => item.ids.tmdb === tmdbId) ?? breakingBad;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeTmdbShow(show, { posterPath: `/progress-${show.ids.tmdb}.jpg` })),
+      });
+    });
+    await mockShowPageApi(page, targetShow);
+    await recordAnimatedTransitionGroups(page);
+
+    await page.goto('/shows/progress');
+    await expect(
+      page.getByRole('heading', { name: 'Progress Return Show 20', exact: true }),
+    ).toBeVisible();
+
+    const sentinel = page.locator('t-infinite-scroll .page-sentinel');
+    await sentinel.scrollIntoViewIfNeeded();
+
+    const targetHeading = page.getByRole('heading', {
+      name: 'Progress Return Show 21',
+      exact: true,
+    });
+    await expect(targetHeading).toBeVisible();
+    await targetHeading.scrollIntoViewIfNeeded();
+
+    await targetHeading.click();
+    await expect(page).toHaveURL(`/shows/s/${targetShow.ids.slug}`);
+    await expect(page.getByRole('heading', { name: 'Progress Return Show 21' })).toBeVisible();
+    await waitForViewTransition(page);
+
+    const transitionsBeforeBack = (await readAnimatedTransitionGroups(page)).length;
+    await page.goBack();
+    await expect(page).toHaveURL('/shows/progress');
+    await expect(targetHeading).toBeVisible();
+    await waitForViewTransition(page);
+
+    const transitions = await readAnimatedTransitionGroups(page);
+    expect(transitions.length).toBeGreaterThan(transitionsBeforeBack);
+    expect(transitions[transitions.length - 1]).toContain(`show-${targetShow.ids.slug}`);
   });
 });

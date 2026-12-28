@@ -413,6 +413,37 @@ describe('ShowHeaderComponent', () => {
     }
   });
 
+  it('collapses a medium overview on mobile but shows it uncollapsed on tablet and desktop', async () => {
+    const initialWidth = window.innerWidth;
+    const initialHeight = window.innerHeight;
+    const mediumOverview =
+      'Walter White is an overqualified high school chemistry teacher struggling with a recent diagnosis of stage-three lung cancer. ' +
+      'Turning to a life of crime, he partners with a former student named Jesse Pinkman to produce and distribute crystal meth ' +
+      'to secure his family financial future before he dies, while navigating the dangers of the criminal underworld across Albuquerque ' +
+      'and facing escalating consequences from rival cartels and federal investigators.';
+
+    try {
+      await page.viewport(390, 844);
+      const { wrapper } = renderOverview({
+        overview: mediumOverview,
+        width: '360px',
+        isSmall: true,
+      });
+      await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
+      expect(wrapper.classList.contains('faded')).toBe(true);
+
+      await page.viewport(768, 1024);
+      fixture.nativeElement.style.width = '720px';
+      fixture.componentRef.setInput('isSmall', false);
+      fixture.detectChanges();
+
+      await expect.element(page.getByRole('button', { name: 'more' })).not.toBeInTheDocument();
+      expect(wrapper.classList.contains('faded')).toBe(false);
+    } finally {
+      await page.viewport(initialWidth, initialHeight);
+    }
+  });
+
   it('animates overview height smoothly and clears inline styles after transitionend', async () => {
     const { wrapper } = renderOverview({ transitionDuration: '60ms' });
 

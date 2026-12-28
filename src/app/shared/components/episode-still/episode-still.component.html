@@ -29,7 +29,7 @@
 <ng-template #stillContent>
   @if (tmdbEpisode()?.still_path) {
     <ng-container *ngTemplateOutlet="image" />
-  } @else if (tmdbEpisode() || hasEpisode()) {
+  } @else if (!isStillLoading() && (tmdbEpisode() || hasEpisode())) {
     <img
       [alt]="withLink() ? 'Open episode' : ''"
       src="/still.png"

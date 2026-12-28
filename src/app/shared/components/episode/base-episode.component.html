@@ -4,6 +4,7 @@
       <t-episode-still
         [tmdbEpisode]="tmdbEpisode()"
         [hasEpisode]="!!episode()"
+        [isStillLoading]="isStillLoading()"
         [withLink]="withLink()"
         [episodeLink]="episodeLink()"
         [transitionName]="transitionName()"
@@ -57,11 +58,15 @@
   </div>
 }
 
-@if (episode()) {
+@if (showDescription()) {
   <div class="episode-description">
-    <p class="mat-body-medium description">
-      {{ episode()!.overview || 'No episode description.' }}
-    </p>
+    @if (isDescriptionPending()) {
+      <p class="mat-body-medium description description-loading" aria-hidden="true"></p>
+    } @else {
+      <p class="mat-body-medium description">
+        {{ episode()!.overview || 'No episode description.' }}
+      </p>
+    }
     <p class="mat-body-medium source">Source: TMDB</p>
   </div>
 }

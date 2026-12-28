@@ -154,6 +154,35 @@ describe('BaseEpisodeComponent', () => {
       const descriptionElement = nativeElement.querySelector('.description');
       expect(descriptionElement?.textContent?.trim()).toBe('No episode description.');
     });
+
+    it('should reserve the description area without flashing fallback copy while details are loading', () => {
+      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
+      fixture.componentRef.setInput('episode', { ...createMockEpisode(), overview: undefined });
+      fixture.componentRef.setInput('isDetailsLoading', true);
+      fixture.componentRef.setInput('isStillLoading', true);
+      fixture.detectChanges();
+
+      expect(nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+      expect(nativeElement.querySelector('t-episode-still img[src="/still.png"]')).toBeFalsy();
+
+      const descriptionElement = nativeElement.querySelector('.description');
+      expect(descriptionElement).toBeTruthy();
+      expect(descriptionElement?.classList.contains('description-loading')).toBe(true);
+      expect(descriptionElement?.textContent?.trim()).toBe('');
+      expect(nativeElement.textContent).not.toContain('No episode description.');
+      expect(nativeElement.querySelector('.source')?.textContent?.trim()).toBe('Source: TMDB');
+    });
+
+    it('should reserve the description area while details are loading even before an episode arrives', () => {
+      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
+      fixture.componentRef.setInput('isDetailsLoading', true);
+      fixture.componentRef.setInput('isStillLoading', true);
+      fixture.detectChanges();
+
+      expect(nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+      expect(nativeElement.querySelector('.description.description-loading')).toBeTruthy();
+      expect(nativeElement.querySelector('.source')?.textContent?.trim()).toBe('Source: TMDB');
+    });
   });
 
   describe('Actions & Buttons', () => {

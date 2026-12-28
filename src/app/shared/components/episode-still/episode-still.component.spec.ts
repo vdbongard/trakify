@@ -139,6 +139,20 @@ describe('EpisodeStillComponent', () => {
     expect(nativeElement.querySelector('img')).toBeFalsy();
   });
 
+  it('should keep the placeholder instead of flashing fallback artwork while the still is loading', async () => {
+    fixture.componentRef.setInput('hasEpisode', true);
+    fixture.componentRef.setInput('isStillLoading', true);
+    await fixture.whenStable();
+
+    expect(nativeElement.querySelector('div.still-thumbnail')).toBeTruthy();
+    expect(nativeElement.querySelector('img[src="/still.png"]')).toBeFalsy();
+
+    fixture.componentRef.setInput('isStillLoading', false);
+    await fixture.whenStable();
+
+    expect(nativeElement.querySelector('img[src="/still.png"]')).toBeTruthy();
+  });
+
   it('should show the still straight away when it is the target of a transition', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
     fixture.componentRef.setInput('transitionName', 'episode-still');

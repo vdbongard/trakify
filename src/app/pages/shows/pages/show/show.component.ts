@@ -169,6 +169,13 @@ export default class ShowComponent implements OnDestroy {
       (this.showProgressQuery.isPending() || this.showProgressQuery.isLoading()),
   );
 
+  private readonly hasSyncedProgressOverview = computed(
+    () =>
+      this.authService.isLoggedIn() &&
+      (this.showProgressCache.hasShowsProgressOverviewCache?.() ?? false) &&
+      (this.showService.hasShowsWatchedCache?.() ?? false),
+  );
+
   tmdbShow = this.metadata.tmdbShow;
   traktPersonSlugs = this.metadata.traktPersonSlugs;
   cast = this.metadata.cast;
@@ -177,6 +184,8 @@ export default class ShowComponent implements OnDestroy {
   nextEpisode = this.nextEpisodeState.nextEpisode;
   nextTraktEpisode = this.nextEpisodeState.nextTraktEpisode;
   nextEpisodeLoading = this.nextEpisodeState.nextEpisodeLoading;
+  nextEpisodeDetailsLoading = this.nextEpisodeState.nextEpisodeDetailsLoading;
+  nextEpisodeStillLoading = this.nextEpisodeState.nextEpisodeStillLoading;
   tmdbSeason = this.nextEpisodeState.tmdbSeason;
   previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
   private seenFeedbackTimer?: ReturnType<typeof setTimeout>;
@@ -228,6 +237,7 @@ export default class ShowComponent implements OnDestroy {
       showData: this.showData,
       showProgress: this.showProgress,
       showProgressPending: this.showProgressPending,
+      hasSyncedProgressOverview: this.hasSyncedProgressOverview,
       isLoggedIn: this.isAuthenticatedOrRefreshing,
       tmdbShow: this.tmdbShow,
       showWatched: this.showWatched,

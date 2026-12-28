@@ -157,6 +157,176 @@ test.describe('Show page', () => {
     await expect(page.getByText('The Next')).toBeVisible();
   });
 
+  test('paints the next episode section immediately from cached progress without shifting seasons while episode details load', async ({
+    page,
+  }) => {
+    const bulkSyncSeed = makeWatchedShowsSeed([
+      { show: breakingBad, completed: 1, aired: 10, next: nextEpisode },
+    ]);
+    const showWithSeason = makeTmdbShow(breakingBad, {
+      seasons: [makeTmdbShowSeason(1)],
+    });
+    await seedApp(page, {
+      showsWatched: bulkSyncSeed.showsWatched,
+      showsProgressOverview: bulkSyncSeed.showsProgressOverview,
+      tmdbShows: { [String(breakingBad.ids.tmdb)]: showWithSeason },
+    });
+
+    const progressGate = createResponseGate();
+    const episodeGate = createResponseGate();
+    const tmdbEpisodeGate = createResponseGate();
+
+    await mockShowPageApi(page, breakingBad);
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...showWithSeason,
+      aggregate_credits: { cast: [] },
+    });
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/progress/watched`),
+      makeShowProgress(breakingBad, {
+        completed: 1,
+        aired: 10,
+        nextEpisode,
+        lastEpisodeSeason: 1,
+        lastEpisodeNumber: 1,
+      }),
+      { gate: progressGate.wait },
+    );
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/2`),
+      {
+        ...makeEpisodeFull(breakingBad, {
+          season: 1,
+          number: 2,
+          title: 'The Next',
+          firstAired: '2020-01-01T20:00:00.000Z',
+        }),
+        overview:
+          'Walter and Jesse face the immediate fallout of their first cook while trying to keep their secret intact.',
+      },
+      { gate: episodeGate.wait },
+    );
+    await mockTmdb(
+      page,
+      pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1/episode/2`),
+      makeTmdbEpisode(breakingBad, 1, 2, 'The Next', '/next-still.jpg'),
+      { gate: tmdbEpisodeGate.wait },
+    );
+    await mockTmdbImageSize(page, 'w780', 780, 439);
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+    await page.locator('t-show-list-item-wrapper a').first().click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad');
+
+    // Next episode renders on initial paint while progress, episode detail, and still are gated.
+    await expect(
+      page.getByRole('heading', { name: /Next episode\s*·\s*9 remaining/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: /S01E02\s+The Next/ })).toBeVisible();
+    await expect(
+      page.locator('t-show-next-episode t-episode-still div.still-thumbnail'),
+    ).toBeVisible();
+    await expect(page.locator('t-show-next-episode img[src="/still.png"]')).toHaveCount(0);
+    await expect(page.getByText('No episode description.')).toHaveCount(0);
+
+    const seasonsTopBefore = await page
+      .locator('t-show-seasons')
+      .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+    progressGate.release();
+    episodeGate.release();
+    tmdbEpisodeGate.release();
+
+    await expect(page.getByText(/Walter and Jesse face the immediate fallout/)).toBeVisible();
+    await expect(page.locator('t-show-next-episode img[alt="Episode still"]')).toBeVisible();
+
+    const seasonsTopAfter = await page
+      .locator('t-show-seasons')
+      .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+    // Before this fix, the ~700px Next episode section popped in and shifted Seasons down by ~700px.
+    expect(Math.abs(seasonsTopAfter - seasonsTopBefore)).toBeLessThanOrEqual(48);
+  });
+
+  test('paints the next episode section immediately for an unstarted show when the library cache is synced', async ({
+    page,
+  }) => {
+    const showWithSeason = makeTmdbShow(breakingBad, {
+      seasons: [makeTmdbShowSeason(1)],
+    });
+    await seedApp(page, {
+      showsWatched: [],
+      showsProgressOverview: {},
+      tmdbShows: { [String(breakingBad.ids.tmdb)]: showWithSeason },
+    });
+
+    const progressGate = createResponseGate();
+    const episodeGate = createResponseGate();
+    const tmdbEpisodeGate = createResponseGate();
+
+    await mockShowPageApi(page, breakingBad);
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), {
+      ...showWithSeason,
+      aggregate_credits: { cast: [] },
+    });
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/progress/watched`),
+      makeShowProgress(breakingBad, {
+        completed: 0,
+        aired: 10,
+        nextEpisode: makeEpisode(breakingBad, { season: 1, number: 1, title: 'Pilot' }),
+      }),
+      { gate: progressGate.wait },
+    );
+    await mockTrakt(
+      page,
+      pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/1`),
+      makeEpisodeFull(breakingBad, {
+        season: 1,
+        number: 1,
+        title: 'Pilot',
+        firstAired: '2008-01-20T20:00:00.000Z',
+      }),
+      { gate: episodeGate.wait },
+    );
+    await mockTmdb(
+      page,
+      pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1/episode/1`),
+      makeTmdbEpisode(breakingBad, 1, 1, 'Pilot', '/pilot-still.jpg'),
+      { gate: tmdbEpisodeGate.wait },
+    );
+    await mockTmdbImageSize(page, 'w780', 780, 439);
+
+    await page.goto('/shows/s/breaking-bad');
+
+    await expect(page.getByRole('heading', { name: /Next episode/ })).toBeVisible();
+    await expect(
+      page.locator('t-show-next-episode t-episode-still div.still-thumbnail'),
+    ).toBeVisible();
+    await expect(page.locator('t-show-next-episode img[src="/still.png"]')).toHaveCount(0);
+
+    const seasonsTopBefore = await page
+      .locator('t-show-seasons')
+      .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+    progressGate.release();
+    episodeGate.release();
+    tmdbEpisodeGate.release();
+
+    await expect(page.getByRole('link', { name: /S01E01\s+Pilot/ })).toBeVisible();
+    await expect(page.locator('t-show-next-episode img[alt="Episode still"]')).toBeVisible();
+
+    const seasonsTopAfter = await page
+      .locator('t-show-seasons')
+      .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+    expect(Math.abs(seasonsTopAfter - seasonsTopBefore)).toBeLessThanOrEqual(48);
+  });
+
   test('shows the first episode when viewing a show page while logged out', async ({ page }) => {
     const progressRequests: string[] = [];
     page.on('request', (request) => {

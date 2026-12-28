@@ -38,6 +38,8 @@ export class BaseEpisodeComponent {
   tmdbEpisode = input<TmdbEpisode>();
   isLoggedIn = input(false, { transform: booleanAttribute });
   isNewShow = input(false, { transform: booleanAttribute });
+  isDetailsLoading = input(false, { transform: booleanAttribute });
+  isStillLoading = input(false, { transform: booleanAttribute });
   isSeenLoading = input(false, { transform: booleanAttribute });
   seenFeedbackEpisodeId = input<number>();
   withLink = input(false, { transform: booleanAttribute });
@@ -84,6 +86,10 @@ export class BaseEpisodeComponent {
     if (dateString === null) return true;
     return new Date(dateString) > new Date();
   });
+
+  showDescription = computed(() => Boolean(this.episode() || this.isDetailsLoading()));
+
+  isDescriptionPending = computed(() => this.isDetailsLoading() && !this.episode()?.overview);
 
   get back(): string {
     return this.router.url;

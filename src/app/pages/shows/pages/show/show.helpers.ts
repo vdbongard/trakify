@@ -18,6 +18,7 @@ export interface ShowNextEpisodeSources {
   showData: Signal<Show | undefined>;
   showProgress: Signal<ShowProgress | undefined>;
   showProgressPending: Signal<boolean>;
+  hasSyncedProgressOverview: Signal<boolean>;
   isLoggedIn: Signal<boolean>;
   tmdbShow: Signal<TmdbShow | undefined>;
   showWatched: Signal<ShowWatched | undefined>;

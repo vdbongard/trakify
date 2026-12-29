@@ -27,21 +27,20 @@
       />
     </a>
   } @else {
-    <t-artwork-image
-      class="poster-frame"
-      [width]="185"
-      [height]="278"
-      [alt]="resolvedFallbackAlt()"
-      [fallbackAlt]="resolvedFallbackAlt()"
-      fallbackVariant="poster"
-      [isMissing]="isDefaultImage()"
-      priority
-      [disableFadeIn]="disableFadeIn()"
-      [style.view-transition-name]="activeTransitionName()"
-      imageClass="image poster-thumbnail"
-      placeholderClass="poster-thumbnail"
-      #artworkFrame
-    />
+    <div class="poster-frame" [style.view-transition-name]="activeTransitionName()" #artworkFrame>
+      <t-artwork-image
+        [width]="185"
+        [height]="278"
+        [alt]="resolvedFallbackAlt()"
+        [fallbackAlt]="resolvedFallbackAlt()"
+        fallbackVariant="poster"
+        [isMissing]="isDefaultImage()"
+        priority
+        [disableFadeIn]="disableFadeIn()"
+        imageClass="image poster-thumbnail"
+        placeholderClass="poster-thumbnail"
+      />
+    </div>
   }
 
   <div class="right">

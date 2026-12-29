@@ -19,6 +19,8 @@
 .poster-frame {
   position: relative;
   display: block;
+  inline-size: 100%;
+  block-size: auto;
   overflow: hidden;
   aspect-ratio: 2 / 3;
   border-radius: var(--border-radius);

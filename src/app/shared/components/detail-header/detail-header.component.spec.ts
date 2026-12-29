@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { DetailHeaderComponent } from './detail-header.component';
@@ -139,5 +140,68 @@ describe('DetailHeaderComponent', () => {
 
     component.setTransitionSuppressed(false);
     expect(frame.style.getPropertyValue('view-transition-name')).toBe('detail-suppress-test');
+  });
+
+  it('keeps the fallback poster at the same 2:3 aspect ratio across viewport resizes', async () => {
+    const initialWidth = window.innerWidth;
+    const initialHeight = window.innerHeight;
+    const overview =
+      'Father and son Kratos and Atreus embark on a journey to spread the ashes of their wife and mother, Faye. ' +
+      'Through their adventures, Kratos tries to teach his son to be a better god, while Atreus tries to teach his father how to be a better human.';
+
+    try {
+      fixture.nativeElement.style.display = 'block';
+      fixture.componentRef.setInput('title', 'God of War');
+      fixture.componentRef.setInput('subheading', 'In Production · Prime Video');
+      fixture.componentRef.setInput('overview', overview);
+      fixture.componentRef.setInput('isMissingImage', true);
+
+      const measurePoster = (): {
+        width: number;
+        height: number;
+        ratio: number;
+        imageRatio: number;
+      } => {
+        const frame = fixture.nativeElement.querySelector('.poster-frame') as HTMLElement;
+        const image = fixture.nativeElement.querySelector(
+          'img.poster-thumbnail',
+        ) as HTMLImageElement;
+        const frameRect = frame.getBoundingClientRect();
+        const imageRect = image.getBoundingClientRect();
+        return {
+          width: frameRect.width,
+          height: frameRect.height,
+          ratio: frameRect.width / frameRect.height,
+          imageRatio: imageRect.width / imageRect.height,
+        };
+      };
+
+      await page.viewport(360, 800);
+      fixture.nativeElement.style.width = '328px';
+      fixture.detectChanges();
+
+      const mobileFallback = measurePoster();
+      expect(mobileFallback.width).toBeGreaterThan(0);
+      expect(mobileFallback.ratio).toBeCloseTo(2 / 3, 2);
+      expect(mobileFallback.imageRatio).toBeCloseTo(2 / 3, 2);
+
+      await page.viewport(800, 800);
+      fixture.nativeElement.style.width = '768px';
+      fixture.detectChanges();
+
+      const desktopFallback = measurePoster();
+      expect(desktopFallback.width).toBeGreaterThan(mobileFallback.width);
+      expect(desktopFallback.ratio).toBeCloseTo(2 / 3, 2);
+      expect(desktopFallback.imageRatio).toBeCloseTo(2 / 3, 2);
+
+      fixture.componentRef.setInput('imagePath', '/poster.jpg');
+      fixture.detectChanges();
+
+      const desktopReal = measurePoster();
+      expect(desktopFallback.width).toBeCloseTo(desktopReal.width, 1);
+      expect(desktopFallback.height).toBeCloseTo(desktopReal.height, 1);
+    } finally {
+      await page.viewport(initialWidth, initialHeight);
+    }
   });
 });

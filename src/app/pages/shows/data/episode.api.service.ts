@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, map, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/angular-query';
 import { addDays, isPast } from 'date-fns';
 import { TranslationService } from './translation.service';
@@ -11,8 +11,6 @@ import { parseEpisode } from '@helper/episodes';
 import { isShowEnded } from '@helper/isShowEnded';
 import { createNon404Retry } from '@helper/queryRetry';
 import { toUrl } from '@helper/toUrl';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
 import { DISCOVERY_STALE_TIME, TIER_2_GC_TIME, UPCOMING_DAYS } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
@@ -180,11 +178,10 @@ export class EpisodeApiService {
     options?: { warmTranslation?: boolean },
   ): Promise<EpisodeFull> {
     const url = toUrl(API.episode, [showIdTrakt, seasonNumber, episodeNumber]);
-    const episodePromise = lastValueFrom(
-      this.http
-        .get<EpisodeFull>(url)
-        .pipe(map(parseEpisode), parseResponse(episodeFullSchema), rateLimit()),
-    );
+    const episodePromise = fetchParsed(this.http.get<EpisodeFull>(url), episodeFullSchema, {
+      transformBeforeParse: parseEpisode,
+      rateLimit: true,
+    });
 
     if (options?.warmTranslation === false) {
       return episodePromise;

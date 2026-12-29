@@ -1,14 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { QueryClient, queryOptions } from '@tanstack/angular-query';
-import { lastValueFrom } from 'rxjs';
 import { DISCOVERY_STALE_TIME, TMDB_RATE_LIMIT_CONFIG } from '@constants';
 import { fetchParsed } from '@helper/fetchParsed';
 import { createNon404Retry } from '@helper/queryRetry';
 import { toUrl } from '@helper/toUrl';
 import { isDefaultLanguage } from '@helper/translation';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
 import { ConfigService } from '@services/config.service';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
@@ -125,10 +122,10 @@ export class PersonApiService {
   }
 
   private fetchTmdbPersonRaw(tmdbId: number, language: string): Promise<TmdbPerson> {
-    return lastValueFrom(
-      this.http
-        .get<TmdbPerson>(toUrl(API.tmdbPerson, [tmdbId, language]))
-        .pipe(parseResponse(tmdbPersonSchema), rateLimit(TMDB_RATE_LIMIT_CONFIG)),
+    return fetchParsed(
+      this.http.get<TmdbPerson>(toUrl(API.tmdbPerson, [tmdbId, language])),
+      tmdbPersonSchema,
+      { rateLimit: TMDB_RATE_LIMIT_CONFIG },
     );
   }
 }

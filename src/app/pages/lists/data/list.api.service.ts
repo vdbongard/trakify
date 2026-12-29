@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { queryOptions } from '@tanstack/angular-query';
 import type { Show } from '@type/trakt/show';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
@@ -15,9 +15,8 @@ import type { TaggedQueryOptions } from '@type/Query';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@constants';
+import { fetchParsed } from '@helper/fetchParsed';
 import { toUrl } from '@helper/toUrl';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
 
 @Injectable({
   providedIn: 'root',
@@ -56,24 +55,20 @@ export class ListApiService {
   }
 
   fetchWatchlist(): Promise<WatchlistItem[]> {
-    return lastValueFrom(
-      this.http
-        .get<WatchlistItem[]>(API.watchlist)
-        .pipe(parseResponse(watchlistItemSchema.array()), rateLimit()),
-    );
+    return fetchParsed(this.http.get<WatchlistItem[]>(API.watchlist), watchlistItemSchema.array(), {
+      rateLimit: true,
+    });
   }
 
   fetchLists(): Promise<List[]> {
-    return lastValueFrom(
-      this.http.get<List[]>(API.lists).pipe(parseResponse(listSchema.array()), rateLimit()),
-    );
+    return fetchParsed(this.http.get<List[]>(API.lists), listSchema.array(), { rateLimit: true });
   }
 
   fetchListItems(listId: number): Promise<ListItem[]> {
-    return lastValueFrom(
-      this.http
-        .get<ListItem[]>(toUrl(API.listItems, [listId]))
-        .pipe(parseResponse(listItemSchema.array()), rateLimit()),
+    return fetchParsed(
+      this.http.get<ListItem[]>(toUrl(API.listItems, [listId])),
+      listItemSchema.array(),
+      { rateLimit: true },
     );
   }
 

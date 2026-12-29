@@ -1,75 +1,34 @@
-<div class="header">
-  @if (hasPoster()) {
-    <a
-      class="image-link poster-frame"
-      [href]="IMAGE_PREFIX_ORIGINAL + posterPath()"
-      [attr.data-pswp-width]="2000"
-      [attr.data-pswp-height]="3000"
-      target="_blank"
-      #posterThumbnail
-    >
-      <t-artwork-image
-        [src]="posterUrl()"
-        [cacheKey]="posterPath()"
-        [standInSrc]="standInPosterUrl()"
-        standInClass="poster-stand-in"
-        [width]="185"
-        [height]="278"
-        [alt]="posterAlt()"
-        fallbackAlt="Poster"
-        fallbackVariant="poster"
-        priority
-        [disableFadeIn]="disablePosterFadeIn() ?? false"
-        imageClass="image poster-thumbnail"
-        placeholderClass="poster-thumbnail"
-        (imageError)="onPosterError()"
-      />
-    </a>
-  } @else {
-    <t-artwork-image
-      class="poster-frame"
-      [width]="185"
-      [height]="278"
-      alt="Poster"
-      fallbackAlt="Poster"
-      fallbackVariant="poster"
-      [isMissing]="isDefaultPoster()"
-      priority
-      [disableFadeIn]="disablePosterFadeIn() ?? false"
-      imageClass="image poster-thumbnail"
-      placeholderClass="poster-thumbnail"
-      #posterThumbnail
-    />
-  }
-
-  <div class="right">
-    <div class="right-content">
-      <h4 class="mat-title-medium small-text">{{ showSubheading() ?? '&nbsp;' }}</h4>
-
-      <h1 class="mat-headline-medium title">
-        {{ showTitle() }}
-        @if (canFavorite()) {
-          <button
-            matIconButton
-            aria-label="Favorite"
-            class="favorite-button"
-            [class.remove]="!isFavorite()"
-            (click)="onFavoriteClick()"
-          >
-            <mat-icon class="favorite-icon" [svgIcon]="favoriteIcon()" />
-          </button>
-        }
-      </h1>
-
-      @if (tmdbShow()?.overview; as overview) {
-        <t-collapsible-text [text]="overview" idPrefix="show-overview" />
-      }
-    </div>
-    @if (!isSmall()) {
-      <ng-container [ngTemplateOutlet]="showButtons" />
+<t-detail-header
+  [subheading]="showSubheading()"
+  [overview]="tmdbShow()?.overview"
+  overviewIdPrefix="show-overview"
+  [imagePath]="posterPath()"
+  [fallbackStandInPath]="tmdbShow()?.poster_path"
+  [imageAlt]="posterAlt()"
+  fallbackAlt="Poster"
+  [isMissingImage]="isMissingPoster()"
+  [disableFadeIn]="disablePosterFadeIn() ?? false"
+  [transitionName]="posterTransitionName()"
+>
+  <span detailTitle class="title-with-favorite">
+    {{ showTitle() }}
+    @if (canFavorite()) {
+      <button
+        matIconButton
+        aria-label="Favorite"
+        class="favorite-button"
+        [class.remove]="!isFavorite()"
+        (click)="onFavoriteClick()"
+      >
+        <mat-icon class="favorite-icon" [svgIcon]="favoriteIcon()" />
+      </button>
     }
-  </div>
-</div>
+  </span>
+
+  @if (!isSmall()) {
+    <ng-container ngProjectAs="[headerActions]" [ngTemplateOutlet]="showButtons" />
+  }
+</t-detail-header>
 
 @if (isSmall()) {
   <ng-container [ngTemplateOutlet]="showButtons" />

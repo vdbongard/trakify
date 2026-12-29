@@ -264,6 +264,11 @@ test.describe('People page', () => {
     expect(transitions.new.at(-1)).not.toContain(`show-${breakingBad.ids.slug}`);
 
     // 2. Person -> Show (browser back): portrait morphs back to Show cast
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator('t-person-header .poster-frame')).toHaveCSS(
+      'view-transition-name',
+      `person-${actorSlug}`,
+    );
     await page.goBack();
     await expect(page).toHaveURL('/shows/s/breaking-bad');
     await waitForViewTransition(page);

@@ -4,6 +4,7 @@ import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { dedupeByKey } from '@helper/dedupeByKey';
 import { cachedHistoryEpisodeIds, cachedHistoryShowIds } from '@helper/history';
+import { subscribeQueryPrefixVersions } from '@helper/queryCache';
 import { isHttpNotFound } from '@helper/queryRetry';
 import { toEpisodeId } from '@helper/toShowId';
 import { isDefaultLanguage, translated } from '@helper/translation';
@@ -33,22 +34,12 @@ export class TranslationService {
   });
 
   constructor() {
-    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      const key = event.query.queryKey[0];
-      if (
-        event.type !== 'updated' &&
-        event.type !== 'removed' &&
-        !(event.type === 'added' && event.query.state.data !== undefined)
-      ) {
-        return;
-      }
-      if (key === queryKeyPrefixes.showTranslations) {
-        this.showCacheVersion.update((version) => version + 1);
-      } else if (key === queryKeyPrefixes.episodeTranslations) {
-        this.episodeCacheVersion.update((version) => version + 1);
-      }
+    subscribeQueryPrefixVersions(this.queryClient, this.destroyRef, {
+      [queryKeyPrefixes.showTranslations]: () =>
+        this.showCacheVersion.update((version) => version + 1),
+      [queryKeyPrefixes.episodeTranslations]: () =>
+        this.episodeCacheVersion.update((version) => version + 1),
     });
-    this.destroyRef.onDestroy(unsubscribe);
   }
 
   getShowTranslation(show: Show, language = this.currentLanguage()): Translation | undefined {

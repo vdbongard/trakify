@@ -4,7 +4,7 @@ import type { QueryClient, QueryKey } from '@tanstack/angular-query';
 export function subscribeQueryPrefixVersions(
   queryClient: QueryClient,
   destroyRef: DestroyRef,
-  handlers: Readonly<Record<string, () => void>>,
+  handlers: Readonly<Record<string, (queryKey: QueryKey) => void>>,
 ): void {
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     if (
@@ -17,7 +17,7 @@ export function subscribeQueryPrefixVersions(
 
     const prefix = event.query.queryKey[0];
     if (typeof prefix === 'string') {
-      handlers[prefix]?.();
+      handlers[prefix]?.(event.query.queryKey);
     }
   });
   destroyRef.onDestroy(unsubscribe);

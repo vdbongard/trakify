@@ -3,6 +3,7 @@ import { QueryClient, type UnusedSkipTokenOptions } from '@tanstack/angular-quer
 import { TranslationService } from '../../shows/data/translation.service';
 import type { List, ListItem, WatchlistItem } from '@type/TraktList';
 import type { Show } from '@type/trakt/show';
+import { subscribeQueryPrefixVersions } from '@helper/queryCache';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
 import { TIER_1_QUERY_DEFAULTS } from '@constants';
 import type { StageSyncOptions } from '@type/Sync';
@@ -55,24 +56,13 @@ export class ListService {
     this.queryClient.setQueryDefaults(queryKeys.lists(), TIER_1_QUERY_DEFAULTS);
     this.queryClient.setQueryDefaults(queryKeys.listItemsAll(), TIER_1_QUERY_DEFAULTS);
 
-    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      if (
-        event.type !== 'updated' &&
-        event.type !== 'removed' &&
-        !(event.type === 'added' && event.query.state.data !== undefined)
-      ) {
-        return;
-      }
-      const key = event.query.queryKey[0];
-      if (key === queryKeyPrefixes.watchlist) {
-        this.watchlistCacheVersion.update((version) => version + 1);
-      } else if (key === queryKeyPrefixes.lists) {
-        this.listsCacheVersion.update((version) => version + 1);
-      } else if (key === queryKeyPrefixes.listItems) {
-        this.listItemsCacheVersion.update((version) => version + 1);
-      }
+    subscribeQueryPrefixVersions(this.queryClient, this.destroyRef, {
+      [queryKeyPrefixes.watchlist]: () =>
+        this.watchlistCacheVersion.update((version) => version + 1),
+      [queryKeyPrefixes.lists]: () => this.listsCacheVersion.update((version) => version + 1),
+      [queryKeyPrefixes.listItems]: () =>
+        this.listItemsCacheVersion.update((version) => version + 1),
     });
-    this.destroyRef.onDestroy(unsubscribe);
   }
 
   async syncWatchlist(options?: StageSyncOptions): Promise<void> {

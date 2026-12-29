@@ -12,6 +12,7 @@ import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
 import { TmdbApiService } from './tmdb.api.service';
 import { queryKeyPrefixes, queryKeys } from '@shared/query-keys';
+import { subscribeQueryPrefixVersions } from '@helper/queryCache';
 import { isHttpNotFound } from '@helper/queryRetry';
 import { uniqueTmdbShows } from './tmdb-show-queries.helpers';
 import { translated } from '@helper/translation';
@@ -35,27 +36,11 @@ export class TmdbService {
   private readonly seasonVersions = new Map<number, WritableSignal<number>>();
 
   constructor() {
-    const unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      const key = event.query.queryKey[0];
-      const tmdbId = event.query.queryKey[1];
-      if (
-        typeof tmdbId !== 'number' ||
-        !(
-          event.type === 'updated' ||
-          event.type === 'removed' ||
-          (event.type === 'added' && event.query.state.data !== undefined)
-        )
-      ) {
-        return;
-      }
-
-      if (key === queryKeyPrefixes.tmdbShows) {
-        this.showVersions.get(tmdbId)?.update((version) => version + 1);
-      } else if (key === queryKeyPrefixes.tmdbSeasons) {
-        this.seasonVersions.get(tmdbId)?.update((version) => version + 1);
-      }
+    subscribeQueryPrefixVersions(this.queryClient, this.destroyRef, {
+      [queryKeyPrefixes.tmdbShows]: (queryKey) => this.bumpVersion(this.showVersions, queryKey[1]),
+      [queryKeyPrefixes.tmdbSeasons]: (queryKey) =>
+        this.bumpVersion(this.seasonVersions, queryKey[1]),
     });
-    this.destroyRef.onDestroy(unsubscribe);
   }
 
   ensureTmdbShow(show: Show, language = this.currentLanguage()): Promise<TmdbShow> {
@@ -201,6 +186,11 @@ export class TmdbService {
 
   private currentLanguage(): string {
     return this.configService.config.signal().language;
+  }
+
+  private bumpVersion(map: Map<number, WritableSignal<number>>, tmdbId: unknown): void {
+    if (typeof tmdbId !== 'number') return;
+    map.get(tmdbId)?.update((version) => version + 1);
   }
 
   private getVersionSignal(

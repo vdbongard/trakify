@@ -12,7 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
-import { createPagedSlice } from '@helper/pagedSlice';
+import { createRoutePagedSlice } from '@services/create-route-paged-slice';
 import { matchShowSlug } from '@helper/getShowSlug';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
@@ -79,7 +79,7 @@ export default class WatchlistComponent {
       .sort(compareWatchlistShows),
   );
 
-  pagedShowsInfos = createPagedSlice(this.showsInfos, {
+  pagedShowsInfos = createRoutePagedSlice(this.showsInfos, {
     ensureVisible: matchShowSlug(
       this.viewTransition.returningShowSlug(),
       (showInfo) => showInfo.show,

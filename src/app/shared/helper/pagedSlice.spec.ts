@@ -71,4 +71,43 @@ describe('createPagedSlice', () => {
     expect(paged.isFirstPage()).toBe(true);
     expect(paged.items()).toHaveLength(SHOWS_PAGE_SIZE);
   });
+
+  it('starts at initialCount (floored at SHOWS_PAGE_SIZE) and exposes visibleCount', () => {
+    const allItems = signal(Array.from({ length: 65 }, (_, index) => index + 1));
+    const paged = createPagedSlice(allItems, { initialCount: 40 });
+
+    expect(paged.visibleCount()).toBe(40);
+    expect(paged.isFirstPage()).toBe(false);
+    expect(paged.items()).toHaveLength(40);
+
+    paged.loadNextPage();
+    expect(paged.visibleCount()).toBe(60);
+    expect(paged.items()).toHaveLength(60);
+
+    const floored = createPagedSlice(allItems, { initialCount: 5 });
+    expect(floored.visibleCount()).toBe(SHOWS_PAGE_SIZE);
+  });
+
+  it('restores resetCount when resetOn fires and falls back to SHOWS_PAGE_SIZE when resetCount returns undefined', () => {
+    const tab = signal('list-a');
+    const allItems = signal(Array.from({ length: 65 }, (_, index) => index + 1));
+    let nextResetCount: number | undefined;
+
+    const paged = createPagedSlice(allItems, {
+      resetOn: () => tab(),
+      resetCount: () => nextResetCount,
+    });
+
+    paged.loadNextPage();
+    expect(paged.visibleCount()).toBe(40);
+
+    nextResetCount = undefined;
+    tab.set('list-b');
+    expect(paged.visibleCount()).toBe(SHOWS_PAGE_SIZE);
+
+    nextResetCount = 60;
+    tab.set('list-a');
+    expect(paged.visibleCount()).toBe(60);
+    expect(paged.items()).toHaveLength(60);
+  });
 });

@@ -10,7 +10,7 @@ import { SyncService } from '@services/sync.service';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
-import { createPagedSlice } from '@helper/pagedSlice';
+import { createRoutePagedSlice } from '@services/create-route-paged-slice';
 import { matchShowSlug } from '@helper/getShowSlug';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { MatButtonModule } from '@angular/material/button';
@@ -61,7 +61,7 @@ export default class ShowsProgressComponent {
 
   showsInfosWithoutTmdb = this.infoService.getShowsFilteredAndSorted();
 
-  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
+  pagedShowsInfosWithoutTmdb = createRoutePagedSlice(this.showsInfosWithoutTmdb, {
     resetOn: () => this.paginationResetKey(),
     ensureVisible: matchShowSlug(
       this.viewTransition.returningShowSlug(),

@@ -1,19 +1,41 @@
 import { computed, linkedSignal, Signal, signal } from '@angular/core';
 import { SHOWS_PAGE_SIZE } from '@constants';
 
+export interface PagedSliceOptions<T> {
+  readonly initialCount?: number;
+  readonly resetOn?: () => unknown;
+  readonly resetCount?: () => number | undefined;
+  readonly ensureVisible?: (item: T) => boolean;
+}
+
+export interface PagedSlice<T> {
+  readonly items: Signal<T[]>;
+  readonly visibleCount: Signal<number>;
+  readonly isFirstPage: Signal<boolean>;
+  readonly hasMore: Signal<boolean>;
+  readonly loadNextPage: () => void;
+}
+
 export function createPagedSlice<T>(
   allItems: Signal<readonly T[]>,
-  options?: { resetOn?: () => unknown; ensureVisible?: (item: T) => boolean },
+  options?: PagedSliceOptions<T>,
 ): PagedSlice<T> {
+  const initialCount = Math.max(SHOWS_PAGE_SIZE, options?.initialCount ?? SHOWS_PAGE_SIZE);
   const state = options?.resetOn
     ? linkedSignal<unknown, PagedSliceState>({
         source: options.resetOn,
-        computation: (_source, previous): PagedSliceState => ({
-          count: SHOWS_PAGE_SIZE,
-          hasReset: Boolean(previous),
-        }),
+        computation: (_source, previous): PagedSliceState => {
+          if (!previous) {
+            return { count: initialCount, hasReset: false };
+          }
+          const restoredCount = options.resetCount?.();
+          return {
+            count: Math.max(SHOWS_PAGE_SIZE, restoredCount ?? SHOWS_PAGE_SIZE),
+            hasReset: restoredCount === undefined,
+          };
+        },
       })
-    : signal<PagedSliceState>({ count: SHOWS_PAGE_SIZE, hasReset: false });
+    : signal<PagedSliceState>({ count: initialCount, hasReset: false });
 
   const visibleCount = computed(() => {
     const { count, hasReset } = state();
@@ -27,6 +49,7 @@ export function createPagedSlice<T>(
 
   return {
     items,
+    visibleCount,
     isFirstPage,
     hasMore,
     loadNextPage: (): void => {
@@ -47,11 +70,4 @@ function computeMinimumVisibleCount<T>(
 interface PagedSliceState {
   readonly count: number;
   readonly hasReset: boolean;
-}
-
-interface PagedSlice<T> {
-  readonly items: Signal<T[]>;
-  readonly isFirstPage: Signal<boolean>;
-  readonly hasMore: Signal<boolean>;
-  readonly loadNextPage: () => void;
 }

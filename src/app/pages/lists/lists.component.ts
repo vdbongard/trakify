@@ -21,7 +21,7 @@ import { onKeyArrow } from '@helper/onKeyArrow';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
-import { createPagedSlice } from '@helper/pagedSlice';
+import { createRoutePagedSlice } from '@services/create-route-paged-slice';
 import { matchShowSlug } from '@helper/getShowSlug';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -121,7 +121,7 @@ export default class ListsComponent {
 
   lists = this.listService.lists;
 
-  pagedShowsInfosWithoutTmdb = createPagedSlice(this.showsInfosWithoutTmdb, {
+  pagedShowsInfosWithoutTmdb = createRoutePagedSlice(this.showsInfosWithoutTmdb, {
     resetOn: () => this.activeList()?.ids.trakt,
     ensureVisible: matchShowSlug(
       this.viewTransition.returningShowSlug(),

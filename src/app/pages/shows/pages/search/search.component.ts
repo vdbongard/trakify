@@ -22,7 +22,7 @@ import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infi
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { dedupeByKey } from '@helper/dedupeByKey';
-import { createPagedSlice } from '@helper/pagedSlice';
+import { createRoutePagedSlice } from '@services/create-route-paged-slice';
 import { matchShowSlug } from '@helper/getShowSlug';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { Show } from '@type/trakt/show';
@@ -75,7 +75,7 @@ export default class SearchComponent {
     this.pagedShows.items().map((show) => ({ show })),
   );
 
-  pagedShows = createPagedSlice(this.searchedShows, {
+  pagedShows = createRoutePagedSlice(this.searchedShows, {
     resetOn: () => this.normalizedQuery(),
     ensureVisible: matchShowSlug(this.viewTransition.returningShowSlug(), (show) => show),
   });

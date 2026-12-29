@@ -1,7 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { queryKeys } from '../src/app/shared/query-keys';
-import { blockExternalTraffic, mockTmdb, pathEquals, traktBaseUrl } from './helpers/api';
+import {
+  blockExternalTraffic,
+  mockShowPageApi,
+  mockTmdb,
+  mockTmdbPosterSizes,
+  mockTmdbShow,
+  mockTrakt,
+  pathEquals,
+  traktBaseUrl,
+} from './helpers/api';
 import { readPersistedQueryCache, seedApp } from './helpers/seed';
+import { waitForViewTransition } from './helpers/transitions';
 import {
   breakingBad,
   gameOfThrones,
@@ -213,5 +223,98 @@ test.describe('Watchlist', () => {
       page.getByRole('heading', { name: 'Watchlist Show 1', exact: true }),
     ).toBeVisible();
     await expect(sentinel).toHaveCount(0);
+  });
+
+  test('preserves bottom scroll position when returning from a previous-page show visible at the end of the watchlist', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockTmdbPosterSizes(page);
+
+    const shows: Show[] = Array.from({ length: 22 }, (_, index) =>
+      makeShow({
+        trakt: 1000 + index + 1,
+        slug: `watchlist-scroll-show-${index + 1}`,
+        title: `Watchlist Scroll Show ${index + 1}`,
+        year: 2027,
+        tmdb: 2000 + index + 1,
+        tvdb: 3000 + index + 1,
+      }),
+    );
+
+    const tmdbShows: Record<string, ReturnType<typeof makeTmdbShow>> = {};
+    for (const [index, show] of shows.entries()) {
+      const day = String(index + 1).padStart(2, '0');
+      tmdbShows[String(show.ids.tmdb)] = makeTmdbShow(show, {
+        status: 'Planned',
+        firstAirDate: `2027-01-${day}`,
+        posterPath: `/watchlist-${show.ids.tmdb}.jpg`,
+      });
+    }
+
+    const previousPageShows = [shows[19], shows[18]];
+    await seedApp(page, {
+      watchlist: shows.map((show, index) => makeWatchlistItem(show, 100 + index)),
+      tmdbShows,
+    });
+    for (const targetShow of previousPageShows) {
+      await mockShowPageApi(page, targetShow);
+      await mockTmdbShow(page, targetShow, tmdbShows[String(targetShow.ids.tmdb)]);
+      await mockTrakt(
+        page,
+        pathEquals(`/shows/${targetShow.ids.trakt}/seasons/1/episodes/1`),
+        {},
+        { status: 404 },
+      );
+    }
+
+    await page.goto('/shows/watchlist');
+    await expect(page.getByRole('listitem')).toHaveCount(20);
+
+    await page.locator('t-infinite-scroll .page-sentinel').scrollIntoViewIfNeeded();
+    await expect(page.getByRole('listitem')).toHaveCount(22);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+    const bottomScrollBefore = await page.evaluate(() => ({
+      scrollY: Math.round(window.scrollY),
+      distanceFromBottom: Math.round(
+        document.documentElement.scrollHeight - (window.scrollY + window.innerHeight),
+      ),
+    }));
+    expect(bottomScrollBefore.distanceFromBottom).toBeLessThanOrEqual(2);
+
+    for (const targetShow of previousPageShows) {
+      const targetLink = page.getByRole('link', {
+        name: new RegExp(`${targetShow.title}\\b`),
+      });
+      await expect(targetLink).toBeVisible();
+      await targetLink.click();
+
+      await expect(page).toHaveURL(`/shows/s/${targetShow.ids.slug}`);
+      await expect(
+        page.getByRole('heading', { name: targetShow.title, exact: true }),
+      ).toBeVisible();
+      await waitForViewTransition(page);
+
+      await page.goBack();
+      await expect(page).toHaveURL('/shows/watchlist');
+      await waitForViewTransition(page);
+
+      await expect
+        .poll(() =>
+          page.evaluate(() => ({
+            scrollY: Math.round(window.scrollY),
+            distanceFromBottom: Math.round(
+              document.documentElement.scrollHeight - (window.scrollY + window.innerHeight),
+            ),
+            itemCount: document.querySelectorAll('[role="listitem"]').length,
+          })),
+        )
+        .toEqual({
+          scrollY: bottomScrollBefore.scrollY,
+          distanceFromBottom: bottomScrollBefore.distanceFromBottom,
+          itemCount: 22,
+        });
+    }
   });
 });

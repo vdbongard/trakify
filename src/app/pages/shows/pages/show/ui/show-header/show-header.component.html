@@ -62,30 +62,7 @@
       </h1>
 
       @if (tmdbShow()?.overview; as overview) {
-        <div class="overview-section">
-          <div
-            [id]="overviewId"
-            class="mat-body-medium overview-wrapper"
-            [class.collapsed]="!isMoreOverviewShown()"
-            [class.faded]="isOverviewFaded()"
-            #overviewWrapper
-            (transitionend)="onOverviewTransitionEnd($event)"
-          >
-            <p class="overview" #overviewText>{{ overview }}</p>
-          </div>
-          @if (overviewOverflows()) {
-            <button
-              matButton
-              type="button"
-              class="overview-toggle"
-              [attr.aria-controls]="overviewId"
-              [attr.aria-expanded]="isMoreOverviewShown()"
-              (click)="toggleOverview()"
-            >
-              {{ overviewToggleLabel() }}
-            </button>
-          }
-        </div>
+        <t-collapsible-text [text]="overview" idPrefix="show-overview" />
       }
     </div>
     @if (!isSmall()) {

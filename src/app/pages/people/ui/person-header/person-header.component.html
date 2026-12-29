@@ -49,30 +49,11 @@
       <h1 class="mat-headline-medium title">{{ displayName() }}</h1>
 
       @if (biographyContent(); as biographyTextContent) {
-        <div class="overview-section">
-          <div
-            [id]="biographyId"
-            class="mat-body-medium overview-wrapper"
-            [class.collapsed]="!isMoreBiographyShown()"
-            [class.faded]="isBiographyFaded()"
-            #biographyWrapper
-            (transitionend)="onBiographyTransitionEnd($event)"
-          >
-            <p class="overview" #biographyText>{{ biographyTextContent }}</p>
-          </div>
-          @if (biographyOverflows()) {
-            <button
-              matButton
-              type="button"
-              class="overview-toggle"
-              [attr.aria-controls]="biographyId"
-              [attr.aria-expanded]="isMoreBiographyShown()"
-              (click)="toggleBiography()"
-            >
-              {{ biographyToggleLabel() }}
-            </button>
-          }
-        </div>
+        <t-collapsible-text
+          [text]="biographyTextContent"
+          idPrefix="person-biography"
+          preserveLineBreaks
+        />
       }
     </div>
   </div>

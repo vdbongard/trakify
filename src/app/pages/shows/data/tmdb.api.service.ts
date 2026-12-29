@@ -1,6 +1,5 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, map } from 'rxjs';
 import { QueryClient, queryOptions } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
@@ -14,11 +13,10 @@ import {
 } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
+import { fetchParsed } from '@helper/fetchParsed';
 import { createNon404Retry } from '@helper/queryRetry';
 import { toUrl } from '@helper/toUrl';
 import { isDefaultLanguage, translated } from '@helper/translation';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
 import type { TaggedQueryOptions } from '@type/Query';
 import { TmdbEpisode, tmdbEpisodeSchema, TmdbSeason, tmdbSeasonSchema } from '@type/tmdb/episode';
 import { TmdbShow, TmdbShowDetail, tmdbShowSchema } from '@type/tmdb/show';
@@ -217,11 +215,10 @@ export class TmdbApiService {
     options?: { forceTranslation?: boolean },
   ): Promise<TmdbShow> {
     const [tmdbShow, showTranslation] = await Promise.all([
-      lastValueFrom(
-        this.http
-          .get<TmdbShow>(url)
-          .pipe(map(parser), parseResponse(tmdbShowSchema), rateLimit(TMDB_RATE_LIMIT_CONFIG)),
-      ),
+      fetchParsed(this.http.get<TmdbShow>(url), tmdbShowSchema, {
+        transformBeforeParse: parser,
+        rateLimit: TMDB_RATE_LIMIT_CONFIG,
+      }),
       !isDefaultLanguage(language)
         ? this.translationService
             .ensureShowTranslation(show, {
@@ -236,15 +233,10 @@ export class TmdbApiService {
 
   private requestTmdbSeason(tmdbId: number, seasonNumber: number): Promise<TmdbSeason> {
     const url = toUrl(API.tmdbSeason, [tmdbId, seasonNumber]);
-    return lastValueFrom(
-      this.http
-        .get<TmdbSeason>(url)
-        .pipe(
-          map(parseTmdbSeason),
-          parseResponse(tmdbSeasonSchema),
-          rateLimit(TMDB_RATE_LIMIT_CONFIG),
-        ),
-    );
+    return fetchParsed(this.http.get<TmdbSeason>(url), tmdbSeasonSchema, {
+      transformBeforeParse: parseTmdbSeason,
+      rateLimit: TMDB_RATE_LIMIT_CONFIG,
+    });
   }
 
   private requestTmdbEpisode(
@@ -253,14 +245,9 @@ export class TmdbApiService {
     episodeNumber: number,
   ): Promise<TmdbEpisode> {
     const url = toUrl(API.tmdbEpisode, [tmdbId, seasonNumber, episodeNumber]);
-    return lastValueFrom(
-      this.http
-        .get<TmdbEpisode>(url)
-        .pipe(
-          map(pickTmdbEpisode),
-          parseResponse(tmdbEpisodeSchema),
-          rateLimit(TMDB_RATE_LIMIT_CONFIG),
-        ),
-    );
+    return fetchParsed(this.http.get<TmdbEpisode>(url), tmdbEpisodeSchema, {
+      transformBeforeParse: pickTmdbEpisode,
+      rateLimit: TMDB_RATE_LIMIT_CONFIG,
+    });
   }
 }

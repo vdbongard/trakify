@@ -1,4 +1,10 @@
-import { map, Observable, of, switchMap } from 'rxjs';
+import type { HttpClient } from '@angular/common/http';
+import { lastValueFrom, map, Observable, of, switchMap } from 'rxjs';
+import { TRAKT_PAGE_SIZE } from '@constants';
+import { pipeParsed } from '@helper/fetchParsed';
+import { toUrl } from '@helper/toUrl';
+import type { RateLimitConfig } from '@operator/rateLimit';
+import type { ZodType } from '@shared/zod';
 
 export function requestPagesUntilEmpty<T>(
   fetchPage: (page: number) => Observable<T[]>,
@@ -11,4 +17,19 @@ export function requestPagesUntilEmpty<T>(
     );
 
   return walk(1);
+}
+
+export function fetchPaginated<T>(
+  http: HttpClient,
+  urlTemplate: string,
+  schema: ZodType,
+  options?: { pageSize?: number; rateLimit?: boolean | RateLimitConfig },
+): Promise<T[]> {
+  const pageSize = options?.pageSize ?? TRAKT_PAGE_SIZE;
+  const rateLimitOption = options?.rateLimit ?? true;
+  return lastValueFrom(
+    requestPagesUntilEmpty<T>((page) =>
+      pipeParsed(http.get<T[]>(toUrl(urlTemplate, [page, pageSize])), schema, rateLimitOption),
+    ),
+  );
 }

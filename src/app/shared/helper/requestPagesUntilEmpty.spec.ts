@@ -1,5 +1,7 @@
+import type { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Observable, of, Subject, tap } from 'rxjs';
-import { requestPagesUntilEmpty } from './requestPagesUntilEmpty';
+import * as z from '@shared/zod';
+import { fetchPaginated, requestPagesUntilEmpty } from './requestPagesUntilEmpty';
 
 describe('requestPagesUntilEmpty', () => {
   it('fetches page 1 and stops when the page is already empty', async () => {
@@ -62,5 +64,33 @@ describe('requestPagesUntilEmpty', () => {
 
     expect(requestedPages).toEqual([1, 2]);
     expect(result).toEqual([1, 2]);
+  });
+});
+
+describe('fetchPaginated', () => {
+  it('requests formatted pages until empty and validates each page', async () => {
+    const requestedUrls: string[] = [];
+    const http = {
+      get: (url: string): Observable<{ id: number }[]> => {
+        requestedUrls.push(url);
+        if (url.includes('page=1')) return of([{ id: 1 }, { id: 2 }]);
+        if (url.includes('page=2')) return of([{ id: 3 }]);
+        return of([]);
+      },
+    } as unknown as HttpClient;
+
+    const result = await fetchPaginated<{ id: number }>(
+      http,
+      'https://api.example.test/shows?page=%&limit=%',
+      z.object({ id: z.number() }).array(),
+      { pageSize: 50, rateLimit: false },
+    );
+
+    expect(requestedUrls).toEqual([
+      'https://api.example.test/shows?page=1&limit=50',
+      'https://api.example.test/shows?page=2&limit=50',
+      'https://api.example.test/shows?page=3&limit=50',
+    ]);
+    expect(result).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
   });
 });

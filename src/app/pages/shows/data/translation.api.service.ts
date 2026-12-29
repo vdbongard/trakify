@@ -1,12 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, map } from 'rxjs';
 import { queryOptions } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
+import { fetchParsed } from '@helper/fetchParsed';
 import { toUrl } from '@helper/toUrl';
 import { isDefaultLanguage } from '@helper/translation';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
 import type { TaggedQueryOptions } from '@type/Query';
@@ -91,13 +89,10 @@ export class TranslationApiService {
   }
 
   private requestTranslation(url: string): Promise<TranslationEntry> {
-    return lastValueFrom(
-      this.http.get<Translation[] | Translation>(url).pipe(
-        map((res) => (Array.isArray(res) ? res[0] : res)),
-        parseResponse(translationSchema),
-        map((translation) => translation ?? null),
-        rateLimit(),
-      ),
-    );
+    return fetchParsed(this.http.get<Translation[] | Translation>(url), translationSchema, {
+      transformBeforeParse: (response) => (Array.isArray(response) ? response[0] : response),
+      transformAfterParse: (translation) => translation ?? null,
+      rateLimit: true,
+    });
   }
 }

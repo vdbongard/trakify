@@ -1,12 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { infiniteQueryOptions } from '@tanstack/angular-query';
-import { lastValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import type { ZodType } from '@shared/zod';
 import { fetchParsed } from '@helper/fetchParsed';
 import { consumePrefetchedWeeklyShows } from '@helper/prefetchWeeklyShows';
 import { toUrl } from '@helper/toUrl';
-import { parseResponse } from '@operator/parseResponse';
 import { DISCOVERY_STALE_TIME, SHOWS_PAGE_SIZE, TIER_2_GC_TIME } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
@@ -122,10 +121,9 @@ export class ShowDiscoveryApiService {
     if (prefetched) {
       const raw = await prefetched;
       if (Array.isArray(raw)) {
-        const shows = await lastValueFrom(
-          of(raw as ShowWatchedOrPlayedAll[]).pipe(
-            parseResponse(showWatchedOrPlayedAllSchema.array()),
-          ),
+        const shows = await fetchParsed(
+          of(raw as ShowWatchedOrPlayedAll[]),
+          showWatchedOrPlayedAllSchema.array(),
         );
         void this.translationService.ensureShowsTranslations(shows.map((show) => show.show));
         return shows;

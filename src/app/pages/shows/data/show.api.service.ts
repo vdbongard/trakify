@@ -1,20 +1,17 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { lastValueFrom, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { QueryClient, queryOptions } from '@tanstack/angular-query';
 import { TranslationService } from './translation.service';
 import { fetchParsed } from '@helper/fetchParsed';
 import { createNon404Retry } from '@helper/queryRetry';
-import { requestPagesUntilEmpty } from '@helper/requestPagesUntilEmpty';
+import { fetchPaginated } from '@helper/requestPagesUntilEmpty';
 import { toUrl } from '@helper/toUrl';
-import { parseResponse } from '@operator/parseResponse';
-import { rateLimit } from '@operator/rateLimit';
 import {
   DISCOVERY_STALE_TIME,
   TIER_1_QUERY_DEFAULTS,
   TIER_2_GC_TIME,
   TIER_2_QUERY_DEFAULTS,
-  TRAKT_PAGE_SIZE,
 } from '@constants';
 import { API } from '@shared/api';
 import { queryKeys } from '@shared/query-keys';
@@ -126,32 +123,18 @@ export class ShowApiService {
   }
 
   fetchShowsWatched(): Promise<ShowWatched[]> {
-    return lastValueFrom(
-      requestPagesUntilEmpty<ShowWatched>((page) =>
-        this.http
-          .get<ShowWatched[]>(toUrl(API.syncWatchedShows, [page, TRAKT_PAGE_SIZE]))
-          .pipe(parseResponse(showWatchedSchema.array()), rateLimit()),
-      ),
-    );
+    return fetchPaginated<ShowWatched>(this.http, API.syncWatchedShows, showWatchedSchema.array());
   }
 
   fetchShowsHidden(): Promise<ShowHidden[]> {
-    return lastValueFrom(
-      requestPagesUntilEmpty<ShowHidden>((page) =>
-        this.http
-          .get<ShowHidden[]>(toUrl(API.showsHidden, [page, TRAKT_PAGE_SIZE]))
-          .pipe(parseResponse(showHiddenSchema.array()), rateLimit()),
-      ),
-    );
+    return fetchPaginated<ShowHidden>(this.http, API.showsHidden, showHiddenSchema.array());
   }
 
   async fetchShowsProgressOverview(): Promise<ShowsProgressOverviewMap> {
-    const overviews = await lastValueFrom(
-      requestPagesUntilEmpty<ShowProgressOverview>((page) =>
-        this.http
-          .get<ShowProgressOverview[]>(toUrl(API.syncProgressShows, [page, TRAKT_PAGE_SIZE]))
-          .pipe(parseResponse(showProgressOverviewSchema.array()), rateLimit()),
-      ),
+    const overviews = await fetchPaginated<ShowProgressOverview>(
+      this.http,
+      API.syncProgressShows,
+      showProgressOverviewSchema.array(),
     );
 
     const overviewMap: ShowsProgressOverviewMap = {};
@@ -196,10 +179,10 @@ export class ShowApiService {
   }
 
   private requestShowProgress(showIdTrakt: number): Promise<ShowProgress> {
-    return lastValueFrom(
-      this.http
-        .get<ShowProgress>(toUrl(API.showProgress, [showIdTrakt]))
-        .pipe(parseResponse(showProgressSchema), rateLimit()),
+    return fetchParsed(
+      this.http.get<ShowProgress>(toUrl(API.showProgress, [showIdTrakt])),
+      showProgressSchema,
+      { rateLimit: true },
     );
   }
 

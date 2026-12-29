@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  afterRenderEffect,
   Component,
   computed,
   ElementRef,
@@ -21,27 +20,22 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   IMAGE_PREFIX_ORIGINAL,
   IMAGE_PREFIX_W185,
-  OVERFLOW_TOLERANCE_PX,
   STYLESHEET_REMOVAL_TIMEOUT_MS,
 } from '@constants';
 import { getShowId } from '@helper/IdGetters';
 import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
+import { CollapsibleTextComponent } from '@shared/components/collapsible-text/collapsible-text.component';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
-import {
-  clearCollapsibleInlineStyles,
-  measureCollapsedTextHeight,
-  nextCollapsibleTextId,
-  toggleCollapsibleTextHeight,
-} from '@helper/collapsibleText';
 import { createViewTransitionVisibilityObserver } from '@helper/viewTransitionVisibility';
 
 @Component({
   selector: 't-show-header',
   imports: [
     ArtworkImageComponent,
+    CollapsibleTextComponent,
     MatIconModule,
     MatButtonModule,
     MatTooltipModule,
@@ -72,13 +66,9 @@ export class ShowHeaderComponent implements OnDestroy {
   private readonly posterCache = inject(PosterCacheService);
 
   posterThumbnail = viewChild('posterThumbnail', { read: ElementRef<HTMLElement> });
-  overviewWrapper = viewChild<ElementRef<HTMLElement>>('overviewWrapper');
-  overviewText = viewChild<ElementRef<HTMLElement>>('overviewText');
 
-  overviewOverflows = signal(false);
   observer = signal<IntersectionObserver | undefined>(undefined);
 
-  private readonly overviewContent = computed(() => this.tmdbShow()?.overview);
   readonly posterUrl = computed(() =>
     this.posterPath() ? IMAGE_PREFIX_W185 + this.posterPath() : undefined,
   );
@@ -105,11 +95,6 @@ export class ShowHeaderComponent implements OnDestroy {
     ),
   );
 
-  isMoreOverviewShown = linkedSignal<string | undefined, boolean>({
-    source: this.overviewContent,
-    computation: () => false,
-  });
-
   showSubheading = computed(() => {
     const tmdbShow = this.tmdbShow();
     if (!tmdbShow) return;
@@ -127,8 +112,6 @@ export class ShowHeaderComponent implements OnDestroy {
   );
   canFavorite = computed(() => Boolean(this.tmdbShow() && this.showWatched() && this.show()));
   favoriteIcon = computed(() => (this.isFavorite() ? 'star' : 'star_outline'));
-  isOverviewFaded = computed(() => this.overviewOverflows() && !this.isMoreOverviewShown());
-  overviewToggleLabel = computed(() => (this.isMoreOverviewShown() ? 'less' : 'more'));
   showActions = computed(() => Boolean(this.show() && this.tmdbShow()));
   trailerTooltip = computed(() =>
     this.isTrailerDisabled() ? 'No trailer available for this show yet.' : '',
@@ -139,38 +122,8 @@ export class ShowHeaderComponent implements OnDestroy {
   );
 
   styleSheet: HTMLStyleElement | undefined;
-  readonly overviewId = nextCollapsibleTextId('show-overview');
   protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
   protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
-  private collapsedOverviewHeightPx: number | undefined;
-
-  readonly observeOverviewOverflow = afterRenderEffect({
-    write: () => {
-      this.overviewContent();
-      this.collapsedOverviewHeightPx = undefined;
-      const wrapper = this.overviewWrapper()?.nativeElement;
-      const overview = this.overviewText()?.nativeElement;
-      if (wrapper) {
-        clearCollapsibleInlineStyles(wrapper);
-      }
-      return { wrapper, overview };
-    },
-    read: (elements, onCleanup) => {
-      const { wrapper, overview } = elements();
-      if (!wrapper || !overview) {
-        this.overviewOverflows.set(false);
-        return;
-      }
-
-      this.updateOverviewOverflow(wrapper, overview);
-
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() => this.updateOverviewOverflow(wrapper, overview));
-      observer.observe(overview);
-      observer.observe(wrapper);
-      onCleanup(() => observer.disconnect());
-    },
-  });
 
   constructor() {
     this.initPosterViewTransitionName();
@@ -251,35 +204,5 @@ export class ShowHeaderComponent implements OnDestroy {
     if (!show) return;
     if (this.isWatchlist()) this.removeFromWatchlist.emit(show);
     else this.addToWatchlist.emit(show);
-  }
-
-  toggleOverview(): void {
-    toggleCollapsibleTextHeight(
-      this.overviewWrapper()?.nativeElement,
-      this.overviewText()?.nativeElement,
-      !this.isMoreOverviewShown(),
-      (wrapper) => this.getCollapsedOverviewHeight(wrapper),
-      (expanded) => this.isMoreOverviewShown.set(expanded),
-    );
-  }
-
-  onOverviewTransitionEnd(event: TransitionEvent): void {
-    if (event.propertyName !== 'height' || event.target !== event.currentTarget) return;
-    clearCollapsibleInlineStyles(event.currentTarget as HTMLElement);
-  }
-
-  private updateOverviewOverflow(wrapper: HTMLElement, overview: HTMLElement): void {
-    const collapsedHeight = this.getCollapsedOverviewHeight(wrapper);
-    const fullHeight = overview.getBoundingClientRect().height;
-    this.overviewOverflows.set(fullHeight > collapsedHeight + OVERFLOW_TOLERANCE_PX);
-  }
-
-  private getCollapsedOverviewHeight(wrapper: HTMLElement): number {
-    const { height, cachedMaxBlockSize } = measureCollapsedTextHeight(
-      wrapper,
-      this.collapsedOverviewHeightPx,
-    );
-    this.collapsedOverviewHeightPx = cachedMaxBlockSize;
-    return height;
   }
 }

@@ -1,27 +1,6 @@
-@use './variables' as vars;
-
 @mixin container {
   display: block;
   max-width: 55rem;
   margin: 0 auto;
   padding: 1rem;
-}
-
-@mixin collapsible-overview($collapsed-lines: 6, $collapsed-lines-sm: 10) {
-  --overview-collapsed-lines: #{$collapsed-lines};
-  --overview-collapsed-height: calc(var(--overview-collapsed-lines) * 1lh);
-  overflow: clip;
-  transition: height var(--transition-duration) var(--ease-out);
-
-  @media (min-width: vars.$breakpoint-sm) {
-    --overview-collapsed-lines: #{$collapsed-lines-sm};
-  }
-
-  &.collapsed {
-    max-block-size: var(--overview-collapsed-height);
-  }
-
-  &.faded {
-    mask-image: linear-gradient(to top, transparent, black 1lh);
-  }
 }

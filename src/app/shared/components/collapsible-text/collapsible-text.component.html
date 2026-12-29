@@ -1,0 +1,26 @@
+<div class="overview-section">
+  <div
+    [id]="contentId()"
+    class="mat-body-medium overview-wrapper"
+    [class.collapsed]="!isExpanded()"
+    [class.faded]="isFaded()"
+    #wrapper
+    (transitionend)="onTransitionEnd($event)"
+  >
+    <p class="overview" [class.preserve-line-breaks]="preserveLineBreaks()" #content>
+      {{ text() }}
+    </p>
+  </div>
+  @if (overflows()) {
+    <button
+      matButton
+      type="button"
+      class="overview-toggle"
+      [attr.aria-controls]="contentId()"
+      [attr.aria-expanded]="isExpanded()"
+      (click)="toggle()"
+    >
+      {{ toggleLabel() }}
+    </button>
+  }
+</div>

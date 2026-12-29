@@ -5,7 +5,6 @@ import { ShowHeaderComponent } from './show-header.component';
 import { page } from 'vitest/browser';
 import { mockShow } from '@shared/mocks/mockShow';
 import type { Show } from '@type/trakt/show';
-import { ViewTransitionService } from '@services/view-transition.service';
 import { provideAppIcons } from '@shared/app-icons';
 import { PosterCacheService } from '@services/poster-cache.service';
 
@@ -498,65 +497,5 @@ describe('ShowHeaderComponent', () => {
     await fixture.whenStable();
 
     expect(document.querySelector('.mat-mdc-tooltip-surface')).toBeNull();
-  });
-
-  it('cleans up the poster observer on destroy', () => {
-    const unobserve = vi.fn();
-
-    component.posterThumbnail = (() => ({ nativeElement: document.createElement('div') })) as never;
-    component.observer.set({ unobserve } as never);
-
-    component.ngOnDestroy();
-
-    expect(unobserve).toHaveBeenCalled();
-  });
-
-  it('removes the poster stylesheet when the view transition finishes', async () => {
-    let finishTransition!: () => void;
-    const finished = new Promise<void>((resolve) => (finishTransition = resolve));
-    TestBed.inject(ViewTransitionService).track({ finished } as ViewTransition);
-
-    const remove = vi.fn();
-    component.styleSheet = { remove } as never;
-
-    component.ngOnDestroy();
-    await Promise.resolve();
-
-    expect(remove).not.toHaveBeenCalled();
-
-    finishTransition();
-
-    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
-  });
-
-  it('removes the poster stylesheet right away when no view transition is running', async () => {
-    const remove = vi.fn();
-    component.styleSheet = { remove } as never;
-
-    component.ngOnDestroy();
-
-    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
-  });
-
-  it('removes the poster stylesheet when the view transition never finishes', () => {
-    TestBed.inject(ViewTransitionService).track({
-      finished: new Promise<void>(() => undefined),
-    } as unknown as ViewTransition);
-
-    const remove = vi.fn();
-    component.styleSheet = { remove } as never;
-
-    vi.useFakeTimers();
-    try {
-      component.ngOnDestroy();
-
-      expect(remove).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(5000);
-
-      expect(remove).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

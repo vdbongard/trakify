@@ -1,0 +1,65 @@
+<div class="header">
+  @if (effectiveImagePath(); as path) {
+    <a
+      class="image-link poster-frame"
+      [href]="IMAGE_PREFIX_ORIGINAL + path"
+      [attr.data-pswp-width]="2000"
+      [attr.data-pswp-height]="3000"
+      [style.view-transition-name]="activeTransitionName()"
+      target="_blank"
+      #artworkFrame
+    >
+      <t-artwork-image
+        [src]="imageUrl()"
+        [cacheKey]="path"
+        [standInSrc]="standInUrl()"
+        standInClass="poster-stand-in"
+        [width]="185"
+        [height]="278"
+        [alt]="imageAlt()"
+        [fallbackAlt]="resolvedFallbackAlt()"
+        fallbackVariant="poster"
+        priority
+        [disableFadeIn]="disableFadeIn()"
+        imageClass="image poster-thumbnail"
+        placeholderClass="poster-thumbnail"
+        (imageError)="onImageError()"
+      />
+    </a>
+  } @else {
+    <t-artwork-image
+      class="poster-frame"
+      [width]="185"
+      [height]="278"
+      [alt]="resolvedFallbackAlt()"
+      [fallbackAlt]="resolvedFallbackAlt()"
+      fallbackVariant="poster"
+      [isMissing]="isDefaultImage()"
+      priority
+      [disableFadeIn]="disableFadeIn()"
+      [style.view-transition-name]="activeTransitionName()"
+      imageClass="image poster-thumbnail"
+      placeholderClass="poster-thumbnail"
+      #artworkFrame
+    />
+  }
+
+  <div class="right">
+    <div class="right-content">
+      <h4 class="mat-title-medium small-text">{{ subheading() || '&nbsp;' }}</h4>
+
+      <h1 class="mat-headline-medium title">
+        <ng-content select="[detailTitle]">{{ title() }}</ng-content>
+      </h1>
+
+      @if (overview(); as overviewText) {
+        <t-collapsible-text
+          [text]="overviewText"
+          [idPrefix]="overviewIdPrefix()"
+          [preserveLineBreaks]="preserveOverviewLineBreaks()"
+        />
+      }
+    </div>
+    <ng-content select="[headerActions]" />
+  </div>
+</div>

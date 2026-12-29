@@ -1,41 +1,18 @@
-import {
-  afterNextRender,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-  linkedSignal,
-  OnDestroy,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { TmdbShow, Video } from '@type/tmdb/show';
 import { Show, ShowWatched } from '@type/trakt/show';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import {
-  IMAGE_PREFIX_ORIGINAL,
-  IMAGE_PREFIX_W185,
-  STYLESHEET_REMOVAL_TIMEOUT_MS,
-} from '@constants';
 import { getShowId } from '@helper/IdGetters';
-import { addCss } from '@helper/addCss';
 import { getTrailer } from '@helper/getTrailer';
-import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
-import { CollapsibleTextComponent } from '@shared/components/collapsible-text/collapsible-text.component';
-import { PosterCacheService } from '@services/poster-cache.service';
-import { ViewTransitionService } from '@services/view-transition.service';
-import { createViewTransitionVisibilityObserver } from '@helper/viewTransitionVisibility';
+import { DetailHeaderComponent } from '@shared/components/detail-header/detail-header.component';
 
 @Component({
   selector: 't-show-header',
   imports: [
-    ArtworkImageComponent,
-    CollapsibleTextComponent,
+    DetailHeaderComponent,
     MatIconModule,
     MatButtonModule,
     MatTooltipModule,
@@ -44,7 +21,7 @@ import { createViewTransitionVisibilityObserver } from '@helper/viewTransitionVi
   templateUrl: './show-header.component.html',
   styleUrl: './show-header.component.scss',
 })
-export class ShowHeaderComponent implements OnDestroy {
+export class ShowHeaderComponent {
   show = input<Show>();
   tmdbShow = input<TmdbShow>();
   posterPath = input<string>();
@@ -62,34 +39,8 @@ export class ShowHeaderComponent implements OnDestroy {
   removeFromWatchlist = output<Show>();
   showTrailer = output<Video>();
 
-  private readonly viewTransition = inject(ViewTransitionService);
-  private readonly posterCache = inject(PosterCacheService);
-
-  posterThumbnail = viewChild('posterThumbnail', { read: ElementRef<HTMLElement> });
-
-  observer = signal<IntersectionObserver | undefined>(undefined);
-
-  readonly posterUrl = computed(() =>
-    this.posterPath() ? IMAGE_PREFIX_W185 + this.posterPath() : undefined,
-  );
-
-  private readonly hasPosterError = linkedSignal<string | undefined, boolean>({
-    source: this.posterPath,
-    computation: () => false,
-  });
-
-  hasPoster = computed(() => Boolean(this.posterPath()) && !this.hasPosterError());
-
-  standInPosterUrl = computed(() =>
-    this.posterCache.getStandInUrl(
-      this.posterPath(),
-      this.posterUrl(),
-      this.tmdbShow()?.poster_path,
-    ),
-  );
-  isDefaultPoster = computed(() =>
+  isMissingPoster = computed(() =>
     Boolean(
-      this.hasPosterError() ||
       (this.tmdbShow() && !this.tmdbShow()?.poster_path) ||
       (this.show() && this.show()!.ids.tmdb == null),
     ),
@@ -103,6 +54,7 @@ export class ShowHeaderComponent implements OnDestroy {
     return heading;
   });
 
+  posterTransitionName = computed(() => (this.show() ? getShowId(this.show()) : ''));
   trailer = computed(() => getTrailer(this.tmdbShow()));
   hasVideoData = computed(() => this.tmdbShow()?.videos !== undefined);
   isTrailerDisabled = computed(() => this.hasVideoData() && !this.trailer());
@@ -120,72 +72,6 @@ export class ShowHeaderComponent implements OnDestroy {
   watchlistButtonLabel = computed(() =>
     this.isWatchlist() ? 'Remove from watchlist' : 'Add to watchlist',
   );
-
-  styleSheet: HTMLStyleElement | undefined;
-  protected readonly IMAGE_PREFIX_W185 = IMAGE_PREFIX_W185;
-  protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
-
-  constructor() {
-    this.initPosterViewTransitionName();
-    this.initPosterThumbnailOutOfView();
-  }
-
-  ngOnDestroy(): void {
-    this.cleanUpPosterViewTransitionName();
-    this.destroyPosterThumbnailOutOfView();
-  }
-
-  initPosterViewTransitionName(): void {
-    afterNextRender(() => {
-      const posterThumbnail = this.posterThumbnail()?.nativeElement;
-      if (!posterThumbnail) return;
-
-      posterThumbnail.style.setProperty('view-transition-name', getShowId(this.show()));
-
-      this.styleSheet = addCss(
-        `::view-transition-group(${getShowId(this.show())}) { z-index: 50; }`,
-      );
-    });
-  }
-
-  cleanUpPosterViewTransitionName(): void {
-    const styleSheet = this.styleSheet;
-    if (!styleSheet) return;
-
-    this.styleSheet = undefined;
-
-    const fallback = setTimeout(() => styleSheet.remove(), STYLESHEET_REMOVAL_TIMEOUT_MS);
-
-    void this.viewTransition.whenFinished().then(() => {
-      clearTimeout(fallback);
-      styleSheet.remove();
-    });
-  }
-
-  initPosterThumbnailOutOfView(): void {
-    if (!window.IntersectionObserver) return;
-
-    afterNextRender(() => {
-      const posterThumbnail = this.posterThumbnail()?.nativeElement;
-      if (posterThumbnail) this.observer()?.observe(posterThumbnail);
-    });
-
-    this.observer.set(
-      createViewTransitionVisibilityObserver(
-        () => this.posterThumbnail()?.nativeElement,
-        () => getShowId(this.show()),
-      ),
-    );
-  }
-
-  destroyPosterThumbnailOutOfView(): void {
-    const posterThumbnail = this.posterThumbnail()?.nativeElement;
-    if (posterThumbnail) this.observer()?.unobserve(posterThumbnail);
-  }
-
-  onPosterError(): void {
-    this.hasPosterError.set(true);
-  }
 
   onFavoriteClick(): void {
     const show = this.show();

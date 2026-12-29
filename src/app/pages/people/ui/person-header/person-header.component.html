@@ -1,60 +1,12 @@
-<div class="header">
-  @if (effectiveProfilePath(); as path) {
-    <a
-      class="image-link poster-frame"
-      [href]="IMAGE_PREFIX_ORIGINAL + path"
-      [attr.data-pswp-width]="2000"
-      [attr.data-pswp-height]="3000"
-      [style.view-transition-name]="activeTransitionName()"
-      target="_blank"
-      #portraitThumbnail
-    >
-      <t-artwork-image
-        [src]="portraitUrl()"
-        [cacheKey]="path"
-        [standInSrc]="standInPortraitUrl()"
-        standInClass="poster-stand-in"
-        [width]="185"
-        [height]="278"
-        [alt]="portraitAlt()"
-        fallbackVariant="poster"
-        priority
-        [disableFadeIn]="disablePortraitFadeIn()"
-        imageClass="image poster-thumbnail"
-        placeholderClass="poster-thumbnail"
-        (imageError)="onPortraitError()"
-      />
-    </a>
-  } @else {
-    <t-artwork-image
-      class="poster-frame"
-      [width]="185"
-      [height]="278"
-      [alt]="portraitAlt()"
-      fallbackVariant="poster"
-      [isMissing]="showDefaultPortrait()"
-      priority
-      [disableFadeIn]="disablePortraitFadeIn()"
-      [style.view-transition-name]="activeTransitionName()"
-      imageClass="image poster-thumbnail"
-      placeholderClass="poster-thumbnail"
-      #portraitThumbnail
-    />
-  }
-
-  <div class="right">
-    <div class="right-content">
-      <h4 class="mat-title-medium small-text">{{ knownForDepartment() || '&nbsp;' }}</h4>
-
-      <h1 class="mat-headline-medium title">{{ displayName() }}</h1>
-
-      @if (biographyContent(); as biographyTextContent) {
-        <t-collapsible-text
-          [text]="biographyTextContent"
-          idPrefix="person-biography"
-          preserveLineBreaks
-        />
-      }
-    </div>
-  </div>
-</div>
+<t-detail-header
+  [title]="displayName()"
+  [subheading]="knownForDepartment()"
+  [overview]="biographyContent()"
+  overviewIdPrefix="person-biography"
+  preserveOverviewLineBreaks
+  [imagePath]="profilePath()"
+  [imageAlt]="portraitAlt()"
+  [isMissingImage]="isDefaultPortrait()"
+  [disableFadeIn]="disablePortraitFadeIn()"
+  [transitionName]="transitionName()"
+/>

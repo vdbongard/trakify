@@ -1,0 +1,143 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PosterCacheService } from '@services/poster-cache.service';
+import { ViewTransitionService } from '@services/view-transition.service';
+import { DetailHeaderComponent } from './detail-header.component';
+
+describe('DetailHeaderComponent', () => {
+  let fixture: ComponentFixture<DetailHeaderComponent>;
+  let component: DetailHeaderComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DetailHeaderComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(DetailHeaderComponent);
+    component = fixture.componentInstance;
+  });
+
+  function findTransitionStyle(transitionName: string): HTMLStyleElement | undefined {
+    return Array.from(document.head.querySelectorAll('style')).find((element) =>
+      element.textContent?.includes(`::view-transition-group(${transitionName})`),
+    );
+  }
+
+  it('renders lightbox artwork link, subheading, title, and overview', () => {
+    fixture.componentRef.setInput('title', 'Breaking Bad');
+    fixture.componentRef.setInput('subheading', 'Ended · AMC');
+    fixture.componentRef.setInput('overview', 'A chemistry teacher turns to crime.');
+    fixture.componentRef.setInput('imagePath', '/poster.jpg');
+    fixture.componentRef.setInput('imageAlt', 'Breaking Bad Poster');
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('a.image-link') as HTMLAnchorElement;
+    expect(link.href).toBe('https://image.tmdb.org/t/p/original/poster.jpg');
+    expect(fixture.nativeElement.querySelector('h4.small-text').textContent.trim()).toBe(
+      'Ended · AMC',
+    );
+    expect(fixture.nativeElement.querySelector('h1.title').textContent.trim()).toBe('Breaking Bad');
+    expect(fixture.nativeElement.querySelector('.overview').textContent.trim()).toBe(
+      'A chemistry teacher turns to crime.',
+    );
+  });
+
+  it('falls back to the default poster when artwork fails to load', () => {
+    fixture.componentRef.setInput('imagePath', '/broken.jpg');
+    fixture.detectChanges();
+
+    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    const fallback = fixture.nativeElement.querySelector(
+      'img.poster-thumbnail',
+    ) as HTMLImageElement;
+    expect(fallback.src).toContain('/poster.png');
+    expect(fixture.nativeElement.querySelector('a.image-link')).toBeNull();
+  });
+
+  it('uses the cached stand-in image from fallbackStandInPath while loading', () => {
+    TestBed.inject(PosterCacheService).recordPoster(
+      '/show.jpg',
+      'https://image.tmdb.org/t/p/w154/show.jpg',
+    );
+    fixture.componentRef.setInput('imagePath', '/season.jpg');
+    fixture.componentRef.setInput('fallbackStandInPath', '/show.jpg');
+    fixture.detectChanges();
+
+    const standIn = fixture.nativeElement.querySelector(
+      'img.poster-stand-in',
+    ) as HTMLImageElement | null;
+    expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/show.jpg');
+  });
+
+  it('removes the view-transition stylesheet when the view transition finishes', async () => {
+    let finishTransition!: () => void;
+    const finished = new Promise<void>((resolve) => (finishTransition = resolve));
+    TestBed.inject(ViewTransitionService).track({ finished } as ViewTransition);
+
+    fixture.componentRef.setInput('transitionName', 'detail-finish-test');
+    fixture.detectChanges();
+
+    expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
+
+    fixture.destroy();
+    await Promise.resolve();
+
+    expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
+
+    finishTransition();
+
+    await vi.waitFor(() => expect(findTransitionStyle('detail-finish-test')).toBeUndefined());
+  });
+
+  it('removes the view-transition stylesheet right away when no view transition is running', async () => {
+    fixture.componentRef.setInput('transitionName', 'detail-immediate-test');
+    fixture.detectChanges();
+
+    expect(findTransitionStyle('detail-immediate-test')).toBeTruthy();
+
+    fixture.destroy();
+
+    await vi.waitFor(() => expect(findTransitionStyle('detail-immediate-test')).toBeUndefined());
+  });
+
+  it('removes the view-transition stylesheet after timeout when a transition never finishes', () => {
+    TestBed.inject(ViewTransitionService).track({
+      finished: new Promise<void>(() => undefined),
+    } as unknown as ViewTransition);
+
+    fixture.componentRef.setInput('transitionName', 'detail-timeout-test');
+    fixture.detectChanges();
+
+    expect(findTransitionStyle('detail-timeout-test')).toBeTruthy();
+
+    vi.useFakeTimers();
+    try {
+      fixture.destroy();
+
+      expect(findTransitionStyle('detail-timeout-test')).toBeTruthy();
+
+      vi.advanceTimersByTime(5000);
+
+      expect(findTransitionStyle('detail-timeout-test')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('suppresses and restores the view-transition-name synchronously', () => {
+    fixture.componentRef.setInput('imagePath', '/poster.jpg');
+    fixture.componentRef.setInput('transitionName', 'detail-suppress-test');
+    fixture.detectChanges();
+
+    const frame = fixture.nativeElement.querySelector('a.poster-frame') as HTMLElement;
+    expect(frame.style.getPropertyValue('view-transition-name')).toBe('detail-suppress-test');
+
+    component.setTransitionSuppressed(true);
+    expect(frame.style.getPropertyValue('view-transition-name')).toBe('');
+
+    component.setTransitionSuppressed(false);
+    expect(frame.style.getPropertyValue('view-transition-name')).toBe('detail-suppress-test');
+  });
+});

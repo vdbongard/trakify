@@ -157,6 +157,75 @@ test.describe('Show page', () => {
     await expect(page.getByText('The Next')).toBeVisible();
   });
 
+  test('keeps the show header fallback poster at a 2:3 aspect ratio across viewport resizes', async ({
+    page,
+  }) => {
+    const overview =
+      'Father and son Kratos and Atreus embark on a journey to spread the ashes of their wife and mother, Faye. ' +
+      'Through their adventures, Kratos tries to teach his son to be a better god, while Atreus tries to teach his father how to be a better human.';
+    const tmdbShowWithoutPoster = {
+      ...makeTmdbShow(breakingBad, { posterPath: null }),
+      overview,
+    };
+
+    await seedApp(page, {
+      ...watchedSeed,
+      tmdbShows: {
+        [String(breakingBad.ids.tmdb)]: tmdbShowWithoutPoster,
+      },
+    });
+    await mockShowPageApi(
+      page,
+      breakingBad,
+      makeShowProgress(breakingBad, {
+        completed: 1,
+        nextEpisode,
+        lastEpisodeSeason: 1,
+        lastEpisodeNumber: 1,
+      }),
+    );
+    await mockTmdb(page, pathEquals(`/3/tv/${breakingBad.ids.tmdb}`), tmdbShowWithoutPoster);
+
+    const measurePoster = (): Promise<{
+      width: number;
+      height: number;
+      frameRatio: number;
+      imageRatio: number;
+    }> =>
+      page.evaluate(() => {
+        const frame = document.querySelector('t-show-header .poster-frame') as HTMLElement;
+        const image = document.querySelector(
+          't-show-header img.poster-thumbnail',
+        ) as HTMLImageElement;
+        const frameRect = frame.getBoundingClientRect();
+        const imageRect = image.getBoundingClientRect();
+        return {
+          width: frameRect.width,
+          height: frameRect.height,
+          frameRatio: frameRect.width / frameRect.height,
+          imageRatio: imageRect.width / imageRect.height,
+        };
+      });
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/shows/s/breaking-bad');
+
+    const fallbackImage = page.locator('t-show-header img.poster-thumbnail[src="/poster.png"]');
+    await expect(fallbackImage).toBeVisible();
+
+    const mobile = await measurePoster();
+    expect(mobile.width).toBeGreaterThan(0);
+    expect(mobile.frameRatio).toBeCloseTo(2 / 3, 2);
+    expect(mobile.imageRatio).toBeCloseTo(2 / 3, 2);
+
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect.poll(async () => (await measurePoster()).width).toBeGreaterThan(mobile.width);
+
+    const desktop = await measurePoster();
+    expect(desktop.frameRatio).toBeCloseTo(2 / 3, 2);
+    expect(desktop.imageRatio).toBeCloseTo(2 / 3, 2);
+  });
+
   test('paints the next episode section immediately from cached progress without shifting seasons while episode details load', async ({
     page,
   }) => {

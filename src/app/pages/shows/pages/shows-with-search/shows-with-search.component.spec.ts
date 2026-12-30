@@ -31,11 +31,8 @@ import { EMPTY, Subject } from 'rxjs';
 class ShowsStubComponent {
   isLoggedIn = input<boolean>();
   showsInfos = input<unknown[]>();
-  back = input<string>();
-  withYear = input<boolean>();
-  withEpisodesCount = input<boolean>();
-  withAddButtons = input<boolean>();
-  transitionDisabled = input<boolean>();
+  display = input<unknown>();
+  transitions = input<string>();
   add = output<Show>();
   remove = output<Show>();
 }

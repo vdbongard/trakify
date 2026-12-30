@@ -232,7 +232,7 @@ describe('HistoryComponent', () => {
     );
 
     await vi.waitFor(() =>
-      expect(fixture.nativeElement.querySelectorAll('img.thumb-image')).toHaveLength(2),
+      expect(fixture.nativeElement.querySelectorAll('img.artwork-image')).toHaveLength(2),
     );
 
     const component = fixture.componentInstance;
@@ -244,7 +244,7 @@ describe('HistoryComponent', () => {
     component.prepareViewTransition(second);
 
     const names = Array.from(
-      fixture.nativeElement.querySelectorAll('img.thumb-image') as NodeListOf<HTMLImageElement>,
+      fixture.nativeElement.querySelectorAll('img.artwork-image') as NodeListOf<HTMLImageElement>,
     ).map((image) => image.style.getPropertyValue('view-transition-name'));
     expect(names).toEqual(['', 'episode-still']);
   });
@@ -340,7 +340,7 @@ describe('HistoryComponent', () => {
     const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
     expect(row.querySelector('.show-title')!.textContent!.trim()).toBe('Breaking Bad (DE)');
     expect(row.querySelector('.episode-label')!.textContent).toContain('S02E05 Bruch (DE)');
-    expect(row.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still.jpg');
+    expect(row.querySelector('img.artwork-image')?.getAttribute('src')).toContain('/still.jpg');
   });
 
   it('keeps cached Plays behind a spinner until Episode still metadata resolves', async () => {
@@ -375,8 +375,8 @@ describe('HistoryComponent', () => {
     });
 
     const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
-    expect(row.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still.jpg');
-    expect(row.querySelector('.thumb-placeholder')).toBeNull();
+    expect(row.querySelector('img.artwork-image')?.getAttribute('src')).toContain('/still.jpg');
+    expect(row.querySelector('.artwork-placeholder')).toBeNull();
   });
 
   it('renders cached Plays immediately without waiting for TMDB show summaries', async () => {
@@ -490,7 +490,7 @@ describe('HistoryComponent', () => {
     const row: HTMLElement = fixture.nativeElement.querySelector('t-history-item');
     expect(row.querySelector('.show-title')!.textContent!.trim()).toBe('Breaking Bad');
     expect(row.querySelector('.episode-label')!.textContent).toContain('S02E05 Breakage');
-    expect(row.querySelector('img.thumb-image')?.getAttribute('src')).toBe('/still.png');
+    expect(row.querySelector('img.artwork-image')?.getAttribute('src')).toBe('/still.png');
   });
 
   it('does not re-fetch or show a spinner on remount when a cached Play episode still previously returned 404', async () => {
@@ -550,7 +550,7 @@ describe('HistoryComponent', () => {
     expect(fixture.nativeElement.querySelector('t-spinner')).toBeNull();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      const image = fixture.nativeElement.querySelector('img.thumb-image') as HTMLImageElement;
+      const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
       expect(image?.getAttribute('src')).toContain('/refreshed-still.jpg');
     });
     expect(fetchTmdbEpisode).toHaveBeenCalledTimes(1);
@@ -625,7 +625,9 @@ describe('HistoryComponent', () => {
     expect(lastRow.querySelector('.episode-label')!.textContent).toContain(
       'S02E99 Neunundneunzig (DE)',
     );
-    expect(lastRow.querySelector('img.thumb-image')?.getAttribute('src')).toContain('/still99.jpg');
+    expect(lastRow.querySelector('img.artwork-image')?.getAttribute('src')).toContain(
+      '/still99.jpg',
+    );
   });
 
   it('loads the next page when the infinite-scroll sentinel intersects and hides it at the end', async () => {

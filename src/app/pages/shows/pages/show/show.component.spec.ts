@@ -752,7 +752,7 @@ describe('ShowComponent', () => {
       });
 
       expect(branchComponent.nextTraktEpisode()).toBeNull();
-      expect(branchComponent.nextEpisodeLoading()).toBe(false);
+      expect(branchComponent.nextEpisodeLoadingState().container).toBe(false);
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
     });
 
@@ -827,7 +827,7 @@ describe('ShowComponent', () => {
       fixture.detectChanges();
 
       expect(branchComponent.nextTraktEpisode()).toMatchObject({ season: 1, number: 2 });
-      expect(branchComponent.nextEpisodeLoading()).toBe(false);
+      expect(branchComponent.nextEpisodeLoadingState().container).toBe(false);
 
       await fixture.whenStable();
       fixture.detectChanges();
@@ -858,7 +858,7 @@ describe('ShowComponent', () => {
         number: 1,
         title: 'Pilot',
       });
-      expect(branchComponent.nextEpisodeLoading()).toBe(false);
+      expect(branchComponent.nextEpisodeLoadingState().container).toBe(false);
       expect(branchComponent.isNewShow()).toBe(true);
     });
 
@@ -880,7 +880,7 @@ describe('ShowComponent', () => {
 
       expect(fetchShowProgress).not.toHaveBeenCalled();
       expect(episodeServiceMock.fetchEpisode).not.toHaveBeenCalled();
-      expect(branchComponent.nextEpisodeLoading()).toBe(true);
+      expect(branchComponent.nextEpisodeLoadingState().container).toBe(true);
     });
   });
 

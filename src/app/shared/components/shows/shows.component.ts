@@ -9,30 +9,28 @@ import { ViewTransitionService } from '@services/view-transition.service';
 import { TransitionGroupDirective } from '../../directives/transition-group.directive';
 import { TransitionGroupItemDirective } from '../../directives/transition-group-item.directive';
 import { ShowListItemWrapperComponent } from '@shared/components/shows/show-list-item-wrapper/show-list-item-wrapper.component';
+import {
+  SHOW_LIST_CONTEXT,
+  type ShowListContext,
+  type ShowListDisplayOptions,
+  type ShowListTransitions,
+} from './show-list.context';
 
 @Component({
   selector: 't-shows',
   imports: [TransitionGroupDirective, TransitionGroupItemDirective, ShowListItemWrapperComponent],
   templateUrl: './shows.component.html',
   styleUrl: './shows.component.scss',
+  providers: [{ provide: SHOW_LIST_CONTEXT, useExisting: ShowsComponent }],
 })
-export class ShowsComponent {
+export class ShowsComponent implements ShowListContext {
   showsInfos = input<ShowInfo[]>();
+  display = input<ShowListDisplayOptions>({});
   menu = input<MatMenu>();
-  back = input<string>();
   offset = input(0);
-  withEagerImages = input(false, { transform: booleanAttribute });
   isLoggedIn = input(false, { transform: booleanAttribute });
-  withYear = input(false, { transform: booleanAttribute });
-  withEpisode = input(false, { transform: booleanAttribute });
-  withFirstAirDate = input(false, { transform: booleanAttribute });
-  withAddButtons = input(false, { transform: booleanAttribute });
-  withLinkToEpisode = input(false, { transform: booleanAttribute });
-  withEpisodesCount = input(false, { transform: booleanAttribute });
-  withProgressbar = input(false, { transform: booleanAttribute });
-  withRelativeDate = input(false, { transform: booleanAttribute });
-  withoutCustomProperty = input(false, { transform: booleanAttribute });
-  transitionDisabled = input(false, { transform: booleanAttribute });
+  eagerImages = input(false, { transform: booleanAttribute });
+  transitions = input<ShowListTransitions>('all');
   showEmptyState = input(true, { transform: booleanAttribute });
 
   addFavorite = output<Show>();
@@ -50,6 +48,14 @@ export class ShowsComponent {
     return showsInfos.findIndex((showInfo) => getShowSlug(showInfo.show) === returningShowSlug);
   });
 
+  isListTransitionDisabled = computed(
+    () => this.transitions() === 'no-list' || this.transitions() === 'none',
+  );
+
+  isPosterTransitionDisabled = computed(
+    () => this.transitions() === 'no-poster' || this.transitions() === 'none',
+  );
+
   id(showInfo: ShowInfo): string {
     return getShowWithEpisodeId(showInfo.show, showInfo.nextEpisode);
   }
@@ -63,5 +69,21 @@ export class ShowsComponent {
 
   isOtherRowDuringReturn(index: number): boolean {
     return Boolean(this.viewTransition.returningShowSlug()) && index !== this.returningShowIndex();
+  }
+
+  emitAddFavorite(show: Show): void {
+    this.addFavorite.emit(show);
+  }
+
+  emitRemoveFavorite(show: Show): void {
+    this.removeFavorite.emit(show);
+  }
+
+  emitAdd(show: Show): void {
+    this.add.emit(show);
+  }
+
+  emitRemove(show: Show): void {
+    this.remove.emit(show);
   }
 }

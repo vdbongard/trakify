@@ -16,8 +16,7 @@
   @if (episodeQuery.isPending()) {
     <t-episode-still
       [tmdbEpisode]="episodeInfo()?.tmdbEpisode ?? undefined"
-      [transitionName]="stillTransitionName()"
-      [transitionTarget]="isStillTransitionTarget()"
+      [transition]="pendingStillTransition()"
       priority
     />
     <t-spinner />
@@ -25,17 +24,11 @@
     <t-error-text [error]="error" showRetry (retry)="episodeQuery.refetch()" />
   } @else {
     <t-episode
+      [episodeView]="episodeView()"
       [isLoggedIn]="authService.isLoggedIn()"
-      [show]="showData()"
-      [episode]="episodeData()"
-      [episodeProgress]="episodeProgress() ?? undefined"
       [isNewShow]="seasonProgress() === undefined"
-      [tmdbEpisode]="tmdbEpisode()"
-      [isStillLoading]="isStillLoading()"
-      [isSeenLoading]="isSeenLoading() || showProgressQuery.isPending()"
-      [transitionName]="episodeStillTransitionName()"
-      [transitionTarget]="isStillTransitionTarget()"
-      priority
+      [loading]="episodeLoading()"
+      [still]="episodeStillOptions()"
       (addEpisode)="executeService.addEpisode($event.episode, $event.show)"
       (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"
     />

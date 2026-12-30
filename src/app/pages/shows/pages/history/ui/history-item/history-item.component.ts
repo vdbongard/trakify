@@ -6,6 +6,7 @@ import { translated } from '@helper/translation';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { TranslationService } from '../../../../data/translation.service';
+import type { ArtworkFallbackOptions, ArtworkLoadingOptions } from '@type/Artwork';
 import type { HistoryPlay } from '@type/trakt/show';
 import type { TmdbEpisode } from '@type/tmdb/episode';
 import type { TmdbShow } from '@type/tmdb/show';
@@ -60,6 +61,13 @@ export class HistoryItemComponent {
     const episode = this.tmdbEpisode();
     return episode !== undefined && !episode?.still_path;
   });
+  artworkFallback = computed<ArtworkFallbackOptions>(() => ({
+    variant: 'still',
+    isMissing: this.isStillMissing(),
+  }));
+  artworkLoading = computed<ArtworkLoadingOptions>(() => ({
+    priority: this.isPriority(),
+  }));
   watchedAt = computed(() => formatDate(this.play().watched_at, 'HH:mm', 'en-US'));
 
   prepareViewTransition(): void {

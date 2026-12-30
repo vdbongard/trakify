@@ -205,7 +205,7 @@ describe('PersonComponent', () => {
 
     // At rest, credit posters carry no resting view-transition-name (ADR 0006).
     const lionessPosters = [
-      ...fixture.nativeElement.querySelectorAll('img.carousel-poster[alt="Lioness"]'),
+      ...fixture.nativeElement.querySelectorAll('img.artwork-image[alt="Lioness"]'),
     ] as HTMLImageElement[];
     expect(lionessPosters).toHaveLength(3);
     const activeTransitionPosters = lionessPosters.filter(

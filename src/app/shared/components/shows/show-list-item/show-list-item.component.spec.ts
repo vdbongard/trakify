@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import {
   ComponentFixture,
   DeferBlockBehavior,
@@ -12,22 +13,34 @@ import type { TmdbShow } from '@type/tmdb/show';
 import type { EpisodeFull } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowProgressSummary } from '@type/ShowProgress';
+import type { ShowInfo } from '@type/Show';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { PosterCacheService } from '@services/poster-cache.service';
+import {
+  SHOW_LIST_CONTEXT,
+  type ShowListContext,
+  type ShowListDisplayOptions,
+} from '../show-list.context';
 
 const mockTmdbShow = {
   poster_path: '/test-poster.jpg',
   name: 'Test Show',
 } as unknown as TmdbShow;
 
+function makeShowInfo(overrides: Partial<ShowInfo> = {}): ShowInfo {
+  return {
+    show: mockShow,
+    ...overrides,
+  };
+}
+
 function renderPoster(overrides: { index?: number; eager?: boolean }): HTMLImageElement {
   const row = TestBed.createComponent(ShowListItemComponent);
-  row.componentRef.setInput('show', mockShow);
-  row.componentRef.setInput('tmdbShow', mockTmdbShow);
+  row.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
   if (overrides.index !== undefined) row.componentRef.setInput('index', overrides.index);
   if (overrides.eager !== undefined) {
-    row.componentRef.setInput('withEagerImage', overrides.eager);
+    row.componentRef.setInput('eagerImage', overrides.eager);
   }
   row.detectChanges();
   return row.nativeElement.querySelector('img');
@@ -35,15 +48,34 @@ function renderPoster(overrides: { index?: number; eager?: boolean }): HTMLImage
 
 describe('ShowListItemComponent', () => {
   let fixture: ComponentFixture<ShowListItemComponent>;
+  let displaySignal: ReturnType<typeof signal<ShowListDisplayOptions>>;
+  let isLoggedInSignal: ReturnType<typeof signal<boolean>>;
 
   beforeEach(async () => {
+    displaySignal = signal<ShowListDisplayOptions>({});
+    isLoggedInSignal = signal(false);
+
+    const listContext: ShowListContext = {
+      display: displaySignal,
+      isLoggedIn: isLoggedInSignal,
+      menu: signal(undefined),
+      emitAddFavorite: (): void => {},
+      emitRemoveFavorite: (): void => {},
+      emitAdd: (): void => {},
+      emitRemove: (): void => {},
+    };
+
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
-      providers: [provideAppIcons(), provideTmdbImageLoader()],
+      providers: [
+        provideAppIcons(),
+        provideTmdbImageLoader(),
+        { provide: SHOW_LIST_CONTEXT, useValue: listContext },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ShowListItemComponent);
-    fixture.componentRef.setInput('show', mockShow);
+    fixture.componentRef.setInput('showInfo', makeShowInfo());
     fixture.detectChanges();
   });
 
@@ -52,7 +84,7 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should render poster image from tmdbShow with responsive TMDB srcset and sizes', () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+    fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
     fixture.detectChanges();
     const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
     expect(image).toBeTruthy();
@@ -73,7 +105,7 @@ describe('ShowListItemComponent', () => {
   });
 
   it('sizes the poster column to 80px on mobile, 128px on tablet, and 160px on desktop', async () => {
-    fixture.componentRef.setInput('tmdbShow', null);
+    fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: null }));
     fixture.detectChanges();
     const posterImage = (): HTMLImageElement => fixture.nativeElement.querySelector('img');
     const initialWidth = window.innerWidth;
@@ -94,8 +126,13 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should use a fallback show name in the poster description', () => {
-    fixture.componentRef.setInput('show', { ...mockShow, title: '' });
-    fixture.componentRef.setInput('tmdbShow', { ...mockTmdbShow, name: '' });
+    fixture.componentRef.setInput(
+      'showInfo',
+      makeShowInfo({
+        show: { ...mockShow, title: '' },
+        tmdbShow: { ...mockTmdbShow, name: '' },
+      }),
+    );
     fixture.detectChanges();
 
     const image = fixture.nativeElement.querySelector('img');
@@ -103,7 +140,7 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should render fallback poster when tmdbShow has no poster_path', () => {
-    fixture.componentRef.setInput('tmdbShow', null);
+    fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: null }));
     fixture.detectChanges();
     const image = fixture.nativeElement.querySelector('img');
     expect(image).toBeTruthy();
@@ -111,14 +148,17 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should render the next season poster from the show response for a show in progress', () => {
-    fixture.componentRef.setInput('tmdbShow', {
-      poster_path: '/show.jpg',
-      seasons: [{ season_number: 2, poster_path: '/season-2.jpg' }],
-    } as unknown as TmdbShow);
-    fixture.componentRef.setInput('progress', {
-      next_episode: { season: 2 },
-    } as unknown as ShowProgress);
-    fixture.componentRef.setInput('progressView', progressView(2));
+    fixture.componentRef.setInput(
+      'showInfo',
+      makeShowInfo({
+        tmdbShow: {
+          poster_path: '/show.jpg',
+          seasons: [{ season_number: 2, poster_path: '/season-2.jpg' }],
+        } as unknown as TmdbShow,
+        showProgress: { next_episode: { season: 2 } } as unknown as ShowProgress,
+        progressView: progressView(2),
+      }),
+    );
     fixture.detectChanges();
 
     const image = fixture.nativeElement.querySelector('img');
@@ -126,14 +166,15 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should fall back to the season detail poster when the show response lists no seasons', () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
-    fixture.componentRef.setInput('tmdbSeason', {
-      poster_path: '/season.jpg',
-    } as unknown as TmdbSeason);
-    fixture.componentRef.setInput('progress', {
-      next_episode: { season: 2 },
-    } as unknown as ShowProgress);
-    fixture.componentRef.setInput('progressView', progressView(2));
+    fixture.componentRef.setInput(
+      'showInfo',
+      makeShowInfo({
+        tmdbShow: mockTmdbShow,
+        tmdbSeason: { poster_path: '/season.jpg' } as unknown as TmdbSeason,
+        showProgress: { next_episode: { season: 2 } } as unknown as ShowProgress,
+        progressView: progressView(2),
+      }),
+    );
     fixture.detectChanges();
 
     const image = fixture.nativeElement.querySelector('img');
@@ -141,10 +182,12 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should render show-added button when progress is provided', async () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
-    fixture.componentRef.setInput('withAddButtons', true);
-    fixture.componentRef.setInput('isLoggedIn', true);
-    fixture.componentRef.setInput('progress', {} as ShowProgress);
+    displaySignal.set({ addButtons: true });
+    isLoggedInSignal.set(true);
+    fixture.componentRef.setInput(
+      'showInfo',
+      makeShowInfo({ tmdbShow: mockTmdbShow, showProgress: {} as ShowProgress }),
+    );
     fixture.detectChanges();
     for (const deferBlock of await fixture.getDeferBlocks()) {
       await deferBlock.render(DeferBlockState.Complete);
@@ -156,9 +199,9 @@ describe('ShowListItemComponent', () => {
   });
 
   it('does not render an action slot when logged in without add buttons or menu', async () => {
+    isLoggedInSignal.set(true);
     const row = TestBed.createComponent(ShowListItemComponent);
-    row.componentRef.setInput('show', mockShow);
-    row.componentRef.setInput('isLoggedIn', true);
+    row.componentRef.setInput('showInfo', makeShowInfo());
     row.detectChanges();
 
     expect(await row.getDeferBlocks()).toHaveLength(0);
@@ -194,8 +237,7 @@ describe('ShowListItemComponent', () => {
 
   it('keeps priority frozen when the row index changes after initialization', () => {
     const row = TestBed.createComponent(ShowListItemComponent);
-    row.componentRef.setInput('show', mockShow);
-    row.componentRef.setInput('tmdbShow', mockTmdbShow);
+    row.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
     row.componentRef.setInput('index', 0);
     row.detectChanges();
 
@@ -212,19 +254,18 @@ describe('ShowListItemComponent', () => {
     expect(image.loading).toBe('eager');
   });
 
-  it('keeps loading frozen when withEagerImage changes after initialization', () => {
+  it('keeps loading frozen when eagerImage changes after initialization', () => {
     const row = TestBed.createComponent(ShowListItemComponent);
-    row.componentRef.setInput('show', mockShow);
-    row.componentRef.setInput('tmdbShow', mockTmdbShow);
+    row.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
     row.componentRef.setInput('index', 20);
-    row.componentRef.setInput('withEagerImage', true);
+    row.componentRef.setInput('eagerImage', true);
     row.detectChanges();
 
     const image: HTMLImageElement = row.nativeElement.querySelector('img');
     expect(image.loading).toBe('eager');
 
     expect(() => {
-      row.componentRef.setInput('withEagerImage', false);
+      row.componentRef.setInput('eagerImage', false);
       row.detectChanges();
     }).not.toThrow();
 
@@ -238,7 +279,7 @@ describe('ShowListItemComponent', () => {
   });
 
   it('records the painted poster URL when the image loads', () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+    fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
     fixture.detectChanges();
 
     const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
@@ -256,7 +297,7 @@ describe('ShowListItemComponent', () => {
   });
 
   it('records the default fallback poster when it loads', () => {
-    fixture.componentRef.setInput('tmdbShow', null);
+    fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: null }));
     fixture.detectChanges();
 
     const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
@@ -281,18 +322,18 @@ describe('ShowListItemComponent', () => {
     expect(image.getAttribute('decoding')).toBe('sync');
   });
 
-  it('removes and restores view-transition-name when withoutCustomProperty toggles', () => {
-    fixture.componentRef.setInput('tmdbShow', mockTmdbShow);
+  it('removes and restores view-transition-name when disableViewTransition toggles', () => {
+    fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
     fixture.detectChanges();
 
     const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
     expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
 
-    fixture.componentRef.setInput('withoutCustomProperty', true);
+    fixture.componentRef.setInput('disableViewTransition', true);
     fixture.detectChanges();
     expect(image.style.getPropertyValue('view-transition-name')).toBe('');
 
-    fixture.componentRef.setInput('withoutCustomProperty', false);
+    fixture.componentRef.setInput('disableViewTransition', false);
     fixture.detectChanges();
     expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
   });
@@ -300,9 +341,23 @@ describe('ShowListItemComponent', () => {
 
 describe('ShowListItemComponent deferred action layout stability', () => {
   beforeEach(async () => {
+    const listContext: ShowListContext = {
+      display: signal({ addButtons: true }),
+      isLoggedIn: signal(true),
+      menu: signal(undefined),
+      emitAddFavorite: (): void => {},
+      emitRemoveFavorite: (): void => {},
+      emitAdd: (): void => {},
+      emitRemove: (): void => {},
+    };
+
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
-      providers: [provideAppIcons(), provideTmdbImageLoader()],
+      providers: [
+        provideAppIcons(),
+        provideTmdbImageLoader(),
+        { provide: SHOW_LIST_CONTEXT, useValue: listContext },
+      ],
       deferBlockBehavior: DeferBlockBehavior.Manual,
     }).compileComponents();
   });
@@ -310,9 +365,7 @@ describe('ShowListItemComponent deferred action layout stability', () => {
   it('keeps row height and content width stable across deferred action placeholder, empty actions, and resolved add button', async () => {
     const row = TestBed.createComponent(ShowListItemComponent);
     row.nativeElement.style.width = '360px';
-    row.componentRef.setInput('show', mockShow);
-    row.componentRef.setInput('withAddButtons', true);
-    row.componentRef.setInput('isLoggedIn', true);
+    row.componentRef.setInput('showInfo', makeShowInfo());
     row.detectChanges();
 
     const deferBlocks = await row.getDeferBlocks();
@@ -328,7 +381,7 @@ describe('ShowListItemComponent deferred action layout stability', () => {
     const loadingActionsHeight = row.nativeElement.getBoundingClientRect().height;
     const loadingActionsContentWidth = content.getBoundingClientRect().width;
 
-    row.componentRef.setInput('isWatchlist', false);
+    row.componentRef.setInput('showInfo', makeShowInfo({ isWatchlist: false }));
     row.detectChanges();
 
     const resolvedHeight = row.nativeElement.getBoundingClientRect().height;

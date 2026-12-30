@@ -38,10 +38,9 @@ describe('EpisodeStillComponent', () => {
     expect(image()?.alt).toBe('Episode still');
   });
 
-  it('should render a router link instead of a lightbox link when withLink is true', async () => {
+  it('should render a router link instead of a lightbox link when link url is provided', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/linked.jpg'));
-    fixture.componentRef.setInput('withLink', true);
-    fixture.componentRef.setInput('episodeLink', '/shows/s/show/season/1/episode/2');
+    fixture.componentRef.setInput('link', { url: '/shows/s/show/season/1/episode/2' });
 
     await fixture.whenStable();
 
@@ -73,10 +72,11 @@ describe('EpisodeStillComponent', () => {
 
   it('should put the Episode the linking view knew on the link to the Episode', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/linked.jpg'));
-    fixture.componentRef.setInput('withLink', true);
-    fixture.componentRef.setInput('episodeLink', '/shows/s/show/season/1/episode/2');
     const episodeInfo = { show: { title: 'Show' }, tmdbEpisode: tmdbEpisode('/linked.jpg') };
-    fixture.componentRef.setInput('episodeInfo', episodeInfo);
+    fixture.componentRef.setInput('link', {
+      url: '/shows/s/show/season/1/episode/2',
+      episodeInfo,
+    });
 
     await fixture.whenStable();
 
@@ -96,10 +96,9 @@ describe('EpisodeStillComponent', () => {
     expect(nativeElement.querySelector('a.image-link')).toBeFalsy();
   });
 
-  it('should link to the Episode from the fallback still when withLink is true', async () => {
+  it('should link to the Episode from the fallback still when link url is provided', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode(null));
-    fixture.componentRef.setInput('withLink', true);
-    fixture.componentRef.setInput('episodeLink', '/shows/s/show/season/1/episode/2');
+    fixture.componentRef.setInput('link', { url: '/shows/s/show/season/1/episode/2' });
 
     await fixture.whenStable();
 
@@ -114,7 +113,7 @@ describe('EpisodeStillComponent', () => {
 
   it('should name the still for a view transition', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
-    fixture.componentRef.setInput('transitionName', 'show-breaking-bad1');
+    fixture.componentRef.setInput('transition', { name: 'show-breaking-bad1' });
 
     await fixture.whenStable();
 
@@ -122,7 +121,7 @@ describe('EpisodeStillComponent', () => {
   });
 
   it('should name the still before its image arrives', async () => {
-    fixture.componentRef.setInput('transitionName', 'show-breaking-bad1');
+    fixture.componentRef.setInput('transition', { name: 'show-breaking-bad1' });
 
     await fixture.whenStable();
 
@@ -133,7 +132,7 @@ describe('EpisodeStillComponent', () => {
   it('should render a placeholder while the episode is not loaded', async () => {
     await fixture.whenStable();
 
-    expect(nativeElement.querySelector('div.still-thumbnail')).toBeTruthy();
+    expect(nativeElement.querySelector('div.artwork-placeholder')).toBeTruthy();
     expect(nativeElement.querySelector('img')).toBeFalsy();
   });
 
@@ -142,7 +141,7 @@ describe('EpisodeStillComponent', () => {
     fixture.componentRef.setInput('isStillLoading', true);
     await fixture.whenStable();
 
-    expect(nativeElement.querySelector('div.still-thumbnail')).toBeTruthy();
+    expect(nativeElement.querySelector('div.artwork-placeholder')).toBeTruthy();
     expect(nativeElement.querySelector('img[src="/still.png"]')).toBeFalsy();
 
     fixture.componentRef.setInput('isStillLoading', false);
@@ -153,8 +152,7 @@ describe('EpisodeStillComponent', () => {
 
   it('should show the still straight away when it is the target of a transition', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
-    fixture.componentRef.setInput('transitionName', 'episode-still');
-    fixture.componentRef.setInput('transitionTarget', true);
+    fixture.componentRef.setInput('transition', { name: 'episode-still', isTarget: true });
 
     await fixture.whenStable();
 
@@ -163,12 +161,11 @@ describe('EpisodeStillComponent', () => {
 
   it('should stand in the artwork the naming view showed, under its own', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
-    fixture.componentRef.setInput('transitionName', 'episode-still');
-    fixture.componentRef.setInput('transitionTarget', true);
+    fixture.componentRef.setInput('transition', { name: 'episode-still', isTarget: true });
 
     await fixture.whenStable();
 
-    const standIn = nativeElement.querySelector<HTMLImageElement>('img.still-stand-in');
+    const standIn = nativeElement.querySelector<HTMLImageElement>('img.artwork-stand-in');
     expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w300/still.jpg');
     expect(getComputedStyle(standIn!).zIndex).toBe('0');
     expect(getComputedStyle(image()!).zIndex).toBe('1');
@@ -179,18 +176,18 @@ describe('EpisodeStillComponent', () => {
 
     await fixture.whenStable();
 
-    expect(nativeElement.querySelector('img.still-stand-in')).toBeFalsy();
+    expect(nativeElement.querySelector('img.artwork-stand-in')).toBeFalsy();
   });
 
   it('should still fade in a still that keeps its name at rest', async () => {
     fixture.componentRef.setInput('tmdbEpisode', tmdbEpisode('/still.jpg'));
-    fixture.componentRef.setInput('transitionName', 'episode-still');
+    fixture.componentRef.setInput('transition', { name: 'episode-still' });
 
     await fixture.whenStable();
 
     expect(stillWrapperName()).toBe('episode-still');
     expect(image()?.classList.contains('not-loaded')).toBe(true);
-    expect(nativeElement.querySelector('img.still-stand-in')).toBeFalsy();
+    expect(nativeElement.querySelector('img.artwork-stand-in')).toBeFalsy();
   });
 
   it('should reset the loaded state when the still path changes', async () => {

@@ -27,7 +27,7 @@ const tmdbEpisode: TmdbEpisode = {
 } as TmdbEpisode;
 
 function thumbnailImage(fixture: ComponentFixture<HistoryItemComponent>): HTMLImageElement {
-  return fixture.nativeElement.querySelector('img.thumb-image');
+  return fixture.nativeElement.querySelector('img.artwork-image');
 }
 
 function artworkPriority(fixture: ComponentFixture<HistoryItemComponent>): string {
@@ -116,7 +116,7 @@ describe('HistoryItemComponent', () => {
     fixture.detectChanges();
 
     expect(thumbnailImage(fixture)).toBeNull();
-    expect(fixture.nativeElement.querySelector('.thumb-placeholder')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.artwork-placeholder')).not.toBeNull();
   });
 
   it('shows the Trakify fallback image when the episode has no still', () => {

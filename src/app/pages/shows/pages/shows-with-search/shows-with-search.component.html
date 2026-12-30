@@ -43,11 +43,8 @@
     <t-shows
       [isLoggedIn]="authService.isLoggedIn()"
       [showsInfos]="showInfos()"
-      [back]="router.url"
-      withYear
-      withEpisodesCount
-      withAddButtons
-      transitionDisabled
+      [display]="SHOW_LIST_DISPLAY"
+      transitions="no-list"
       (add)="addToWatchlist($event)"
       (remove)="removeFromWatchlist($event)"
     />

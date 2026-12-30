@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationError, NavigationStart, Router } from '@angular/router';
 import { DetailHeaderComponent } from '@shared/components/detail-header/detail-header.component';
 import { PersonTransitionService } from '@services/person-transition.service';
+import type { DetailHeaderArtwork } from '@type/Artwork';
 
 @Component({
   selector: 't-person-header',
@@ -27,6 +28,13 @@ export class PersonHeaderComponent {
   displayName = computed(() => this.name() || 'Unknown person');
   portraitAlt = computed(() => `${this.displayName()} Portrait`);
   biographyContent = computed(() => this.biography()?.trim() || undefined);
+  headerArtwork = computed<DetailHeaderArtwork>(() => ({
+    path: this.profilePath(),
+    alt: this.portraitAlt(),
+    isMissing: this.isDefaultPortrait(),
+    disableFadeIn: this.disablePortraitFadeIn(),
+    transitionName: this.transitionName(),
+  }));
 
   constructor() {
     this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {

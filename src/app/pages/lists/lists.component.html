@@ -37,7 +37,7 @@
       <t-error-text [error]="error" showRetry (retry)="listItemsQuery.refetch()" />
     } @else {
       @if (lists().length) {
-        <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+        <t-shows [showsInfos]="showsInfos()" />
 
         <t-infinite-scroll
           [hasMore]="pagedShowsInfosWithoutTmdb.hasMore()"

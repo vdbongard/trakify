@@ -80,10 +80,10 @@ describe('ShowsComponent', () => {
 
   it('passes the eagerly-loaded first page flag down to its rows', () => {
     fixture.componentRef.setInput('showsInfos', [mockShowInfo]);
-    fixture.componentRef.setInput('withEagerImages', true);
+    fixture.componentRef.setInput('eagerImages', true);
     fixture.detectChanges();
 
-    expect(wrappers(fixture)[0].withEagerImage()).toBe(true);
+    expect(wrappers(fixture)[0].eagerImage()).toBe(true);
   });
 
   it('disables deferral and enables eager images around the returning show during a view transition', async () => {
@@ -103,20 +103,20 @@ describe('ShowsComponent', () => {
 
     const rowWrappers = wrappers(fixture);
     expect(rowWrappers[20].disableDeferral()).toBe(true);
-    expect(rowWrappers[20].withEagerImage()).toBe(true);
-    expect(rowWrappers[20].withoutCustomProperty()).toBe(false);
+    expect(rowWrappers[20].eagerImage()).toBe(true);
+    expect(rowWrappers[20].disableViewTransition()).toBe(false);
     expect(rowWrappers[14].disableDeferral()).toBe(true);
-    expect(rowWrappers[14].withoutCustomProperty()).toBe(true);
+    expect(rowWrappers[14].disableViewTransition()).toBe(true);
     expect(rowWrappers[13].disableDeferral()).toBe(false);
-    expect(rowWrappers[13].withEagerImage()).toBe(false);
-    expect(rowWrappers[13].withoutCustomProperty()).toBe(true);
+    expect(rowWrappers[13].eagerImage()).toBe(false);
+    expect(rowWrappers[13].disableViewTransition()).toBe(true);
 
     finish();
     await viewTransition.whenFinished();
     fixture.detectChanges();
 
     expect(rowWrappers[20].disableDeferral()).toBe(false);
-    expect(rowWrappers[20].withEagerImage()).toBe(false);
-    expect(rowWrappers[14].withoutCustomProperty()).toBe(false);
+    expect(rowWrappers[20].eagerImage()).toBe(false);
+    expect(rowWrappers[14].disableViewTransition()).toBe(false);
   });
 });

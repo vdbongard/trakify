@@ -1,14 +1,11 @@
 <div class="thumb">
   <t-artwork-image
     [src]="stillSrc()"
-    fallbackVariant="still"
-    [isMissing]="isStillMissing()"
-    [priority]="isPriority()"
     [width]="300"
     [height]="169"
     [alt]="episodeTitle()"
-    imageClass="thumb-image"
-    placeholderClass="thumb-placeholder"
+    [fallback]="artworkFallback()"
+    [loading]="artworkLoading()"
   />
 </div>
 

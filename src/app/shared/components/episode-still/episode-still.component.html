@@ -1,8 +1,8 @@
-@if (withLink() && episodeLink()) {
+@if (link()?.url; as episodeUrl) {
   <a
     class="still-wrapper"
     [style.view-transition-name]="transitionName()"
-    [routerLink]="episodeLink()"
+    [routerLink]="episodeUrl"
     [state]="stateWithBack()"
   >
     <ng-container *ngTemplateOutlet="stillContent" />
@@ -30,22 +30,12 @@
   <t-artwork-image
     class="still-artwork"
     [src]="stillSrc()"
-    [srcset]="stillSrcset()"
-    sizes="(min-width: 55rem) 53rem, calc(100vw - 2rem)"
     [width]="780"
     [height]="439"
     alt="Episode still"
-    [fallbackAlt]="fallbackAlt()"
-    fallbackVariant="still"
-    [isMissing]="isStillMissing()"
-    [priority]="priority()"
-    [disableFadeIn]="transitionTarget()"
-    [standInSrc]="standInStillSrc()"
-    standInClass="still-thumbnail still-stand-in"
-    [standInWidth]="300"
-    [standInHeight]="169"
-    imageClass="image still-thumbnail"
-    placeholderClass="still-thumbnail"
+    [responsive]="artworkResponsive()"
+    [fallback]="artworkFallback()"
+    [loading]="artworkLoading()"
     (imageLoad)="onStillImageLoad($event)"
     (imageError)="onStillImageError()"
   />

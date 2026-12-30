@@ -5,6 +5,7 @@ import { mockShow } from '@shared/mocks/mockShow';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { ViewTransitionService } from '@services/view-transition.service';
 import type { NextEpisode } from '@type/Episode';
+import type { ShowInfo } from '@type/Show';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import type { EpisodeFull } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
@@ -50,29 +51,43 @@ describe('ShowNextEpisodeComponent', () => {
     previousUrl?: string;
   }): void {
     fixture = TestBed.createComponent(ShowNextEpisodeComponent);
-    if (overrides?.isLoading !== undefined)
-      fixture.componentRef.setInput('isLoading', overrides.isLoading);
-    if (overrides?.isDetailsLoading !== undefined)
-      fixture.componentRef.setInput('isDetailsLoading', overrides.isDetailsLoading);
-    if (overrides?.isStillLoading !== undefined)
-      fixture.componentRef.setInput('isStillLoading', overrides.isStillLoading);
+    if (
+      overrides?.show !== undefined ||
+      overrides?.tmdbShow !== undefined ||
+      overrides?.showWatched !== undefined ||
+      overrides?.showProgress !== undefined ||
+      overrides?.progressView !== undefined
+    ) {
+      fixture.componentRef.setInput('showInfo', {
+        show: overrides.show,
+        tmdbShow: overrides.tmdbShow,
+        showWatched: overrides.showWatched,
+        showProgress: overrides.showProgress,
+        progressView: overrides.progressView,
+      } as ShowInfo);
+    }
+    if (
+      overrides?.isLoading !== undefined ||
+      overrides?.isDetailsLoading !== undefined ||
+      overrides?.isStillLoading !== undefined ||
+      overrides?.isSeenLoading !== undefined
+    ) {
+      fixture.componentRef.setInput('loading', {
+        container: overrides.isLoading,
+        details: overrides.isDetailsLoading,
+        still: overrides.isStillLoading,
+        seen: overrides.isSeenLoading,
+      });
+    }
     if (overrides?.nextEpisode !== undefined)
       fixture.componentRef.setInput('nextEpisode', overrides.nextEpisode);
-    if (overrides?.tmdbShow !== undefined)
-      fixture.componentRef.setInput('tmdbShow', overrides.tmdbShow);
-    if (overrides?.show !== undefined) fixture.componentRef.setInput('show', overrides.show);
-    if (overrides?.showWatched !== undefined)
-      fixture.componentRef.setInput('showWatched', overrides.showWatched);
-    if (overrides?.showProgress !== undefined)
-      fixture.componentRef.setInput('showProgress', overrides.showProgress);
-    if (overrides?.progressView !== undefined)
-      fixture.componentRef.setInput('progressView', overrides.progressView);
-    if (overrides?.isSeenLoading !== undefined)
-      fixture.componentRef.setInput('isSeenLoading', overrides.isSeenLoading);
     if (overrides?.seenFeedbackEpisodeId !== undefined)
       fixture.componentRef.setInput('seenFeedbackEpisodeId', overrides.seenFeedbackEpisodeId);
-    if (overrides?.isLoggedIn !== undefined)
+    if (overrides?.isLoggedIn !== undefined) {
       fixture.componentRef.setInput('isLoggedIn', overrides.isLoggedIn);
+    } else if (overrides?.progressView !== undefined) {
+      fixture.componentRef.setInput('isLoggedIn', true);
+    }
     if (overrides?.previousUrl !== undefined)
       fixture.componentRef.setInput('previousUrl', overrides.previousUrl);
     fixture.detectChanges();
@@ -109,7 +124,9 @@ describe('ShowNextEpisodeComponent', () => {
     const heading = fixture.nativeElement.querySelector('h2');
     expect(heading?.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 24 episodes');
     expect(fixture.nativeElement.querySelector('t-episode')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('t-episode-still div.artwork-placeholder'),
+    ).toBeTruthy();
     expect(
       fixture.nativeElement.querySelector('t-episode-still img[src="/still.png"]'),
     ).toBeFalsy();
@@ -142,7 +159,9 @@ describe('ShowNextEpisodeComponent', () => {
     const heading = fixture.nativeElement.querySelector('h2');
     expect(heading?.textContent.replace(/\s+/g, ' ').trim()).toBe('Next episode · 8 remaining');
     expect(fixture.nativeElement.querySelector('a.title')?.textContent?.trim()).toBe('S01E05 Ep 5');
-    expect(fixture.nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('t-episode-still div.artwork-placeholder'),
+    ).toBeTruthy();
     expect(
       fixture.nativeElement.querySelector('t-episode-still img[src="/still.png"]'),
     ).toBeFalsy();

@@ -1,56 +1,20 @@
 <t-artwork-image
   class="poster-slot"
   [src]="posterSrc()"
-  [cacheKey]="posterPath()"
-  [srcsetWidths]="POSTER_SRCSET_WIDTHS"
-  sizes="(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px"
-  [priority]="isPriority()"
-  [loading]="imageLoading()"
   [width]="185"
   [height]="278"
   [alt]="posterAlt()"
-  fallbackAlt="Poster"
-  fallbackVariant="poster"
-  [isMissing]="isPosterMissing()"
-  imageClass="poster-image"
-  placeholderClass="poster-image"
+  [responsive]="posterResponsive()"
+  [fallback]="posterFallback()"
+  [loading]="posterLoading()"
 />
 
-<t-show-list-item-content
-  [isLoggedIn]="isLoggedIn()"
-  [show]="show()"
-  [showMeta]="showMeta()"
-  [showWatched]="showWatched()"
-  [showProgress]="progress()"
-  [progressView]="progressView()"
-  [tmdbShow]="tmdbShow()"
-  [isFavorite]="isFavorite()"
-  [episode]="episode()"
-  [withYear]="withYear()"
-  [withEpisode]="withEpisode()"
-  [withFirstAirDate]="withFirstAirDate()"
-  [withEpisodesCount]="withEpisodesCount()"
-  [withProgressbar]="withProgressbar()"
-  [withRelativeDate]="withRelativeDate()"
-  (addFavorite)="addFavorite.emit($event)"
-  (removeFavorite)="removeFavorite.emit($event)"
-/>
+<t-show-list-item-content [showInfo]="showInfo()" />
 
-@if (isLoggedIn() && (withAddButtons() || menu())) {
+@if (showActionSlot()) {
   <div class="action-slot">
     @defer (on immediate) {
-      <t-show-list-item-actions
-        [show]="show()"
-        [showWatched]="showWatched()"
-        [progress]="progress()"
-        [isFavorite]="isFavorite()"
-        [isHidden]="isHidden()"
-        [isWatchlist]="isWatchlist()"
-        [withAddButtons]="withAddButtons()"
-        [menu]="menu()"
-        (addShow)="addShow.emit($event)"
-        (removeShow)="removeShow.emit($event)"
-      />
+      <t-show-list-item-actions [showInfo]="showInfo()" />
     }
   </div>
 }

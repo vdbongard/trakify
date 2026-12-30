@@ -68,15 +68,11 @@ describe('PersonHeaderComponent', () => {
 
   it('falls back to default portrait when TMDB portrait fails to load', () => {
     createComponent({ name: 'Actor', profilePath: '/broken.jpg' });
-    const portrait = fixture.nativeElement.querySelector(
-      'img.poster-thumbnail',
-    ) as HTMLImageElement;
+    const portrait = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     portrait.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    const fallback = fixture.nativeElement.querySelector(
-      'img.poster-thumbnail',
-    ) as HTMLImageElement;
+    const fallback = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     expect(fallback.src).toContain('/poster.png');
   });
 

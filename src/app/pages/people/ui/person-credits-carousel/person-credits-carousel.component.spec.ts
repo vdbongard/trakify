@@ -108,7 +108,7 @@ describe('PersonCreditsCarouselComponent', () => {
     expect(badges[1].getAttribute('aria-label')).toBe('On watchlist');
 
     const posters = fixture.nativeElement.querySelectorAll(
-      '.carousel-poster',
+      '.artwork-image, .artwork-placeholder',
     ) as NodeListOf<HTMLElement>;
     expect(posters[0].style.getPropertyValue('view-transition-name')).toBe('');
     expect(posters[1].style.getPropertyValue('view-transition-name')).toBe('');
@@ -130,7 +130,7 @@ describe('PersonCreditsCarouselComponent', () => {
     fixture.detectChanges();
 
     const posters = fixture.nativeElement.querySelectorAll(
-      '.carousel-poster',
+      '.artwork-image, .artwork-placeholder',
     ) as NodeListOf<HTMLElement>;
     expect(posters[0].style.getPropertyValue('view-transition-name')).toBe('');
     expect(posters[1].style.getPropertyValue('view-transition-name')).toBe('show-from-scratch');

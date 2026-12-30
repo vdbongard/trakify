@@ -1,11 +1,8 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
-import { SM } from '@constants';
 import { Router, RouterLink } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import type { ShowListDisplayOptions } from '@shared/components/shows/show-list.context';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
@@ -18,6 +15,7 @@ import StatisticsComponent from '../pages/statistics/statistics.component';
 import { StatsService } from '../pages/statistics/data/stats.service';
 import { queryOptions } from '@tanstack/angular-query';
 import { queryKeys } from '@shared/query-keys';
+import type { EpisodeView } from '@type/Episode';
 import type { TaggedQueryOptions } from '@type/Query';
 import { StatsApiService } from '../pages/statistics/data/stats.api.service';
 import { DataMode, dataModes, makeStressShow, stressCast, stressShows } from './ui-stress.fixtures';
@@ -70,15 +68,24 @@ export default class UiStressComponent {
   private readonly router = inject(Router);
   private readonly stats = inject(StressStats);
 
-  isSmall = toSignal(
-    inject(BreakpointObserver)
-      .observe('(max-width: ' + SM + ')')
-      .pipe(map((state) => state.matches)),
-  );
-
   mode = computed<DataMode>(() => dataModes.find((mode) => mode === this.data()) ?? 'demo');
   rows = computed(() => stressShows(this.mode()));
   detail = computed(() => this.rows()[0] ?? makeStressShow(0, this.mode()));
+  detailEpisodeView = computed<EpisodeView>(() => {
+    const row = this.detail();
+    return {
+      show: row.show,
+      episode: row.nextEpisode,
+      tmdbEpisode: {
+        id: 1,
+        name: row.nextEpisode?.title ?? '',
+        air_date: null,
+        episode_number: 1,
+        season_number: 1,
+        still_path: null,
+      },
+    };
+  });
   cast = computed(() => stressCast(this.mode()));
 
   episodes = computed(() =>
@@ -103,6 +110,13 @@ export default class UiStressComponent {
   error = new Error(
     'Unable to load this show. Request to https://example.com/shows/donaudampfschifffahrtsgesellschaftskapitaen failed. Please try again.',
   );
+
+  protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
+    episode: true,
+    episodesCount: true,
+    progressbar: true,
+    year: true,
+  };
 
   readonly syncStatsCount = effect(() =>
     this.stats.count.set(

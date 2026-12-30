@@ -2,13 +2,7 @@
   [subheading]="showSubheading()"
   [overview]="tmdbShow()?.overview"
   overviewIdPrefix="show-overview"
-  [imagePath]="posterPath()"
-  [fallbackStandInPath]="tmdbShow()?.poster_path"
-  [imageAlt]="posterAlt()"
-  fallbackAlt="Poster"
-  [isMissingImage]="isMissingPoster()"
-  [disableFadeIn]="disablePosterFadeIn() ?? false"
-  [transitionName]="posterTransitionName()"
+  [artwork]="headerArtwork()"
 >
   <span detailTitle class="title-with-favorite">
     {{ showTitle() }}

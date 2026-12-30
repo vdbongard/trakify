@@ -45,6 +45,12 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   `private readonly` on `@angular/core` `inject()` properties and `readonly` (without an
   accessibility modifier) on `@angular/core` `effect()` and `afterRenderEffect()` properties, and
   supports `--fix`.
+- `trakify/max-inputs` (`eslint-rules/max-inputs.js`) is an error with `{ max: 8 }` on non-spec,
+  non-`.d.ts` `src/**/*.ts` files. It caps the total number of inputs (`input()`, `input.required()`,
+  `model()`, `model.required()`, `@Input()`, and metadata `inputs`) on `@Component` and `@Directive`
+  classes. Components exceeding 8 inputs almost always signal prop drilling, boolean-flag explosion,
+  or mixed responsibilities; resolve violations with content projection, hierarchical DI,
+  directives, or cohesive domain models rather than uncohesive "junk drawer" config objects.
 - `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`) and
   `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`) are errors on
   non-spec, non-`.d.ts` `src/**/*.ts` files. They enforce a hard ceiling against monolithic services,

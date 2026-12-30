@@ -75,7 +75,7 @@ describe('PosterCarouselComponent', () => {
     expect(links[0].getAttribute('aria-label')).toBeNull();
     expect(links[0].getAttribute('title')).toBe('Lioness');
 
-    const firstImage = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
+    const firstImage = links[0].querySelector('img.artwork-image') as HTMLImageElement;
     expect(firstImage.src).toBe('https://image.tmdb.org/t/p/w185/lioness.jpg');
     expect(firstImage.alt).toBe('Lioness');
     expect(firstImage.classList.contains('not-loaded')).toBe(true);
@@ -106,7 +106,7 @@ describe('PosterCarouselComponent', () => {
 
     expect(fixture.nativeElement.querySelector('img')).toBeFalsy();
     expect(fixture.nativeElement.querySelector('.poster-fallback-title')).toBeFalsy();
-    const loadingBox = fixture.nativeElement.querySelector('.poster-loading') as HTMLElement;
+    const loadingBox = fixture.nativeElement.querySelector('.artwork-placeholder') as HTMLElement;
     expect(loadingBox).toBeTruthy();
     expect(loadingBox.getAttribute('role')).toBe('img');
     expect(loadingBox.getAttribute('aria-label')).toBe('Loading Show');
@@ -128,7 +128,7 @@ describe('PosterCarouselComponent', () => {
     fixture.detectChanges();
 
     const fallbackImage = fixture.nativeElement.querySelector(
-      'img.carousel-poster',
+      'img.artwork-image',
     ) as HTMLImageElement;
     expect(fallbackImage.src).toContain('/poster.png');
     expect(fixture.nativeElement.querySelector('.poster-fallback-title')?.textContent?.trim()).toBe(
@@ -142,12 +142,12 @@ describe('PosterCarouselComponent', () => {
     fixture.componentRef.setInput('items', [{ ...sampleItems[0], fallbackOverlayText: 'Lioness' }]);
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.carousel-poster') as HTMLImageElement;
+    const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     image.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
     const fallbackImage = fixture.nativeElement.querySelector(
-      'img.carousel-poster',
+      'img.artwork-image',
     ) as HTMLImageElement;
     expect(fallbackImage.src).toContain('/poster.png');
     expect(fixture.nativeElement.querySelector('.poster-fallback-title')?.textContent?.trim()).toBe(
@@ -163,7 +163,7 @@ describe('PosterCarouselComponent', () => {
 
     fixture.componentInstance.setOutboundTransitionName(0, 'show-lioness');
     const images = fixture.nativeElement.querySelectorAll(
-      'img.carousel-poster',
+      'img.artwork-image',
     ) as NodeListOf<HTMLImageElement>;
     expect(images[0].style.getPropertyValue('view-transition-name')).toBe('show-lioness');
     expect(images[1].style.getPropertyValue('view-transition-name')).toBe('');

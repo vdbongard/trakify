@@ -543,7 +543,7 @@ describe('UpcomingComponent', () => {
         .map((debugElement) => debugElement.componentInstance as ShowsComponent);
 
       expect(lists.map((list) => list.offset())).toEqual([0, 2, 4, 6, 8, 10]);
-      expect(lists.map((list) => list.withEagerImages())).toEqual([
+      expect(lists.map((list) => list.eagerImages())).toEqual([
         true,
         false,
         false,

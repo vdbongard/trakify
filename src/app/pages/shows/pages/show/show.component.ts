@@ -1,12 +1,8 @@
 import { Component, computed, effect, inject, input, OnDestroy, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { map } from 'rxjs';
 import { injectIsMutating, injectQuery } from '@tanstack/angular-query';
-import { SM } from '@constants';
 import { onError } from '@helper/error';
 import { getMutationShowId } from '@helper/mutationScope';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
@@ -18,6 +14,7 @@ import { registerArtworkLightbox } from '@services/register-artwork-lightbox';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { mutationKeys } from '@shared/query-keys';
+import type { EpisodeLoadingState } from '@type/Episode';
 import type { ShowInfo } from '@type/Show';
 import type { Episode } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
@@ -28,7 +25,7 @@ import { ShowProgressCacheService } from '../../data/show-progress-cache.service
 import { ShowProgressService } from '../../data/show-progress.service';
 import { ShowService } from '../../data/show.service';
 import { TranslationService } from '../../data/translation.service';
-import { matchingShowInfo } from './show.helpers';
+import { buildShowInfo, matchingShowInfo, resolveIsNewShow } from './show.helpers';
 import { ShowMetadataService } from './show-metadata.service';
 import { ShowNextEpisodeService } from './show-next-episode.service';
 import { ShowCastComponent } from './ui/show-cast/show-cast.component';
@@ -64,7 +61,6 @@ export default class ShowComponent implements OnDestroy {
   private readonly snackBar = inject(MatSnackBar);
   private readonly executeService = inject(ExecuteService);
   private readonly queryErrorNotice = inject(QueryErrorNoticeService);
-  private readonly observer = inject(BreakpointObserver);
   private readonly title = inject(Title);
   private readonly listService = inject(ListService);
   private readonly authService = inject(AuthService);
@@ -92,10 +88,6 @@ export default class ShowComponent implements OnDestroy {
 
   seenFeedbackEpisodeId = signal<number | undefined>(undefined);
 
-  isSmall = toSignal(
-    this.observer.observe([`(max-width: ${SM})`]).pipe(map((breakpoint) => breakpoint.matches)),
-  );
-
   isSeenLoading = computed(() => this.showMutationsPending() > 0);
   isError = computed(() => this.showQuery.isError());
   language = computed(() => this.configService.config.signal().language);
@@ -114,10 +106,9 @@ export default class ShowComponent implements OnDestroy {
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
-  isWatchlist = computed(() => {
-    const show = this.showData();
-    return show ? this.listService.isWatchlistItem(show) : false;
-  });
+  isWatchlist = computed(() =>
+    this.showData() ? this.listService.isWatchlistItem(this.showData()!) : false,
+  );
 
   showWatched = computed(() => {
     const show = this.authService.isLoggedIn() ? this.showData() : undefined;
@@ -141,42 +132,56 @@ export default class ShowComponent implements OnDestroy {
     return { ...showProgress, seasons: [...(showProgress.seasons ?? [])].reverse() };
   });
 
-  progressView = computed(() => {
-    const show = this.showData();
-    return show ? this.showProgressService.progress(show)() : undefined;
-  });
+  progressView = computed(() =>
+    this.showData() ? this.showProgressService.progress(this.showData()!)() : undefined,
+  );
 
-  isNewShow = computed<boolean | undefined>(() => {
-    const show = this.showData();
-    if (!show) return undefined;
-    const showProgress = this.showProgress();
-    if (showProgress) return showProgress.completed === 0;
-    if (this.showWatched()) return false;
-    if (this.hasSyncedLibraryCache()) return true;
-    return this.showProgressPending() ? undefined : true;
-  });
+  isNewShow = computed<boolean | undefined>(() =>
+    resolveIsNewShow(
+      this.showData(),
+      this.showProgress(),
+      this.showWatched(),
+      this.hasSyncedLibraryCache(),
+      this.showProgressPending(),
+    ),
+  );
 
-  isFavorite = computed(() => {
-    const show = this.showData();
-    return show ? this.showService.isFavorite(show) : false;
-  });
+  isFavorite = computed(() =>
+    this.showData() ? this.showService.isFavorite(this.showData()!) : false,
+  );
+
+  showInfo = computed(() =>
+    buildShowInfo({
+      show: this.showData(),
+      tmdbShow: this.tmdbShow(),
+      showWatched: this.showWatched(),
+      showProgress: this.showProgress(),
+      progressView: this.authService.isLoggedIn() ? this.progressView() : undefined,
+      isFavorite: this.isFavorite(),
+      isWatchlist: this.isWatchlist(),
+    }),
+  );
 
   private readonly isAuthenticatedOrRefreshing = computed(
     () => this.authService.isLoggedIn() || (this.authService.isRefreshing?.() ?? false),
   );
-
   private readonly showProgressPending = computed(
     () =>
       this.isAuthenticatedOrRefreshing() &&
       (this.showProgressQuery.isPending() || this.showProgressQuery.isLoading()),
   );
-
   private readonly hasSyncedLibraryCache = computed(
     () =>
       this.authService.isLoggedIn() &&
       this.showProgressCache.hasShowsProgressOverviewCache() &&
       this.showService.hasShowsWatchedCache(),
   );
+  nextEpisodeLoadingState = computed<EpisodeLoadingState>(() => ({
+    container: this.nextEpisodeState.nextEpisodeLoading(),
+    details: this.nextEpisodeState.nextEpisodeDetailsLoading(),
+    still: this.nextEpisodeState.nextEpisodeStillLoading(),
+    seen: this.isSeenLoading(),
+  }));
 
   tmdbShow = this.metadata.tmdbShow;
   traktPersonSlugs = this.metadata.traktPersonSlugs;
@@ -185,9 +190,6 @@ export default class ShowComponent implements OnDestroy {
   episodes = this.metadata.episodes;
   nextEpisode = this.nextEpisodeState.nextEpisode;
   nextTraktEpisode = this.nextEpisodeState.nextTraktEpisode;
-  nextEpisodeLoading = this.nextEpisodeState.nextEpisodeLoading;
-  nextEpisodeDetailsLoading = this.nextEpisodeState.nextEpisodeDetailsLoading;
-  nextEpisodeStillLoading = this.nextEpisodeState.nextEpisodeStillLoading;
   tmdbSeason = this.nextEpisodeState.tmdbSeason;
   previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
   private seenFeedbackTimer?: ReturnType<typeof setTimeout>;

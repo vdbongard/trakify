@@ -27,8 +27,10 @@ describe('DetailHeaderComponent', () => {
     fixture.componentRef.setInput('title', 'Breaking Bad');
     fixture.componentRef.setInput('subheading', 'Ended · AMC');
     fixture.componentRef.setInput('overview', 'A chemistry teacher turns to crime.');
-    fixture.componentRef.setInput('imagePath', '/poster.jpg');
-    fixture.componentRef.setInput('imageAlt', 'Breaking Bad Poster');
+    fixture.componentRef.setInput('artwork', {
+      path: '/poster.jpg',
+      alt: 'Breaking Bad Poster',
+    });
     fixture.detectChanges();
 
     const link = fixture.nativeElement.querySelector('a.image-link') as HTMLAnchorElement;
@@ -43,16 +45,14 @@ describe('DetailHeaderComponent', () => {
   });
 
   it('falls back to the default poster when artwork fails to load', () => {
-    fixture.componentRef.setInput('imagePath', '/broken.jpg');
+    fixture.componentRef.setInput('artwork', { path: '/broken.jpg' });
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     image.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    const fallback = fixture.nativeElement.querySelector(
-      'img.poster-thumbnail',
-    ) as HTMLImageElement;
+    const fallback = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     expect(fallback.src).toContain('/poster.png');
     expect(fixture.nativeElement.querySelector('a.image-link')).toBeNull();
   });
@@ -62,12 +62,14 @@ describe('DetailHeaderComponent', () => {
       '/show.jpg',
       'https://image.tmdb.org/t/p/w154/show.jpg',
     );
-    fixture.componentRef.setInput('imagePath', '/season.jpg');
-    fixture.componentRef.setInput('fallbackStandInPath', '/show.jpg');
+    fixture.componentRef.setInput('artwork', {
+      path: '/season.jpg',
+      fallbackStandInPath: '/show.jpg',
+    });
     fixture.detectChanges();
 
     const standIn = fixture.nativeElement.querySelector(
-      'img.poster-stand-in',
+      'img.artwork-stand-in',
     ) as HTMLImageElement | null;
     expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/show.jpg');
   });
@@ -77,7 +79,7 @@ describe('DetailHeaderComponent', () => {
     const finished = new Promise<void>((resolve) => (finishTransition = resolve));
     TestBed.inject(ViewTransitionService).track({ finished } as ViewTransition);
 
-    fixture.componentRef.setInput('transitionName', 'detail-finish-test');
+    fixture.componentRef.setInput('artwork', { transitionName: 'detail-finish-test' });
     fixture.detectChanges();
 
     expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
@@ -93,7 +95,7 @@ describe('DetailHeaderComponent', () => {
   });
 
   it('removes the view-transition stylesheet right away when no view transition is running', async () => {
-    fixture.componentRef.setInput('transitionName', 'detail-immediate-test');
+    fixture.componentRef.setInput('artwork', { transitionName: 'detail-immediate-test' });
     fixture.detectChanges();
 
     expect(findTransitionStyle('detail-immediate-test')).toBeTruthy();
@@ -108,7 +110,7 @@ describe('DetailHeaderComponent', () => {
       finished: new Promise<void>(() => undefined),
     } as unknown as ViewTransition);
 
-    fixture.componentRef.setInput('transitionName', 'detail-timeout-test');
+    fixture.componentRef.setInput('artwork', { transitionName: 'detail-timeout-test' });
     fixture.detectChanges();
 
     expect(findTransitionStyle('detail-timeout-test')).toBeTruthy();
@@ -128,8 +130,10 @@ describe('DetailHeaderComponent', () => {
   });
 
   it('suppresses and restores the view-transition-name synchronously', () => {
-    fixture.componentRef.setInput('imagePath', '/poster.jpg');
-    fixture.componentRef.setInput('transitionName', 'detail-suppress-test');
+    fixture.componentRef.setInput('artwork', {
+      path: '/poster.jpg',
+      transitionName: 'detail-suppress-test',
+    });
     fixture.detectChanges();
 
     const frame = fixture.nativeElement.querySelector('a.poster-frame') as HTMLElement;
@@ -154,7 +158,7 @@ describe('DetailHeaderComponent', () => {
       fixture.componentRef.setInput('title', 'God of War');
       fixture.componentRef.setInput('subheading', 'In Production · Prime Video');
       fixture.componentRef.setInput('overview', overview);
-      fixture.componentRef.setInput('isMissingImage', true);
+      fixture.componentRef.setInput('artwork', { isMissing: true });
 
       const measurePoster = (): {
         width: number;
@@ -163,9 +167,7 @@ describe('DetailHeaderComponent', () => {
         imageRatio: number;
       } => {
         const frame = fixture.nativeElement.querySelector('.poster-frame') as HTMLElement;
-        const image = fixture.nativeElement.querySelector(
-          'img.poster-thumbnail',
-        ) as HTMLImageElement;
+        const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
         const frameRect = frame.getBoundingClientRect();
         const imageRect = image.getBoundingClientRect();
         return {
@@ -194,7 +196,7 @@ describe('DetailHeaderComponent', () => {
       expect(desktopFallback.ratio).toBeCloseTo(2 / 3, 2);
       expect(desktopFallback.imageRatio).toBeCloseTo(2 / 3, 2);
 
-      fixture.componentRef.setInput('imagePath', '/poster.jpg');
+      fixture.componentRef.setInput('artwork', { path: '/poster.jpg', isMissing: true });
       fixture.detectChanges();
 
       const desktopReal = measurePoster();

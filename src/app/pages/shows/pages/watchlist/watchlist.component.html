@@ -1,14 +1,7 @@
 @if (isPending()) {
   <t-spinner />
 } @else {
-  <t-shows
-    [showsInfos]="pagedShowsInfos.items()"
-    [menu]="menu"
-    [back]="router.url"
-    withEpisodesCount
-    withEpisode
-    withFirstAirDate
-  />
+  <t-shows [showsInfos]="pagedShowsInfos.items()" [display]="SHOW_LIST_DISPLAY" [menu]="menu" />
 
   <t-infinite-scroll
     [hasMore]="pagedShowsInfos.hasMore()"

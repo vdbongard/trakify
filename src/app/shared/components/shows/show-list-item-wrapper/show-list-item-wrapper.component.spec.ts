@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 import { ShowListItemWrapperComponent } from './show-list-item-wrapper.component';
@@ -6,31 +7,48 @@ import { mockShow } from '@shared/mocks/mockShow';
 import { provideRouter } from '@angular/router';
 import type { ShowInfo } from '@type/Show';
 import type { EpisodeFull } from '@type/trakt/episode';
+import {
+  SHOW_LIST_CONTEXT,
+  type ShowListContext,
+  type ShowListDisplayOptions,
+} from '../show-list.context';
+
+function createContext(display: ShowListDisplayOptions = {}): ShowListContext {
+  return {
+    display: signal(display),
+    isLoggedIn: signal(false),
+    menu: signal(undefined),
+    emitAddFavorite: (): void => {},
+    emitRemoveFavorite: (): void => {},
+    emitAdd: (): void => {},
+    emitRemove: (): void => {},
+  };
+}
 
 describe('ShowListItemWrapperComponent', () => {
   let fixture: ComponentFixture<ShowListItemWrapperComponent>;
 
   function createComponent(overrides?: {
     showInfo?: ShowInfo;
-    withLinkToEpisode?: boolean;
+    linkToEpisode?: boolean;
     index?: number;
   }): void {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: SHOW_LIST_CONTEXT,
+          useValue: createContext({ linkToEpisode: overrides?.linkToEpisode }),
+        },
+      ],
+    });
     fixture = TestBed.createComponent(ShowListItemWrapperComponent);
     fixture.componentRef.setInput('showInfo', overrides?.showInfo ?? mockShowInfo);
-    if (overrides?.withLinkToEpisode !== undefined) {
-      fixture.componentRef.setInput('withLinkToEpisode', overrides.withLinkToEpisode);
-    }
     if (overrides?.index !== undefined) {
       fixture.componentRef.setInput('index', overrides.index);
     }
     fixture.detectChanges();
   }
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideRouter([])],
-    });
-  });
 
   it('should create', () => {
     createComponent();
@@ -44,7 +62,7 @@ describe('ShowListItemWrapperComponent', () => {
     expect(link.getAttribute('href')).toBe('/shows/s/test-show');
   });
 
-  it('should render link to episode when withLinkToEpisode and nextEpisode are set', () => {
+  it('should render link to episode when linkToEpisode and nextEpisode are set', () => {
     const showInfo: ShowInfo = {
       show: mockShow,
       nextEpisode: {
@@ -55,7 +73,7 @@ describe('ShowListItemWrapperComponent', () => {
         first_aired: null,
       } as unknown as EpisodeFull,
     };
-    createComponent({ showInfo, withLinkToEpisode: true });
+    createComponent({ showInfo, linkToEpisode: true });
     const link = fixture.nativeElement.querySelector('a');
     expect(link.getAttribute('href')).toBe('/shows/s/test-show/season/2');
   });
@@ -71,7 +89,9 @@ describe('ShowListItemWrapperComponent', () => {
 
     const link = fixture.nativeElement.querySelector('a.show-link') as HTMLElement;
     const row = fixture.nativeElement.querySelector('.show-list-row') as HTMLElement;
-    const poster = fixture.nativeElement.querySelector('.poster-image') as HTMLElement;
+    const poster = fixture.nativeElement.querySelector(
+      '.artwork-image, .artwork-placeholder',
+    ) as HTMLElement;
     const title = fixture.nativeElement.querySelector('h2.title') as HTMLElement;
     const subtitle = fixture.nativeElement.querySelector('.top-subtitle') as HTMLElement;
 
@@ -89,10 +109,12 @@ describe('ShowListItemWrapperComponent', () => {
     createComponent({ index: 0 });
     expect(fixture.nativeElement.querySelector('a.show-link.deferred-row')).toBeNull();
 
-    createComponent({ index: 5 });
+    fixture.componentRef.setInput('index', 5);
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('a.show-link.deferred-row')).toBeNull();
 
-    createComponent({ index: 6 });
+    fixture.componentRef.setInput('index', 6);
+    fixture.detectChanges();
     const deferredLink = fixture.nativeElement.querySelector(
       'a.show-link.deferred-row',
     ) as HTMLElement | null;

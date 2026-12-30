@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { Router } from '@angular/router';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { ConfigService } from '@services/config.service';
 import { QueryErrorNoticeService } from '@services/query-error-notice.service';
@@ -8,6 +7,7 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import type { ShowListDisplayOptions } from '@shared/components/shows/show-list.context';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { FilterCategory } from '@type/Config';
 import { UpcomingFilter } from '@type/Enum';
@@ -31,7 +31,6 @@ import { UpcomingCalendarService } from './upcoming-calendar.service';
 export default class UpcomingComponent {
   private readonly configService = inject(ConfigService);
   private readonly listService = inject(ListService);
-  private readonly router = inject(Router);
   private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly calendar = inject(UpcomingCalendarService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
@@ -93,6 +92,12 @@ export default class UpcomingComponent {
   tmdbShowQueries = this.calendar.tmdbShowQueries;
   airings = this.calendar.airings;
   showInfos = this.calendar.showInfos;
+
+  protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
+    episode: true,
+    linkToEpisode: true,
+    relativeDate: true,
+  };
 
   readonly refreshErrorNotice = effect(() => {
     if (!this.calendar.upcomingEpisodesQuery.data()) return;

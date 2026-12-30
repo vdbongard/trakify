@@ -2,38 +2,32 @@
   <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ heading() }}</h2>
 
   <div class="carousel-track" #trackElement>
-    @for (item of visibleItems(); track item.id) {
+    @for (entry of renderedItems(); track entry.item.id) {
       <article class="carousel-card">
         <a
           class="poster-wrapper"
-          [routerLink]="item.routerLink"
-          [info]="item.navigationInfo"
-          [state]="item.navigationState"
-          [attr.title]="item.tooltip || null"
+          [routerLink]="entry.item.routerLink"
+          [info]="entry.item.navigationInfo"
+          [state]="entry.item.navigationState"
+          [attr.title]="entry.item.tooltip || null"
         >
           <t-artwork-image
-            [src]="resolvedImageSrc(item)"
-            [cacheKey]="item.imagePath ?? undefined"
-            [srcsetWidths]="CAROUSEL_SRCSET_WIDTHS"
-            sizes="(min-width: 576px) 144px, 80px"
+            [src]="entry.src"
             [width]="185"
             [height]="278"
-            [alt]="item.imageAlt"
-            fallbackVariant="poster"
-            [isMissing]="isMissingImage(item)"
-            imageClass="carousel-poster"
-            placeholderClass="carousel-poster poster-loading"
-            [placeholderAriaLabel]="item.imageAlt"
-            [transitionName]="item.viewTransitionName || null"
-            (imageError)="onImageError(item)"
+            [alt]="entry.item.imageAlt"
+            [responsive]="entry.responsive"
+            [fallback]="entry.fallback"
+            [transitionName]="entry.item.viewTransitionName || null"
+            (imageError)="onImageError(entry.item)"
           />
-          @if (isMissingImage(item) && item.fallbackOverlayText) {
+          @if (entry.isMissing && entry.item.fallbackOverlayText) {
             <span class="poster-fallback-title" aria-hidden="true">{{
-              item.fallbackOverlayText
+              entry.item.fallbackOverlayText
             }}</span>
           }
 
-          @if (item.badge; as badge) {
+          @if (entry.item.badge; as badge) {
             <span class="carousel-badge" [matTooltip]="badge.label" [attr.aria-label]="badge.label">
               <mat-icon class="carousel-badge-icon" [svgIcon]="badge.icon" />
             </span>
@@ -41,9 +35,9 @@
         </a>
 
         <div class="carousel-info">
-          <p class="mat-body-medium carousel-primary" tTicker>{{ item.primaryText }}</p>
-          @if (item.secondaryText) {
-            <p class="mat-body-medium carousel-secondary" tTicker>{{ item.secondaryText }}</p>
+          <p class="mat-body-medium carousel-primary" tTicker>{{ entry.item.primaryText }}</p>
+          @if (entry.item.secondaryText) {
+            <p class="mat-body-medium carousel-secondary" tTicker>{{ entry.item.secondaryText }}</p>
           }
         </div>
       </article>

@@ -8,17 +8,18 @@ export interface ShowListDisplayOptions {
   readonly firstAirDate?: boolean;
   readonly relativeDate?: boolean;
   readonly episodesCount?: boolean;
-  readonly progressbar?: boolean;
-  readonly addButtons?: boolean;
-  readonly linkToEpisode?: boolean;
+  readonly progressBar?: boolean;
 }
 
+export type ShowListActions = 'watchlist' | MatMenu;
+export type ShowListLinkTarget = 'show' | 'episode';
 export type ShowListTransitions = 'all' | 'no-list' | 'no-poster' | 'none';
 
 export interface ShowListContext {
   readonly display: Signal<ShowListDisplayOptions>;
+  readonly actions: Signal<ShowListActions | undefined>;
+  readonly linkTarget: Signal<ShowListLinkTarget>;
   readonly isLoggedIn: Signal<boolean>;
-  readonly menu: Signal<MatMenu | undefined>;
   emitAddFavorite(show: Show): void;
   emitRemoveFavorite(show: Show): void;
   emitAdd(show: Show): void;

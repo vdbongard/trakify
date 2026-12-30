@@ -6,7 +6,7 @@ import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-s
 import { ShowInfo } from '@type/Show';
 import { DEFERRED_SHOW_ROW_START_INDEX } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
-import { SHOW_LIST_CONTEXT } from '../show-list.context';
+import { SHOW_LIST_CONTEXT } from '@shared/components/shows/show-list.context';
 
 @Component({
   selector: 't-show-list-item-wrapper',
@@ -36,7 +36,7 @@ export class ShowListItemWrapperComponent {
   );
   showLink = computed(() => `/shows/s/${this.showSlug()}`);
   targetLink = computed(() =>
-    this.listContext?.display().linkToEpisode && this.showInfo().nextEpisode
+    this.listContext?.linkTarget() === 'episode' && this.showInfo().nextEpisode
       ? this.episodeLink()
       : this.showLink(),
   );

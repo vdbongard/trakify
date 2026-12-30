@@ -1,7 +1,7 @@
 @if (isPending()) {
   <t-spinner />
 } @else {
-  <t-shows [showsInfos]="pagedShowsInfos.items()" [display]="SHOW_LIST_DISPLAY" [menu]="menu" />
+  <t-shows [showsInfos]="pagedShowsInfos.items()" [display]="SHOW_LIST_DISPLAY" [actions]="menu" />
 
   <t-infinite-scroll
     [hasMore]="pagedShowsInfos.hasMore()"

@@ -1,15 +1,40 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
+import { PersonStateService } from '../../person-state.service';
 import { PersonHeaderComponent } from './person-header.component';
 
 describe('PersonHeaderComponent', () => {
   let fixture: ComponentFixture<PersonHeaderComponent>;
+  let displayName: ReturnType<typeof signal<string | undefined>>;
+  let knownForDepartment: ReturnType<typeof signal<string | null>>;
+  let biography: ReturnType<typeof signal<string | null>>;
+  let profilePath: ReturnType<typeof signal<string | null>>;
+  let isDefaultPortrait: ReturnType<typeof signal<boolean>>;
 
   beforeEach(async () => {
+    displayName = signal<string | undefined>(undefined);
+    knownForDepartment = signal<string | null>(null);
+    biography = signal<string | null>(null);
+    profilePath = signal<string | null>(null);
+    isDefaultPortrait = signal(false);
+
     await TestBed.configureTestingModule({
       imports: [PersonHeaderComponent],
-      providers: [provideTmdbImageLoader()],
+      providers: [
+        provideTmdbImageLoader(),
+        {
+          provide: PersonStateService,
+          useValue: {
+            displayName,
+            knownForDepartment,
+            biography,
+            profilePath,
+            isDefaultPortrait,
+          },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -21,20 +46,13 @@ describe('PersonHeaderComponent', () => {
     isDefaultPortrait?: boolean;
     transitionName?: string;
   }): void {
+    displayName.set(inputs?.name);
+    knownForDepartment.set(inputs?.knownForDepartment ?? null);
+    biography.set(inputs?.biography ?? null);
+    profilePath.set(inputs?.profilePath ?? null);
+    isDefaultPortrait.set(inputs?.isDefaultPortrait ?? false);
+
     fixture = TestBed.createComponent(PersonHeaderComponent);
-    if (inputs?.name !== undefined) fixture.componentRef.setInput('name', inputs.name);
-    if (inputs?.knownForDepartment !== undefined) {
-      fixture.componentRef.setInput('knownForDepartment', inputs.knownForDepartment);
-    }
-    if (inputs?.biography !== undefined) {
-      fixture.componentRef.setInput('biography', inputs.biography);
-    }
-    if (inputs?.profilePath !== undefined) {
-      fixture.componentRef.setInput('profilePath', inputs.profilePath);
-    }
-    if (inputs?.isDefaultPortrait !== undefined) {
-      fixture.componentRef.setInput('isDefaultPortrait', inputs.isDefaultPortrait);
-    }
     if (inputs?.transitionName !== undefined) {
       fixture.componentRef.setInput('transitionName', inputs.transitionName);
     }

@@ -1,4 +1,5 @@
 // @ts-check
+import { collectProgramImports, unwrapExpression } from './ast-helpers.js';
 
 const ANGULAR_CORE_SOURCE = '@angular/core';
 const TARGET_DECORATORS = new Set(['Component', 'Directive']);
@@ -6,68 +7,8 @@ const SIGNAL_INPUT_FUNCTIONS = new Set(['input', 'model']);
 const DEFAULT_MAX_INPUTS = 8;
 
 /**
- * @typedef {{ source: string, imported: string }} ImportBinding
- * @typedef {{ named: Map<string, ImportBinding>, namespaces: Map<string, string> }} ProgramImports
+ * @typedef {import('./ast-helpers.js').ProgramImports} ProgramImports
  */
-
-/**
- * @param {any} program
- * @returns {ProgramImports}
- */
-function collectImports(program) {
-  /** @type {Map<string, ImportBinding>} */
-  const named = new Map();
-  /** @type {Map<string, string>} */
-  const namespaces = new Map();
-
-  for (const statement of program.body ?? []) {
-    if (statement.type !== 'ImportDeclaration') continue;
-    const source = statement.source?.value;
-    if (typeof source !== 'string') continue;
-
-    for (const specifier of statement.specifiers ?? []) {
-      if (specifier.type === 'ImportSpecifier') {
-        const imported =
-          specifier.imported?.type === 'Identifier'
-            ? specifier.imported.name
-            : String(specifier.imported?.value ?? '');
-        const local = specifier.local?.name;
-        if (imported && local) {
-          named.set(local, { source, imported });
-        }
-      } else if (specifier.type === 'ImportNamespaceSpecifier') {
-        const local = specifier.local?.name;
-        if (local) {
-          namespaces.set(local, source);
-        }
-      }
-    }
-  }
-
-  return { named, namespaces };
-}
-
-/**
- * @param {any} node
- * @returns {any}
- */
-function unwrapExpression(node) {
-  let current = node;
-  while (current) {
-    if (
-      current.type === 'TSAsExpression' ||
-      current.type === 'TSSatisfiesExpression' ||
-      current.type === 'TSNonNullExpression' ||
-      current.type === 'TSTypeAssertion' ||
-      current.type === 'ChainExpression'
-    ) {
-      current = current.expression;
-      continue;
-    }
-    break;
-  }
-  return current;
-}
 
 /**
  * @param {any} decorator
@@ -111,7 +52,7 @@ function findTargetDecorator(classNode, imports) {
   for (const decorator of classNode.decorators ?? []) {
     const resolved = resolveDecorator(decorator, imports);
     if (!resolved || !TARGET_DECORATORS.has(resolved.name)) continue;
-    if (resolved.source !== null && resolved.source !== ANGULAR_CORE_SOURCE) continue;
+    if (resolved.source !== ANGULAR_CORE_SOURCE) continue;
     return {
       kind: /** @type {'Component' | 'Directive'} */ (resolved.name),
       decorator,
@@ -183,22 +124,38 @@ function hasInputDecorator(member, imports) {
   for (const decorator of member.decorators ?? []) {
     const resolved = resolveDecorator(decorator, imports);
     if (!resolved || resolved.name !== 'Input') continue;
-    if (resolved.source !== null && resolved.source !== ANGULAR_CORE_SOURCE) continue;
+    if (resolved.source !== ANGULAR_CORE_SOURCE) continue;
     return true;
   }
   return false;
 }
 
 /**
- * Counts entries declared in `@Component({ inputs: [...] })` / `@Directive({ inputs: [...] })`.
- * @param {any} decorator
- * @returns {number}
+ * @param {any} member
+ * @returns {string | null}
  */
-function countMetadataInputs(decorator) {
+function getMemberName(member) {
+  const key = member.key;
+  if (!key) return null;
+  if (key.type === 'Identifier' && !member.computed) return key.name;
+  if (key.type === 'Literal') return String(key.value);
+  return null;
+}
+
+/**
+ * Extracts input property names from `@Component({ inputs: [...] })` / `@Directive({ inputs: [...] })`.
+ * @param {any} decorator
+ * @returns {{ named: Set<string>, anonymousCount: number }}
+ */
+function collectMetadataInputs(decorator) {
+  /** @type {Set<string>} */
+  const named = new Set();
+  let anonymousCount = 0;
+
   const expression = decorator?.expression;
-  if (!expression || expression.type !== 'CallExpression') return 0;
-  const metadata = expression.arguments?.[0];
-  if (!metadata || metadata.type !== 'ObjectExpression') return 0;
+  if (!expression || expression.type !== 'CallExpression') return { named, anonymousCount };
+  const metadata = unwrapExpression(expression.arguments?.[0]);
+  if (!metadata || metadata.type !== 'ObjectExpression') return { named, anonymousCount };
 
   for (const property of metadata.properties ?? []) {
     if (property.type !== 'Property' || property.computed) continue;
@@ -208,12 +165,39 @@ function countMetadataInputs(decorator) {
         : property.key?.type === 'Literal'
           ? String(property.key.value)
           : null;
-    if (keyName === 'inputs' && property.value?.type === 'ArrayExpression') {
-      return property.value.elements.filter(Boolean).length;
+    if (keyName !== 'inputs') continue;
+
+    const arrayNode = unwrapExpression(property.value);
+    if (!arrayNode || arrayNode.type !== 'ArrayExpression') continue;
+
+    for (const rawElement of arrayNode.elements ?? []) {
+      const element = unwrapExpression(rawElement);
+      if (!element) continue;
+      if (element.type === 'Literal' && typeof element.value === 'string') {
+        const propertyName = element.value.split(':')[0]?.trim();
+        if (propertyName) named.add(propertyName);
+        else anonymousCount += 1;
+      } else if (element.type === 'ObjectExpression') {
+        const nameProp = (element.properties ?? []).find(
+          (/** @type {any} */ entry) =>
+            entry.type === 'Property' &&
+            !entry.computed &&
+            entry.key?.type === 'Identifier' &&
+            entry.key.name === 'name',
+        );
+        const nameValue = unwrapExpression(nameProp?.value);
+        if (nameValue?.type === 'Literal' && typeof nameValue.value === 'string') {
+          named.add(nameValue.value);
+        } else {
+          anonymousCount += 1;
+        }
+      } else {
+        anonymousCount += 1;
+      }
     }
   }
 
-  return 0;
+  return { named, anonymousCount };
 }
 
 /**
@@ -223,29 +207,38 @@ function countMetadataInputs(decorator) {
  * @returns {number}
  */
 function countClassInputs(classNode, decorator, imports) {
-  let count = countMetadataInputs(decorator);
+  const { named, anonymousCount } = collectMetadataInputs(decorator);
+  let unnamedMemberCount = 0;
 
   for (const member of classNode.body?.body ?? []) {
+    if (member.static) continue;
+
+    let isInput = false;
     if (
       member.type === 'PropertyDefinition' ||
       member.type === 'TSAbstractPropertyDefinition' ||
       member.type === 'AccessorProperty' ||
       member.type === 'TSAbstractAccessorProperty'
     ) {
-      if (isSignalInputInitializer(member.value, imports) || hasInputDecorator(member, imports)) {
-        count += 1;
-      }
-      continue;
+      isInput =
+        isSignalInputInitializer(member.value, imports) || hasInputDecorator(member, imports);
+    } else if (
+      member.type === 'MethodDefinition' &&
+      (member.kind === 'set' || member.kind === 'get')
+    ) {
+      isInput = hasInputDecorator(member, imports);
     }
 
-    if (member.type === 'MethodDefinition' && (member.kind === 'set' || member.kind === 'get')) {
-      if (hasInputDecorator(member, imports)) {
-        count += 1;
-      }
+    if (!isInput) continue;
+    const memberName = getMemberName(member);
+    if (memberName) {
+      named.add(memberName);
+    } else {
+      unnamedMemberCount += 1;
     }
   }
 
-  return count;
+  return named.size + anonymousCount + unnamedMemberCount;
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -304,7 +297,7 @@ const maxInputs = {
 
     return {
       Program(node) {
-        imports = collectImports(node);
+        imports = collectProgramImports(node);
       },
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,

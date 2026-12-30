@@ -1,12 +1,29 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PersonStateService } from '../../person-state.service';
 import { PersonDetailsComponent } from './person-details.component';
 
 describe('PersonDetailsComponent', () => {
   let fixture: ComponentFixture<PersonDetailsComponent>;
+  let birthday: ReturnType<typeof signal<string | null>>;
+  let deathday: ReturnType<typeof signal<string | null>>;
+  let birthplace: ReturnType<typeof signal<string | null>>;
+  let height: ReturnType<typeof signal<number | null>>;
 
   beforeEach(async () => {
+    birthday = signal<string | null>(null);
+    deathday = signal<string | null>(null);
+    birthplace = signal<string | null>(null);
+    height = signal<number | null>(null);
+
     await TestBed.configureTestingModule({
       imports: [PersonDetailsComponent],
+      providers: [
+        {
+          provide: PersonStateService,
+          useValue: { birthday, deathday, birthplace, height },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -17,10 +34,10 @@ describe('PersonDetailsComponent', () => {
   });
 
   it('renders separate Birthday, Age, Height, and Birthplace entries for a living person', () => {
+    birthday.set('1971-02-01');
+    height.set(177.8);
+    birthplace.set('Raleigh, North Carolina, USA');
     fixture = TestBed.createComponent(PersonDetailsComponent);
-    fixture.componentRef.setInput('birthday', '1971-02-01');
-    fixture.componentRef.setInput('height', 177.8);
-    fixture.componentRef.setInput('birthplace', 'Raleigh, North Carolina, USA');
     fixture.detectChanges();
 
     const paragraphs = [...fixture.nativeElement.querySelectorAll('p')].map((element) =>
@@ -33,9 +50,9 @@ describe('PersonDetailsComponent', () => {
   });
 
   it('renders death date with age at death and omits current Age entry', () => {
+    birthday.set('1950-03-10');
+    deathday.set('2020-03-10');
     fixture = TestBed.createComponent(PersonDetailsComponent);
-    fixture.componentRef.setInput('birthday', '1950-03-10');
-    fixture.componentRef.setInput('deathday', '2020-03-10');
     fixture.detectChanges();
 
     const paragraphs = [...fixture.nativeElement.querySelectorAll('p')].map((element) =>

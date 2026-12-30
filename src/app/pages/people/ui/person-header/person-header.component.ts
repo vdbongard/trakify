@@ -1,9 +1,10 @@
-import { Component, computed, inject, input, viewChild } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationError, NavigationStart, Router } from '@angular/router';
 import { DetailHeaderComponent } from '@shared/components/detail-header/detail-header.component';
 import { PersonTransitionService } from '@services/person-transition.service';
 import type { DetailHeaderArtwork } from '@type/Artwork';
+import { PersonStateService } from '../../person-state.service';
 
 @Component({
   selector: 't-person-header',
@@ -12,29 +13,27 @@ import type { DetailHeaderArtwork } from '@type/Artwork';
   styleUrl: './person-header.component.scss',
 })
 export class PersonHeaderComponent {
-  name = input<string>();
-  knownForDepartment = input<string | null>();
-  biography = input<string | null>();
-  profilePath = input<string | null>();
-  isDefaultPortrait = input<boolean>(false);
   transitionName = input<string>('');
-  disablePortraitFadeIn = input<boolean>(false);
+  disablePortraitFadeIn = input(false, { transform: booleanAttribute });
 
+  private readonly state = inject(PersonStateService);
   private readonly router = inject(Router);
   private readonly personTransition = inject(PersonTransitionService);
 
   private readonly detailHeader = viewChild(DetailHeaderComponent);
 
-  displayName = computed(() => this.name() || 'Unknown person');
+  displayName = computed(() => this.state.displayName() || 'Unknown person');
   portraitAlt = computed(() => `${this.displayName()} Portrait`);
-  biographyContent = computed(() => this.biography()?.trim() || undefined);
+  biographyContent = computed(() => this.state.biography()?.trim() || undefined);
   headerArtwork = computed<DetailHeaderArtwork>(() => ({
-    path: this.profilePath(),
+    path: this.state.profilePath(),
     alt: this.portraitAlt(),
-    isMissing: this.isDefaultPortrait(),
+    isMissing: this.state.isDefaultPortrait(),
     disableFadeIn: this.disablePortraitFadeIn(),
     transitionName: this.transitionName(),
   }));
+
+  knownForDepartment = this.state.knownForDepartment;
 
   constructor() {
     this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {

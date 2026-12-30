@@ -27,6 +27,23 @@ export interface ShowNextEpisodeSources {
   isError: Signal<boolean>;
 }
 
+export function findShowWatched(
+  showsWatched: readonly ShowWatched[],
+  show: Show,
+  fallback: ShowWatched | undefined,
+): ShowWatched | undefined {
+  return (
+    showsWatched.find((showWatched) => showWatched.show.ids.trakt === show.ids.trakt) ?? fallback
+  );
+}
+
+export function withReversedSeasons(
+  showProgress: ShowProgress | undefined,
+): ShowProgress | undefined {
+  if (!showProgress) return undefined;
+  return { ...showProgress, seasons: [...(showProgress.seasons ?? [])].reverse() };
+}
+
 export function buildShowInfo(
   fields: Omit<ShowInfo, 'show'> & { show?: Show },
 ): ShowInfo | undefined {

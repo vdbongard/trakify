@@ -1,6 +1,13 @@
 import { Component, computed, inject, input, output, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationCancel, NavigationError, NavigationStart, Router } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationStart,
+  Router,
+} from '@angular/router';
+import { filter, map } from 'rxjs';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 import { getShowId } from '@helper/IdGetters';
@@ -22,7 +29,6 @@ export class PersonCreditsCarouselComponent {
   section = input.required<PersonCreditSection>();
   visibleCount = input<number>(SHOWS_PAGE_SIZE);
   isLoggedIn = input<boolean>(false);
-  backUrl = input<string>('');
   returningShowSlug = input<string | undefined>(undefined);
 
   loadMore = output<void>();
@@ -31,6 +37,14 @@ export class PersonCreditsCarouselComponent {
   private readonly personTransition = inject(PersonTransitionService);
 
   private readonly carousel = viewChild(PosterCarouselComponent);
+
+  currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
 
   headingId = computed(() => `person-credits-${this.section().id}`);
   visibleCredits = computed(() => this.section().credits.slice(0, this.visibleCount()));
@@ -85,12 +99,13 @@ export class PersonCreditsCarouselComponent {
   }
 
   private getShowState(credit: PersonCreditShow): ShowCreditNavigationState {
+    const backUrl = this.currentUrl();
     return {
-      back: this.backUrl(),
+      back: backUrl,
       showInfo: this.getShowInfo(credit),
       fromPersonCredit: true,
       creditSectionId: this.section().id,
-      originPersonUrl: this.backUrl(),
+      originPersonUrl: backUrl,
     };
   }
 

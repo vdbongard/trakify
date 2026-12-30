@@ -14,6 +14,7 @@ import type {
   ArtworkFallbackOptions,
   ArtworkLoadingOptions,
   ArtworkResponsiveOptions,
+  ArtworkSize,
 } from '@type/Artwork';
 
 @Component({
@@ -31,8 +32,8 @@ export class ArtworkImageComponent {
   };
 
   src = input<string | undefined>();
-  width = input.required<number>();
-  height = input.required<number>();
+  cacheKey = input<string | undefined>();
+  size = input.required<ArtworkSize>();
   alt = input<string>('');
   responsive = input<ArtworkResponsiveOptions>();
   fallback = input<ArtworkFallbackOptions>();
@@ -99,9 +100,8 @@ export class ArtworkImageComponent {
   isImageLoaded = computed(() => {
     const url = this.activeSrc();
     if (!url) return false;
-    const responsive = this.responsive();
-    const key = responsive?.cacheKey;
-    if (key && responsive?.srcsetWidths?.length) {
+    const key = this.cacheKey();
+    if (key && this.responsive()?.srcsetWidths?.length) {
       return this.posterCache.getPaintedUrl(key) !== undefined;
     }
     return this.posterCache.isUrlPainted(url);
@@ -119,8 +119,8 @@ export class ArtworkImageComponent {
 
   imageDecoding = computed(() => (this.isImageLoaded() ? 'sync' : null));
   fallbackDecoding = computed(() => (this.isFallbackLoaded() ? 'sync' : null));
-  resolvedStandInWidth = computed(() => this.loading()?.standIn?.width ?? this.width());
-  resolvedStandInHeight = computed(() => this.loading()?.standIn?.height ?? this.height());
+  resolvedStandInWidth = computed(() => this.loading()?.standIn?.width ?? this.size().width);
+  resolvedStandInHeight = computed(() => this.loading()?.standIn?.height ?? this.size().height);
 
   placeholderRole = computed(() => (this.fallback()?.placeholderAriaLabel ? 'img' : null));
   resolvedPlaceholderAriaLabel = computed(() => this.fallback()?.placeholderAriaLabel || null);
@@ -139,7 +139,7 @@ export class ArtworkImageComponent {
   onImageLoad(event: Event): void {
     const url = this.activeSrc();
     const responsive = this.responsive();
-    const key = responsive?.cacheKey;
+    const key = this.cacheKey();
     if (key) {
       this.posterCache.recordPosterFromEvent(key, event, url);
       if (!responsive?.srcsetWidths?.length && !responsive?.srcset && url) {

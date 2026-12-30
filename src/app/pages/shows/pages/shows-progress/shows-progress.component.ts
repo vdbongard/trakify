@@ -79,6 +79,6 @@ export default class ShowsProgressComponent {
   protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
     episode: true,
     episodesCount: true,
-    progressbar: true,
+    progressBar: true,
   };
 }

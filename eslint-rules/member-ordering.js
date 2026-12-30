@@ -1,4 +1,5 @@
 // @ts-check
+import { collectProgramImports, unwrapExpression } from './ast-helpers.js';
 
 const IGNORED_FILE_PATTERN = /\.(spec|test|d)\.ts$/i;
 
@@ -152,26 +153,7 @@ const LABELS = new Map([
  * @returns {Map<string, ImportBinding>}
  */
 function collectImports(program) {
-  /** @type {Map<string, ImportBinding>} */
-  const imports = new Map();
-  for (const statement of program.body ?? []) {
-    if (statement.type !== 'ImportDeclaration') continue;
-    const source = statement.source?.value;
-    if (typeof source !== 'string') continue;
-
-    for (const specifier of statement.specifiers ?? []) {
-      if (specifier.type !== 'ImportSpecifier') continue;
-      const imported =
-        specifier.imported?.type === 'Identifier'
-          ? specifier.imported.name
-          : String(specifier.imported?.value ?? '');
-      const local = specifier.local?.name;
-      if (imported && local) {
-        imports.set(local, { source, imported });
-      }
-    }
-  }
-  return imports;
+  return collectProgramImports(program).named;
 }
 
 /**
@@ -207,28 +189,6 @@ function isAngularClass(classNode, imports) {
     const name = getDecoratorImportedName(decorator, imports);
     return name !== null && ANGULAR_CLASS_DECORATORS.has(name);
   });
-}
-
-/**
- * @param {any} node
- * @returns {any}
- */
-function unwrapExpression(node) {
-  let current = node;
-  while (current) {
-    if (
-      current.type === 'TSAsExpression' ||
-      current.type === 'TSSatisfiesExpression' ||
-      current.type === 'TSNonNullExpression' ||
-      current.type === 'TSTypeAssertion' ||
-      current.type === 'ChainExpression'
-    ) {
-      current = current.expression;
-      continue;
-    }
-    break;
-  }
-  return current;
 }
 
 /**

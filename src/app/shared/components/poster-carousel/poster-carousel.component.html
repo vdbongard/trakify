@@ -13,10 +13,10 @@
         >
           <t-artwork-image
             [src]="entry.src"
-            [width]="185"
-            [height]="278"
+            [cacheKey]="entry.item.imagePath ?? undefined"
+            [size]="CAROUSEL_SIZE"
             [alt]="entry.item.imageAlt"
-            [responsive]="entry.responsive"
+            [responsive]="CAROUSEL_RESPONSIVE"
             [fallback]="entry.fallback"
             [transitionName]="entry.item.viewTransitionName || null"
             (imageError)="onImageError(entry.item)"

@@ -13,13 +13,16 @@ import { EpisodeFull } from '@type/trakt/episode';
 import { Show } from '@type/trakt/show';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
+import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
+import { getShowSlug } from '@helper/getShowSlug';
 import { isEpisodeUrl } from '@helper/episodeUrl';
 import { isShowEnded } from '@helper/isShowEnded';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import type {
   EpisodeInfo,
   EpisodeLoadingState,
-  EpisodeStillOptions,
+  EpisodeStillLink,
+  EpisodeStillTransition,
   EpisodeView,
   NextEpisode,
 } from '@type/Episode';
@@ -28,13 +31,14 @@ import { ViewTransitionService } from '@services/view-transition.service';
 
 @Component({
   selector: 't-show-next-episode',
-  imports: [BaseEpisodeComponent, EpisodeCountComponent],
+  imports: [BaseEpisodeComponent, EpisodeCountComponent, EpisodeStillComponent],
   templateUrl: './show-next-episode.component.html',
   styleUrl: './show-next-episode.component.scss',
 })
 export class ShowNextEpisodeComponent {
   showInfo = input<ShowInfo>();
   nextEpisode = input<NextEpisode>();
+  isLoading = input(false, { transform: booleanAttribute });
   loading = input<EpisodeLoadingState>();
   isLoggedIn = input(false, { transform: booleanAttribute });
   isNewShow = input<boolean>();
@@ -54,8 +58,8 @@ export class ShowNextEpisodeComponent {
   showWatched = computed(() => this.showInfo()?.showWatched);
   showProgress = computed(() => this.showInfo()?.showProgress);
   progressView = computed(() => (this.isLoggedIn() ? this.showInfo()?.progressView : undefined));
-  isLoading = computed(() => Boolean(this.loading()?.container));
   isDetailsLoading = computed(() => Boolean(this.loading()?.details));
+  isStillLoading = computed(() => Boolean(this.loading()?.still));
 
   episodes = computed(() => this.tmdbShow()?.number_of_episodes ?? 0);
   nextTraktEpisode = computed(() => this.nextEpisode()?.[0] ?? undefined);
@@ -96,16 +100,28 @@ export class ShowNextEpisodeComponent {
     return { show, tmdbEpisode: this.displayedTmdbEpisode() ?? undefined };
   });
 
+  episodeLink = computed(() => {
+    const showSlug = getShowSlug(this.show());
+    const episode = this.displayedTraktEpisode();
+    if (showSlug === undefined || episode?.season === undefined || episode?.number === undefined) {
+      return undefined;
+    }
+    return `/shows/s/${showSlug}/season/${episode.season}/episode/${episode.number}`;
+  });
+
+  stillLink = computed<EpisodeStillLink>(() => ({
+    url: this.episodeLink(),
+    episodeInfo: this.nextEpisodeInfo(),
+  }));
+
+  stillTransition = computed<EpisodeStillTransition>(() => ({
+    name: this.stillTransitionName(),
+  }));
+
   episodeView = computed<EpisodeView>(() => ({
     show: this.show(),
     episode: this.displayedTraktEpisode(),
     tmdbEpisode: this.displayedTmdbEpisode(),
-  }));
-
-  episodeStillOptions = computed<EpisodeStillOptions>(() => ({
-    withLink: true,
-    episodeInfo: this.nextEpisodeInfo(),
-    transition: { name: this.stillTransitionName() },
   }));
 
   isUnaired = computed(() => this.showProgress()?.aired === 0);
@@ -136,6 +152,13 @@ export class ShowNextEpisodeComponent {
       if (!this.isReturningFromNextEpisode()) return;
       void this.viewTransition.whenFinished().then(() => this.returnMorphRan.set(true));
     });
+  }
+
+  onStillClick(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+      return;
+    }
+    this.prepareStillTransition();
   }
 
   prepareStillTransition(): void {

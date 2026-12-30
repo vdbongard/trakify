@@ -1,15 +1,13 @@
 @if (show()) {
   <div class="episode-header">
     <div class="episode-media">
-      <t-episode-still
-        [tmdbEpisode]="tmdbEpisode()"
-        [hasEpisode]="!!episode()"
-        [isStillLoading]="isStillLoading()"
-        [link]="stillLink()"
-        [transition]="still()?.transition"
-        [priority]="still()?.priority ?? false"
-        (click)="onStillClick($event)"
-      />
+      <ng-content select="[episodeStill]">
+        <t-episode-still
+          [tmdbEpisode]="tmdbEpisode()"
+          [hasEpisode]="!!episode()"
+          [isStillLoading]="isStillLoading()"
+        />
+      </ng-content>
 
       <a class="mat-title-medium title" [routerLink]="episodeLink()" [state]="{ back }">
         @if (episode(); as episode) {

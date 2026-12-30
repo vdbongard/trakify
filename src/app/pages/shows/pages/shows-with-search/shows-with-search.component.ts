@@ -93,7 +93,6 @@ export default class ShowsWithSearchComponent {
   protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
     year: true,
     episodesCount: true,
-    addButtons: true,
   };
 
   readonly refreshErrorNotice = effect(() => {

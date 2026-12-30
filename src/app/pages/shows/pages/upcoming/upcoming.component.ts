@@ -95,7 +95,6 @@ export default class UpcomingComponent {
 
   protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
     episode: true,
-    linkToEpisode: true,
     relativeDate: true,
   };
 

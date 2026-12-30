@@ -11,10 +11,9 @@
     >
       <t-artwork-image
         [src]="imageUrl()"
-        [width]="185"
-        [height]="278"
+        [cacheKey]="path"
+        [size]="POSTER_SIZE"
         [alt]="imageAlt()"
-        [responsive]="artworkResponsive()"
         [fallback]="artworkFallback()"
         [loading]="artworkLoading()"
         (imageError)="onImageError()"
@@ -23,8 +22,7 @@
   } @else {
     <div class="poster-frame" [style.view-transition-name]="activeTransitionName()" #artworkFrame>
       <t-artwork-image
-        [width]="185"
-        [height]="278"
+        [size]="POSTER_SIZE"
         [alt]="resolvedFallbackAlt()"
         [fallback]="artworkFallback()"
         [loading]="artworkLoading()"

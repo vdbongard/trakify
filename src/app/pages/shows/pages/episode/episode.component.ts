@@ -37,7 +37,6 @@ import { EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
 import type {
   EpisodeInfo,
   EpisodeLoadingState,
-  EpisodeStillOptions,
   EpisodeStillTransition,
   EpisodeView,
 } from '@type/Episode';
@@ -202,12 +201,9 @@ export default class EpisodeComponent implements OnDestroy {
     seen: this.isSeenLoading() || this.showProgressQuery.isPending(),
   }));
 
-  episodeStillOptions = computed<EpisodeStillOptions>(() => ({
-    priority: true,
-    transition: {
-      name: this.episodeStillTransitionName(),
-      isTarget: this.isStillTransitionTarget(),
-    },
+  episodeStillTransition = computed<EpisodeStillTransition>(() => ({
+    name: this.episodeStillTransitionName(),
+    isTarget: this.isStillTransitionTarget(),
   }));
 
   readonly refreshErrorNotice = effect(() => {

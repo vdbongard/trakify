@@ -17,7 +17,6 @@ import { mutationKeys } from '@shared/query-keys';
 import type { EpisodeLoadingState } from '@type/Episode';
 import type { ShowInfo } from '@type/Show';
 import type { Episode } from '@type/trakt/episode';
-import type { ShowProgress } from '@type/trakt/progress';
 import type { Show } from '@type/trakt/show';
 import { ListService } from '../../../lists/data/list.service';
 import { ShowApiService } from '../../data/show.api.service';
@@ -25,7 +24,13 @@ import { ShowProgressCacheService } from '../../data/show-progress-cache.service
 import { ShowProgressService } from '../../data/show-progress.service';
 import { ShowService } from '../../data/show.service';
 import { TranslationService } from '../../data/translation.service';
-import { buildShowInfo, matchingShowInfo, resolveIsNewShow } from './show.helpers';
+import {
+  buildShowInfo,
+  findShowWatched,
+  matchingShowInfo,
+  resolveIsNewShow,
+  withReversedSeasons,
+} from './show.helpers';
 import { ShowMetadataService } from './show-metadata.service';
 import { ShowNextEpisodeService } from './show-next-episode.service';
 import { ShowCastComponent } from './ui/show-cast/show-cast.component';
@@ -106,35 +111,32 @@ export default class ShowComponent implements OnDestroy {
     return show ? this.translationService.translateShow(show) : undefined;
   });
 
-  isWatchlist = computed(() =>
-    this.showData() ? this.listService.isWatchlistItem(this.showData()!) : false,
-  );
+  isWatchlist = computed(() => {
+    const show = this.showData();
+    return show ? this.listService.isWatchlistItem(show) : false;
+  });
 
   showWatched = computed(() => {
     const show = this.authService.isLoggedIn() ? this.showData() : undefined;
-    if (!show) return undefined;
-    return (
-      this.showService
-        .showsWatched()
-        .find((showWatched) => showWatched.show.ids.trakt === show.ids.trakt) ??
-      this.info()?.showWatched
-    );
+    return show
+      ? findShowWatched(this.showService.showsWatched(), show, this.info()?.showWatched)
+      : undefined;
   });
 
   showProgress = computed(() => {
     const show = this.authService.isLoggedIn() ? this.showData() : undefined;
     if (!show) return undefined;
-    const showProgress: ShowProgress | undefined =
+    return withReversedSeasons(
       this.showProgressQuery.data() ??
-      this.showProgressCache.getShowProgressOverview(show.ids.trakt) ??
-      this.info()?.showProgress;
-    if (!showProgress) return undefined;
-    return { ...showProgress, seasons: [...(showProgress.seasons ?? [])].reverse() };
+        this.showProgressCache.getShowProgressOverview(show.ids.trakt) ??
+        this.info()?.showProgress,
+    );
   });
 
-  progressView = computed(() =>
-    this.showData() ? this.showProgressService.progress(this.showData()!)() : undefined,
-  );
+  progressView = computed(() => {
+    const show = this.showData();
+    return show ? this.showProgressService.progress(show)() : undefined;
+  });
 
   isNewShow = computed<boolean | undefined>(() =>
     resolveIsNewShow(
@@ -146,9 +148,10 @@ export default class ShowComponent implements OnDestroy {
     ),
   );
 
-  isFavorite = computed(() =>
-    this.showData() ? this.showService.isFavorite(this.showData()!) : false,
-  );
+  isFavorite = computed(() => {
+    const show = this.showData();
+    return show ? this.showService.isFavorite(show) : false;
+  });
 
   showInfo = computed(() =>
     buildShowInfo({
@@ -177,7 +180,6 @@ export default class ShowComponent implements OnDestroy {
       this.showService.hasShowsWatchedCache(),
   );
   nextEpisodeLoadingState = computed<EpisodeLoadingState>(() => ({
-    container: this.nextEpisodeState.nextEpisodeLoading(),
     details: this.nextEpisodeState.nextEpisodeDetailsLoading(),
     still: this.nextEpisodeState.nextEpisodeStillLoading(),
     seen: this.isSeenLoading(),
@@ -189,6 +191,7 @@ export default class ShowComponent implements OnDestroy {
   posterPath = this.metadata.posterPath;
   episodes = this.metadata.episodes;
   nextEpisode = this.nextEpisodeState.nextEpisode;
+  nextEpisodeLoading = this.nextEpisodeState.nextEpisodeLoading;
   nextTraktEpisode = this.nextEpisodeState.nextTraktEpisode;
   tmdbSeason = this.nextEpisodeState.tmdbSeason;
   previousUrl = this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString();
@@ -255,10 +258,6 @@ export default class ShowComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.showService.activeShow.set(undefined);
     clearTimeout(this.seenFeedbackTimer);
-  }
-
-  get back(): string {
-    return this.router.url;
   }
 
   async addToHistory(episode: Episode, show: Show): Promise<void> {

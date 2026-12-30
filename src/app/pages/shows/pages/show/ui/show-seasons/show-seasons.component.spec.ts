@@ -3,6 +3,7 @@ import { ShowSeasonsComponent } from './show-seasons.component';
 import { mockShow } from '@shared/mocks/mockShow';
 import { mockTmdbShowSeason } from '@shared/mocks/mockTmdbShowSeason';
 import { provideRouter } from '@angular/router';
+import type { ShowInfo } from '@type/Show';
 import type { TmdbShow } from '@type/tmdb/show';
 
 describe('ShowSeasonsComponent', () => {
@@ -17,11 +18,11 @@ describe('ShowSeasonsComponent', () => {
 
   function createComponent(overrides?: { tmdbShow?: TmdbShow; show?: typeof mockShow }): void {
     fixture = TestBed.createComponent(ShowSeasonsComponent);
-    if (overrides?.tmdbShow !== undefined) {
-      fixture.componentRef.setInput('tmdbShow', overrides.tmdbShow);
-    }
-    if (overrides?.show !== undefined) {
-      fixture.componentRef.setInput('show', overrides.show);
+    if (overrides?.tmdbShow !== undefined || overrides?.show !== undefined) {
+      fixture.componentRef.setInput('showInfo', {
+        show: overrides.show,
+        tmdbShow: overrides.tmdbShow,
+      } as ShowInfo);
     }
     fixture.detectChanges();
   }

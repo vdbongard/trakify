@@ -27,7 +27,7 @@
         <section><t-show-details [tmdbShow]="row.tmdbShow ?? undefined" /></section>
         <section><t-show-cast [cast]="cast()" [resetKey]="mode()" /></section>
         <section>
-          <t-show-seasons [show]="row.show" [tmdbShow]="row.tmdbShow ?? undefined" />
+          <t-show-seasons [showInfo]="row" />
         </section>
       </div>
     }
@@ -55,7 +55,7 @@
       <t-shows
         [showsInfos]="rows()"
         [display]="SHOW_LIST_DISPLAY"
-        [menu]="rowMenu"
+        [actions]="rowMenu"
         [isLoggedIn]="true"
         transitions="no-list"
       />

@@ -1,5 +1,5 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { BaseEpisodeComponent } from './base-episode.component';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
 import { provideRouter } from '@angular/router';
@@ -27,7 +27,7 @@ describe('BaseEpisodeComponent', () => {
   });
 
   describe('HTML Rendering', () => {
-    it('should render still element and title link when episode and show are defined', async () => {
+    it('should render fallback still element and title link when episode and show are defined', async () => {
       fixture.componentRef.setInput('episodeView', {
         show: createMockShow('breaking-bad', 123),
         episode: createMockEpisode(1, 2, '2020-01-01'),
@@ -44,112 +44,35 @@ describe('BaseEpisodeComponent', () => {
       expect(linkElement?.textContent?.trim()).toBe('S01E02 Episode Title  · 1. Jan. 2020 (Wed.)');
     });
 
-    it('should show fallback artwork when the Trakt episode exists without TMDB details', async () => {
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-      });
-      fixture.componentRef.setInput('still', { withLink: true });
-      fixture.detectChanges();
-      await fixture.whenStable();
+    it('should render a projected custom episodeStill instead of the default fallback', async () => {
+      @Component({
+        imports: [BaseEpisodeComponent, EpisodeStillComponent],
+        template: `
+          <t-episode [episodeView]="episodeView">
+            <t-episode-still
+              episodeStill
+              [tmdbEpisode]="episodeView.tmdbEpisode"
+              [transition]="{ name: 'episode-still' }"
+            />
+          </t-episode>
+        `,
+      })
+      class HostComponent {
+        episodeView = {
+          show: createMockShow('breaking-bad', 123),
+          episode: createMockEpisode(1, 2, '2020-01-01'),
+          tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+        };
+      }
 
-      expect(nativeElement.querySelector('t-episode-still img[alt="Open episode"]')).toBeTruthy();
-    });
+      const hostFixture = TestBed.createComponent(HostComponent);
+      hostFixture.detectChanges();
+      await hostFixture.whenStable();
 
-    it('should carry the name the page gives the still for a view transition', async () => {
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
-      });
-      fixture.componentRef.setInput('still', { transition: { name: 'episode-still' } });
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const still = nativeElement.querySelector<HTMLElement>('t-episode-still .still-wrapper');
+      const hostElement = hostFixture.nativeElement as HTMLElement;
+      expect(hostElement.querySelectorAll('t-episode-still')).toHaveLength(1);
+      const still = hostElement.querySelector<HTMLElement>('t-episode-still .still-wrapper');
       expect(still?.style.getPropertyValue('view-transition-name')).toBe('episode-still');
-    });
-
-    it('should hand the still whether it is the target of a view transition', async () => {
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
-      });
-      fixture.componentRef.setInput('still', { transition: { isTarget: true } });
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const still = fixture.debugElement.query(By.directive(EpisodeStillComponent))
-        .componentInstance as EpisodeStillComponent;
-      expect(still.isTransitionTarget()).toBe(true);
-    });
-
-    it('should leave the still unnamed when the page is not part of a morph', async () => {
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
-      });
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const still = nativeElement.querySelector<HTMLElement>('t-episode-still .still-wrapper');
-      expect(still?.style.getPropertyValue('view-transition-name')).toBe('');
-    });
-
-    it('should emit stillClick when the still is followed, before the navigation it starts', async () => {
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
-      });
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const stillClick = vi.fn();
-      fixture.componentInstance.stillClick.subscribe(stillClick);
-
-      nativeElement
-        .querySelector('t-episode-still')
-        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-      expect(stillClick).toHaveBeenCalledOnce();
-    });
-
-    it('should not name a still for a modified click, which opens the Episode elsewhere', async () => {
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
-      });
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const stillClick = vi.fn();
-      fixture.componentInstance.stillClick.subscribe(stillClick);
-
-      nativeElement
-        .querySelector('t-episode-still')
-        ?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
-
-      expect(stillClick).not.toHaveBeenCalled();
-    });
-
-    it('should hand the still the Episode the linking view knew', async () => {
-      const episodeInfo = { show: createMockShow('breaking-bad', 123) };
-      fixture.componentRef.setInput('episodeView', {
-        show: createMockShow('breaking-bad', 123),
-        episode: createMockEpisode(1, 2, '2020-01-01'),
-        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
-      });
-      fixture.componentRef.setInput('still', { episodeInfo });
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const still = fixture.debugElement.query(By.directive(EpisodeStillComponent))
-        .componentInstance as EpisodeStillComponent;
-      expect(still.link()?.episodeInfo).toEqual(episodeInfo);
     });
 
     it('should render overview description and Source: TMDB when episode is defined', () => {

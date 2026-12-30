@@ -1,37 +1,38 @@
 import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
-import type { MatMenu } from '@angular/material/menu';
 import type { ShowInfo } from '@type/Show';
 import { Show } from '@type/trakt/show';
 import { RETURNING_SHOW_EAGER_ROW_RADIUS } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 import { getShowWithEpisodeId } from '@helper/IdGetters';
 import { ViewTransitionService } from '@services/view-transition.service';
-import { TransitionGroupDirective } from '../../directives/transition-group.directive';
-import { TransitionGroupItemDirective } from '../../directives/transition-group-item.directive';
+import { TransitionGroupDirective } from '@shared/directives/transition-group.directive';
+import { TransitionGroupItemDirective } from '@shared/directives/transition-group-item.directive';
 import { ShowListItemWrapperComponent } from '@shared/components/shows/show-list-item-wrapper/show-list-item-wrapper.component';
 import {
   SHOW_LIST_CONTEXT,
+  type ShowListActions,
   type ShowListContext,
   type ShowListDisplayOptions,
+  type ShowListLinkTarget,
   type ShowListTransitions,
-} from './show-list.context';
+} from '@shared/components/shows/show-list.context';
 
 @Component({
   selector: 't-shows',
   imports: [TransitionGroupDirective, TransitionGroupItemDirective, ShowListItemWrapperComponent],
   templateUrl: './shows.component.html',
   styleUrl: './shows.component.scss',
-  providers: [{ provide: SHOW_LIST_CONTEXT, useExisting: ShowsComponent }],
+  viewProviders: [{ provide: SHOW_LIST_CONTEXT, useExisting: ShowsComponent }],
 })
 export class ShowsComponent implements ShowListContext {
   showsInfos = input<ShowInfo[]>();
   display = input<ShowListDisplayOptions>({});
-  menu = input<MatMenu>();
+  actions = input<ShowListActions>();
+  linkTarget = input<ShowListLinkTarget>('show');
   offset = input(0);
   isLoggedIn = input(false, { transform: booleanAttribute });
   eagerImages = input(false, { transform: booleanAttribute });
   transitions = input<ShowListTransitions>('all');
-  showEmptyState = input(true, { transform: booleanAttribute });
 
   addFavorite = output<Show>();
   removeFavorite = output<Show>();

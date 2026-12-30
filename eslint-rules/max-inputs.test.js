@@ -43,12 +43,39 @@ ruleTester.run('max-inputs', rule, {
     {
       options: [{ max: 1 }],
       code: `
-        import { Injectable } from '@angular/core';
-        import { input } from './custom-input';
-        @Injectable({ providedIn: 'root' })
-        export class NotAComponent {
+        import { Component } from './custom-decorators';
+        import { input } from '@angular/core';
+        @Component()
+        export class NotAngularComponent {
           a = input();
           b = input();
+        }
+      `,
+    },
+    {
+      options: [{ max: 1 }],
+      code: `
+        import { Component, input, Input } from '@angular/core';
+        @Component({ selector: 't-dedupe', template: '', inputs: ['shared: alias'] as const })
+        export class DeduplicatedComponent {
+          static readonly ignored = input<string>();
+          @Input() shared = '';
+        }
+      `,
+    },
+    {
+      code: `
+        import { Component, input } from '@angular/core';
+        @Component({ selector: 't-eight', template: '' })
+        export class ExactlyEightInputsComponent {
+          a = input();
+          b = input();
+          c = input();
+          d = input();
+          e = input();
+          f = input();
+          g = input();
+          h = input();
         }
       `,
     },
@@ -57,11 +84,11 @@ ruleTester.run('max-inputs', rule, {
     {
       options: [{ max: 2 }],
       code: `
-        import { Component, input, model } from '@angular/core';
+        import { Component, input as ngInput, model } from '@angular/core';
         @Component({ selector: 't-heavy', template: '' })
         export class HeavyComponent {
-          readonly a = input<string>();
-          readonly b = input.required<number>();
+          readonly a = ngInput<string>();
+          readonly b = ngInput.required<number>();
           readonly c = model.required<boolean>();
         }
       `,
@@ -94,16 +121,42 @@ ruleTester.run('max-inputs', rule, {
       options: [{ max: 2 }],
       code: `
         import * as ng from '@angular/core';
-        @ng.Component({ selector: 't-ns', template: '', inputs: ['metaInput'] })
+        @ng.Component({
+          selector: 't-ns',
+          template: '',
+          inputs: [{ name: 'metaInput' }, 'otherInput'] as const,
+        } satisfies Record<string, unknown>)
         export class NamespaceComponent {
           readonly a = ng.input<string>();
-          readonly b = ng.input.required<number>();
         }
       `,
       errors: [
         {
           messageId: 'tooManyInputs',
           data: { kind: 'Component', name: 'NamespaceComponent', count: '3', max: '2' },
+        },
+      ],
+    },
+    {
+      code: `
+        import { Component, input } from '@angular/core';
+        @Component({ selector: 't-nine', template: '' })
+        export class NineInputsComponent {
+          a = input();
+          b = input();
+          c = input();
+          d = input();
+          e = input();
+          f = input();
+          g = input();
+          h = input();
+          i = input();
+        }
+      `,
+      errors: [
+        {
+          messageId: 'tooManyInputs',
+          data: { kind: 'Component', name: 'NineInputsComponent', count: '9', max: '8' },
         },
       ],
     },

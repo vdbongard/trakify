@@ -9,12 +9,7 @@ import {
 } from '@angular/core';
 import type { EpisodeFull } from '@type/trakt/episode';
 import type { Show } from '@type/trakt/show';
-import type {
-  EpisodeLoadingState,
-  EpisodeStillLink,
-  EpisodeStillOptions,
-  EpisodeView,
-} from '@type/Episode';
+import type { EpisodeLoadingState, EpisodeView } from '@type/Episode';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -41,12 +36,10 @@ export class BaseEpisodeComponent {
   isNewShow = input(false, { transform: booleanAttribute });
   loading = input<EpisodeLoadingState>();
   seenFeedbackEpisodeId = input<number>();
-  still = input<EpisodeStillOptions>();
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
   seenBurstFinished = output<void>();
-  stillClick = output<void>();
 
   private readonly router = inject(Router);
 
@@ -84,15 +77,6 @@ export class BaseEpisodeComponent {
     return `/shows/s/${show}/season/${season}/episode/${episode}`;
   });
 
-  stillLink = computed<EpisodeStillLink | undefined>(() => {
-    const stillOptions = this.still();
-    if (!stillOptions?.withLink && !stillOptions?.episodeInfo) return undefined;
-    return {
-      url: stillOptions.withLink ? this.episodeLink() : undefined,
-      episodeInfo: stillOptions.episodeInfo,
-    };
-  });
-
   isInFuture = computed(() => {
     const dateString = this.episode()?.first_aired;
     if (dateString === undefined) return false;
@@ -110,13 +94,6 @@ export class BaseEpisodeComponent {
 
   get back(): string {
     return this.router.url;
-  }
-
-  onStillClick(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
-      return;
-    }
-    this.stillClick.emit();
   }
 
   onSeenButtonClick(): void {

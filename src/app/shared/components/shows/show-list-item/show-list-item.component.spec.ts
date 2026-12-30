@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import {
   ComponentFixture,
   DeferBlockBehavior,
@@ -7,6 +6,10 @@ import {
 } from '@angular/core/testing';
 import { ShowListItemComponent } from './show-list-item.component';
 import { mockShow } from '@shared/mocks/mockShow';
+import {
+  createMockShowListContext,
+  type MockShowListContext,
+} from '@shared/mocks/mockShowListContext';
 import { page } from 'vitest/browser';
 import type { TmdbSeason } from '@type/tmdb/episode';
 import type { TmdbShow } from '@type/tmdb/show';
@@ -17,11 +20,7 @@ import type { ShowInfo } from '@type/Show';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
 import { PosterCacheService } from '@services/poster-cache.service';
-import {
-  SHOW_LIST_CONTEXT,
-  type ShowListContext,
-  type ShowListDisplayOptions,
-} from '../show-list.context';
+import { SHOW_LIST_CONTEXT } from '@shared/components/shows/show-list.context';
 
 const mockTmdbShow = {
   poster_path: '/test-poster.jpg',
@@ -48,22 +47,10 @@ function renderPoster(overrides: { index?: number; eager?: boolean }): HTMLImage
 
 describe('ShowListItemComponent', () => {
   let fixture: ComponentFixture<ShowListItemComponent>;
-  let displaySignal: ReturnType<typeof signal<ShowListDisplayOptions>>;
-  let isLoggedInSignal: ReturnType<typeof signal<boolean>>;
+  let listContext: MockShowListContext;
 
   beforeEach(async () => {
-    displaySignal = signal<ShowListDisplayOptions>({});
-    isLoggedInSignal = signal(false);
-
-    const listContext: ShowListContext = {
-      display: displaySignal,
-      isLoggedIn: isLoggedInSignal,
-      menu: signal(undefined),
-      emitAddFavorite: (): void => {},
-      emitRemoveFavorite: (): void => {},
-      emitAdd: (): void => {},
-      emitRemove: (): void => {},
-    };
+    listContext = createMockShowListContext();
 
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],
@@ -182,8 +169,8 @@ describe('ShowListItemComponent', () => {
   });
 
   it('should render show-added button when progress is provided', async () => {
-    displaySignal.set({ addButtons: true });
-    isLoggedInSignal.set(true);
+    listContext.actions.set('watchlist');
+    listContext.isLoggedIn.set(true);
     fixture.componentRef.setInput(
       'showInfo',
       makeShowInfo({ tmdbShow: mockTmdbShow, showProgress: {} as ShowProgress }),
@@ -199,7 +186,7 @@ describe('ShowListItemComponent', () => {
   });
 
   it('does not render an action slot when logged in without add buttons or menu', async () => {
-    isLoggedInSignal.set(true);
+    listContext.isLoggedIn.set(true);
     const row = TestBed.createComponent(ShowListItemComponent);
     row.componentRef.setInput('showInfo', makeShowInfo());
     row.detectChanges();
@@ -341,15 +328,7 @@ describe('ShowListItemComponent', () => {
 
 describe('ShowListItemComponent deferred action layout stability', () => {
   beforeEach(async () => {
-    const listContext: ShowListContext = {
-      display: signal({ addButtons: true }),
-      isLoggedIn: signal(true),
-      menu: signal(undefined),
-      emitAddFavorite: (): void => {},
-      emitRemoveFavorite: (): void => {},
-      emitAdd: (): void => {},
-      emitRemove: (): void => {},
-    };
+    const listContext = createMockShowListContext({ actions: 'watchlist', isLoggedIn: true });
 
     await TestBed.configureTestingModule({
       imports: [ShowListItemComponent],

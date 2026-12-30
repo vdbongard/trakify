@@ -28,9 +28,17 @@
       [isLoggedIn]="authService.isLoggedIn()"
       [isNewShow]="seasonProgress() === undefined"
       [loading]="episodeLoading()"
-      [still]="episodeStillOptions()"
       (addEpisode)="executeService.addEpisode($event.episode, $event.show)"
       (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"
-    />
+    >
+      <t-episode-still
+        episodeStill
+        [tmdbEpisode]="tmdbEpisode()"
+        [hasEpisode]="!!episodeData()"
+        [isStillLoading]="isStillLoading()"
+        [transition]="episodeStillTransition()"
+        priority
+      />
+    </t-episode>
   }
 }

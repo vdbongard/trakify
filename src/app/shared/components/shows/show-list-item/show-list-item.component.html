@@ -1,10 +1,10 @@
 <t-artwork-image
   class="poster-slot"
   [src]="posterSrc()"
-  [width]="185"
-  [height]="278"
+  [cacheKey]="posterPath()"
+  [size]="POSTER_SIZE"
   [alt]="posterAlt()"
-  [responsive]="posterResponsive()"
+  [responsive]="POSTER_RESPONSIVE"
   [fallback]="posterFallback()"
   [loading]="posterLoading()"
 />

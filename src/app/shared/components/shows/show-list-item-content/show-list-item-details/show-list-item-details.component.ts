@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import type { ShowInfo } from '@type/Show';
-import { SHOW_LIST_CONTEXT } from '../../show-list.context';
+import { SHOW_LIST_CONTEXT } from '@shared/components/shows/show-list.context';
 
 @Component({
   selector: 't-show-list-item-details',

@@ -22,7 +22,6 @@ export interface EpisodeView {
 }
 
 export interface EpisodeLoadingState {
-  readonly container?: boolean;
   readonly details?: boolean;
   readonly still?: boolean;
   readonly seen?: boolean;
@@ -36,11 +35,4 @@ export interface EpisodeStillLink {
 export interface EpisodeStillTransition {
   readonly name?: string;
   readonly isTarget?: boolean;
-}
-
-export interface EpisodeStillOptions {
-  readonly withLink?: boolean;
-  readonly episodeInfo?: EpisodeInfo;
-  readonly transition?: EpisodeStillTransition;
-  readonly priority?: boolean;
 }

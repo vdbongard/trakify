@@ -105,11 +105,6 @@ export default class PersonComponent {
     return getPersonId(key || this.state.resolvedSlug() || this.state.resolvedTmdbId());
   });
 
-  currentUrl = computed(() => {
-    this.routeIdentity();
-    return this.router.url;
-  });
-
   returningShowSlugBySection = computed<Partial<Record<CreditSectionId, string>>>(() => {
     if (this.returnMorphRan() || !this.returningFromPersonCredit || !this.returningShowSlug) {
       return {};

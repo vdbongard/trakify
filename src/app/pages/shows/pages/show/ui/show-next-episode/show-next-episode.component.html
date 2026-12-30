@@ -19,12 +19,20 @@
         [isNewShow]="isNewShow()"
         [loading]="loading()"
         [seenFeedbackEpisodeId]="isHoldingLastEpisode() ? undefined : seenFeedbackEpisodeId()"
-        [still]="episodeStillOptions()"
-        (stillClick)="prepareStillTransition()"
         (addEpisode)="onAddEpisode($event)"
         (removeEpisode)="removeEpisode.emit($event)"
         (seenBurstFinished)="onSeenBurstFinished()"
-      />
+      >
+        <t-episode-still
+          episodeStill
+          [tmdbEpisode]="displayedTmdbEpisode()"
+          [hasEpisode]="!!displayedTraktEpisode()"
+          [isStillLoading]="isStillLoading()"
+          [link]="stillLink()"
+          [transition]="stillTransition()"
+          (click)="onStillClick($event)"
+        />
+      </t-episode>
     }
   }
   @if (showNoNextEpisode()) {

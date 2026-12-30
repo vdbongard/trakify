@@ -21,6 +21,7 @@ import type {
   ArtworkFallbackOptions,
   ArtworkLoadingOptions,
   ArtworkResponsiveOptions,
+  ArtworkSize,
 } from '@type/Artwork';
 import type { EpisodeStillLink, EpisodeStillTransition } from '@type/Episode';
 import type { TmdbEpisode } from '@type/tmdb/episode';
@@ -124,6 +125,7 @@ export class EpisodeStillComponent {
   }));
 
   protected readonly LIGHTBOX_WIDTH = EpisodeStillComponent.lightboxDefaultWidth;
+  protected readonly STILL_SIZE: ArtworkSize = { width: 780, height: 439 };
 
   onStillImageLoad(event: Event): void {
     const image = event.target as HTMLImageElement | null;

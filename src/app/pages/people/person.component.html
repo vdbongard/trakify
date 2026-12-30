@@ -9,22 +9,12 @@
 } @else {
   <div class="container">
     <t-person-header
-      [name]="state.displayName()"
-      [knownForDepartment]="state.knownForDepartment()"
-      [biography]="state.biography()"
-      [profilePath]="state.profilePath()"
-      [isDefaultPortrait]="state.isDefaultPortrait()"
       [transitionName]="portraitTransitionName()"
       [disablePortraitFadeIn]="!!preview()?.profilePath"
     />
 
     @if (state.isDetailsReady()) {
-      <t-person-details
-        [birthday]="state.birthday()"
-        [deathday]="state.deathday()"
-        [birthplace]="state.birthplace()"
-        [height]="state.height()"
-      />
+      <t-person-details />
     }
 
     @if (state.isCreditsReady()) {
@@ -33,7 +23,6 @@
           [section]="section"
           [visibleCount]="visibleCounts()[section.id]"
           [isLoggedIn]="authService.isLoggedIn()"
-          [backUrl]="currentUrl()"
           [returningShowSlug]="returningShowSlugBySection()[section.id]"
           (loadMore)="loadMore(section.id)"
         />

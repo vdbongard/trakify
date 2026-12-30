@@ -24,7 +24,7 @@ import { ViewTransitionService } from '@services/view-transition.service';
 import type {
   ArtworkFallbackOptions,
   ArtworkLoadingOptions,
-  ArtworkResponsiveOptions,
+  ArtworkSize,
   DetailHeaderArtwork,
 } from '@type/Artwork';
 
@@ -83,10 +83,6 @@ export class DetailHeaderComponent implements OnDestroy {
   readonly imageAlt = computed(() => this.artwork()?.alt ?? 'Poster');
   readonly resolvedFallbackAlt = computed(() => this.artwork()?.fallbackAlt ?? this.imageAlt());
 
-  readonly artworkResponsive = computed<ArtworkResponsiveOptions>(() => ({
-    cacheKey: this.effectiveImagePath(),
-  }));
-
   readonly artworkFallback = computed<ArtworkFallbackOptions>(() => ({
     variant: 'poster',
     alt: this.resolvedFallbackAlt(),
@@ -105,6 +101,7 @@ export class DetailHeaderComponent implements OnDestroy {
   });
 
   protected readonly IMAGE_PREFIX_ORIGINAL = IMAGE_PREFIX_ORIGINAL;
+  protected readonly POSTER_SIZE: ArtworkSize = { width: 185, height: 278 };
 
   private styleSheet: HTMLStyleElement | undefined;
   private styleSheetTransitionName: string | undefined;

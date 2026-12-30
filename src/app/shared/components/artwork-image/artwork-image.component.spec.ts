@@ -12,8 +12,7 @@ describe('ArtworkImageComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ArtworkImageComponent);
-    fixture.componentRef.setInput('width', 185);
-    fixture.componentRef.setInput('height', 278);
+    fixture.componentRef.setInput('size', { width: 185, height: 278 });
     nativeElement = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });

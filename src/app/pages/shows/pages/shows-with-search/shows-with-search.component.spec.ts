@@ -32,6 +32,7 @@ class ShowsStubComponent {
   isLoggedIn = input<boolean>();
   showsInfos = input<unknown[]>();
   display = input<unknown>();
+  actions = input<unknown>();
   transitions = input<string>();
   add = output<Show>();
   remove = output<Show>();

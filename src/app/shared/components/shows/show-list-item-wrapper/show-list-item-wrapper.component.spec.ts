@@ -1,29 +1,13 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 import { ShowListItemWrapperComponent } from './show-list-item-wrapper.component';
 import { mockShowInfo } from '@shared/mocks/mockShowInfo';
 import { mockShow } from '@shared/mocks/mockShow';
+import { createMockShowListContext } from '@shared/mocks/mockShowListContext';
 import { provideRouter } from '@angular/router';
 import type { ShowInfo } from '@type/Show';
 import type { EpisodeFull } from '@type/trakt/episode';
-import {
-  SHOW_LIST_CONTEXT,
-  type ShowListContext,
-  type ShowListDisplayOptions,
-} from '../show-list.context';
-
-function createContext(display: ShowListDisplayOptions = {}): ShowListContext {
-  return {
-    display: signal(display),
-    isLoggedIn: signal(false),
-    menu: signal(undefined),
-    emitAddFavorite: (): void => {},
-    emitRemoveFavorite: (): void => {},
-    emitAdd: (): void => {},
-    emitRemove: (): void => {},
-  };
-}
+import { SHOW_LIST_CONTEXT } from '@shared/components/shows/show-list.context';
 
 describe('ShowListItemWrapperComponent', () => {
   let fixture: ComponentFixture<ShowListItemWrapperComponent>;
@@ -38,7 +22,9 @@ describe('ShowListItemWrapperComponent', () => {
         provideRouter([]),
         {
           provide: SHOW_LIST_CONTEXT,
-          useValue: createContext({ linkToEpisode: overrides?.linkToEpisode }),
+          useValue: createMockShowListContext({
+            linkTarget: overrides?.linkToEpisode ? 'episode' : 'show',
+          }),
         },
       ],
     });

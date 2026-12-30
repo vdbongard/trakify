@@ -31,6 +31,7 @@
     <t-show-next-episode
       [showInfo]="showInfo()"
       [nextEpisode]="nextEpisode()"
+      [isLoading]="nextEpisodeLoading()"
       [loading]="nextEpisodeLoadingState()"
       [isLoggedIn]="authService.isLoggedIn()"
       [isNewShow]="isNewShow() ?? true"
@@ -40,13 +41,7 @@
       (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"
     />
 
-    <t-show-seasons
-      [show]="showData()"
-      [showProgress]="showProgress()"
-      [progressView]="progressView()"
-      [tmdbShow]="tmdbShow()"
-      [back]="back"
-    />
+    <t-show-seasons [showInfo]="showInfo()" />
 
     <t-show-links [show]="showData()" [tmdbShow]="tmdbShow()" />
   </div>

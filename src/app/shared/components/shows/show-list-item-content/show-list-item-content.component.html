@@ -34,7 +34,7 @@
       }
     </div>
   }
-  @if (display().progressbar && showInfo().showProgress && showInfo().showWatched) {
+  @if (display().progressBar && showInfo().showProgress && showInfo().showWatched) {
     @defer (on immediate) {
       <t-show-progress-bar [value]="progress()" />
     } @placeholder {

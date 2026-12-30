@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { calculateAge, formatHeightMeters } from '../../person-details.helpers';
+import { PersonStateService } from '../../person-state.service';
 
 @Component({
   selector: 't-person-details',
@@ -9,25 +10,28 @@ import { calculateAge, formatHeightMeters } from '../../person-details.helpers';
   styleUrl: './person-details.component.scss',
 })
 export class PersonDetailsComponent {
-  birthday = input<string | null>();
-  deathday = input<string | null>();
-  birthplace = input<string | null>();
-  height = input<number | null>();
+  private readonly state = inject(PersonStateService);
 
-  formattedHeight = computed(() => formatHeightMeters(this.height()));
+  formattedHeight = computed(() => formatHeightMeters(this.state.height()));
 
   hasDetails = computed(() =>
     Boolean(
-      this.birthday()?.trim() ||
-      this.deathday()?.trim() ||
-      this.birthplace()?.trim() ||
+      this.state.birthday()?.trim() ||
+      this.state.deathday()?.trim() ||
+      this.state.birthplace()?.trim() ||
       this.formattedHeight(),
     ),
   );
 
-  currentAge = computed(() => (this.deathday() ? undefined : calculateAge(this.birthday())));
+  currentAge = computed(() =>
+    this.state.deathday() ? undefined : calculateAge(this.state.birthday()),
+  );
 
   ageAtDeath = computed(() =>
-    this.deathday() ? calculateAge(this.birthday(), this.deathday()) : undefined,
+    this.state.deathday() ? calculateAge(this.state.birthday(), this.state.deathday()) : undefined,
   );
+
+  birthday = this.state.birthday;
+  deathday = this.state.deathday;
+  birthplace = this.state.birthplace;
 }

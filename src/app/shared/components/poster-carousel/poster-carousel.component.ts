@@ -16,7 +16,7 @@ import { IMAGE_PREFIX_W185 } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
-import type { ArtworkFallbackOptions, ArtworkResponsiveOptions } from '@type/Artwork';
+import type { ArtworkFallbackOptions, ArtworkResponsiveOptions, ArtworkSize } from '@type/Artwork';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
 
 @Component({
@@ -55,17 +55,12 @@ export class PosterCarouselComponent {
     return items.map((item) => {
       const src = this.resolvedImageSrc(item);
       const isMissing = item.imagePath !== undefined && src === undefined;
-      const responsive: ArtworkResponsiveOptions = {
-        cacheKey: item.imagePath ?? undefined,
-        srcsetWidths: PosterCarouselComponent.carouselSrcsetWidths,
-        sizes: '(min-width: 576px) 144px, 80px',
-      };
       const fallback: ArtworkFallbackOptions = {
         variant: 'poster',
         isMissing,
         placeholderAriaLabel: item.imageAlt,
       };
-      return { item, src, isMissing, responsive, fallback };
+      return { item, src, isMissing, fallback };
     });
   });
 
@@ -77,6 +72,12 @@ export class PosterCarouselComponent {
     const items = this.items();
     return items !== undefined && items.length === 0 && Boolean(this.emptyText());
   });
+
+  protected readonly CAROUSEL_SIZE: ArtworkSize = { width: 185, height: 278 };
+  protected readonly CAROUSEL_RESPONSIVE: ArtworkResponsiveOptions = {
+    srcsetWidths: PosterCarouselComponent.carouselSrcsetWidths,
+    sizes: '(min-width: 576px) 144px, 80px',
+  };
 
   private readonly pagedItems = createPagedSlice(this.allItems, {
     resetOn: () => this.resetKey(),
@@ -134,10 +135,6 @@ export class PosterCarouselComponent {
     if (!path) return undefined;
     if (this.failedImages().has(this.imageKey(item, path))) return undefined;
     return IMAGE_PREFIX_W185 + path;
-  }
-
-  isMissingImage(item: PosterCarouselItem): boolean {
-    return item.imagePath !== undefined && this.resolvedImageSrc(item) === undefined;
   }
 
   onImageError(item: PosterCarouselItem): void {

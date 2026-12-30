@@ -1,4 +1,5 @@
 // @ts-check
+import { collectProgramImports, unwrapExpression } from './ast-helpers.js';
 
 const ACCESSIBILITY_VALUES = ['private', 'protected', 'public', 'none'];
 const POST_ACCESSIBILITY_MODIFIERS = /** @type {const} */ (['static', 'override', 'readonly']);
@@ -74,8 +75,8 @@ const RULE_SPEC_SCHEMA = {
 };
 
 /**
- * @typedef {{ source: string, imported: string }} ImportBinding
- * @typedef {{ named: Map<string, ImportBinding>, namespaces: Map<string, string> }} ProgramImports
+ * @typedef {import('./ast-helpers.js').ImportBinding} ImportBinding
+ * @typedef {import('./ast-helpers.js').ProgramImports} ProgramImports
  * @typedef {{ spec: any, namePattern: RegExp | null }} CompiledSpec
  * @typedef {{ required: string[], forbidden: string[], accessibilityOptions: string[] | null }} ModifierEvaluation
  */
@@ -87,71 +88,6 @@ const RULE_SPEC_SCHEMA = {
 function toArray(value) {
   if (value === undefined) return null;
   return Array.isArray(value) ? value : [value];
-}
-
-/**
- * @param {any} program
- * @returns {ProgramImports}
- */
-function collectImports(program) {
-  /** @type {Map<string, ImportBinding>} */
-  const named = new Map();
-  /** @type {Map<string, string>} */
-  const namespaces = new Map();
-
-  for (const statement of program.body ?? []) {
-    if (statement.type !== 'ImportDeclaration') continue;
-    const source = statement.source?.value;
-    if (typeof source !== 'string') continue;
-
-    for (const specifier of statement.specifiers ?? []) {
-      if (specifier.type === 'ImportSpecifier') {
-        const imported =
-          specifier.imported?.type === 'Identifier'
-            ? specifier.imported.name
-            : String(specifier.imported?.value ?? '');
-        const local = specifier.local?.name;
-        if (imported && local) {
-          named.set(local, { source, imported });
-        }
-      } else if (specifier.type === 'ImportNamespaceSpecifier') {
-        const local = specifier.local?.name;
-        if (local) {
-          namespaces.set(local, source);
-        }
-      }
-    }
-  }
-  return { named, namespaces };
-}
-
-/**
- * @param {any} node
- * @returns {any}
- */
-function unwrapExpression(node) {
-  let current = node;
-  while (current) {
-    if (
-      current.type === 'TSAsExpression' ||
-      current.type === 'TSSatisfiesExpression' ||
-      current.type === 'TSNonNullExpression' ||
-      current.type === 'TSTypeAssertion' ||
-      current.type === 'ChainExpression'
-    ) {
-      current = current.expression;
-      continue;
-    }
-    if (
-      current.type === 'LogicalExpression' &&
-      (current.operator === '??' || current.operator === '||')
-    ) {
-      current = current.left;
-      continue;
-    }
-    break;
-  }
-  return current;
 }
 
 /**
@@ -267,7 +203,7 @@ function resolveCallee(callee, allowMemberCall, imports) {
  */
 function matchesInitializerCall(valueNode, callMatcher, imports) {
   if (!valueNode) return false;
-  const expression = unwrapExpression(valueNode);
+  const expression = unwrapExpression(valueNode, { unwrapLogical: true });
   if (!expression || expression.type !== 'CallExpression') return false;
 
   const resolved = resolveCallee(expression.callee, Boolean(callMatcher.allowMemberCall), imports);
@@ -567,7 +503,7 @@ const propertyModifiers = {
 
     return {
       Program(node) {
-        imports = collectImports(node);
+        imports = collectProgramImports(node);
       },
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,

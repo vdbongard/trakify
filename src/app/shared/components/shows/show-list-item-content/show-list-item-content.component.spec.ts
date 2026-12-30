@@ -1,7 +1,10 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { ShowListItemContentComponent } from './show-list-item-content.component';
 import { mockShow } from '@shared/mocks/mockShow';
+import {
+  createMockShowListContext,
+  type MockShowListContext,
+} from '@shared/mocks/mockShowListContext';
 import type { EpisodeFull } from '@type/trakt/episode';
 import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowWatched } from '@type/trakt/show';
@@ -9,16 +12,11 @@ import type { TmdbShow } from '@type/tmdb/show';
 import type { ShowProgressSummary } from '@type/ShowProgress';
 import type { ShowInfo } from '@type/Show';
 import { provideAppIcons } from '@shared/app-icons';
-import {
-  SHOW_LIST_CONTEXT,
-  type ShowListContext,
-  type ShowListDisplayOptions,
-} from '../show-list.context';
+import { SHOW_LIST_CONTEXT } from '@shared/components/shows/show-list.context';
 
 describe('ShowListItemContentComponent', () => {
   let fixture: ComponentFixture<ShowListItemContentComponent>;
-  let displaySignal: ReturnType<typeof signal<ShowListDisplayOptions>>;
-  let isLoggedInSignal: ReturnType<typeof signal<boolean>>;
+  let listContext: MockShowListContext;
 
   const baseTmdbShow = {
     name: 'TMDB Show',
@@ -49,14 +47,14 @@ describe('ShowListItemContentComponent', () => {
     showProgress?: ShowProgress;
     showWatched?: ShowWatched;
   }): void {
-    displaySignal.set({
+    listContext.display.set({
       year: overrides?.year,
       episode: overrides?.showEpisode,
       firstAirDate: overrides?.firstAirDate,
       episodesCount: overrides?.episodesCount,
-      progressbar: overrides?.progressbar,
+      progressBar: overrides?.progressbar,
     });
-    isLoggedInSignal.set(overrides?.isLoggedIn ?? false);
+    listContext.isLoggedIn.set(overrides?.isLoggedIn ?? false);
 
     const showInfo: ShowInfo = {
       show: overrides?.show ?? mockShow,
@@ -74,18 +72,7 @@ describe('ShowListItemContentComponent', () => {
   }
 
   beforeEach(async () => {
-    displaySignal = signal<ShowListDisplayOptions>({});
-    isLoggedInSignal = signal(false);
-
-    const listContext: ShowListContext = {
-      display: displaySignal,
-      isLoggedIn: isLoggedInSignal,
-      menu: signal(undefined),
-      emitAddFavorite: (): void => {},
-      emitRemoveFavorite: (): void => {},
-      emitAdd: (): void => {},
-      emitRemove: (): void => {},
-    };
+    listContext = createMockShowListContext();
 
     await TestBed.configureTestingModule({
       imports: [ShowListItemContentComponent],

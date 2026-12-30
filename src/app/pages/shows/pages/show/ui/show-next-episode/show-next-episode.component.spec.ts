@@ -66,14 +66,14 @@ describe('ShowNextEpisodeComponent', () => {
         progressView: overrides.progressView,
       } as ShowInfo);
     }
+    if (overrides?.isLoading !== undefined)
+      fixture.componentRef.setInput('isLoading', overrides.isLoading);
     if (
-      overrides?.isLoading !== undefined ||
       overrides?.isDetailsLoading !== undefined ||
       overrides?.isStillLoading !== undefined ||
       overrides?.isSeenLoading !== undefined
     ) {
       fixture.componentRef.setInput('loading', {
-        container: overrides.isLoading,
         details: overrides.isDetailsLoading,
         still: overrides.isStillLoading,
         seen: overrides.isSeenLoading,
@@ -406,6 +406,20 @@ describe('ShowNextEpisodeComponent', () => {
       clickStill();
 
       expect(fixture.componentInstance.stillTransitionName()).toBe(EPISODE_STILL_TRANSITION_NAME);
+    });
+
+    it('does not name the still for a modified click that opens the Episode elsewhere', () => {
+      createComponent({
+        nextEpisode: [baseNextEpisode[0], makeTmdbEpisode('/still.jpg'), null],
+        tmdbShow: baseTmdbShow,
+        show: mockShow,
+      });
+
+      fixture.nativeElement
+        .querySelector('t-episode-still')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+
+      expect(fixture.componentInstance.stillTransitionName()).toBeUndefined();
     });
 
     it('links a fallback still to the Episode page but leaves it unnamed', async () => {

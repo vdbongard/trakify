@@ -62,9 +62,8 @@ describe('ShowsComponent', () => {
     expect(emptyState.querySelector('p').textContent.trim()).toBe('No shows to display.');
   });
 
-  it('can leave the empty state to the page when it is one of several lists', () => {
-    fixture.componentRef.setInput('showsInfos', []);
-    fixture.componentRef.setInput('showEmptyState', false);
+  it('renders nothing when showsInfos is undefined so multi-list pages control empty states', () => {
+    fixture.componentRef.setInput('showsInfos', undefined);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.empty-state')).toBeFalsy();

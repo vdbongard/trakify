@@ -1,7 +1,11 @@
 export type ArtworkName = 'poster' | 'still' | 'profile';
 
+export interface ArtworkSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface ArtworkResponsiveOptions {
-  readonly cacheKey?: string;
   readonly srcset?: string;
   readonly srcsetWidths?: readonly number[];
   readonly sizes?: string;

@@ -18,9 +18,10 @@ import type {
   ArtworkFallbackOptions,
   ArtworkLoadingOptions,
   ArtworkResponsiveOptions,
+  ArtworkSize,
 } from '@type/Artwork';
 import type { ShowInfo } from '@type/Show';
-import { SHOW_LIST_CONTEXT } from '../show-list.context';
+import { SHOW_LIST_CONTEXT } from '@shared/components/shows/show-list.context';
 
 @Component({
   selector: 't-show-list-item',
@@ -44,10 +45,7 @@ export class ShowListItemComponent {
   tmdbShow = computed(() => this.showInfo().tmdbShow);
 
   showActionSlot = computed(() =>
-    Boolean(
-      this.listContext?.isLoggedIn() &&
-      (this.listContext.display().addButtons || this.listContext.menu()),
-    ),
+    Boolean(this.listContext?.isLoggedIn() && this.listContext.actions()),
   );
 
   posterPath = computed(() => {
@@ -98,12 +96,6 @@ export class ShowListItemComponent {
     !this.isPriority() && this.initialEagerImage() ? 'eager' : undefined,
   );
 
-  posterResponsive = computed<ArtworkResponsiveOptions>(() => ({
-    cacheKey: this.posterPath(),
-    srcsetWidths: ShowListItemComponent.posterSrcsetWidths,
-    sizes: '(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px',
-  }));
-
   posterFallback = computed<ArtworkFallbackOptions>(() => ({
     variant: 'poster',
     alt: 'Poster',
@@ -114,6 +106,12 @@ export class ShowListItemComponent {
     priority: this.isPriority(),
     mode: this.imageLoading(),
   }));
+
+  protected readonly POSTER_SIZE: ArtworkSize = { width: 185, height: 278 };
+  protected readonly POSTER_RESPONSIVE: ArtworkResponsiveOptions = {
+    srcsetWidths: ShowListItemComponent.posterSrcsetWidths,
+    sizes: '(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px',
+  };
 
   constructor() {
     afterEveryRender(() => {

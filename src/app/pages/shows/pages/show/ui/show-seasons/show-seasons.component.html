@@ -1,18 +1,18 @@
-@if (tmdbShow()) {
+@if (tmdbShow(); as tmdbShow) {
   <mat-list class="default-list">
-    @for (season of tmdbShow()!.seasons; track season.id) {
+    @for (season of tmdbShow.seasons; track season.id) {
       <a
         matRipple
         tHideRippleOnScroll
         [routerLink]="'/shows/s/' + showSlug() + '/season/' + season.season_number"
-        [state]="{ back: back() }"
+        [state]="{ back }"
         class="season-link"
       >
         <mat-list-item>
           <t-show-season-item
             [season]="season"
-            [showProgress]="showProgress()"
-            [progressView]="progressView()"
+            [showProgress]="showInfo()?.showProgress"
+            [progressView]="showInfo()?.progressView"
           />
         </mat-list-item>
       </a>

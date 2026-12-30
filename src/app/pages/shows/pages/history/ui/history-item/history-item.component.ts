@@ -6,7 +6,7 @@ import { translated } from '@helper/translation';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { TranslationService } from '../../../../data/translation.service';
-import type { ArtworkFallbackOptions, ArtworkLoadingOptions } from '@type/Artwork';
+import type { ArtworkFallbackOptions, ArtworkLoadingOptions, ArtworkSize } from '@type/Artwork';
 import type { HistoryPlay } from '@type/trakt/show';
 import type { TmdbEpisode } from '@type/tmdb/episode';
 import type { TmdbShow } from '@type/tmdb/show';
@@ -69,6 +69,8 @@ export class HistoryItemComponent {
     priority: this.isPriority(),
   }));
   watchedAt = computed(() => formatDate(this.play().watched_at, 'HH:mm', 'en-US'));
+
+  protected readonly THUMBNAIL_SIZE: ArtworkSize = { width: 300, height: 169 };
 
   prepareViewTransition(): void {
     this.thumbnailArtwork()?.setTransitionName(EPISODE_STILL_TRANSITION_NAME);

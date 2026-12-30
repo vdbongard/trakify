@@ -14,18 +14,12 @@
 
     @if (show()) {
       <t-episode
-        [isLoggedIn]="!!isLoggedIn()"
-        [show]="show()"
-        [episode]="displayedTraktEpisode()"
-        [tmdbEpisode]="displayedTmdbEpisode()"
+        [episodeView]="episodeView()"
+        [isLoggedIn]="isLoggedIn()"
         [isNewShow]="isNewShow()"
-        [isDetailsLoading]="isDetailsLoading()"
-        [isStillLoading]="isStillLoading()"
-        [isSeenLoading]="isSeenLoading()"
+        [loading]="loading()"
         [seenFeedbackEpisodeId]="isHoldingLastEpisode() ? undefined : seenFeedbackEpisodeId()"
-        [transitionName]="stillTransitionName()"
-        [episodeInfo]="nextEpisodeInfo()"
-        withLink
+        [still]="episodeStillOptions()"
         (stillClick)="prepareStillTransition()"
         (addEpisode)="onAddEpisode($event)"
         (removeEpisode)="removeEpisode.emit($event)"

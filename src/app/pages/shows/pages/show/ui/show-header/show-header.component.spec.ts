@@ -4,7 +4,9 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { ShowHeaderComponent } from './show-header.component';
 import { page } from 'vitest/browser';
 import { mockShow } from '@shared/mocks/mockShow';
+import type { ShowInfo } from '@type/Show';
 import type { Show } from '@type/trakt/show';
+import type { TmdbShow } from '@type/tmdb/show';
 import { provideAppIcons } from '@shared/app-icons';
 import { PosterCacheService } from '@services/poster-cache.service';
 
@@ -71,6 +73,10 @@ describe('ShowHeaderComponent', () => {
     },
   });
 
+  function setShowInfo(overrides: Partial<ShowInfo>): void {
+    fixture.componentRef.setInput('showInfo', overrides as ShowInfo);
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [provideAppIcons()],
@@ -88,7 +94,7 @@ describe('ShowHeaderComponent', () => {
   it('should render header skeleton when no data is set', () => {
     const header = fixture.nativeElement.querySelector('.header');
     const title = fixture.nativeElement.querySelector('h1.title');
-    const posterPlaceholder = fixture.nativeElement.querySelector('.poster-thumbnail');
+    const posterPlaceholder = fixture.nativeElement.querySelector('.artwork-placeholder');
 
     expect(header).toBeTruthy();
     expect(title).toBeTruthy();
@@ -96,43 +102,42 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('shows subheading from tmdb status and first network', () => {
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({ tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.detectChanges();
 
     expect(component.showSubheading()).toBe('Ended · HBO');
   });
 
   it('renders the poster path it is given', () => {
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({ tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.componentRef.setInput('posterPath', '/season.jpg');
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail');
+    const image = fixture.nativeElement.querySelector('img.artwork-image');
     expect(image.src).toBe('https://image.tmdb.org/t/p/w185/season.jpg');
   });
 
   it('shows the default poster when the show has no poster at all', () => {
     const tmdbShow = createTmdbShow();
     tmdbShow['poster_path'] = null;
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
+    setShowInfo({ tmdbShow: tmdbShow as unknown as TmdbShow });
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail');
+    const image = fixture.nativeElement.querySelector('img.artwork-image');
     expect(image.src).toContain('poster.png');
   });
 
   it('stands in the list page poster size underneath while the header poster loads', () => {
     const posterCache = TestBed.inject(PosterCacheService);
     posterCache.recordPoster('/season.jpg', 'https://image.tmdb.org/t/p/w154/season.jpg');
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.componentRef.setInput('posterPath', '/season.jpg');
     fixture.detectChanges();
 
     const standIn = fixture.nativeElement.querySelector(
-      'img.poster-stand-in',
+      'img.artwork-stand-in',
     ) as HTMLImageElement | null;
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
 
     expect(standIn).toBeTruthy();
     expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/season.jpg');
@@ -145,7 +150,7 @@ describe('ShowHeaderComponent', () => {
     fixture.detectChanges();
 
     expect(posterCache.isUrlPainted('https://image.tmdb.org/t/p/w185/season.jpg')).toBe(true);
-    expect(fixture.nativeElement.querySelector('img.poster-stand-in')).toBeNull();
+    expect(fixture.nativeElement.querySelector('img.artwork-stand-in')).toBeNull();
   });
 
   it('falls back to the painted show poster as stand-in when transitioning to a season poster', () => {
@@ -153,13 +158,12 @@ describe('ShowHeaderComponent', () => {
       '/poster.jpg',
       'https://image.tmdb.org/t/p/w154/poster.jpg',
     );
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.componentRef.setInput('posterPath', '/season-2.jpg');
     fixture.detectChanges();
 
     const standIn = fixture.nativeElement.querySelector(
-      'img.poster-stand-in',
+      'img.artwork-stand-in',
     ) as HTMLImageElement | null;
     expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/poster.jpg');
   });
@@ -169,13 +173,12 @@ describe('ShowHeaderComponent', () => {
       '/poster.jpg',
       'https://image.tmdb.org/t/p/w185/poster.jpg',
     );
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.componentRef.setInput('posterPath', '/poster.jpg');
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
-    expect(fixture.nativeElement.querySelector('img.poster-stand-in')).toBeNull();
+    const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
+    expect(fixture.nativeElement.querySelector('img.artwork-stand-in')).toBeNull();
     expect(image.classList.contains('not-loaded')).toBe(false);
     expect(image.getAttribute('decoding')).toBe('sync');
   });
@@ -184,10 +187,10 @@ describe('ShowHeaderComponent', () => {
     TestBed.inject(PosterCacheService).recordUrl(PosterCacheService.defaultPosterUrl);
     const tmdbShow = createTmdbShow();
     tmdbShow['poster_path'] = null;
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
+    setShowInfo({ tmdbShow: tmdbShow as unknown as TmdbShow });
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     expect(image.classList.contains('not-loaded')).toBe(false);
     expect(image.getAttribute('decoding')).toBe('sync');
   });
@@ -195,18 +198,16 @@ describe('ShowHeaderComponent', () => {
   it('shows the default poster when the show has no TMDB id', () => {
     const showWithoutTmdb = createShow();
     showWithoutTmdb.ids.tmdb = null;
-    fixture.componentRef.setInput('show', showWithoutTmdb);
+    setShowInfo({ show: showWithoutTmdb });
     fixture.detectChanges();
 
-    const image = fixture.nativeElement.querySelector('img.poster-thumbnail') as HTMLImageElement;
+    const image = fixture.nativeElement.querySelector('img.artwork-image') as HTMLImageElement;
     expect(image).toBeTruthy();
     expect(image.src).toContain('poster.png');
   });
 
   it('renders show title and overview controls for long overview', async () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.detectChanges();
 
     const title = fixture.nativeElement.querySelector('h1.title');
@@ -218,7 +219,7 @@ describe('ShowHeaderComponent', () => {
   it('wraps long show titles inside the available header width', () => {
     const tmdbShow = createTmdbShow();
     tmdbShow['name'] = 'Donaudampfschifffahrtsgesellschaftskapitän';
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
+    setShowInfo({ tmdbShow: tmdbShow as unknown as TmdbShow });
     fixture.detectChanges();
 
     const right = fixture.nativeElement.querySelector('.right');
@@ -239,21 +240,18 @@ describe('ShowHeaderComponent', () => {
     const tmdbShow = createTmdbShow();
     tmdbShow['name'] = '';
 
-    fixture.componentRef.setInput('show', show);
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
+    setShowInfo({ show, tmdbShow: tmdbShow as unknown as TmdbShow });
     fixture.componentRef.setInput('posterPath', '/poster.jpg');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('h1.title').textContent.trim()).toBe('Unknown show');
-    expect(fixture.nativeElement.querySelector('img.poster-thumbnail').alt).toBe(
+    expect(fixture.nativeElement.querySelector('img.artwork-image').alt).toBe(
       'Unknown show Poster',
     );
   });
 
   it('toggles overview expansion with more and less buttons', async () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.detectChanges();
 
     const moreButton = page.getByRole('button', { name: 'more' });
@@ -282,9 +280,7 @@ describe('ShowHeaderComponent', () => {
       tmdbShow['overview'] = longOverview;
       fixture.nativeElement.style.display = 'block';
       fixture.nativeElement.style.width = '360px';
-      fixture.componentRef.setInput('show', createShow());
-      fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
-      fixture.componentRef.setInput('isSmall', true);
+      setShowInfo({ show: createShow(), tmdbShow: tmdbShow as unknown as TmdbShow });
       fixture.detectChanges();
 
       const wrapper = fixture.nativeElement.querySelector('.overview-wrapper') as HTMLElement;
@@ -296,7 +292,6 @@ describe('ShowHeaderComponent', () => {
 
       await page.viewport(768, 1024);
       fixture.nativeElement.style.width = '720px';
-      fixture.componentRef.setInput('isSmall', false);
       fixture.detectChanges();
 
       await expect.element(page.getByRole('button', { name: 'more' })).toBeVisible();
@@ -312,14 +307,15 @@ describe('ShowHeaderComponent', () => {
   it('emits favorite and watchlist actions', async () => {
     const show = createShow();
 
-    fixture.componentRef.setInput('show', show);
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({
+      show,
+      tmdbShow: createTmdbShow() as unknown as TmdbShow,
+      isFavorite: false,
+      isWatchlist: false,
+      showWatched: { show } as never,
+    });
     fixture.componentRef.setInput('isLoggedIn', true);
     fixture.componentRef.setInput('isNewShow', true);
-    fixture.componentRef.setInput('isSmall', false);
-    fixture.componentRef.setInput('isFavorite', false);
-    fixture.componentRef.setInput('isWatchlist', false);
-    fixture.componentRef.setInput('showWatched', { show } as never);
 
     const addFavoriteSpy = vi.spyOn(component.addFavorite, 'emit');
     const addWatchlistSpy = vi.spyOn(component.addToWatchlist, 'emit');
@@ -340,10 +336,12 @@ describe('ShowHeaderComponent', () => {
   it('reveals the add-favorite action when it receives keyboard focus', () => {
     const show = createShow();
 
-    fixture.componentRef.setInput('show', show);
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isFavorite', false);
-    fixture.componentRef.setInput('showWatched', { show } as never);
+    setShowInfo({
+      show,
+      tmdbShow: createTmdbShow() as unknown as TmdbShow,
+      isFavorite: false,
+      showWatched: { show } as never,
+    });
     fixture.detectChanges();
 
     const favoriteButton = fixture.nativeElement.querySelector(
@@ -359,12 +357,13 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('withholds the watchlist action while progress is unknown', async () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({
+      show: createShow(),
+      tmdbShow: createTmdbShow() as unknown as TmdbShow,
+      isWatchlist: false,
+    });
     fixture.componentRef.setInput('isLoggedIn', true);
     fixture.componentRef.setInput('isNewShow', undefined);
-    fixture.componentRef.setInput('isSmall', false);
-    fixture.componentRef.setInput('isWatchlist', false);
     fixture.detectChanges();
 
     const buttons = [...fixture.nativeElement.querySelectorAll('.show-buttons button')].map(
@@ -377,14 +376,15 @@ describe('ShowHeaderComponent', () => {
   it('emits remove actions for favorite and watchlist when already set', async () => {
     const show = createShow();
 
-    fixture.componentRef.setInput('show', show);
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
+    setShowInfo({
+      show,
+      tmdbShow: createTmdbShow() as unknown as TmdbShow,
+      isFavorite: true,
+      isWatchlist: true,
+      showWatched: { show } as never,
+    });
     fixture.componentRef.setInput('isLoggedIn', true);
     fixture.componentRef.setInput('isNewShow', true);
-    fixture.componentRef.setInput('isSmall', false);
-    fixture.componentRef.setInput('isFavorite', true);
-    fixture.componentRef.setInput('isWatchlist', true);
-    fixture.componentRef.setInput('showWatched', { show } as never);
 
     const removeFavoriteSpy = vi.spyOn(component.removeFavorite, 'emit');
     const removeWatchlistSpy = vi.spyOn(component.removeFromWatchlist, 'emit');
@@ -403,9 +403,7 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('emits trailer action when trailer button is clicked and trailer exists', async () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
 
     const trailerSpy = vi.spyOn(component.showTrailer, 'emit');
 
@@ -417,9 +415,7 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('enables the trailer button when the show has a trailer', () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.detectChanges();
 
     const button = fixture.nativeElement.querySelector('.show-buttons button') as HTMLButtonElement;
@@ -431,9 +427,7 @@ describe('ShowHeaderComponent', () => {
     const tmdbShow = createTmdbShow();
     delete tmdbShow['videos'];
 
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: tmdbShow as unknown as TmdbShow });
     fixture.detectChanges();
 
     const button = fixture.nativeElement.querySelector('.show-buttons button') as HTMLButtonElement;
@@ -447,9 +441,7 @@ describe('ShowHeaderComponent', () => {
     const tmdbShow = createTmdbShow();
     tmdbShow['videos'] = { results: [] };
 
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: tmdbShow as unknown as TmdbShow });
     const trailerSpy = vi.spyOn(component.showTrailer, 'emit');
     fixture.detectChanges();
 
@@ -465,9 +457,7 @@ describe('ShowHeaderComponent', () => {
     const tmdbShow = createTmdbShow();
     tmdbShow['videos'] = { results: [] };
 
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', tmdbShow as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: tmdbShow as unknown as TmdbShow });
     fixture.detectChanges();
 
     const anchor = fixture.nativeElement.querySelector('.trailer-button');
@@ -485,9 +475,7 @@ describe('ShowHeaderComponent', () => {
   });
 
   it('shows no trailer tooltip while a trailer exists', async () => {
-    fixture.componentRef.setInput('show', createShow());
-    fixture.componentRef.setInput('tmdbShow', createTmdbShow() as never);
-    fixture.componentRef.setInput('isSmall', false);
+    setShowInfo({ show: createShow(), tmdbShow: createTmdbShow() as unknown as TmdbShow });
     fixture.detectChanges();
 
     const tooltip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);

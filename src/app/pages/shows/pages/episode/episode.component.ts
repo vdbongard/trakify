@@ -34,7 +34,13 @@ import { seasonTitle } from '@helper/seasonTitle';
 import { buildShowBreadcrumbParts } from '@helper/breadcrumb';
 import { episodeTitle } from '@helper/episodeTitle';
 import { EpisodeProgress, SeasonProgress } from '@type/trakt/episode';
-import { EpisodeInfo } from '@type/Episode';
+import type {
+  EpisodeInfo,
+  EpisodeLoadingState,
+  EpisodeStillOptions,
+  EpisodeStillTransition,
+  EpisodeView,
+} from '@type/Episode';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import { EpisodeStillComponent } from '@shared/components/episode-still/episode-still.component';
 
@@ -178,6 +184,31 @@ export default class EpisodeComponent implements OnDestroy {
       this.tmdbEpisodeQuery.data(),
     ),
   );
+
+  pendingStillTransition = computed<EpisodeStillTransition>(() => ({
+    name: this.stillTransitionName(),
+    isTarget: this.isStillTransitionTarget(),
+  }));
+
+  episodeView = computed<EpisodeView>(() => ({
+    show: this.showData(),
+    episode: this.episodeData(),
+    tmdbEpisode: this.tmdbEpisode(),
+    episodeProgress: this.episodeProgress(),
+  }));
+
+  episodeLoading = computed<EpisodeLoadingState>(() => ({
+    still: this.isStillLoading(),
+    seen: this.isSeenLoading() || this.showProgressQuery.isPending(),
+  }));
+
+  episodeStillOptions = computed<EpisodeStillOptions>(() => ({
+    priority: true,
+    transition: {
+      name: this.episodeStillTransitionName(),
+      isTarget: this.isStillTransitionTarget(),
+    },
+  }));
 
   readonly refreshErrorNotice = effect(() => {
     const hasEpisode = this.episodeQuery.data() !== undefined;

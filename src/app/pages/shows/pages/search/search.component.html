@@ -21,7 +21,7 @@
 @if (isPending()) {
   <t-spinner />
 } @else {
-  <t-shows [showsInfos]="showsInfos()" [back]="router.url" />
+  <t-shows [showsInfos]="showsInfos()" />
 
   <t-infinite-scroll
     [hasMore]="pagedShows.hasMore()"

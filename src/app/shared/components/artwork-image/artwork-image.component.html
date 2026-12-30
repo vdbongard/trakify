@@ -1,7 +1,7 @@
 @if (activeSrc(); as imageSrc) {
   @if (standInSrc(); as standIn) {
     <img
-      [class]="standInClasses()"
+      class="artwork-stand-in"
       [src]="standIn"
       decoding="sync"
       [width]="resolvedStandInWidth()"
@@ -11,7 +11,7 @@
     />
   }
   <img
-    [class]="imageClasses()"
+    class="artwork-image"
     [class.not-loaded]="isImageHidden()"
     [src]="imageSrc"
     [attr.srcset]="resolvedSrcset()"
@@ -29,7 +29,7 @@
   />
 } @else if (showFallback()) {
   <img
-    [class]="imageClasses()"
+    class="artwork-image"
     [class.not-loaded]="isFallbackHidden()"
     [src]="fallbackSrc()"
     [width]="fallbackWidth()"
@@ -44,7 +44,7 @@
   />
 } @else {
   <div
-    [class]="placeholderClasses()"
+    class="artwork-placeholder"
     [attr.role]="placeholderRole()"
     [attr.aria-label]="resolvedPlaceholderAriaLabel()"
     [style.view-transition-name]="resolvedTransitionName()"

@@ -29,6 +29,15 @@
 - Never use the `ngOnChanges` lifecycle hook. Derive state from inputs with signal APIs: `computed` for pure derivations, `linkedSignal` for state that must reset (or freeze) when an input changes.
 - Templates: native control flow `@if` / `@for` / `@switch`, never `*ngIf` / `*ngFor` / `*ngSwitch`.
 - Components: `input()` / `output()` functions, not decorators. Always use external `templateUrl` and `styleUrl` files — never inline `template` or `styles` in production components (enforced by `@angular-eslint/component-max-inline-declarations` and `angular.json` component schematics).
+- **Component & directive input limit and composition**:
+  - Max **8** inputs (`input()`, `input.required()`, `model()`, `model.required()`, `@Input()`, or metadata `inputs`) per `@Component` or `@Directive` (enforced by `trakify/max-inputs` in `eslint.config.mjs`).
+  - Treat the limit as a composition guardrail, **not** an invitation to stuff unrelated fields into a single "junk drawer" `config` input object. Grouping fields into an object is only appropriate when they represent a cohesive domain or value concept whose fields change together (e.g. `ShowInfo`, `ArtworkFallbackOptions`).
+  - Prefer **content projection** (`<ng-content>` with named slots and fallback content, or `<ng-template>` + `NgTemplateOutlet` for conditional/repeated slots) over boolean mode flags (`with*`, `show*`, `without*`).
+  - Prefer **compound components + hierarchical DI** (`providers` / `viewProviders` with an `InjectionToken`) over prop-drilling the same inputs and outputs through multiple nested wrapper/item layers.
+  - Prefer **component-scoped feature state services** (`providers: [FeatureStateService]`, e.g. `PersonStateService`) for page-private `ui/` sections that are never reused across features, keeping `@shared/components/` primitives pure and stateless.
+  - Prefer **directives** (`hostDirectives` or attribute directives) for orthogonal cross-cutting behavior (view transitions, gestures, scroll/ripple behavior) rather than repeating inputs on every component.
+  - Prefer **host styling and CSS custom properties** over `*Class` string inputs (`imageClass`, `placeholderClass`).
+  - Prefer **focused variant components** over a single mega-configurable component controlled by combinatorial boolean flags.
 - DI: `inject()` function, not constructor injection. Always declare `inject()` class properties as `private readonly` (enforced by `trakify/property-modifiers` in `eslint.config.mjs`). Respect hierarchical injectors (`providers` vs `viewProviders`).
 - Class & module member ordering (enforced by `trakify/member-ordering` in `eslint.config.mjs`):
   - Module top-level: `UPPER_CASE` `const` constants at the top, followed by `export` declarations (`export function`, `export class`, `export const`, `export type`/`interface`, etc.), followed by non-exported declarations (except when a non-exported `const`/`let`/`class`/`enum` is eagerly referenced at module initialization time by an exported declaration).

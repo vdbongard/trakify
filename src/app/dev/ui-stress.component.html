@@ -19,14 +19,10 @@
     @case ('show') {
       <div class="show-surface">
         <t-show-header
-          [show]="row.show"
-          [tmdbShow]="row.tmdbShow ?? undefined"
+          [showInfo]="row"
           [posterPath]="row.tmdbShow?.poster_path ?? undefined"
-          [showWatched]="row.showWatched"
-          [isLoggedIn]="true"
-          [isFavorite]="false"
-          [isSmall]="isSmall()"
-          [disablePosterFadeIn]="true"
+          isLoggedIn
+          disablePosterFadeIn
         />
         <section><t-show-details [tmdbShow]="row.tmdbShow ?? undefined" /></section>
         <section><t-show-cast [cast]="cast()" [resetKey]="mode()" /></section>
@@ -44,19 +40,7 @@
       />
     }
     @case ('episode') {
-      <t-episode
-        [show]="row.show"
-        [episode]="row.nextEpisode"
-        [isLoggedIn]="true"
-        [tmdbEpisode]="{
-          id: 1,
-          name: row.nextEpisode?.title ?? '',
-          air_date: null,
-          episode_number: 1,
-          season_number: 1,
-          still_path: null,
-        }"
-      />
+      <t-episode [episodeView]="detailEpisodeView()" isLoggedIn />
     }
     @case ('statistics') {
       <t-statistics />
@@ -70,13 +54,10 @@
       }
       <t-shows
         [showsInfos]="rows()"
+        [display]="SHOW_LIST_DISPLAY"
         [menu]="rowMenu"
         [isLoggedIn]="true"
-        [transitionDisabled]="true"
-        withEpisode
-        withEpisodesCount
-        withProgressbar
-        withYear
+        transitions="no-list"
       />
     }
   }

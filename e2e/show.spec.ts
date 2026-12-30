@@ -194,9 +194,7 @@ test.describe('Show page', () => {
     }> =>
       page.evaluate(() => {
         const frame = document.querySelector('t-show-header .poster-frame') as HTMLElement;
-        const image = document.querySelector(
-          't-show-header img.poster-thumbnail',
-        ) as HTMLImageElement;
+        const image = document.querySelector('t-show-header img.artwork-image') as HTMLImageElement;
         const frameRect = frame.getBoundingClientRect();
         const imageRect = image.getBoundingClientRect();
         return {
@@ -210,7 +208,7 @@ test.describe('Show page', () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/shows/s/breaking-bad');
 
-    const fallbackImage = page.locator('t-show-header img.poster-thumbnail[src="/poster.png"]');
+    const fallbackImage = page.locator('t-show-header img.artwork-image[src="/poster.png"]');
     await expect(fallbackImage).toBeVisible();
 
     const mobile = await measurePoster();
@@ -296,7 +294,7 @@ test.describe('Show page', () => {
     ).toBeVisible();
     await expect(page.getByRole('link', { name: /S01E02\s+The Next/ })).toBeVisible();
     await expect(
-      page.locator('t-show-next-episode t-episode-still div.still-thumbnail'),
+      page.locator('t-show-next-episode t-episode-still div.artwork-placeholder'),
     ).toBeVisible();
     await expect(page.locator('t-show-next-episode img[src="/still.png"]')).toHaveCount(0);
     await expect(page.getByText('No episode description.')).toHaveCount(0);
@@ -374,7 +372,7 @@ test.describe('Show page', () => {
 
     await expect(page.getByRole('heading', { name: /Next episode/ })).toBeVisible();
     await expect(
-      page.locator('t-show-next-episode t-episode-still div.still-thumbnail'),
+      page.locator('t-show-next-episode t-episode-still div.artwork-placeholder'),
     ).toBeVisible();
     await expect(page.locator('t-show-next-episode img[src="/still.png"]')).toHaveCount(0);
 
@@ -763,14 +761,14 @@ test.describe('Show page', () => {
 
     await page.goto('/shows/progress');
 
-    const listPoster = page.locator('t-show-list-item img.poster-image').first();
+    const listPoster = page.locator('t-show-list-item img.artwork-image').first();
     await expect(listPoster).toHaveAttribute('src', /season-2\.jpg$/);
 
     await page.evaluate(() => {
       const sources: string[] = [];
       (window as Window & { posterSources?: string[] }).posterSources = sources;
       new MutationObserver(() => {
-        const poster = document.querySelector('t-show-header img.poster-thumbnail');
+        const poster = document.querySelector('t-show-header img.artwork-image');
         if (!poster) return;
         const src = (poster as HTMLImageElement).src;
         if (sources[sources.length - 1] !== src) sources.push(src);
@@ -787,7 +785,7 @@ test.describe('Show page', () => {
     );
     await page.locator('t-show-list-item-wrapper a').first().click();
 
-    const headerPoster = page.locator('t-show-header img.poster-thumbnail');
+    const headerPoster = page.locator('t-show-header img.artwork-image');
     await expect(headerPoster).toHaveAttribute('src', /season-2\.jpg$/);
     seasonTwoGate.release();
     await seasonTwoResponse;
@@ -840,7 +838,7 @@ test.describe('Show page', () => {
         .toBe(true);
     };
 
-    const listPoster = page.locator('t-show-list-item img.poster-image').first();
+    const listPoster = page.locator('t-show-list-item img.artwork-image').first();
     await expect(listPoster).toBeVisible();
     await expectImageLoaded(listPoster);
     const listLoadedSrc = await listPoster.evaluate((image: HTMLImageElement) => image.currentSrc);
@@ -850,7 +848,7 @@ test.describe('Show page', () => {
       const observedWindow = window as Window & { sawEmptyPlaceholder?: boolean };
       observedWindow.sawEmptyPlaceholder = false;
       new MutationObserver(() => {
-        if (document.querySelector('t-show-header div.poster-thumbnail')) {
+        if (document.querySelector('t-show-header div.artwork-placeholder')) {
           observedWindow.sawEmptyPlaceholder = true;
         }
       }).observe(document.body, { subtree: true, childList: true });
@@ -859,7 +857,7 @@ test.describe('Show page', () => {
     await page.locator('t-show-list-item-wrapper a').first().click();
     await expect(page).toHaveURL('/shows/s/breaking-bad');
 
-    const standIn = page.locator('t-show-header img.poster-stand-in');
+    const standIn = page.locator('t-show-header img.artwork-stand-in');
     await expect(standIn).toBeVisible();
     await expect(standIn).toHaveAttribute('src', listLoadedSrc);
     await expect(standIn).toHaveAttribute('decoding', 'sync');
@@ -871,7 +869,7 @@ test.describe('Show page', () => {
 
     headerPosterGate.release();
 
-    const headerPoster = page.locator('t-show-header img.poster-thumbnail');
+    const headerPoster = page.locator('t-show-header img.artwork-image');
     await expect(headerPoster).toHaveAttribute('src', /\/w185\/bb-poster\.jpg$/);
     await expectImageLoaded(headerPoster);
     await expect(standIn).toHaveCount(0);

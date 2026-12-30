@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   Component,
   computed,
   inject,
@@ -9,16 +10,20 @@ import {
   signal,
 } from '@angular/core';
 import { EpisodeFull } from '@type/trakt/episode';
-import { ShowProgress } from '@type/trakt/progress';
-import { Show, ShowWatched } from '@type/trakt/show';
-import { TmdbShow } from '@type/tmdb/show';
+import { Show } from '@type/trakt/show';
 import { BaseEpisodeComponent } from '@shared/components/episode/base-episode.component';
 import { EpisodeCountComponent } from '@shared/components/episode-count/episode-count.component';
 import { isEpisodeUrl } from '@helper/episodeUrl';
 import { isShowEnded } from '@helper/isShowEnded';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
-import { EpisodeInfo, NextEpisode } from '@type/Episode';
-import type { ShowProgressSummary } from '@type/ShowProgress';
+import type {
+  EpisodeInfo,
+  EpisodeLoadingState,
+  EpisodeStillOptions,
+  EpisodeView,
+  NextEpisode,
+} from '@type/Episode';
+import type { ShowInfo } from '@type/Show';
 import { ViewTransitionService } from '@services/view-transition.service';
 
 @Component({
@@ -28,20 +33,13 @@ import { ViewTransitionService } from '@services/view-transition.service';
   styleUrl: './show-next-episode.component.scss',
 })
 export class ShowNextEpisodeComponent {
-  previousUrl = input<string>();
+  showInfo = input<ShowInfo>();
   nextEpisode = input<NextEpisode>();
-  showProgress = input<ShowProgress>();
-  progressView = input<ShowProgressSummary>();
-  tmdbShow = input<TmdbShow>();
-  show = input<Show>();
-  showWatched = input<ShowWatched>();
-  isSeenLoading = input(false);
-  seenFeedbackEpisodeId = input<number>();
-  isLoggedIn = input<boolean>();
-  isLoading = input<boolean>();
-  isDetailsLoading = input(false);
-  isStillLoading = input(false);
+  loading = input<EpisodeLoadingState>();
+  isLoggedIn = input(false, { transform: booleanAttribute });
   isNewShow = input<boolean>();
+  seenFeedbackEpisodeId = input<number>();
+  previousUrl = input<string>();
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
@@ -50,6 +48,14 @@ export class ShowNextEpisodeComponent {
 
   private clickedStillTransitionName = signal<string | undefined>(undefined);
   private returnMorphRan = signal(false);
+
+  show = computed(() => this.showInfo()?.show);
+  tmdbShow = computed(() => this.showInfo()?.tmdbShow ?? undefined);
+  showWatched = computed(() => this.showInfo()?.showWatched);
+  showProgress = computed(() => this.showInfo()?.showProgress);
+  progressView = computed(() => (this.isLoggedIn() ? this.showInfo()?.progressView : undefined));
+  isLoading = computed(() => Boolean(this.loading()?.container));
+  isDetailsLoading = computed(() => Boolean(this.loading()?.details));
 
   episodes = computed(() => this.tmdbShow()?.number_of_episodes ?? 0);
   nextTraktEpisode = computed(() => this.nextEpisode()?.[0] ?? undefined);
@@ -89,6 +95,18 @@ export class ShowNextEpisodeComponent {
     if (!show) return undefined;
     return { show, tmdbEpisode: this.displayedTmdbEpisode() ?? undefined };
   });
+
+  episodeView = computed<EpisodeView>(() => ({
+    show: this.show(),
+    episode: this.displayedTraktEpisode(),
+    tmdbEpisode: this.displayedTmdbEpisode(),
+  }));
+
+  episodeStillOptions = computed<EpisodeStillOptions>(() => ({
+    withLink: true,
+    episodeInfo: this.nextEpisodeInfo(),
+    transition: { name: this.stillTransitionName() },
+  }));
 
   isUnaired = computed(() => this.showProgress()?.aired === 0);
 

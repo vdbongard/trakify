@@ -396,7 +396,7 @@ test.describe('History', () => {
     await page.goBack();
 
     await expect(page).toHaveURL('/shows/history');
-    const thumbnails = page.locator('t-history-item img.thumb-image');
+    const thumbnails = page.locator('t-history-item img.artwork-image');
     await expect(thumbnails.first()).toHaveCSS('view-transition-name', STILL_NAME);
     await expect(thumbnails.nth(1)).toHaveCSS('view-transition-name', 'none');
 
@@ -418,7 +418,7 @@ test.describe('History', () => {
 
     await page.goBack();
 
-    const thumbnail = page.locator('t-history-item img.thumb-image').first();
+    const thumbnail = page.locator('t-history-item img.artwork-image').first();
     await expect(thumbnail).toHaveCSS('view-transition-name', STILL_NAME);
     await expect(thumbnail).not.toHaveCSS('view-transition-name', STILL_NAME);
   });
@@ -434,7 +434,7 @@ test.describe('History', () => {
     await mockFollowedRewatch(page, stillOnItsWay);
 
     await page.goto('/shows/history');
-    const rowArtwork = page.locator('t-history-item img.thumb-image').first();
+    const rowArtwork = page.locator('t-history-item img.artwork-image').first();
     await expect(rowArtwork).toBeVisible();
     const rowArtworkUrl = await rowArtwork.getAttribute('src');
 
@@ -445,7 +445,7 @@ test.describe('History', () => {
     await expect(page).toHaveURL('/shows/s/breaking-bad/season/1/episode/1');
 
     const ownStill = page.locator('t-episode-still img[alt="Episode still"]');
-    const standIn = page.locator('t-episode-still img.still-stand-in');
+    const standIn = page.locator('t-episode-still img.artwork-stand-in');
 
     await expect(standIn).toHaveJSProperty('src', rowArtworkUrl);
     await expect(standIn).toHaveJSProperty('complete', true);
@@ -486,7 +486,7 @@ test.describe('History', () => {
     await page.goBack();
 
     await expect(page).toHaveURL('/shows/history');
-    await expect(page.locator('t-history-item img.thumb-image').first()).toHaveCSS(
+    await expect(page.locator('t-history-item img.artwork-image').first()).toHaveCSS(
       'view-transition-name',
       STILL_NAME,
     );

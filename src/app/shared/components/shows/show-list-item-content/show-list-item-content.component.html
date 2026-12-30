@@ -1,8 +1,8 @@
 <div class="show-summary">
   <p class="mat-label-small top-subtitle" tTicker>
-    @if (withEpisodesCount()) {
+    @if (display().episodesCount) {
       <t-episode-count
-        [progress]="progressView()"
+        [progress]="showInfo().progressView"
         [episodes]="episodes()"
         [withDividerRight]="!!network()"
       />
@@ -16,24 +16,25 @@
     <div class="title-wrapper">
       <h2 class="mat-title-medium title" tTicker>
         {{ tmdbShow()?.name || show.title || 'Unknown show' }}
-        {{ withYear() && show.year !== null ? ' (' + show.year + ')' : '' }}
+        {{ display().year && show.year !== null ? ' (' + show.year + ')' : '' }}
       </h2>
-      @if (isLoggedIn() && isFavorite() !== undefined) {
+      @if (isLoggedIn() && showInfo().isFavorite !== undefined) {
         <button
           matIconButton
           aria-label="Favorite"
           class="favorite-button"
-          [class.add-favorite]="!isFavorite()"
-          (click)="
-            preventEvent($event); isFavorite() ? removeFavorite.emit(show) : addFavorite.emit(show)
-          "
+          [class.add-favorite]="!showInfo().isFavorite"
+          (click)="onFavoriteClick($event)"
         >
-          <mat-icon class="favorite-icon" [svgIcon]="isFavorite() ? 'star' : 'star_outline'" />
+          <mat-icon
+            class="favorite-icon"
+            [svgIcon]="showInfo().isFavorite ? 'star' : 'star_outline'"
+          />
         </button>
       }
     </div>
   }
-  @if (withProgressbar() && showProgress() && showWatched()) {
+  @if (display().progressbar && showInfo().showProgress && showInfo().showWatched) {
     @defer (on immediate) {
       <t-show-progress-bar [value]="progress()" />
     } @placeholder {
@@ -44,13 +45,9 @@
 
 @if (hasDetails()) {
   <t-show-list-item-details
-    [withEpisode]="withEpisode()"
-    [withFirstAirDate]="withFirstAirDate()"
+    [showInfo]="showInfo()"
     [isShowEnded]="isShowEnded()"
-    [showStatus]="tmdbShow()?.status"
-    [episode]="episode()"
     [episodeDate]="episodeDate()"
     [firstAiredDate]="firstAiredDate()"
-    [showMeta]="showMeta()"
   />
 }

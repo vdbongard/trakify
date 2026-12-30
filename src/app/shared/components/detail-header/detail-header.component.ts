@@ -21,6 +21,12 @@ import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-
 import { CollapsibleTextComponent } from '@shared/components/collapsible-text/collapsible-text.component';
 import { PosterCacheService } from '@services/poster-cache.service';
 import { ViewTransitionService } from '@services/view-transition.service';
+import type {
+  ArtworkFallbackOptions,
+  ArtworkLoadingOptions,
+  ArtworkResponsiveOptions,
+  DetailHeaderArtwork,
+} from '@type/Artwork';
 
 @Component({
   selector: 't-detail-header',
@@ -34,13 +40,7 @@ export class DetailHeaderComponent implements OnDestroy {
   overview = input<string | null | undefined>();
   overviewIdPrefix = input<string>('detail-overview');
   preserveOverviewLineBreaks = input(false, { transform: booleanAttribute });
-  imagePath = input<string | null | undefined>();
-  fallbackStandInPath = input<string | null | undefined>();
-  imageAlt = input<string>('Poster');
-  fallbackAlt = input<string | undefined>(undefined);
-  isMissingImage = input(false, { transform: booleanAttribute });
-  disableFadeIn = input(false, { transform: booleanAttribute });
-  transitionName = input<string>('');
+  artwork = input<DetailHeaderArtwork>();
 
   private readonly viewTransition = inject(ViewTransitionService);
   private readonly posterCache = inject(PosterCacheService);
@@ -49,6 +49,8 @@ export class DetailHeaderComponent implements OnDestroy {
 
   private readonly isArtworkInView = signal(true);
   private readonly isTransitionSuppressed = signal(false);
+
+  private readonly imagePath = computed(() => this.artwork()?.path);
 
   private readonly hasImageError = linkedSignal<string | null | undefined, boolean>({
     source: this.imagePath,
@@ -69,18 +71,36 @@ export class DetailHeaderComponent implements OnDestroy {
     this.posterCache.getStandInUrl(
       this.effectiveImagePath(),
       this.imageUrl(),
-      this.fallbackStandInPath(),
+      this.artwork()?.fallbackStandInPath,
     ),
   );
 
   readonly isDefaultImage = computed(
-    () => !this.effectiveImagePath() && (this.isMissingImage() || this.hasImageError()),
+    () =>
+      !this.effectiveImagePath() && (Boolean(this.artwork()?.isMissing) || this.hasImageError()),
   );
 
-  readonly resolvedFallbackAlt = computed(() => this.fallbackAlt() ?? this.imageAlt());
+  readonly imageAlt = computed(() => this.artwork()?.alt ?? 'Poster');
+  readonly resolvedFallbackAlt = computed(() => this.artwork()?.fallbackAlt ?? this.imageAlt());
+
+  readonly artworkResponsive = computed<ArtworkResponsiveOptions>(() => ({
+    cacheKey: this.effectiveImagePath(),
+  }));
+
+  readonly artworkFallback = computed<ArtworkFallbackOptions>(() => ({
+    variant: 'poster',
+    alt: this.resolvedFallbackAlt(),
+    isMissing: this.isDefaultImage(),
+  }));
+
+  readonly artworkLoading = computed<ArtworkLoadingOptions>(() => ({
+    priority: true,
+    disableFadeIn: this.artwork()?.disableFadeIn,
+    standIn: this.standInUrl() ? { src: this.standInUrl() } : undefined,
+  }));
 
   readonly activeTransitionName = computed(() => {
-    const name = this.transitionName();
+    const name = this.artwork()?.transitionName;
     return name && this.isArtworkInView() && !this.isTransitionSuppressed() ? name : null;
   });
 
@@ -93,7 +113,7 @@ export class DetailHeaderComponent implements OnDestroy {
   readonly syncArtworkViewTransition = afterRenderEffect({
     write: (onCleanup) => {
       const element = this.artworkFrame()?.nativeElement;
-      const transitionName = this.transitionName();
+      const transitionName = this.artwork()?.transitionName;
       if (!element || !transitionName) {
         if (!transitionName) {
           this.styleSheet?.remove();

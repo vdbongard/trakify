@@ -1,29 +1,31 @@
 <div class="show-button">
-  @if (withAddButtons() && show()) {
-    @if (progress() || showWatched()) {
+  @if (withAddButtons()) {
+    @if (isAdded()) {
       <button matIconButton aria-label="Show added" disabled>
         <mat-icon svgIcon="check" />
       </button>
     }
-    @if (isWatchlist() !== undefined && !(progress() || showWatched())) {
+    @if (showInfo().isWatchlist !== undefined && !isAdded()) {
       <button
         matIconButton
-        [attr.aria-label]="isWatchlist() ? 'Remove show' : 'Add show'"
-        (click)="
-          preventEvent($event); isWatchlist() ? removeShow.emit(show()) : addShow.emit(show())
-        "
+        [attr.aria-label]="showInfo().isWatchlist ? 'Remove show' : 'Add show'"
+        (click)="onToggleShow($event)"
       >
-        <mat-icon [svgIcon]="isWatchlist() ? 'remove' : 'add'" />
+        <mat-icon [svgIcon]="showInfo().isWatchlist ? 'remove' : 'add'" />
       </button>
     }
   }
-  @if (!withAddButtons() && menu() && show()) {
+  @if (!withAddButtons() && menu()) {
     <button
       matIconButton
       aria-label="Menu"
       (click)="preventEvent($event)"
       [matMenuTriggerFor]="menu() ?? null"
-      [matMenuTriggerData]="{ show: show(), isFavorite: isFavorite(), isHidden: isHidden() }"
+      [matMenuTriggerData]="{
+        show: showInfo().show,
+        isFavorite: showInfo().isFavorite,
+        isHidden: showInfo().isHidden,
+      }"
     >
       <mat-icon svgIcon="more_vert" />
     </button>

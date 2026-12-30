@@ -16,6 +16,7 @@ import { IMAGE_PREFIX_W185 } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
+import type { ArtworkFallbackOptions, ArtworkResponsiveOptions } from '@type/Artwork';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
 
 @Component({
@@ -48,6 +49,26 @@ export class PosterCarouselComponent {
     this.items() === undefined ? undefined : this.pagedItems.items(),
   );
 
+  renderedItems = computed(() => {
+    const items = this.visibleItems();
+    if (!items) return undefined;
+    return items.map((item) => {
+      const src = this.resolvedImageSrc(item);
+      const isMissing = item.imagePath !== undefined && src === undefined;
+      const responsive: ArtworkResponsiveOptions = {
+        cacheKey: item.imagePath ?? undefined,
+        srcsetWidths: PosterCarouselComponent.carouselSrcsetWidths,
+        sizes: '(min-width: 576px) 144px, 80px',
+      };
+      const fallback: ArtworkFallbackOptions = {
+        variant: 'poster',
+        isMissing,
+        placeholderAriaLabel: item.imageAlt,
+      };
+      return { item, src, isMissing, responsive, fallback };
+    });
+  });
+
   private readonly visibleItemCount = computed(() => this.visibleItems()?.length ?? 0);
 
   showLoadMoreSentinel = computed(() => this.pagedItems.hasMore() || this.hasMore());
@@ -57,7 +78,6 @@ export class PosterCarouselComponent {
     return items !== undefined && items.length === 0 && Boolean(this.emptyText());
   });
 
-  protected readonly CAROUSEL_SRCSET_WIDTHS = PosterCarouselComponent.carouselSrcsetWidths;
   private readonly pagedItems = createPagedSlice(this.allItems, {
     resetOn: () => this.resetKey(),
   });

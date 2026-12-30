@@ -24,7 +24,7 @@ describe('ArtworkImageComponent', () => {
   });
 
   it('renders the round Trakify logo poster fallback when isMissing is true', () => {
-    fixture.componentRef.setInput('isMissing', true);
+    fixture.componentRef.setInput('fallback', { isMissing: true });
     fixture.componentRef.setInput('alt', 'Show Poster');
     fixture.detectChanges();
 
@@ -34,10 +34,12 @@ describe('ArtworkImageComponent', () => {
     expect(fallback?.alt).toBe('Show Poster');
   });
 
-  it('renders the round Trakify logo still fallback when fallbackVariant is still and isMissing is true', () => {
-    fixture.componentRef.setInput('fallbackVariant', 'still');
-    fixture.componentRef.setInput('isMissing', true);
-    fixture.componentRef.setInput('fallbackAlt', 'Open episode');
+  it('renders the round Trakify logo still fallback when variant is still and isMissing is true', () => {
+    fixture.componentRef.setInput('fallback', {
+      variant: 'still',
+      isMissing: true,
+      alt: 'Open episode',
+    });
     fixture.detectChanges();
 
     const fallback = nativeElement.querySelector<HTMLImageElement>('img.artwork-image');
@@ -78,7 +80,7 @@ describe('ArtworkImageComponent', () => {
     const errorSpy = vi.fn();
     fixture.componentInstance.imageError.subscribe(errorSpy);
     fixture.componentRef.setInput('src', 'https://image.tmdb.org/t/p/w185/broken.jpg');
-    fixture.componentRef.setInput('fallbackVariant', 'still');
+    fixture.componentRef.setInput('fallback', { variant: 'still' });
     fixture.detectChanges();
 
     const image = nativeElement.querySelector<HTMLImageElement>('img.artwork-image');
@@ -98,8 +100,10 @@ describe('ArtworkImageComponent', () => {
 
   it('generates responsive TMDB srcset and auto sizes for lazy images', () => {
     fixture.componentRef.setInput('src', 'https://image.tmdb.org/t/p/w185/poster.jpg');
-    fixture.componentRef.setInput('srcsetWidths', [92, 154, 185]);
-    fixture.componentRef.setInput('sizes', '(min-width: 576px) 144px, 80px');
+    fixture.componentRef.setInput('responsive', {
+      srcsetWidths: [92, 154, 185],
+      sizes: '(min-width: 576px) 144px, 80px',
+    });
     fixture.detectChanges();
 
     const image = nativeElement.querySelector<HTMLImageElement>('img.artwork-image');
@@ -114,7 +118,7 @@ describe('ArtworkImageComponent', () => {
     expect(image?.getAttribute('loading')).toBe('lazy');
     expect(image?.getAttribute('fetchpriority')).toBeNull();
 
-    fixture.componentRef.setInput('priority', true);
+    fixture.componentRef.setInput('loading', { priority: true });
     fixture.detectChanges();
 
     expect(image?.sizes).toBe('(min-width: 576px) 144px, 80px');
@@ -124,11 +128,12 @@ describe('ArtworkImageComponent', () => {
 
   it('renders a stand-in image underneath without hiding the main image', () => {
     fixture.componentRef.setInput('src', 'https://image.tmdb.org/t/p/w780/still.jpg');
-    fixture.componentRef.setInput('standInSrc', 'https://image.tmdb.org/t/p/w300/still.jpg');
-    fixture.componentRef.setInput('standInClass', 'still-stand-in');
+    fixture.componentRef.setInput('loading', {
+      standIn: { src: 'https://image.tmdb.org/t/p/w300/still.jpg' },
+    });
     fixture.detectChanges();
 
-    const standIn = nativeElement.querySelector<HTMLImageElement>('img.still-stand-in');
+    const standIn = nativeElement.querySelector<HTMLImageElement>('img.artwork-stand-in');
     const main = nativeElement.querySelector<HTMLImageElement>('img.artwork-image');
     expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w300/still.jpg');
     expect(standIn?.getAttribute('decoding')).toBe('sync');

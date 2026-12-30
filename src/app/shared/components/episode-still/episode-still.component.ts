@@ -17,7 +17,12 @@ import {
   IMAGE_PREFIX_W780,
 } from '@constants';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
-import type { EpisodeInfo } from '@type/Episode';
+import type {
+  ArtworkFallbackOptions,
+  ArtworkLoadingOptions,
+  ArtworkResponsiveOptions,
+} from '@type/Artwork';
+import type { EpisodeStillLink, EpisodeStillTransition } from '@type/Episode';
 import type { TmdbEpisode } from '@type/tmdb/episode';
 
 @Component({
@@ -33,12 +38,9 @@ export class EpisodeStillComponent {
   tmdbEpisode = input<TmdbEpisode>();
   hasEpisode = input(false, { transform: booleanAttribute });
   isStillLoading = input(false, { transform: booleanAttribute });
-  withLink = input(false, { transform: booleanAttribute });
-  episodeLink = input<string>();
-  transitionName = input<string>();
-  transitionTarget = input(false, { transform: booleanAttribute });
-  episodeInfo = input<EpisodeInfo>();
   priority = input(false, { transform: booleanAttribute });
+  link = input<EpisodeStillLink>();
+  transition = input<EpisodeStillTransition>();
 
   private readonly router = inject(Router);
 
@@ -62,9 +64,12 @@ export class EpisodeStillComponent {
 
   hasLightboxStill = computed(() => Boolean(this.stillSrc()) && !this.hasStillError());
 
+  transitionName = computed(() => this.transition()?.name);
+  isTransitionTarget = computed(() => Boolean(this.transition()?.isTarget));
+
   standInStillSrc = computed(() => {
     const stillPath = this.tmdbEpisode()?.still_path;
-    return this.transitionTarget() && stillPath ? IMAGE_PREFIX_W300 + stillPath : undefined;
+    return this.isTransitionTarget() && stillPath ? IMAGE_PREFIX_W300 + stillPath : undefined;
   });
 
   stillSrcset = computed(() => {
@@ -85,7 +90,26 @@ export class EpisodeStillComponent {
       Boolean(this.tmdbEpisode() || this.hasEpisode()),
   );
 
-  fallbackAlt = computed(() => (this.withLink() ? 'Open episode' : ''));
+  fallbackAlt = computed(() => (this.link()?.url ? 'Open episode' : ''));
+
+  artworkResponsive = computed<ArtworkResponsiveOptions>(() => ({
+    srcset: this.stillSrcset(),
+    sizes: '(min-width: 55rem) 53rem, calc(100vw - 2rem)',
+  }));
+
+  artworkFallback = computed<ArtworkFallbackOptions>(() => ({
+    variant: 'still',
+    alt: this.fallbackAlt(),
+    isMissing: this.isStillMissing(),
+  }));
+
+  artworkLoading = computed<ArtworkLoadingOptions>(() => ({
+    priority: this.priority(),
+    disableFadeIn: this.isTransitionTarget(),
+    standIn: this.standInStillSrc()
+      ? { src: this.standInStillSrc(), width: 300, height: 169 }
+      : undefined,
+  }));
 
   lightboxHeight = computed(() => {
     const width = this.stillWidth();
@@ -96,7 +120,7 @@ export class EpisodeStillComponent {
 
   stateWithBack = computed<Record<string, unknown>>(() => ({
     back: this.router.url,
-    episodeInfo: this.episodeInfo(),
+    episodeInfo: this.link()?.episodeInfo,
   }));
 
   protected readonly LIGHTBOX_WIDTH = EpisodeStillComponent.lightboxDefaultWidth;

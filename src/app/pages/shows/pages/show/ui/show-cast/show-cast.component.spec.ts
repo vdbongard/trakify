@@ -117,7 +117,7 @@ describe('ShowCastComponent', () => {
     const cards = fixture.nativeElement.querySelectorAll('.carousel-card');
     expect(cards.length).toBe(2);
 
-    const profileImage = cards[0].querySelector('img.carousel-poster') as HTMLImageElement | null;
+    const profileImage = cards[0].querySelector('img.artwork-image') as HTMLImageElement | null;
     expect(profileImage).toBeTruthy();
     expect(profileImage!.src).toBe('https://image.tmdb.org/t/p/w185/path1.jpg');
     expect(profileImage!.srcset).toBe(
@@ -206,7 +206,7 @@ describe('ShowCastComponent', () => {
     expect(links[1].getAttribute('href')).toBe(
       '/people/actor-two-4b945d92-1b09-47d3-b5dd-64d194700ca2',
     );
-    const portrait = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
+    const portrait = links[0].querySelector('img.artwork-image') as HTMLImageElement;
     expect(portrait.style.getPropertyValue('view-transition-name')).toBe('');
   });
 
@@ -219,8 +219,8 @@ describe('ShowCastComponent', () => {
     const links = fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>;
     expect(links[0].getAttribute('href')).toBe('/people/tmdb/1');
     expect(links[1].getAttribute('href')).toBe('/people/tmdb/2');
-    const firstPortrait = links[0].querySelector('img.carousel-poster') as HTMLImageElement;
-    const secondPortrait = links[1].querySelector('img.carousel-poster') as HTMLImageElement;
+    const firstPortrait = links[0].querySelector('img.artwork-image') as HTMLImageElement;
+    const secondPortrait = links[1].querySelector('img.artwork-image') as HTMLImageElement;
     expect(firstPortrait.style.getPropertyValue('view-transition-name')).toBe('person-tmdb-1');
     expect(secondPortrait.style.getPropertyValue('view-transition-name')).toBe('');
   });

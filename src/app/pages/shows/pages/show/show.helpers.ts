@@ -27,6 +27,27 @@ export interface ShowNextEpisodeSources {
   isError: Signal<boolean>;
 }
 
+export function buildShowInfo(
+  fields: Omit<ShowInfo, 'show'> & { show?: Show },
+): ShowInfo | undefined {
+  if (!fields.show) return undefined;
+  return { ...fields, show: fields.show };
+}
+
+export function resolveIsNewShow(
+  show: Show | undefined,
+  showProgress: ShowProgress | undefined,
+  showWatched: ShowWatched | undefined,
+  hasSyncedLibraryCache: boolean,
+  showProgressPending: boolean,
+): boolean | undefined {
+  if (!show) return undefined;
+  if (showProgress) return showProgress.completed === 0;
+  if (showWatched) return false;
+  if (hasSyncedLibraryCache) return true;
+  return showProgressPending ? undefined : true;
+}
+
 export function matchingShowInfo(
   candidate: ShowInfo | undefined,
   showSlug: string,

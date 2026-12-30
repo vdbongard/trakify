@@ -1,8 +1,8 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
-import type { ShowMeta } from '@type/Chip';
-import type { EpisodeFull } from '@type/trakt/episode';
+import type { ShowInfo } from '@type/Show';
+import { SHOW_LIST_CONTEXT } from '../../show-list.context';
 
 @Component({
   selector: 't-show-list-item-details',
@@ -11,14 +11,13 @@ import type { EpisodeFull } from '@type/trakt/episode';
   styleUrl: './show-list-item-details.component.scss',
 })
 export class ShowListItemDetailsComponent {
-  withEpisode = input<boolean>();
-  withFirstAirDate = input<boolean>();
-  isShowEnded = input<boolean>();
-  showStatus = input<string>();
-  episode = input<EpisodeFull>();
+  showInfo = input.required<ShowInfo>();
+  isShowEnded = input(false);
   episodeDate = input<string>('');
   firstAiredDate = input<string>('');
-  showMeta = input<ShowMeta[]>();
 
-  metaItems = computed(() => this.showMeta() ?? []);
+  private readonly listContext = inject(SHOW_LIST_CONTEXT, { optional: true });
+
+  display = computed(() => this.listContext?.display() ?? {});
+  metaItems = computed(() => this.showInfo().showMeta ?? []);
 }

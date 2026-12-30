@@ -4,32 +4,17 @@
       class="shows default-list"
       role="list"
       tTransitionGroup
-      [transitionDisabled]="transitionDisabled()"
+      [transitionDisabled]="isListTransitionDisabled()"
     >
       @for (showInfo of showsInfos; track id(showInfo)) {
         <t-show-list-item-wrapper
           class="show-wrapper"
           tTransitionGroupItem
           [showInfo]="showInfo"
-          [back]="back()"
-          [menu]="menu()"
           [index]="$index + offset()"
           [disableDeferral]="isRowNearReturningShow($index)"
-          [withEagerImage]="withEagerImages() || isRowNearReturningShow($index)"
-          [isLoggedIn]="isLoggedIn()"
-          [withLinkToEpisode]="withLinkToEpisode()"
-          [withYear]="withYear()"
-          [withEpisode]="withEpisode()"
-          [withFirstAirDate]="withFirstAirDate()"
-          [withAddButtons]="withAddButtons()"
-          [withEpisodesCount]="withEpisodesCount()"
-          [withProgressbar]="withProgressbar()"
-          [withRelativeDate]="withRelativeDate()"
-          [withoutCustomProperty]="withoutCustomProperty() || isOtherRowDuringReturn($index)"
-          (addFavorite)="addFavorite.emit($event)"
-          (removeFavorite)="removeFavorite.emit($event)"
-          (add)="add.emit($event)"
-          (remove)="remove.emit($event)"
+          [eagerImage]="eagerImages() || isRowNearReturningShow($index)"
+          [disableViewTransition]="isPosterTransitionDisabled() || isOtherRowDuringReturn($index)"
         />
       }
     </div>

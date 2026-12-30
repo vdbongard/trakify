@@ -28,9 +28,11 @@ describe('BaseEpisodeComponent', () => {
 
   describe('HTML Rendering', () => {
     it('should render still element and title link when episode and show are defined', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode());
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode(),
+      });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -43,9 +45,11 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should show fallback artwork when the Trakt episode exists without TMDB details', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('withLink', true);
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+      });
+      fixture.componentRef.setInput('still', { withLink: true });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -53,10 +57,12 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should carry the name the page gives the still for a view transition', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
-      fixture.componentRef.setInput('transitionName', 'episode-still');
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+      });
+      fixture.componentRef.setInput('still', { transition: { name: 'episode-still' } });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -65,22 +71,26 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should hand the still whether it is the target of a view transition', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
-      fixture.componentRef.setInput('transitionTarget', true);
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+      });
+      fixture.componentRef.setInput('still', { transition: { isTarget: true } });
       fixture.detectChanges();
       await fixture.whenStable();
 
       const still = fixture.debugElement.query(By.directive(EpisodeStillComponent))
         .componentInstance as EpisodeStillComponent;
-      expect(still.transitionTarget()).toBe(true);
+      expect(still.isTransitionTarget()).toBe(true);
     });
 
     it('should leave the still unnamed when the page is not part of a morph', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+      });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -89,9 +99,11 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should emit stillClick when the still is followed, before the navigation it starts', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+      });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -106,9 +118,11 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should not name a still for a modified click, which opens the Episode elsewhere', async () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+      });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -124,20 +138,22 @@ describe('BaseEpisodeComponent', () => {
 
     it('should hand the still the Episode the linking view knew', async () => {
       const episodeInfo = { show: createMockShow('breaking-bad', 123) };
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2020-01-01'));
-      fixture.componentRef.setInput('tmdbEpisode', createMockTmdbEpisode('/still.jpg'));
-      fixture.componentRef.setInput('episodeInfo', episodeInfo);
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: createMockEpisode(1, 2, '2020-01-01'),
+        tmdbEpisode: createMockTmdbEpisode('/still.jpg'),
+      });
+      fixture.componentRef.setInput('still', { episodeInfo });
       fixture.detectChanges();
       await fixture.whenStable();
 
       const still = fixture.debugElement.query(By.directive(EpisodeStillComponent))
         .componentInstance as EpisodeStillComponent;
-      expect(still.episodeInfo()).toEqual(episodeInfo);
+      expect(still.link()?.episodeInfo).toEqual(episodeInfo);
     });
 
     it('should render overview description and Source: TMDB when episode is defined', () => {
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2));
+      fixture.componentRef.setInput('episodeView', { episode: createMockEpisode(1, 2) });
       fixture.detectChanges();
 
       const descriptionElement = nativeElement.querySelector('.description');
@@ -148,7 +164,9 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should render fallback text when overview is empty', () => {
-      fixture.componentRef.setInput('episode', { ...createMockEpisode(), overview: '' });
+      fixture.componentRef.setInput('episodeView', {
+        episode: { ...createMockEpisode(), overview: '' },
+      });
       fixture.detectChanges();
 
       const descriptionElement = nativeElement.querySelector('.description');
@@ -157,17 +175,18 @@ describe('BaseEpisodeComponent', () => {
 
     it('should reserve the description area without flashing fallback copy while details are loading', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('episode', {
-        ...createMockEpisode(),
-        first_aired: undefined,
-        overview: undefined,
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow('breaking-bad', 123),
+        episode: {
+          ...createMockEpisode(),
+          first_aired: undefined,
+          overview: undefined,
+        },
       });
-      fixture.componentRef.setInput('isDetailsLoading', true);
-      fixture.componentRef.setInput('isStillLoading', true);
+      fixture.componentRef.setInput('loading', { details: true, still: true });
       fixture.detectChanges();
 
-      expect(nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+      expect(nativeElement.querySelector('t-episode-still div.artwork-placeholder')).toBeTruthy();
       expect(nativeElement.querySelector('t-episode-still img[src="/still.png"]')).toBeFalsy();
       expect(
         nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button')?.disabled,
@@ -182,12 +201,11 @@ describe('BaseEpisodeComponent', () => {
     });
 
     it('should reserve the description area while details are loading even before an episode arrives', () => {
-      fixture.componentRef.setInput('show', createMockShow('breaking-bad', 123));
-      fixture.componentRef.setInput('isDetailsLoading', true);
-      fixture.componentRef.setInput('isStillLoading', true);
+      fixture.componentRef.setInput('episodeView', { show: createMockShow('breaking-bad', 123) });
+      fixture.componentRef.setInput('loading', { details: true, still: true });
       fixture.detectChanges();
 
-      expect(nativeElement.querySelector('t-episode-still div.still-thumbnail')).toBeTruthy();
+      expect(nativeElement.querySelector('t-episode-still div.artwork-placeholder')).toBeTruthy();
       expect(nativeElement.querySelector('.description.description-loading')).toBeTruthy();
       expect(nativeElement.querySelector('.source')?.textContent?.trim()).toBe('Source: TMDB');
     });
@@ -196,8 +214,10 @@ describe('BaseEpisodeComponent', () => {
   describe('Actions & Buttons', () => {
     it('should not render seen button when isLoggedIn is false', () => {
       fixture.componentRef.setInput('isLoggedIn', false);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector('button.tertiary-button');
@@ -207,8 +227,10 @@ describe('BaseEpisodeComponent', () => {
     it('should render seen button when isLoggedIn is true and isNewShow is false', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('isNewShow', false);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector('button.tertiary-button');
@@ -217,9 +239,11 @@ describe('BaseEpisodeComponent', () => {
 
     it('should render mark as seen when completed is false', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.componentRef.setInput('episodeProgress', createMockEpisodeProgress(false));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+        episodeProgress: createMockEpisodeProgress(false),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
@@ -228,9 +252,11 @@ describe('BaseEpisodeComponent', () => {
 
     it('should render mark as unseen when completed is true', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.componentRef.setInput('episodeProgress', createMockEpisodeProgress(true));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+        episodeProgress: createMockEpisodeProgress(true),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
@@ -239,9 +265,11 @@ describe('BaseEpisodeComponent', () => {
 
     it('shows a prominent confirmation after this episode is marked as seen', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
-      fixture.componentRef.setInput('episodeProgress', createMockEpisodeProgress(true));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+        episodeProgress: createMockEpisodeProgress(true),
+      });
       fixture.componentRef.setInput('seenFeedbackEpisodeId', 456);
       fixture.detectChanges();
 
@@ -253,8 +281,10 @@ describe('BaseEpisodeComponent', () => {
 
     it('should render mark as seen when episodeProgress is undefined', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');
@@ -264,8 +294,10 @@ describe('BaseEpisodeComponent', () => {
     it('should hide button for new shows when first aired date is null', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('isNewShow', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', { ...createMockEpisode(), first_aired: null });
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: { ...createMockEpisode(), first_aired: null },
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector('button.tertiary-button');
@@ -275,8 +307,10 @@ describe('BaseEpisodeComponent', () => {
     it('should show button for new shows when first aired date is undefined', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('isNewShow', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', { ...createMockEpisode(), first_aired: undefined });
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: { ...createMockEpisode(), first_aired: undefined },
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector('button.tertiary-button');
@@ -286,8 +320,10 @@ describe('BaseEpisodeComponent', () => {
     it('should not render button when isLoggedIn, isNewShow and isInFuture are all true', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('isNewShow', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2100-01-01T00:00:00.000Z'));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(1, 2, '2100-01-01T00:00:00.000Z'),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector('button.tertiary-button');
@@ -296,9 +332,11 @@ describe('BaseEpisodeComponent', () => {
 
     it('disables the action while loading without showing a spinner', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
-      fixture.componentRef.setInput('isSeenLoading', true);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode());
+      fixture.componentRef.setInput('loading', { seen: true });
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(),
+      });
       fixture.detectChanges();
 
       const spinner = nativeElement.querySelector('mat-spinner');
@@ -316,8 +354,10 @@ describe('BaseEpisodeComponent', () => {
       vi.useFakeTimers();
       try {
         fixture.componentRef.setInput('isLoggedIn', true);
-        fixture.componentRef.setInput('show', createMockShow());
-        fixture.componentRef.setInput('episode', createMockEpisode());
+        fixture.componentRef.setInput('episodeView', {
+          show: createMockShow(),
+          episode: createMockEpisode(),
+        });
         fixture.detectChanges();
 
         const finished = vi.fn();
@@ -352,8 +392,10 @@ describe('BaseEpisodeComponent', () => {
     it('should disable button when isInFuture is true', () => {
       fixture.componentRef.setInput('isLoggedIn', true);
       fixture.componentRef.setInput('isNewShow', false);
-      fixture.componentRef.setInput('show', createMockShow());
-      fixture.componentRef.setInput('episode', createMockEpisode(1, 2, '2100-01-01T00:00:00.000Z'));
+      fixture.componentRef.setInput('episodeView', {
+        show: createMockShow(),
+        episode: createMockEpisode(1, 2, '2100-01-01T00:00:00.000Z'),
+      });
       fixture.detectChanges();
 
       const button = nativeElement.querySelector<HTMLButtonElement>('button.tertiary-button');

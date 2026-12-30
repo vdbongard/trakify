@@ -21,6 +21,7 @@ import { QueryErrorNoticeService } from '@services/query-error-notice.service';
 import { ErrorText } from '@shared/components/error-text/error-text.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import type { ShowListDisplayOptions } from '@shared/components/shows/show-list.context';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import type { Chip, ShowWithMeta } from '@type/Chip';
 import type { ShowInfo } from '@type/Show';
@@ -88,6 +89,12 @@ export default class ShowsWithSearchComponent {
     this.tmdbShowQueries,
     this.showsInfosWithoutTmdb,
   );
+
+  protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
+    year: true,
+    episodesCount: true,
+    addButtons: true,
+  };
 
   readonly refreshErrorNotice = effect(() => {
     if (!this.hasShowsQueryData()) return;

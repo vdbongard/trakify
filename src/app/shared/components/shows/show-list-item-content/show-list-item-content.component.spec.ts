@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { ShowListItemContentComponent } from './show-list-item-content.component';
 import { mockShow } from '@shared/mocks/mockShow';
@@ -6,10 +7,18 @@ import type { ShowProgress } from '@type/trakt/progress';
 import type { ShowWatched } from '@type/trakt/show';
 import type { TmdbShow } from '@type/tmdb/show';
 import type { ShowProgressSummary } from '@type/ShowProgress';
+import type { ShowInfo } from '@type/Show';
 import { provideAppIcons } from '@shared/app-icons';
+import {
+  SHOW_LIST_CONTEXT,
+  type ShowListContext,
+  type ShowListDisplayOptions,
+} from '../show-list.context';
 
 describe('ShowListItemContentComponent', () => {
   let fixture: ComponentFixture<ShowListItemContentComponent>;
+  let displaySignal: ReturnType<typeof signal<ShowListDisplayOptions>>;
+  let isLoggedInSignal: ReturnType<typeof signal<boolean>>;
 
   const baseTmdbShow = {
     name: 'TMDB Show',
@@ -31,48 +40,56 @@ describe('ShowListItemContentComponent', () => {
     tmdbShow?: TmdbShow;
     isLoggedIn?: boolean;
     isFavorite?: boolean;
-    withYear?: boolean;
-    withEpisode?: boolean;
-    withFirstAirDate?: boolean;
-    withEpisodesCount?: boolean;
-    withProgressbar?: boolean;
+    year?: boolean;
+    episode?: EpisodeFull;
+    showEpisode?: boolean;
+    firstAirDate?: boolean;
+    episodesCount?: boolean;
+    progressbar?: boolean;
     showProgress?: ShowProgress;
     showWatched?: ShowWatched;
-    episode?: EpisodeFull;
   }): void {
+    displaySignal.set({
+      year: overrides?.year,
+      episode: overrides?.showEpisode,
+      firstAirDate: overrides?.firstAirDate,
+      episodesCount: overrides?.episodesCount,
+      progressbar: overrides?.progressbar,
+    });
+    isLoggedInSignal.set(overrides?.isLoggedIn ?? false);
+
+    const showInfo: ShowInfo = {
+      show: overrides?.show ?? mockShow,
+      tmdbShow: overrides?.tmdbShow,
+      isFavorite: overrides?.isFavorite,
+      showProgress: overrides?.showProgress,
+      progressView: overrides?.showProgress ? toProgressView(overrides.showProgress) : undefined,
+      showWatched: overrides?.showWatched,
+      nextEpisode: overrides?.episode,
+    };
+
     fixture = TestBed.createComponent(ShowListItemContentComponent);
-    if (overrides?.show !== undefined) fixture.componentRef.setInput('show', overrides.show);
-    if (overrides?.tmdbShow !== undefined)
-      fixture.componentRef.setInput('tmdbShow', overrides.tmdbShow);
-    if (overrides?.isLoggedIn !== undefined)
-      fixture.componentRef.setInput('isLoggedIn', overrides.isLoggedIn);
-    if (overrides?.isFavorite !== undefined)
-      fixture.componentRef.setInput('isFavorite', overrides.isFavorite);
-    if (overrides?.withYear !== undefined)
-      fixture.componentRef.setInput('withYear', overrides.withYear);
-    if (overrides?.withEpisode !== undefined)
-      fixture.componentRef.setInput('withEpisode', overrides.withEpisode);
-    if (overrides?.withFirstAirDate !== undefined)
-      fixture.componentRef.setInput('withFirstAirDate', overrides.withFirstAirDate);
-    if (overrides?.withEpisodesCount !== undefined)
-      fixture.componentRef.setInput('withEpisodesCount', overrides.withEpisodesCount);
-    if (overrides?.withProgressbar !== undefined)
-      fixture.componentRef.setInput('withProgressbar', overrides.withProgressbar);
-    if (overrides?.showProgress !== undefined) {
-      fixture.componentRef.setInput('showProgress', overrides.showProgress);
-      fixture.componentRef.setInput('progressView', toProgressView(overrides.showProgress));
-    }
-    if (overrides?.showWatched !== undefined)
-      fixture.componentRef.setInput('showWatched', overrides.showWatched);
-    if (overrides?.episode !== undefined)
-      fixture.componentRef.setInput('episode', overrides.episode);
+    fixture.componentRef.setInput('showInfo', showInfo);
     fixture.detectChanges();
   }
 
   beforeEach(async () => {
+    displaySignal = signal<ShowListDisplayOptions>({});
+    isLoggedInSignal = signal(false);
+
+    const listContext: ShowListContext = {
+      display: displaySignal,
+      isLoggedIn: isLoggedInSignal,
+      menu: signal(undefined),
+      emitAddFavorite: (): void => {},
+      emitRemoveFavorite: (): void => {},
+      emitAdd: (): void => {},
+      emitRemove: (): void => {},
+    };
+
     await TestBed.configureTestingModule({
       imports: [ShowListItemContentComponent],
-      providers: [provideAppIcons()],
+      providers: [provideAppIcons(), { provide: SHOW_LIST_CONTEXT, useValue: listContext }],
     }).compileComponents();
   });
 
@@ -94,14 +111,14 @@ describe('ShowListItemContentComponent', () => {
   });
 
   it('should keep the row in place when the network name loads', () => {
-    createComponent({ show: mockShow, withEpisodesCount: true });
+    createComponent({ show: mockShow, episodesCount: true });
 
     const subtitle: HTMLElement = fixture.nativeElement.querySelector('.top-subtitle');
     const title: HTMLElement = fixture.nativeElement.querySelector('h2.title');
     const subtitleHeight = subtitle.getBoundingClientRect().height;
     const titleTop = title.getBoundingClientRect().top;
 
-    fixture.componentRef.setInput('tmdbShow', baseTmdbShow);
+    fixture.componentRef.setInput('showInfo', { show: mockShow, tmdbShow: baseTmdbShow });
     fixture.detectChanges();
 
     expect(subtitle.textContent?.replace(/\s+/g, ' ').trim()).toBe('24 episodes · Netflix');
@@ -110,7 +127,7 @@ describe('ShowListItemContentComponent', () => {
   });
 
   it('should show the total episode count beside the network when there is no progress', () => {
-    createComponent({ show: mockShow, tmdbShow: baseTmdbShow, withEpisodesCount: true });
+    createComponent({ show: mockShow, tmdbShow: baseTmdbShow, episodesCount: true });
 
     const subtitle: HTMLElement = fixture.nativeElement.querySelector('.top-subtitle');
     expect(subtitle.textContent?.replace(/\s+/g, ' ').trim()).toBe('24 episodes · Netflix');
@@ -126,8 +143,8 @@ describe('ShowListItemContentComponent', () => {
     expect(title.textContent.trim()).toBe('Unknown show');
   });
 
-  it('should render year when withYear is true', () => {
-    createComponent({ show: mockShow, withYear: true });
+  it('should render year when year display option is true', () => {
+    createComponent({ show: mockShow, year: true });
     const title = fixture.nativeElement.querySelector('h2.title');
     expect(title.textContent.trim()).toBe('Test Show  (2023)');
   });
@@ -150,24 +167,24 @@ describe('ShowListItemContentComponent', () => {
     expect(btn).toBeFalsy();
   });
 
-  it('should render episode text when withEpisode is true', () => {
-    createComponent({ show: mockShow, withEpisode: true, episode: baseEpisode });
+  it('should render episode text when episode display option is true', () => {
+    createComponent({ show: mockShow, showEpisode: true, episode: baseEpisode });
     const text = fixture.nativeElement.querySelector('.next-episode-text');
     expect(text.textContent.trim()).toBe('S01E05 Episode Five');
   });
 
   it('should render show status when no episode and show is not ended', () => {
-    createComponent({ show: mockShow, tmdbShow: baseTmdbShow, withEpisode: true });
+    createComponent({ show: mockShow, tmdbShow: baseTmdbShow, showEpisode: true });
     const status = fixture.nativeElement.querySelector('.show-status');
     expect(status.textContent.trim()).toBe('Returning Series');
   });
 
-  it('should render TMDB first air date below show status when no episode and withFirstAirDate is true', () => {
+  it('should render TMDB first air date below show status when no episode and firstAirDate is true', () => {
     createComponent({
       show: mockShow,
       tmdbShow: { ...baseTmdbShow, status: 'Planned', first_air_date: '2027-06-15' },
-      withEpisode: true,
-      withFirstAirDate: true,
+      showEpisode: true,
+      firstAirDate: true,
     });
 
     const status = fixture.nativeElement.querySelector('.show-status');
@@ -176,12 +193,12 @@ describe('ShowListItemContentComponent', () => {
     expect(date.textContent.trim()).toBe('15. Jun. 2027 (Tue.)');
   });
 
-  it('should render TMDB first air date alone for an ended show without episode when withFirstAirDate is true', () => {
+  it('should render TMDB first air date alone for an ended show without episode when firstAirDate is true', () => {
     createComponent({
       show: mockShow,
       tmdbShow: { ...baseTmdbShow, status: 'Ended', first_air_date: '2008-01-20' },
-      withEpisode: true,
-      withFirstAirDate: true,
+      showEpisode: true,
+      firstAirDate: true,
     });
 
     expect(fixture.nativeElement.querySelector('.show-status')).toBeFalsy();
@@ -189,13 +206,13 @@ describe('ShowListItemContentComponent', () => {
     expect(date.textContent.trim()).toBe('20. Jan. 2008 (Sun.)');
   });
 
-  it('should fall back to TMDB first air date when episode has no first_aired and withFirstAirDate is true', () => {
+  it('should fall back to TMDB first air date when episode has no first_aired and firstAirDate is true', () => {
     createComponent({
       show: mockShow,
       tmdbShow: { ...baseTmdbShow, first_air_date: '2027-06-15' },
       episode: { ...baseEpisode, first_aired: null },
-      withEpisode: true,
-      withFirstAirDate: true,
+      showEpisode: true,
+      firstAirDate: true,
     });
 
     const date = fixture.nativeElement.querySelector('.next-episode-date');
@@ -208,8 +225,8 @@ describe('ShowListItemContentComponent', () => {
       show: mockShow,
       tmdbShow: { ...baseTmdbShow, first_air_date: '2027-06-15' },
       episode: baseEpisode,
-      withEpisode: true,
-      withFirstAirDate: true,
+      showEpisode: true,
+      firstAirDate: true,
     });
 
     const date = fixture.nativeElement.querySelector('.next-episode-date');
@@ -221,20 +238,20 @@ describe('ShowListItemContentComponent', () => {
     createComponent({
       show: mockShow,
       tmdbShow: { ...baseTmdbShow, status: 'Planned', first_air_date: '' },
-      withEpisode: true,
-      withFirstAirDate: true,
+      showEpisode: true,
+      firstAirDate: true,
     });
 
     expect(fixture.nativeElement.querySelector('.show-status').textContent.trim()).toBe('Planned');
     expect(fixture.nativeElement.querySelector('.first-air-date')).toBeFalsy();
   });
 
-  it('should not render TMDB first air date when withFirstAirDate is false', () => {
+  it('should not render TMDB first air date when firstAirDate is false', () => {
     createComponent({
       show: mockShow,
       tmdbShow: { ...baseTmdbShow, status: 'Returning Series', first_air_date: '2015-03-10' },
-      withEpisode: true,
-      withFirstAirDate: false,
+      showEpisode: true,
+      firstAirDate: false,
     });
 
     expect(fixture.nativeElement.querySelector('.show-status').textContent.trim()).toBe(
@@ -246,7 +263,7 @@ describe('ShowListItemContentComponent', () => {
   it('should show remaining episodes from compact sync progress before TMDB metadata loads', () => {
     createComponent({
       show: mockShow,
-      withEpisodesCount: true,
+      episodesCount: true,
       showProgress: {
         aired: 8,
         completed: 3,
@@ -260,7 +277,7 @@ describe('ShowListItemContentComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('5 remaining');
   });
 
-  it('should render progress bar when withProgressbar, showProgress, and showWatched', async () => {
+  it('should render progress bar when progressbar, showProgress, and showWatched', async () => {
     const showProgress = {
       completed: 0,
       aired: 0,
@@ -276,7 +293,7 @@ describe('ShowListItemContentComponent', () => {
       last_updated_at: null,
       reset_at: null,
     } as unknown as ShowWatched;
-    createComponent({ show: mockShow, withProgressbar: true, showProgress, showWatched });
+    createComponent({ show: mockShow, progressbar: true, showProgress, showWatched });
     for (const deferBlock of await fixture.getDeferBlocks()) {
       await deferBlock.render(DeferBlockState.Complete);
     }
@@ -304,7 +321,7 @@ describe('ShowListItemContentComponent', () => {
         last_updated_at: null,
         reset_at: null,
       } as unknown as ShowWatched,
-      withProgressbar: true,
+      progressbar: true,
     });
 
     expect(fixture.componentInstance.progress()).toBe(50);

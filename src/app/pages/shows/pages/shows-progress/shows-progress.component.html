@@ -4,11 +4,8 @@
   <t-shows
     [isLoggedIn]="authService.isLoggedIn()"
     [showsInfos]="showsInfos()"
+    [display]="SHOW_LIST_DISPLAY"
     [menu]="showItemMenu"
-    [back]="router.url"
-    withEpisode
-    withEpisodesCount
-    withProgressbar
     (addFavorite)="showService.addFavorite($event)"
     (removeFavorite)="showService.removeFavorite($event)"
   />

@@ -11,18 +11,12 @@
     >
       <t-artwork-image
         [src]="imageUrl()"
-        [cacheKey]="path"
-        [standInSrc]="standInUrl()"
-        standInClass="poster-stand-in"
         [width]="185"
         [height]="278"
         [alt]="imageAlt()"
-        [fallbackAlt]="resolvedFallbackAlt()"
-        fallbackVariant="poster"
-        priority
-        [disableFadeIn]="disableFadeIn()"
-        imageClass="image poster-thumbnail"
-        placeholderClass="poster-thumbnail"
+        [responsive]="artworkResponsive()"
+        [fallback]="artworkFallback()"
+        [loading]="artworkLoading()"
         (imageError)="onImageError()"
       />
     </a>
@@ -32,13 +26,8 @@
         [width]="185"
         [height]="278"
         [alt]="resolvedFallbackAlt()"
-        [fallbackAlt]="resolvedFallbackAlt()"
-        fallbackVariant="poster"
-        [isMissing]="isDefaultImage()"
-        priority
-        [disableFadeIn]="disableFadeIn()"
-        imageClass="image poster-thumbnail"
-        placeholderClass="poster-thumbnail"
+        [fallback]="artworkFallback()"
+        [loading]="artworkLoading()"
       />
     </div>
   }

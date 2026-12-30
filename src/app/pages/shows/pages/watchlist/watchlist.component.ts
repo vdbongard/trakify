@@ -5,9 +5,10 @@ import { EpisodeService } from '../../data/episode.service';
 import { ExecuteService } from '@services/execute.service';
 import { toEpisodeId } from '@helper/toShowId';
 import type { ShowInfo } from '@type/Show';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import type { ShowListDisplayOptions } from '@shared/components/shows/show-list.context';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
@@ -40,7 +41,6 @@ export default class WatchlistComponent {
   private readonly listService = inject(ListService);
   private readonly episodeService = inject(EpisodeService);
   private readonly executeService = inject(ExecuteService);
-  private readonly router = inject(Router);
   private readonly queryErrorNotice = inject(QueryErrorNoticeService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
   private readonly syncService = inject(SyncService);
@@ -85,6 +85,13 @@ export default class WatchlistComponent {
       (showInfo) => showInfo.show,
     ),
   });
+
+  protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
+    episodesCount: true,
+    episode: true,
+    firstAirDate: true,
+  };
+
   private watchlistItems = this.listService.watchlistItems;
   private episodes = this.episodeService.episodes;
   private tmdbShowQueries = this.tmdbService.getTmdbShowQueries(this.shows);

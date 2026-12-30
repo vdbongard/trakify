@@ -2,12 +2,13 @@ import { Component, computed, inject } from '@angular/core';
 import { TmdbService } from '../../data/tmdb.service';
 import { InfoService } from '../../data/info.service';
 import { ShowService } from '../../data/show.service';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { QueryPersistenceService } from '@services/query-persistence.service';
 import { SyncService } from '@services/sync.service';
 import { ShowsComponent } from '@shared/components/shows/shows.component';
+import type { ShowListDisplayOptions } from '@shared/components/shows/show-list.context';
 import { SpinnerComponent } from '@shared/components/spinner/spinner.component';
 import { InfiniteScrollComponent } from '@shared/components/infinite-scroll/infinite-scroll.component';
 import { createRoutePagedSlice } from '@services/create-route-paged-slice';
@@ -37,7 +38,6 @@ export default class ShowsProgressComponent {
   private readonly showService = inject(ShowService);
   private readonly infoService = inject(InfoService);
   private readonly tmdbService = inject(TmdbService);
-  private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly configService = inject(ConfigService);
   private readonly queryPersistence = inject(QueryPersistenceService, { optional: true });
@@ -75,4 +75,10 @@ export default class ShowsProgressComponent {
     this.tmdbShowQueries,
     this.pagedShowsInfosWithoutTmdb.items,
   );
+
+  protected readonly SHOW_LIST_DISPLAY: ShowListDisplayOptions = {
+    episode: true,
+    episodesCount: true,
+    progressbar: true,
+  };
 }

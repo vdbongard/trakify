@@ -6,6 +6,7 @@ import angular from 'angular-eslint';
 import singleAngularDeclaration from './eslint-rules/single-angular-declaration.js';
 import memberOrdering from './eslint-rules/member-ordering.js';
 import propertyModifiers from './eslint-rules/property-modifiers.js';
+import maxInputs from './eslint-rules/max-inputs.js';
 
 export default defineConfig([
   {
@@ -131,12 +132,14 @@ export default defineConfig([
           'single-angular-declaration': singleAngularDeclaration,
           'member-ordering': memberOrdering,
           'property-modifiers': propertyModifiers,
+          'max-inputs': maxInputs,
         },
       },
     },
     rules: {
       'trakify/single-angular-declaration': 'error',
       'trakify/member-ordering': 'error',
+      'trakify/max-inputs': ['error', { max: 8 }],
       'trakify/property-modifiers': [
         'error',
         {

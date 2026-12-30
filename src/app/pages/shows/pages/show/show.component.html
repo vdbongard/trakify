@@ -7,15 +7,10 @@
 } @else {
   <div class="container">
     <t-show-header
-      [isLoggedIn]="authService.isLoggedIn()"
+      [showInfo]="showInfo()"
       [posterPath]="posterPath()"
-      [showWatched]="showWatched()"
-      [tmdbShow]="tmdbShow()"
-      [show]="showData()"
-      [isFavorite]="isFavorite()"
-      [isSmall]="isSmall()"
+      [isLoggedIn]="authService.isLoggedIn()"
       [isNewShow]="isNewShow()"
-      [isWatchlist]="isWatchlist()"
       [disablePosterFadeIn]="!!info()?.tmdbShow"
       (addFavorite)="showService.addFavorite($event)"
       (removeFavorite)="showService.removeFavorite($event)"
@@ -34,20 +29,13 @@
     <t-show-details [tmdbShow]="tmdbShow()" [traktPersonSlugs]="traktPersonSlugs()" />
 
     <t-show-next-episode
-      [isLoggedIn]="authService.isLoggedIn()"
-      [isLoading]="nextEpisodeLoading()"
-      [isDetailsLoading]="nextEpisodeDetailsLoading()"
-      [isStillLoading]="nextEpisodeStillLoading()"
+      [showInfo]="showInfo()"
       [nextEpisode]="nextEpisode()"
-      [previousUrl]="previousUrl"
-      [showProgress]="showProgress()"
-      [progressView]="authService.isLoggedIn() ? progressView() : undefined"
+      [loading]="nextEpisodeLoadingState()"
+      [isLoggedIn]="authService.isLoggedIn()"
       [isNewShow]="isNewShow() ?? true"
-      [tmdbShow]="tmdbShow()"
-      [show]="showData()"
-      [showWatched]="showWatched()"
-      [isSeenLoading]="isSeenLoading()"
       [seenFeedbackEpisodeId]="seenFeedbackEpisodeId()"
+      [previousUrl]="previousUrl"
       (addEpisode)="addToHistory($event.episode, $event.show)"
       (removeEpisode)="executeService.removeEpisode($event.episode, $event.show)"
     />

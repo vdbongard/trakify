@@ -1,16 +1,13 @@
-@if ((episode() !== null || tmdbEpisode !== null) && show()) {
+@if (show()) {
   <div class="episode-header">
     <div class="episode-media">
       <t-episode-still
         [tmdbEpisode]="tmdbEpisode()"
         [hasEpisode]="!!episode()"
         [isStillLoading]="isStillLoading()"
-        [withLink]="withLink()"
-        [episodeLink]="episodeLink()"
-        [transitionName]="transitionName()"
-        [transitionTarget]="transitionTarget()"
-        [episodeInfo]="episodeInfo()"
-        [priority]="priority()"
+        [link]="stillLink()"
+        [transition]="still()?.transition"
+        [priority]="still()?.priority ?? false"
         (click)="onStillClick($event)"
       />
 

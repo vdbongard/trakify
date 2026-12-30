@@ -1,10 +1,16 @@
-import { Component, computed, input, output } from '@angular/core';
-import { TmdbShow, Video } from '@type/tmdb/show';
-import { Show, ShowWatched } from '@type/trakt/show';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { map } from 'rxjs';
+import { SM } from '@constants';
+import { Video } from '@type/tmdb/show';
+import { Show } from '@type/trakt/show';
+import type { DetailHeaderArtwork } from '@type/Artwork';
+import type { ShowInfo } from '@type/Show';
 import { getShowId } from '@helper/IdGetters';
 import { getTrailer } from '@helper/getTrailer';
 import { DetailHeaderComponent } from '@shared/components/detail-header/detail-header.component';
@@ -22,22 +28,29 @@ import { DetailHeaderComponent } from '@shared/components/detail-header/detail-h
   styleUrl: './show-header.component.scss',
 })
 export class ShowHeaderComponent {
-  show = input<Show>();
-  tmdbShow = input<TmdbShow>();
+  showInfo = input<ShowInfo>();
   posterPath = input<string>();
-  showWatched = input<ShowWatched>();
-  isLoggedIn = input<boolean>();
-  isFavorite = input<boolean>();
-  isSmall = input<boolean>();
+  isLoggedIn = input(false, { transform: booleanAttribute });
   isNewShow = input<boolean>();
-  isWatchlist = input<boolean>();
-  disablePosterFadeIn = input<boolean>();
+  disablePosterFadeIn = input(false, { transform: booleanAttribute });
 
   addFavorite = output<Show>();
   removeFavorite = output<Show>();
   addToWatchlist = output<Show>();
   removeFromWatchlist = output<Show>();
   showTrailer = output<Video>();
+
+  private readonly observer = inject(BreakpointObserver);
+
+  isSmall = toSignal(
+    this.observer.observe([`(max-width: ${SM})`]).pipe(map((breakpoint) => breakpoint.matches)),
+  );
+
+  show = computed(() => this.showInfo()?.show);
+  tmdbShow = computed(() => this.showInfo()?.tmdbShow ?? undefined);
+  showWatched = computed(() => this.showInfo()?.showWatched);
+  isFavorite = computed(() => this.showInfo()?.isFavorite);
+  isWatchlist = computed(() => this.showInfo()?.isWatchlist);
 
   isMissingPoster = computed(() =>
     Boolean(
@@ -62,6 +75,15 @@ export class ShowHeaderComponent {
   posterAlt = computed(() =>
     this.tmdbShow() || this.show() ? `${this.showTitle()} Poster` : 'Poster',
   );
+  headerArtwork = computed<DetailHeaderArtwork>(() => ({
+    path: this.posterPath(),
+    fallbackStandInPath: this.tmdbShow()?.poster_path,
+    alt: this.posterAlt(),
+    fallbackAlt: 'Poster',
+    isMissing: this.isMissingPoster(),
+    disableFadeIn: this.disablePosterFadeIn(),
+    transitionName: this.posterTransitionName(),
+  }));
   canFavorite = computed(() => Boolean(this.tmdbShow() && this.showWatched() && this.show()));
   favoriteIcon = computed(() => (this.isFavorite() ? 'star' : 'star_outline'));
   showActions = computed(() => Boolean(this.show() && this.tmdbShow()));

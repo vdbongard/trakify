@@ -7,10 +7,14 @@ import {
   output,
   signal,
 } from '@angular/core';
-import type { EpisodeFull, EpisodeProgress } from '@type/trakt/episode';
+import type { EpisodeFull } from '@type/trakt/episode';
 import type { Show } from '@type/trakt/show';
-import type { TmdbEpisode } from '@type/tmdb/episode';
-import type { EpisodeInfo } from '@type/Episode';
+import type {
+  EpisodeLoadingState,
+  EpisodeStillLink,
+  EpisodeStillOptions,
+  EpisodeView,
+} from '@type/Episode';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,21 +36,12 @@ import { SeenParticlesComponent } from '@shared/components/seen-particles/seen-p
   styleUrl: './base-episode.component.scss',
 })
 export class BaseEpisodeComponent {
-  episode = input<EpisodeFull>();
-  show = input<Show>();
-  episodeProgress = input<EpisodeProgress>();
-  tmdbEpisode = input<TmdbEpisode>();
+  episodeView = input<EpisodeView>();
   isLoggedIn = input(false, { transform: booleanAttribute });
   isNewShow = input(false, { transform: booleanAttribute });
-  isDetailsLoading = input(false, { transform: booleanAttribute });
-  isStillLoading = input(false, { transform: booleanAttribute });
-  isSeenLoading = input(false, { transform: booleanAttribute });
+  loading = input<EpisodeLoadingState>();
   seenFeedbackEpisodeId = input<number>();
-  withLink = input(false, { transform: booleanAttribute });
-  episodeInfo = input<EpisodeInfo>();
-  transitionName = input<string>();
-  transitionTarget = input(false, { transform: booleanAttribute });
-  priority = input(false, { transform: booleanAttribute });
+  still = input<EpisodeStillOptions>();
 
   addEpisode = output<{ episode: EpisodeFull; show: Show }>();
   removeEpisode = output<{ episode: EpisodeFull; show: Show }>();
@@ -57,6 +52,15 @@ export class BaseEpisodeComponent {
 
   seenClickBurst = signal(false);
   seenAction = signal<'seen' | 'unseen' | undefined>(undefined);
+
+  show = computed(() => this.episodeView()?.show);
+  episode = computed(() => this.episodeView()?.episode);
+  tmdbEpisode = computed(() => this.episodeView()?.tmdbEpisode);
+  episodeProgress = computed(() => this.episodeView()?.episodeProgress);
+
+  isDetailsLoading = computed(() => Boolean(this.loading()?.details));
+  isStillLoading = computed(() => Boolean(this.loading()?.still));
+  isSeenLoading = computed(() => Boolean(this.loading()?.seen));
 
   showSlug = computed(() => getShowSlug(this.show()));
 
@@ -78,6 +82,15 @@ export class BaseEpisodeComponent {
     const episode = this.episode()?.number;
     if (show === undefined || season === undefined || episode === undefined) return;
     return `/shows/s/${show}/season/${season}/episode/${episode}`;
+  });
+
+  stillLink = computed<EpisodeStillLink | undefined>(() => {
+    const stillOptions = this.still();
+    if (!stillOptions?.withLink && !stillOptions?.episodeInfo) return undefined;
+    return {
+      url: stillOptions.withLink ? this.episodeLink() : undefined,
+      episodeInfo: stillOptions.episodeInfo,
+    };
   });
 
   isInFuture = computed(() => {

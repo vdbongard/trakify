@@ -1,9 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { formatDate } from '@angular/common';
-import { EpisodeFull } from '@type/trakt/episode';
-import { ShowProgress } from '@type/trakt/progress';
-import { Show, ShowWatched } from '@type/trakt/show';
-import { TmdbShow } from '@type/tmdb/show';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,8 +8,8 @@ import { ShowProgressBarComponent } from './show-progress-bar/show-progress-bar.
 import { ShowListItemDetailsComponent } from './show-list-item-details/show-list-item-details.component';
 import { isShowEnded } from '@helper/isShowEnded';
 import { getRelativeDate } from '@helper/getRelativeDate';
-import { ShowMeta } from '@type/Chip';
-import type { ShowProgressSummary } from '@type/ShowProgress';
+import type { ShowInfo } from '@type/Show';
+import { SHOW_LIST_CONTEXT } from '../show-list.context';
 
 @Component({
   selector: 't-show-list-item-content',
@@ -29,29 +25,19 @@ import type { ShowProgressSummary } from '@type/ShowProgress';
   styleUrl: './show-list-item-content.component.scss',
 })
 export class ShowListItemContentComponent {
-  showProgress = input<ShowProgress>();
-  progressView = input<ShowProgressSummary>();
-  tmdbShow = input<TmdbShow>();
-  episode = input<EpisodeFull>();
-  show = input<Show>();
-  showMeta = input<ShowMeta[]>();
-  showWatched = input<ShowWatched>();
-  isLoggedIn = input<boolean>();
-  isFavorite = input<boolean>();
-  withYear = input<boolean>();
-  withEpisode = input<boolean>();
-  withFirstAirDate = input<boolean>();
-  withEpisodesCount = input<boolean>();
-  withProgressbar = input<boolean>();
-  withRelativeDate = input<boolean>();
+  showInfo = input.required<ShowInfo>();
 
-  addFavorite = output<Show>();
-  removeFavorite = output<Show>();
+  private readonly listContext = inject(SHOW_LIST_CONTEXT, { optional: true });
 
+  display = computed(() => this.listContext?.display() ?? {});
+  isLoggedIn = computed(() => this.listContext?.isLoggedIn() ?? false);
+  show = computed(() => this.showInfo().show);
+  tmdbShow = computed(() => this.showInfo().tmdbShow ?? undefined);
+  episode = computed(() => this.showInfo().nextEpisode);
   episodes = computed(() => this.tmdbShow()?.number_of_episodes ?? 0);
   network = computed(() => this.tmdbShow()?.networks?.[0]?.name);
   progress = computed(() => {
-    const progressView = this.progressView();
+    const progressView = this.showInfo().progressView;
     if (!progressView || !progressView.aired || progressView.aired <= 0) return 0;
     return ((progressView.completed ?? 0) / progressView.aired) * 100;
   });
@@ -59,7 +45,7 @@ export class ShowListItemContentComponent {
   private airDate = computed(() => {
     const episodeFirstAired = this.episode()?.first_aired;
     if (episodeFirstAired) return episodeFirstAired;
-    if (this.withFirstAirDate()) return this.tmdbShow()?.first_air_date || undefined;
+    if (this.display().firstAirDate) return this.tmdbShow()?.first_air_date || undefined;
     return undefined;
   });
   firstAiredDate = computed(() => {
@@ -71,22 +57,28 @@ export class ShowListItemContentComponent {
     getRelativeDate(this.episode()?.first_aired ?? null, 'd. MMM. yyyy (E.)'),
   );
   episodeDate = computed(() =>
-    this.withRelativeDate() && this.episode()?.first_aired
+    this.display().relativeDate && this.episode()?.first_aired
       ? this.firstAiredRelativeDate()
       : this.firstAiredDate(),
   );
   hasDetails = computed(
     () =>
       Boolean(
-        this.withEpisode() &&
+        this.display().episode &&
         (this.episode() ||
           !this.isShowEnded() ||
-          (this.withFirstAirDate() && this.firstAiredDate())),
-      ) || Boolean(this.showMeta()?.length),
+          (this.display().firstAirDate && this.firstAiredDate())),
+      ) || Boolean(this.showInfo().showMeta?.length),
   );
 
-  preventEvent(event: Event): void {
+  onFavoriteClick(event: Event): void {
     event.stopPropagation();
     event.preventDefault();
+    const show = this.show();
+    if (this.showInfo().isFavorite) {
+      this.listContext?.emitRemoveFavorite(show);
+    } else {
+      this.listContext?.emitAddFavorite(show);
+    }
   }
 }

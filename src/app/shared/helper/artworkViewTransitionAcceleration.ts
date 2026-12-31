@@ -1,4 +1,7 @@
+import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
+
 const ARTWORK_GROUP_PATTERN = /^::view-transition-group\((?:show-|person-).+\)$/;
+const EPISODE_STILL_GROUP = `::view-transition-group(${EPISODE_STILL_TRANSITION_NAME})`;
 const UA_GROUP_ANIMATION_PREFIX = '-ua-view-transition-group-anim-';
 const ASPECT_RATIO_TOLERANCE = 0.03;
 
@@ -74,7 +77,7 @@ function promoteSingleAnimation(animation: Animation): Animation | null {
   if (!(effect instanceof KeyframeEffect)) return null;
 
   const pseudoElement = effect.pseudoElement;
-  if (!pseudoElement || !ARTWORK_GROUP_PATTERN.test(pseudoElement)) return null;
+  if (!pseudoElement || !isArtworkGroupPseudoElement(pseudoElement)) return null;
 
   const keyframes = effect.getKeyframes();
   if (keyframes.length < 2) return null;
@@ -165,6 +168,10 @@ function extractGroupGeometry(
     scaleX,
     scaleY,
   };
+}
+
+function isArtworkGroupPseudoElement(pseudoElement: string): boolean {
+  return pseudoElement === EPISODE_STILL_GROUP || ARTWORK_GROUP_PATTERN.test(pseudoElement);
 }
 
 function hasCompatibleAspectRatio(

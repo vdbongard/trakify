@@ -13,9 +13,14 @@ import {
 } from './helpers/api';
 import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
+  probeArtworkTransition,
+  readArtworkTransitionProbe,
   recordedNames,
   recordTransitionNames,
+  resetArtworkTransitionProbe,
   STILL_TRANSITION_NAME as STILL_NAME,
+  waitForViewTransition,
+  type VisualRect,
 } from './helpers/transitions';
 import {
   breakingBad,
@@ -491,6 +496,84 @@ test.describe('History', () => {
       STILL_NAME,
     );
     expect((await recordedNames(page)).new.at(-1)).toEqual([STILL_NAME]);
+  });
+
+  test('compositor-accelerates the episode-still morph between History and Episode', async ({
+    page,
+  }) => {
+    const measureRect = (locator: Locator): Promise<VisualRect> =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      });
+    const expectRectCloseTo = (actual: VisualRect, expected: VisualRect): void => {
+      expect(actual.left).toBeCloseTo(expected.left, 0);
+      expect(actual.top).toBeCloseTo(expected.top, 0);
+      expect(actual.width).toBeCloseTo(expected.width, 0);
+      expect(actual.height).toBeCloseTo(expected.height, 0);
+    };
+
+    await mockFollowedRewatch(page);
+    await probeArtworkTransition(page, `::view-transition-group(${STILL_NAME})`);
+
+    await page.goto('/shows/history');
+    const thumbnail = page.locator('t-history-item img.artwork-image').first();
+    await expect(thumbnail).toBeVisible();
+    await waitForViewTransition(page);
+
+    const historyThumbRect = await measureRect(thumbnail);
+    await resetArtworkTransitionProbe(page);
+
+    const cdp = await page.context().newCDPSession(page);
+    const traceEvents: { name?: string; args?: { data?: Record<string, unknown> } }[] = [];
+    cdp.on('Tracing.dataCollected', (event) => {
+      traceEvents.push(...(event.value as typeof traceEvents));
+    });
+    const traceComplete = new Promise<void>((resolve) =>
+      cdp.once('Tracing.tracingComplete', () => resolve()),
+    );
+    await cdp.send('Tracing.start', { categories: 'blink.animations' });
+
+    await page
+      .getByRole('link', { name: /S01E01/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/shows/s/breaking-bad/season/1/episode/1');
+    const heroStill = page.locator('t-episode-still .still-wrapper');
+    await expect(heroStill).toBeVisible();
+    await waitForViewTransition(page);
+
+    await cdp.send('Tracing.end');
+    await traceComplete;
+    await cdp.detach();
+
+    const episodeStillRect = await measureRect(heroStill);
+    const outboundProbe = await readArtworkTransitionProbe(page);
+    expect(outboundProbe.groupAnimationProperties).toEqual([['transform']]);
+    expect(outboundProbe.groupSnapshots).toHaveLength(1);
+    expect(outboundProbe.groupSnapshots[0].easing).toBe('ease');
+    expectRectCloseTo(outboundProbe.groupSnapshots[0].from, historyThumbRect);
+    expectRectCloseTo(outboundProbe.groupSnapshots[0].to, episodeStillRect);
+
+    const widthHeightFailures = traceEvents.filter(
+      (event) =>
+        event.name === 'Animation' &&
+        Array.isArray(event.args?.data?.['unsupportedProperties']) &&
+        (event.args?.data?.['unsupportedProperties'] as string[]).includes('width'),
+    );
+    expect(widthHeightFailures).toEqual([]);
+
+    await page.goBack();
+    await expect(page).toHaveURL('/shows/history');
+    await expect(thumbnail).toBeVisible();
+    await waitForViewTransition(page);
+
+    const returnProbe = await readArtworkTransitionProbe(page);
+    expect(returnProbe.groupAnimationProperties).toEqual([['transform'], ['transform']]);
+    expect(returnProbe.groupSnapshots).toHaveLength(2);
+    expect(returnProbe.groupSnapshots[1].easing).toBe('ease');
+    expectRectCloseTo(returnProbe.groupSnapshots[1].from, episodeStillRect);
+    expectRectCloseTo(returnProbe.groupSnapshots[1].to, historyThumbRect);
   });
 
   test('prefetches History page 1 when hovering the History tab', async ({ page }) => {

@@ -190,6 +190,50 @@ describe('accelerateArtworkViewTransition', () => {
     );
   });
 
+  it('promotes episode-still artwork morphs on 16:9 transitions', async () => {
+    const { animation, cancelSpy } = createMockUaGroupAnimation({
+      pseudoElement: '::view-transition-group(episode-still)',
+      animationName: '-ua-view-transition-group-anim-episode-still',
+      from: {
+        width: '192px',
+        height: '108px',
+        transform: 'matrix(1, 0, 0, 1, 24, 180)',
+        easing: 'ease',
+      },
+      to: {},
+    });
+
+    vi.spyOn(document, 'getAnimations').mockReturnValue([animation]);
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      width: '768px',
+      height: '432px',
+      transform: 'matrix(1, 0, 0, 1, 24, 80)',
+      transformOrigin: '384px 216px',
+    } as CSSStyleDeclaration);
+    const animateSpy = vi
+      .spyOn(document.documentElement, 'animate')
+      .mockReturnValue({ startTime: null, cancel: vi.fn() } as unknown as Animation);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+
+    const { transition, resolveReady } = createDeferredTransition();
+    accelerateArtworkViewTransition(transition);
+    resolveReady();
+    await flushMicrotasks();
+
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(animateSpy).toHaveBeenCalledWith(
+      [
+        { transform: 'translate3d(-264px, 18px, 0) scale(0.25, 0.25)' },
+        { transform: 'translate3d(24px, 80px, 0) scale(1, 1)' },
+      ],
+      expect.objectContaining({
+        pseudoElement: '::view-transition-group(episode-still)',
+        easing: 'ease',
+        fill: 'backwards',
+      }),
+    );
+  });
+
   it('skips non-artwork groups, zero-duration animations, and non-2D transforms', async () => {
     const rootAnimation = createMockUaGroupAnimation({
       pseudoElement: '::view-transition-group(root)',

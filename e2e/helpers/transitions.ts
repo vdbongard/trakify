@@ -238,7 +238,7 @@ export interface TransitionPerformanceProbe {
   groupSnapshots: TransitionGroupSnapshot[];
 }
 
-export async function probeShowPosterTransition(
+export async function probeArtworkTransition(
   page: Page,
   targetPseudoElement: string,
 ): Promise<void> {
@@ -347,7 +347,7 @@ export async function probeShowPosterTransition(
   }, targetPseudoElement);
 }
 
-export function resetShowPosterTransitionProbe(page: Page): Promise<void> {
+export function resetArtworkTransitionProbe(page: Page): Promise<void> {
   return page.evaluate(() => {
     const probe = (window as unknown as { transitionPerformanceProbe?: TransitionPerformanceProbe })
       .transitionPerformanceProbe;
@@ -358,7 +358,7 @@ export function resetShowPosterTransitionProbe(page: Page): Promise<void> {
   });
 }
 
-export function readShowPosterTransitionProbe(page: Page): Promise<TransitionPerformanceProbe> {
+export function readArtworkTransitionProbe(page: Page): Promise<TransitionPerformanceProbe> {
   return page.evaluate(
     () =>
       (window as unknown as { transitionPerformanceProbe?: TransitionPerformanceProbe })

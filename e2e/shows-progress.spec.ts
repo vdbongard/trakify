@@ -14,13 +14,13 @@ import {
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
-  probeShowPosterTransition,
+  probeArtworkTransition,
   readAnimatedTransitionGroups,
-  readShowPosterTransitionProbe,
+  readArtworkTransitionProbe,
   recordAnimatedTransitionGroups,
   recordTransitionNames,
   recordedNames,
-  resetShowPosterTransitionProbe,
+  resetArtworkTransitionProbe,
   waitForViewTransition,
   type VisualRect,
 } from './helpers/transitions';
@@ -492,7 +492,7 @@ test.describe('Shows progress', () => {
     await mockTmdbShow(page, targetShow, tmdbShowsById[String(targetShow.ids.tmdb)]);
 
     await recordTransitionNames(page);
-    await probeShowPosterTransition(page, `::view-transition-group(show-${targetShow.ids.slug})`);
+    await probeArtworkTransition(page, `::view-transition-group(show-${targetShow.ids.slug})`);
 
     const measureElementRect = (locator: Locator): Promise<VisualRect> =>
       locator.evaluate((element) => {
@@ -514,7 +514,7 @@ test.describe('Shows progress', () => {
     const listPosterRect = await measureElementRect(
       page.getByRole('img', { name: 'Perf Show 1 Poster' }),
     );
-    await resetShowPosterTransitionProbe(page);
+    await resetArtworkTransitionProbe(page);
 
     const cdp = await page.context().newCDPSession(page);
     const traceEvents: { name?: string; args?: { data?: Record<string, unknown> } }[] = [];
@@ -542,7 +542,7 @@ test.describe('Shows progress', () => {
     expect(transitions.old.at(-1)).toEqual([`show-${targetShow.ids.slug}`]);
     expect(transitions.new.at(-1)).toEqual([`show-${targetShow.ids.slug}`]);
 
-    const outboundProbe = await readShowPosterTransitionProbe(page);
+    const outboundProbe = await readArtworkTransitionProbe(page);
     expect(outboundProbe.indexedDbPutsDuringTransition).toBe(0);
     expect(outboundProbe.groupAnimationProperties).toEqual([['transform']]);
     expect(outboundProbe.groupSnapshots).toHaveLength(1);
@@ -565,7 +565,7 @@ test.describe('Shows progress', () => {
     await expect(page.getByRole('heading', { name: 'Perf Show 1', exact: true })).toBeVisible();
     await waitForViewTransition(page);
 
-    const returnProbe = await readShowPosterTransitionProbe(page);
+    const returnProbe = await readArtworkTransitionProbe(page);
     expect(returnProbe.groupAnimationProperties).toEqual([['transform'], ['transform']]);
     expect(returnProbe.groupSnapshots).toHaveLength(2);
     expect(returnProbe.groupSnapshots[1].zIndex).toBe('50');

@@ -86,8 +86,8 @@ carries no season list. The season detail is kept as a fallback, and the show-le
   `view-transition-class: detail-artwork` (`z-index: 50`) so both outbound and return morphs stay
   layered without injecting a dynamic `<style>` element (keeping a dynamic stylesheet fallback only
   when `view-transition-class` is unsupported).
-- When `transition.ready` resolves for a same-aspect-ratio `show-*` or `person-*` morph,
-  `accelerateArtworkViewTransition` replaces Chromium's main-thread `width`/`height` UA group
+- When `transition.ready` resolves for a same-aspect-ratio `show-*`, `person-*`, or `episode-still`
+  morph, `accelerateArtworkViewTransition` replaces Chromium's main-thread `width`/`height` UA group
   animation with a compositor-accelerated `transform`-only WAAPI animation (`translate3d` +
   `scale`), and `QueryPersistenceService` defers coalesced IndexedDB writes until
   `ViewTransitionService.whenFinished()` so persistence never stalls frames mid-morph.

@@ -78,6 +78,7 @@ describe('PosterCarouselComponent', () => {
     const firstImage = links[0].querySelector('img.artwork-image') as HTMLImageElement;
     expect(firstImage.src).toBe('https://image.tmdb.org/t/p/w185/lioness.jpg');
     expect(firstImage.alt).toBe('Lioness');
+    expect(firstImage.getAttribute('fetchpriority')).toBe('low');
     expect(firstImage.classList.contains('not-loaded')).toBe(true);
     firstImage.dispatchEvent(new Event('load'));
     fixture.detectChanges();

@@ -14,7 +14,7 @@
           [index]="$index + offset()"
           [disableDeferral]="isRowNearReturningShow($index)"
           [eagerImage]="eagerImages() || isRowNearReturningShow($index)"
-          [disableViewTransition]="isPosterTransitionDisabled() || isOtherRowDuringReturn($index)"
+          [viewTransitionName]="returningShowTransitionName($index)"
         />
       }
     </div>

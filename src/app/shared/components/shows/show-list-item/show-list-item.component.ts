@@ -1,5 +1,4 @@
 import {
-  afterEveryRender,
   booleanAttribute,
   Component,
   computed,
@@ -12,7 +11,6 @@ import { IMAGE_PREFIX_W185 } from '@constants';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { ShowListItemContentComponent } from '@shared/components/shows/show-list-item-content/show-list-item-content.component';
 import { ShowListItemActionsComponent } from './show-list-item-actions/show-list-item-actions.component';
-import { getShowId } from '@helper/IdGetters';
 import { getShowPosterPath } from '@helper/getShowPosterPath';
 import type {
   ArtworkFallbackOptions,
@@ -36,6 +34,7 @@ export class ShowListItemComponent {
   index = input<number>();
   eagerImage = input(false, { transform: booleanAttribute });
   disableViewTransition = input(false, { transform: booleanAttribute });
+  viewTransitionName = input<string | null>(null);
 
   private readonly listContext = inject(SHOW_LIST_CONTEXT, { optional: true });
 
@@ -107,21 +106,21 @@ export class ShowListItemComponent {
     mode: this.imageLoading(),
   }));
 
+  isViewTransitionDisabled = computed(
+    () => this.disableViewTransition() || Boolean(this.listContext?.isPosterTransitionDisabled?.()),
+  );
+
+  resolvedViewTransitionName = computed(() =>
+    this.isViewTransitionDisabled() ? null : this.viewTransitionName(),
+  );
+
   protected readonly POSTER_SIZE: ArtworkSize = { width: 185, height: 278 };
   protected readonly POSTER_RESPONSIVE: ArtworkResponsiveOptions = {
     srcsetWidths: ShowListItemComponent.posterSrcsetWidths,
     sizes: '(min-width: 1200px) 160px, (min-width: 576px) 128px, 80px',
   };
 
-  constructor() {
-    afterEveryRender(() => {
-      this.setViewTransitionName();
-    });
-  }
-
-  private setViewTransitionName(): void {
-    this.posterArtwork()?.setTransitionName(
-      this.disableViewTransition() || !this.show() ? null : getShowId(this.show()),
-    );
+  setOutboundTransitionName(name: string | null): void {
+    this.posterArtwork()?.setTransitionName(this.isViewTransitionDisabled() ? null : name);
   }
 }

@@ -74,58 +74,84 @@ describe('DetailHeaderComponent', () => {
     expect(standIn?.src).toBe('https://image.tmdb.org/t/p/w154/show.jpg');
   });
 
-  it('removes the view-transition stylesheet when the view transition finishes', async () => {
-    let finishTransition!: () => void;
-    const finished = new Promise<void>((resolve) => (finishTransition = resolve));
-    TestBed.inject(ViewTransitionService).track({ finished } as ViewTransition);
-
-    fixture.componentRef.setInput('artwork', { transitionName: 'detail-finish-test' });
+  it('uses static view-transition-class without injecting a dynamic stylesheet when supported', () => {
+    fixture.componentRef.setInput('artwork', { transitionName: 'detail-class-test' });
     fixture.detectChanges();
 
-    expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
-
-    fixture.destroy();
-    await Promise.resolve();
-
-    expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
-
-    finishTransition();
-
-    await vi.waitFor(() => expect(findTransitionStyle('detail-finish-test')).toBeUndefined());
+    const frame = fixture.nativeElement.querySelector('.poster-frame') as HTMLElement;
+    expect(getComputedStyle(frame).getPropertyValue('view-transition-class').trim()).toBe(
+      'detail-artwork',
+    );
+    expect(findTransitionStyle('detail-class-test')).toBeUndefined();
   });
 
-  it('removes the view-transition stylesheet right away when no view transition is running', async () => {
-    fixture.componentRef.setInput('artwork', { transitionName: 'detail-immediate-test' });
-    fixture.detectChanges();
-
-    expect(findTransitionStyle('detail-immediate-test')).toBeTruthy();
-
-    fixture.destroy();
-
-    await vi.waitFor(() => expect(findTransitionStyle('detail-immediate-test')).toBeUndefined());
-  });
-
-  it('removes the view-transition stylesheet after timeout when a transition never finishes', () => {
-    TestBed.inject(ViewTransitionService).track({
-      finished: new Promise<void>(() => undefined),
-    } as unknown as ViewTransition);
-
-    fixture.componentRef.setInput('artwork', { transitionName: 'detail-timeout-test' });
-    fixture.detectChanges();
-
-    expect(findTransitionStyle('detail-timeout-test')).toBeTruthy();
-
-    vi.useFakeTimers();
+  it('removes the fallback view-transition stylesheet when the view transition finishes', async () => {
+    const supportsSpy = vi.spyOn(CSS, 'supports').mockReturnValue(false);
     try {
+      let finishTransition!: () => void;
+      const finished = new Promise<void>((resolve) => (finishTransition = resolve));
+      TestBed.inject(ViewTransitionService).track({ finished } as ViewTransition);
+
+      fixture.componentRef.setInput('artwork', { transitionName: 'detail-finish-test' });
+      fixture.detectChanges();
+
+      expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
+
       fixture.destroy();
+      await Promise.resolve();
+
+      expect(findTransitionStyle('detail-finish-test')).toBeTruthy();
+
+      finishTransition();
+
+      await vi.waitFor(() => expect(findTransitionStyle('detail-finish-test')).toBeUndefined());
+    } finally {
+      supportsSpy.mockRestore();
+    }
+  });
+
+  it('removes the fallback view-transition stylesheet right away when no view transition is running', async () => {
+    const supportsSpy = vi.spyOn(CSS, 'supports').mockReturnValue(false);
+    try {
+      fixture.componentRef.setInput('artwork', { transitionName: 'detail-immediate-test' });
+      fixture.detectChanges();
+
+      expect(findTransitionStyle('detail-immediate-test')).toBeTruthy();
+
+      fixture.destroy();
+
+      await vi.waitFor(() => expect(findTransitionStyle('detail-immediate-test')).toBeUndefined());
+    } finally {
+      supportsSpy.mockRestore();
+    }
+  });
+
+  it('removes the fallback view-transition stylesheet after timeout when a transition never finishes', () => {
+    const supportsSpy = vi.spyOn(CSS, 'supports').mockReturnValue(false);
+    try {
+      TestBed.inject(ViewTransitionService).track({
+        finished: new Promise<void>(() => undefined),
+      } as unknown as ViewTransition);
+
+      fixture.componentRef.setInput('artwork', { transitionName: 'detail-timeout-test' });
+      fixture.detectChanges();
 
       expect(findTransitionStyle('detail-timeout-test')).toBeTruthy();
 
-      vi.advanceTimersByTime(5000);
+      vi.useFakeTimers();
+      try {
+        fixture.destroy();
 
-      expect(findTransitionStyle('detail-timeout-test')).toBeUndefined();
+        expect(findTransitionStyle('detail-timeout-test')).toBeTruthy();
+
+        vi.advanceTimersByTime(5000);
+
+        expect(findTransitionStyle('detail-timeout-test')).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     } finally {
-      vi.useRealTimers();
+      supportsSpy.mockRestore();
     }
   });
 

@@ -1,4 +1,4 @@
-import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, viewChild } from '@angular/core';
 import { MatRippleModule } from '@angular/material/core';
 import { Router, RouterLink } from '@angular/router';
 import { ShowListItemComponent } from '@shared/components/shows/show-list-item/show-list-item.component';
@@ -22,10 +22,12 @@ export class ShowListItemWrapperComponent {
   index = input<number>();
   eagerImage = input(false, { transform: booleanAttribute });
   disableDeferral = input(false, { transform: booleanAttribute });
-  disableViewTransition = input(false, { transform: booleanAttribute });
+  viewTransitionName = input<string | null>(null);
 
   private readonly router = inject(Router);
   private readonly listContext = inject(SHOW_LIST_CONTEXT, { optional: true });
+
+  private readonly listItem = viewChild(ShowListItemComponent);
 
   isDeferredRow = computed(
     () => !this.disableDeferral() && (this.index() ?? 0) >= DEFERRED_SHOW_ROW_START_INDEX,
@@ -43,5 +45,9 @@ export class ShowListItemWrapperComponent {
 
   get back(): string {
     return this.router.url;
+  }
+
+  setOutboundTransitionName(name: string | null): void {
+    this.listItem()?.setOutboundTransitionName(name);
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
 
 @Injectable({
   providedIn: 'root',
@@ -7,14 +7,14 @@ export class PosterCacheService {
   static readonly defaultPosterUrl = '/poster.png';
   static readonly defaultStillUrl = '/still.png';
 
-  private readonly paintedPosterUrls = signal<ReadonlySet<string>>(new Set());
-  private readonly paintedPosterUrlsByPath = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly paintedPosterUrls = new Set<string>();
+  private readonly paintedPosterUrlsByPath = new Map<string, string>();
 
   recordPoster(posterPath: string, imageUrl: string): void {
     if (!posterPath || !imageUrl) return;
     this.recordUrl(imageUrl);
-    if (this.paintedPosterUrlsByPath().get(posterPath) === imageUrl) return;
-    this.paintedPosterUrlsByPath.update((byPath) => new Map(byPath).set(posterPath, imageUrl));
+    if (this.paintedPosterUrlsByPath.get(posterPath) === imageUrl) return;
+    this.paintedPosterUrlsByPath.set(posterPath, imageUrl);
   }
 
   recordPosterFromEvent(posterPath: string | undefined, event: Event, fallbackUrl?: string): void {
@@ -26,17 +26,17 @@ export class PosterCacheService {
   }
 
   recordUrl(imageUrl: string): void {
-    if (!imageUrl || this.paintedPosterUrls().has(imageUrl)) return;
-    this.paintedPosterUrls.update((painted) => new Set(painted).add(imageUrl));
+    if (!imageUrl || this.paintedPosterUrls.has(imageUrl)) return;
+    this.paintedPosterUrls.add(imageUrl);
   }
 
   isUrlPainted(imageUrl: string | undefined): boolean {
-    return imageUrl !== undefined && this.paintedPosterUrls().has(imageUrl);
+    return imageUrl !== undefined && this.paintedPosterUrls.has(imageUrl);
   }
 
   getPaintedUrl(posterPath: string | null | undefined): string | undefined {
     if (!posterPath) return undefined;
-    return this.paintedPosterUrlsByPath().get(posterPath);
+    return this.paintedPosterUrlsByPath.get(posterPath);
   }
 
   getStandInUrl(

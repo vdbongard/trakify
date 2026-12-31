@@ -18,6 +18,7 @@
 }
 
 .poster-slot {
+  --artwork-view-transition-class: detail-artwork;
   aspect-ratio: 2 / 3;
   cursor: pointer;
   contain: paint;

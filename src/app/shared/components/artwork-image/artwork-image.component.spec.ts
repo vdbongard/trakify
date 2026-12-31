@@ -123,6 +123,12 @@ describe('ArtworkImageComponent', () => {
     expect(image?.sizes).toBe('(min-width: 576px) 144px, 80px');
     expect(image?.getAttribute('loading')).toBe('eager');
     expect(image?.getAttribute('fetchpriority')).toBe('high');
+
+    fixture.componentRef.setInput('loading', { fetchPriority: 'low' });
+    fixture.detectChanges();
+
+    expect(image?.getAttribute('loading')).toBe('lazy');
+    expect(image?.getAttribute('fetchpriority')).toBe('low');
   });
 
   it('renders a stand-in image underneath without hiding the main image', () => {

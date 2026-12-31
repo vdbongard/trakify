@@ -22,12 +22,13 @@ A name left on an element is captured by every later transition. When that later
 counterpart, the browser holds the old artwork on top of the arriving page instead of morphing it
 anywhere. So:
 
-- The History row and the Show page's Next Episode still are named on the click that starts the
-  navigation, not on render.
+- The History row, Show list rows, carousels, and the Show page's Next Episode still are named
+  only for the transition they participate in (`NavigationStart` / click or `returningShowSlug`),
+  never at rest.
 - The Episode page keeps its still's name at rest, so a later back or forward navigation can morph
   it out — between two Episodes, back to the Show page, or back to the History row.
-- A view that names its artwork up front (the Show page coming back from an Episode) drops the name
-  once that one morph has run, using `ViewTransitionService.finished`.
+- A view that names its artwork up front (the Show page coming back from an Episode, or a Show list
+  returning from a Show) drops the name once that one morph has run, using `ViewTransitionService`.
 
 The History page clears the row it named before naming another. This matters because a rewatch
 lists the same Episode twice, and a view transition is dropped when two elements in one view share
@@ -80,7 +81,13 @@ carries no season list. The season detail is kept as a fallback, and the show-le
   snapshot to the outgoing one, which only works while the outgoing one is fading out. Holding the
   outgoing artwork breaks that and washes the artwork out to near-white. The blend comes from a UA
   animation, so the override is `!important`.
-- Named UI layers (wrapper, toolbar and its shadow, snackbar) sit above the page transition.
+- Named UI layers (wrapper, toolbar and its shadow, snackbar) sit above the page transition, and
+  detail header artwork plus participating Show list and carousel posters share
+  `view-transition-class: detail-artwork` (`z-index: 50`) so both outbound and return morphs stay
+  layered without injecting a dynamic `<style>` element (keeping a dynamic stylesheet fallback only
+  when `view-transition-class` is unsupported).
+- `QueryPersistenceService` defers coalesced IndexedDB writes until
+  `ViewTransitionService.whenFinished()` so persistence never stalls frames mid-morph.
 - Paint `html` and `::view-transition` with `var(--mat-sys-surface)`, skip same-route `/shows/search`
   query updates, and skip router transitions on coarse-pointer devices while a virtual keyboard is
   open or settling (`VirtualKeyboardService`) to avoid Chrome Android's dark-theme white flash when

@@ -309,11 +309,15 @@ describe('ShowListItemComponent', () => {
     expect(image.getAttribute('decoding')).toBe('sync');
   });
 
-  it('removes and restores view-transition-name when disableViewTransition toggles', () => {
+  it('keeps view-transition-name empty at rest and respects viewTransitionName and disableViewTransition', () => {
     fixture.componentRef.setInput('showInfo', makeShowInfo({ tmdbShow: mockTmdbShow }));
     fixture.detectChanges();
 
     const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    expect(image.style.getPropertyValue('view-transition-name')).toBe('');
+
+    fixture.componentRef.setInput('viewTransitionName', `show-${mockShow.ids.slug}`);
+    fixture.detectChanges();
     expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
 
     fixture.componentRef.setInput('disableViewTransition', true);
@@ -323,6 +327,16 @@ describe('ShowListItemComponent', () => {
     fixture.componentRef.setInput('disableViewTransition', false);
     fixture.detectChanges();
     expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
+
+    fixture.componentRef.setInput('viewTransitionName', null);
+    fixture.detectChanges();
+    expect(image.style.getPropertyValue('view-transition-name')).toBe('');
+
+    fixture.componentInstance.setOutboundTransitionName(`show-${mockShow.ids.slug}`);
+    expect(image.style.getPropertyValue('view-transition-name')).toBe(`show-${mockShow.ids.slug}`);
+
+    fixture.componentInstance.setOutboundTransitionName(null);
+    expect(image.style.getPropertyValue('view-transition-name')).toBe('');
   });
 });
 

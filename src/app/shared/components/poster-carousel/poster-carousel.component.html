@@ -18,6 +18,7 @@
             [alt]="entry.item.imageAlt"
             [responsive]="CAROUSEL_RESPONSIVE"
             [fallback]="entry.fallback"
+            [loading]="CAROUSEL_LOADING"
             [transitionName]="entry.item.viewTransitionName || null"
             (imageError)="onImageError(entry.item)"
           />

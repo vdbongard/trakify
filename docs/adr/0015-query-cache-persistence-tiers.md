@@ -79,6 +79,17 @@ extra History pages beyond page 1 are trimmed; when `lastActivity.episodes.watch
 when `ExecuteService` mutates Plays, the History query is reset/invalidated so only page 1 refetches
 instead of re-fetching deep scrolled pages.
 
+## Write coalescing, deduplication, and view-transition deferral
+
+`@tanstack/query-persist-client-core` triggers `persistClient` on every `QueryCache` `added`,
+`updated`, or `removed` event, including ephemeral Tier 3 queries. To prevent full-cache IndexedDB
+structured-clone storms from blocking the main thread during route transitions,
+`QueryPersistenceService` skips writes whose persisted-query signature (`persistedClientSignature`)
+has not changed, and `createIndexedDbPersister` coalesces concurrent/queued writes (latest-wins per
+batch, strictly ordered around `removeClient` and `restoreClient`) and defers writes until an active
+`ViewTransition` settles (flushing immediately on `pagehide`, `visibilitychange: hidden`, or
+`restoreClient`).
+
 ## Consequences
 
 Every new TanStack Query must choose a tier explicitly: omit `meta: { persist: true }` for Tier 3

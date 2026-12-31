@@ -16,7 +16,12 @@ import { IMAGE_PREFIX_W185 } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
-import type { ArtworkFallbackOptions, ArtworkResponsiveOptions, ArtworkSize } from '@type/Artwork';
+import type {
+  ArtworkFallbackOptions,
+  ArtworkLoadingOptions,
+  ArtworkResponsiveOptions,
+  ArtworkSize,
+} from '@type/Artwork';
 import type { PosterCarouselItem } from '@type/PosterCarousel';
 
 @Component({
@@ -74,6 +79,7 @@ export class PosterCarouselComponent {
   });
 
   protected readonly CAROUSEL_SIZE: ArtworkSize = { width: 185, height: 278 };
+  protected readonly CAROUSEL_LOADING: ArtworkLoadingOptions = { fetchPriority: 'low' };
   protected readonly CAROUSEL_RESPONSIVE: ArtworkResponsiveOptions = {
     srcsetWidths: PosterCarouselComponent.carouselSrcsetWidths,
     sizes: '(min-width: 576px) 144px, 80px',

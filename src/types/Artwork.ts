@@ -26,6 +26,7 @@ export interface ArtworkStandIn {
 
 export interface ArtworkLoadingOptions {
   readonly priority?: boolean;
+  readonly fetchPriority?: 'high' | 'low';
   readonly mode?: 'eager' | 'lazy';
   readonly disableFadeIn?: boolean;
   readonly standIn?: ArtworkStandIn;

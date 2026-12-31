@@ -4,7 +4,8 @@ import { ShowsComponent } from './shows.component';
 import { ShowListItemWrapperComponent } from './show-list-item-wrapper/show-list-item-wrapper.component';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { NavigationCancel, NavigationStart, provideRouter, Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { mockShow } from '@shared/mocks/mockShow';
 import { ViewTransitionService } from '@services/view-transition.service';
 import type { ShowInfo } from '@type/Show';
@@ -103,12 +104,12 @@ describe('ShowsComponent', () => {
     const rowWrappers = wrappers(fixture);
     expect(rowWrappers[20].disableDeferral()).toBe(true);
     expect(rowWrappers[20].eagerImage()).toBe(true);
-    expect(rowWrappers[20].disableViewTransition()).toBe(false);
+    expect(rowWrappers[20].viewTransitionName()).toBe('show-show-21');
     expect(rowWrappers[14].disableDeferral()).toBe(true);
-    expect(rowWrappers[14].disableViewTransition()).toBe(true);
+    expect(rowWrappers[14].viewTransitionName()).toBeNull();
     expect(rowWrappers[13].disableDeferral()).toBe(false);
     expect(rowWrappers[13].eagerImage()).toBe(false);
-    expect(rowWrappers[13].disableViewTransition()).toBe(true);
+    expect(rowWrappers[13].viewTransitionName()).toBeNull();
 
     finish();
     await viewTransition.whenFinished();
@@ -116,6 +117,80 @@ describe('ShowsComponent', () => {
 
     expect(rowWrappers[20].disableDeferral()).toBe(false);
     expect(rowWrappers[20].eagerImage()).toBe(false);
-    expect(rowWrappers[14].disableViewTransition()).toBe(false);
+    expect(rowWrappers[20].viewTransitionName()).toBeNull();
+  });
+
+  it('names only the navigated show poster on outbound NavigationStart and clears it on cancel', () => {
+    const router = TestBed.inject(Router);
+    const events$ = router.events as unknown as Subject<unknown>;
+    const showsInfos: ShowInfo[] = Array.from({ length: 3 }, (_, index) => ({
+      show: {
+        ...mockShow,
+        ids: { ...mockShow.ids, trakt: index + 1, slug: `show-${index + 1}` },
+      },
+    }));
+    fixture.componentRef.setInput('showsInfos', showsInfos);
+    fixture.detectChanges();
+
+    const posterElements = (): HTMLElement[] =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll(
+          't-artwork-image .artwork-image, .artwork-placeholder',
+        ),
+      );
+
+    expect(
+      posterElements().map((element) => element.style.getPropertyValue('view-transition-name')),
+    ).toEqual(['', '', '']);
+
+    events$.next(new NavigationStart(1, '/shows/s/show-2'));
+    expect(
+      posterElements().map((element) => element.style.getPropertyValue('view-transition-name')),
+    ).toEqual(['', 'show-show-2', '']);
+
+    events$.next(new NavigationCancel(1, '/shows/s/show-2', 'cancelled'));
+    expect(
+      posterElements().map((element) => element.style.getPropertyValue('view-transition-name')),
+    ).toEqual(['', '', '']);
+
+    events$.next(new NavigationStart(2, '/shows/s/show-2/season/1'));
+    expect(
+      posterElements().map((element) => element.style.getPropertyValue('view-transition-name')),
+    ).toEqual(['', '', '']);
+  });
+
+  it('clears the returning show poster name when an outbound navigation interrupts a return morph', () => {
+    const router = TestBed.inject(Router);
+    const events$ = router.events as unknown as Subject<unknown>;
+    const viewTransition = TestBed.inject(ViewTransitionService);
+    viewTransition.track(
+      { finished: new Promise<void>(() => undefined) } as ViewTransition,
+      'show-1',
+    );
+
+    const showsInfos: ShowInfo[] = Array.from({ length: 3 }, (_, index) => ({
+      show: {
+        ...mockShow,
+        ids: { ...mockShow.ids, trakt: index + 1, slug: `show-${index + 1}` },
+      },
+    }));
+    fixture.componentRef.setInput('showsInfos', showsInfos);
+    fixture.detectChanges();
+
+    const posterElements = (): HTMLElement[] =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll(
+          't-artwork-image .artwork-image, .artwork-placeholder',
+        ),
+      );
+
+    expect(
+      posterElements().map((element) => element.style.getPropertyValue('view-transition-name')),
+    ).toEqual(['show-show-1', '', '']);
+
+    events$.next(new NavigationStart(3, '/shows/s/show-2'));
+    expect(
+      posterElements().map((element) => element.style.getPropertyValue('view-transition-name')),
+    ).toEqual(['', 'show-show-2', '']);
   });
 });

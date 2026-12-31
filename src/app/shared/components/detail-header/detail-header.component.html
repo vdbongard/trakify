@@ -16,6 +16,7 @@
         [alt]="imageAlt()"
         [fallback]="artworkFallback()"
         [loading]="artworkLoading()"
+        (imageLoad)="onImageLoad()"
         (imageError)="onImageError()"
       />
     </a>

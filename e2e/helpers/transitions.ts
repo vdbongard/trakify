@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export const STILL_TRANSITION_NAME = 'episode-still';
 
@@ -368,4 +368,48 @@ export function readArtworkTransitionProbe(page: Page): Promise<TransitionPerfor
         groupSnapshots: [],
       },
   );
+}
+
+export function measureVisualRect(locator: Locator): Promise<VisualRect> {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  });
+}
+
+export function expectVisualRectCloseTo(actual: VisualRect, expected: VisualRect): void {
+  expect(actual.left).toBeCloseTo(expected.left, 0);
+  expect(actual.top).toBeCloseTo(expected.top, 0);
+  expect(actual.width).toBeCloseTo(expected.width, 0);
+  expect(actual.height).toBeCloseTo(expected.height, 0);
+}
+
+export interface BlinkAnimationTrace {
+  stopAndReadWidthFailures(): Promise<unknown[]>;
+}
+
+export async function startBlinkAnimationTrace(page: Page): Promise<BlinkAnimationTrace> {
+  const cdp = await page.context().newCDPSession(page);
+  const traceEvents: { name?: string; args?: { data?: Record<string, unknown> } }[] = [];
+  cdp.on('Tracing.dataCollected', (event) => {
+    traceEvents.push(...(event.value as typeof traceEvents));
+  });
+  const traceComplete = new Promise<void>((resolve) =>
+    cdp.once('Tracing.tracingComplete', () => resolve()),
+  );
+  await cdp.send('Tracing.start', { categories: 'blink.animations' });
+
+  return {
+    async stopAndReadWidthFailures(): Promise<unknown[]> {
+      await cdp.send('Tracing.end');
+      await traceComplete;
+      await cdp.detach();
+      return traceEvents.filter(
+        (event) =>
+          event.name === 'Animation' &&
+          Array.isArray(event.args?.data?.['unsupportedProperties']) &&
+          (event.args?.data?.['unsupportedProperties'] as string[]).includes('width'),
+      );
+    },
+  };
 }

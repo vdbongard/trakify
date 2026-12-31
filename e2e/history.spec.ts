@@ -13,14 +13,16 @@ import {
 } from './helpers/api';
 import { readPersistedQueryCache, seedApp } from './helpers/seed';
 import {
+  expectVisualRectCloseTo,
+  measureVisualRect,
   probeArtworkTransition,
   readArtworkTransitionProbe,
   recordedNames,
   recordTransitionNames,
   resetArtworkTransitionProbe,
+  startBlinkAnimationTrace,
   STILL_TRANSITION_NAME as STILL_NAME,
   waitForViewTransition,
-  type VisualRect,
 } from './helpers/transitions';
 import {
   breakingBad,
@@ -501,18 +503,6 @@ test.describe('History', () => {
   test('compositor-accelerates the episode-still morph between History and Episode', async ({
     page,
   }) => {
-    const measureRect = (locator: Locator): Promise<VisualRect> =>
-      locator.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-      });
-    const expectRectCloseTo = (actual: VisualRect, expected: VisualRect): void => {
-      expect(actual.left).toBeCloseTo(expected.left, 0);
-      expect(actual.top).toBeCloseTo(expected.top, 0);
-      expect(actual.width).toBeCloseTo(expected.width, 0);
-      expect(actual.height).toBeCloseTo(expected.height, 0);
-    };
-
     await mockFollowedRewatch(page);
     await probeArtworkTransition(page, `::view-transition-group(${STILL_NAME})`);
 
@@ -521,18 +511,10 @@ test.describe('History', () => {
     await expect(thumbnail).toBeVisible();
     await waitForViewTransition(page);
 
-    const historyThumbRect = await measureRect(thumbnail);
+    const historyThumbnailRect = await measureVisualRect(thumbnail);
     await resetArtworkTransitionProbe(page);
 
-    const cdp = await page.context().newCDPSession(page);
-    const traceEvents: { name?: string; args?: { data?: Record<string, unknown> } }[] = [];
-    cdp.on('Tracing.dataCollected', (event) => {
-      traceEvents.push(...(event.value as typeof traceEvents));
-    });
-    const traceComplete = new Promise<void>((resolve) =>
-      cdp.once('Tracing.tracingComplete', () => resolve()),
-    );
-    await cdp.send('Tracing.start', { categories: 'blink.animations' });
+    const animationTrace = await startBlinkAnimationTrace(page);
 
     await page
       .getByRole('link', { name: /S01E01/ })
@@ -543,24 +525,14 @@ test.describe('History', () => {
     await expect(heroStill).toBeVisible();
     await waitForViewTransition(page);
 
-    await cdp.send('Tracing.end');
-    await traceComplete;
-    await cdp.detach();
-
-    const episodeStillRect = await measureRect(heroStill);
+    const widthHeightFailures = await animationTrace.stopAndReadWidthFailures();
+    const episodeStillRect = await measureVisualRect(heroStill);
     const outboundProbe = await readArtworkTransitionProbe(page);
     expect(outboundProbe.groupAnimationProperties).toEqual([['transform']]);
     expect(outboundProbe.groupSnapshots).toHaveLength(1);
     expect(outboundProbe.groupSnapshots[0].easing).toBe('ease');
-    expectRectCloseTo(outboundProbe.groupSnapshots[0].from, historyThumbRect);
-    expectRectCloseTo(outboundProbe.groupSnapshots[0].to, episodeStillRect);
-
-    const widthHeightFailures = traceEvents.filter(
-      (event) =>
-        event.name === 'Animation' &&
-        Array.isArray(event.args?.data?.['unsupportedProperties']) &&
-        (event.args?.data?.['unsupportedProperties'] as string[]).includes('width'),
-    );
+    expectVisualRectCloseTo(outboundProbe.groupSnapshots[0].from, historyThumbnailRect);
+    expectVisualRectCloseTo(outboundProbe.groupSnapshots[0].to, episodeStillRect);
     expect(widthHeightFailures).toEqual([]);
 
     await page.goBack();
@@ -572,8 +544,8 @@ test.describe('History', () => {
     expect(returnProbe.groupAnimationProperties).toEqual([['transform'], ['transform']]);
     expect(returnProbe.groupSnapshots).toHaveLength(2);
     expect(returnProbe.groupSnapshots[1].easing).toBe('ease');
-    expectRectCloseTo(returnProbe.groupSnapshots[1].from, episodeStillRect);
-    expectRectCloseTo(returnProbe.groupSnapshots[1].to, historyThumbRect);
+    expectVisualRectCloseTo(returnProbe.groupSnapshots[1].from, episodeStillRect);
+    expectVisualRectCloseTo(returnProbe.groupSnapshots[1].to, historyThumbnailRect);
   });
 
   test('prefetches History page 1 when hovering the History tab', async ({ page }) => {

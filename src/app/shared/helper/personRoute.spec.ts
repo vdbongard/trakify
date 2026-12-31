@@ -3,7 +3,6 @@ import {
   getPersonRoute,
   getPersonTransitionKey,
   parsePersonUrl,
-  parseShowSlugFromUrl,
 } from './personRoute';
 
 describe('personRoute helpers', () => {
@@ -36,11 +35,5 @@ describe('personRoute helpers', () => {
     expect(parsePersonUrl('/people/zoe-saldana#artwork=profile')).toEqual({ slug: 'zoe-saldana' });
     expect(parsePersonUrl('/people/tmdb/8691')).toEqual({ tmdbId: 8691 });
     expect(parsePersonUrl('/shows/s/lioness')).toBeUndefined();
-  });
-
-  it('parses show slug from Show page URLs', () => {
-    expect(parseShowSlugFromUrl('/shows/s/the-wire')).toBe('the-wire');
-    expect(parseShowSlugFromUrl('/shows/s/the-wire?foo=1')).toBe('the-wire');
-    expect(parseShowSlugFromUrl('/shows/progress')).toBeUndefined();
   });
 });

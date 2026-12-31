@@ -14,10 +14,13 @@ import {
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
+  probeShowPosterTransition,
   readAnimatedTransitionGroups,
+  readShowPosterTransitionProbe,
   recordAnimatedTransitionGroups,
   recordTransitionNames,
   recordedNames,
+  resetShowPosterTransitionProbe,
   waitForViewTransition,
 } from './helpers/transitions';
 import {
@@ -451,5 +454,70 @@ test.describe('Shows progress', () => {
     const transitions = await readAnimatedTransitionGroups(page);
     expect(transitions.length).toBeGreaterThan(transitionsBeforeBack);
     expect(transitions[transitions.length - 1]).toContain(`show-${targetShow.ids.slug}`);
+  });
+
+  test('names only the clicked show poster, layers it via view-transition-class, and defers IndexedDB writes during the view transition', async ({
+    page,
+  }) => {
+    const shows: Show[] = Array.from({ length: 8 }, (_, index) =>
+      makeShow({
+        trakt: 5000 + index + 1,
+        slug: `perf-show-${index + 1}`,
+        title: `Perf Show ${index + 1}`,
+        year: 2025,
+        tmdb: 6000 + index + 1,
+        tvdb: 7000 + index + 1,
+      }),
+    );
+    const targetShow = shows[0];
+    const tmdbShowsById = Object.fromEntries(
+      shows.map((show) => [
+        String(show.ids.tmdb),
+        makeTmdbShow(show, { posterPath: `/perf-${show.ids.tmdb}.jpg` }),
+      ]),
+    );
+
+    await mockTmdbPosterSizes(page);
+    await seedApp(page, {
+      ...makeWatchedShowsSeed(
+        shows.map((show, index) => ({
+          show,
+          lastWatchedAt: new Date(Date.UTC(2026, 4, 25 - index, 12, 0, 0)).toISOString(),
+        })),
+      ),
+      tmdbShows: tmdbShowsById,
+    });
+    await mockShowPageApi(page, targetShow);
+    await mockTmdbShow(page, targetShow, tmdbShowsById[String(targetShow.ids.tmdb)]);
+
+    await recordTransitionNames(page);
+    await probeShowPosterTransition(page, `::view-transition-group(show-${targetShow.ids.slug})`);
+
+    await page.goto('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Perf Show 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Perf Show 2', exact: true })).toBeVisible();
+    await waitForViewTransition(page);
+    await resetShowPosterTransitionProbe(page);
+
+    await page.getByRole('link', { name: /Perf Show 1\b/ }).click();
+    await expect(page).toHaveURL(`/shows/s/${targetShow.ids.slug}`);
+    await expect(page.getByRole('heading', { name: 'Perf Show 1' })).toBeVisible();
+    await waitForViewTransition(page);
+
+    const transitions = await recordedNames(page);
+    expect(transitions.old.at(-1)).toEqual([`show-${targetShow.ids.slug}`]);
+    expect(transitions.new.at(-1)).toEqual([`show-${targetShow.ids.slug}`]);
+
+    const outboundProbe = await readShowPosterTransitionProbe(page);
+    expect(outboundProbe.indexedDbPutsDuringTransition).toBe(0);
+    expect(outboundProbe.groupZIndices).toEqual(['50']);
+
+    await page.goBack();
+    await expect(page).toHaveURL('/shows/progress');
+    await expect(page.getByRole('heading', { name: 'Perf Show 1', exact: true })).toBeVisible();
+    await waitForViewTransition(page);
+
+    const returnProbe = await readShowPosterTransitionProbe(page);
+    expect(returnProbe.groupZIndices).toEqual(['50', '50']);
   });
 });

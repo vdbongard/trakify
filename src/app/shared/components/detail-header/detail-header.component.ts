@@ -17,6 +17,7 @@ import {
   STYLESHEET_REMOVAL_TIMEOUT_MS,
 } from '@constants';
 import { addCss } from '@helper/addCss';
+import { supportsViewTransitionClass } from '@helper/artworkViewTransition';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { CollapsibleTextComponent } from '@shared/components/collapsible-text/collapsible-text.component';
 import { PosterCacheService } from '@services/poster-cache.service';
@@ -67,12 +68,19 @@ export class DetailHeaderComponent implements OnDestroy {
     return path ? IMAGE_PREFIX_W185 + path : undefined;
   });
 
+  private readonly isMainImageLoaded = linkedSignal<string | undefined, boolean>({
+    source: this.imageUrl,
+    computation: (url) => this.posterCache.isUrlPainted(url),
+  });
+
   readonly standInUrl = computed(() =>
-    this.posterCache.getStandInUrl(
-      this.effectiveImagePath(),
-      this.imageUrl(),
-      this.artwork()?.fallbackStandInPath,
-    ),
+    this.isMainImageLoaded()
+      ? undefined
+      : this.posterCache.getStandInUrl(
+          this.effectiveImagePath(),
+          this.imageUrl(),
+          this.artwork()?.fallbackStandInPath,
+        ),
   );
 
   readonly isDefaultImage = computed(
@@ -143,6 +151,10 @@ export class DetailHeaderComponent implements OnDestroy {
     this.cleanUpTransitionStyleSheet();
   }
 
+  onImageLoad(): void {
+    this.isMainImageLoaded.set(true);
+  }
+
   onImageError(): void {
     this.hasImageError.set(true);
   }
@@ -164,6 +176,7 @@ export class DetailHeaderComponent implements OnDestroy {
   }
 
   private replaceTransitionStyleSheet(transitionName: string): void {
+    if (supportsViewTransitionClass()) return;
     if (this.styleSheetTransitionName === transitionName && this.styleSheet) return;
     this.styleSheet?.remove();
     this.styleSheetTransitionName = transitionName;

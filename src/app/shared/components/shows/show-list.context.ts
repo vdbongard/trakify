@@ -20,6 +20,7 @@ export interface ShowListContext {
   readonly actions: Signal<ShowListActions | undefined>;
   readonly linkTarget: Signal<ShowListLinkTarget>;
   readonly isLoggedIn: Signal<boolean>;
+  readonly isPosterTransitionDisabled?: Signal<boolean>;
   emitAddFavorite(show: Show): void;
   emitRemoveFavorite(show: Show): void;
   emitAdd(show: Show): void;

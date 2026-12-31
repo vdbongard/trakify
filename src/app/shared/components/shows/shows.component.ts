@@ -1,9 +1,26 @@
-import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  viewChildren,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationStart,
+  Router,
+} from '@angular/router';
 import type { ShowInfo } from '@type/Show';
 import { Show } from '@type/trakt/show';
 import { RETURNING_SHOW_EAGER_ROW_RADIUS } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
-import { getShowWithEpisodeId } from '@helper/IdGetters';
+import { getShowId, getShowWithEpisodeId } from '@helper/IdGetters';
+import { parseShowSlugFromUrl } from '@helper/showRoute';
 import { ViewTransitionService } from '@services/view-transition.service';
 import { TransitionGroupDirective } from '@shared/directives/transition-group.directive';
 import { TransitionGroupItemDirective } from '@shared/directives/transition-group-item.directive';
@@ -39,7 +56,10 @@ export class ShowsComponent implements ShowListContext {
   add = output<Show>();
   remove = output<Show>();
 
+  private readonly router = inject(Router);
   private readonly viewTransition = inject(ViewTransitionService);
+
+  private readonly itemWrappers = viewChildren(ShowListItemWrapperComponent);
 
   private readonly returningShowIndex = computed(() => {
     const returningShowSlug = this.viewTransition.returningShowSlug();
@@ -57,6 +77,25 @@ export class ShowsComponent implements ShowListContext {
     () => this.transitions() === 'no-poster' || this.transitions() === 'none',
   );
 
+  private activeOutboundWrapper?: ShowListItemWrapperComponent;
+
+  constructor() {
+    this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationStart) {
+        this.prepareOutboundShowTransition(event.url);
+      } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
+        this.clearOutboundTransitionName();
+      } else if (event instanceof NavigationEnd && this.activeOutboundWrapper) {
+        const wrapper = this.activeOutboundWrapper;
+        void this.viewTransition.whenFinished().then(() => {
+          if (this.activeOutboundWrapper === wrapper) {
+            this.clearOutboundTransitionName();
+          }
+        });
+      }
+    });
+  }
+
   id(showInfo: ShowInfo): string {
     return getShowWithEpisodeId(showInfo.show, showInfo.nextEpisode);
   }
@@ -68,8 +107,10 @@ export class ShowsComponent implements ShowListContext {
     );
   }
 
-  isOtherRowDuringReturn(index: number): boolean {
-    return Boolean(this.viewTransition.returningShowSlug()) && index !== this.returningShowIndex();
+  returningShowTransitionName(index: number): string | null {
+    if (this.isPosterTransitionDisabled() || index !== this.returningShowIndex()) return null;
+    const show = this.showsInfos()?.[index]?.show;
+    return show ? getShowId(show) : null;
   }
 
   emitAddFavorite(show: Show): void {
@@ -86,5 +127,30 @@ export class ShowsComponent implements ShowListContext {
 
   emitRemove(show: Show): void {
     this.remove.emit(show);
+  }
+
+  private prepareOutboundShowTransition(targetUrl: string): void {
+    this.clearOutboundTransitionName();
+    const returningIndex = this.returningShowIndex();
+    if (this.isPosterTransitionDisabled()) return;
+    const targetSlug = parseShowSlugFromUrl(targetUrl);
+    const showsInfos = this.showsInfos();
+    const index =
+      targetSlug && showsInfos
+        ? showsInfos.findIndex((showInfo) => getShowSlug(showInfo.show) === targetSlug)
+        : -1;
+    if (returningIndex >= 0 && returningIndex !== index) {
+      this.itemWrappers()[returningIndex]?.setOutboundTransitionName(null);
+    }
+    if (index < 0 || !showsInfos) return;
+    const wrapper = this.itemWrappers()[index];
+    if (!wrapper) return;
+    wrapper.setOutboundTransitionName(getShowId(showsInfos[index].show));
+    this.activeOutboundWrapper = wrapper;
+  }
+
+  private clearOutboundTransitionName(): void {
+    this.activeOutboundWrapper?.setOutboundTransitionName(null);
+    this.activeOutboundWrapper = undefined;
   }
 }

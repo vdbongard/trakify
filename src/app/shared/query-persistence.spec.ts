@@ -12,10 +12,10 @@ import {
   cleanupLegacyServerCacheStorage,
   createIndexedDbPersister,
   isTier2Query,
-  type QueryCachePrefetch,
   shouldDehydrateQuery,
   trimPersistedClient,
 } from './query-persistence';
+import type { QueryCachePrefetch } from './query-persistence.helpers';
 import { queryKeys } from './query-keys';
 import { LocalStorage } from '@type/Enum';
 
@@ -29,6 +29,61 @@ function makePersistedClient(overrides: Partial<PersistedClient> = {}): Persiste
     },
     ...overrides,
   };
+}
+
+function createFakeIndexedDbFactory(hooks?: {
+  onPut?: (value: unknown, key: IDBValidKey) => void;
+  onDelete?: (key: IDBValidKey) => void;
+  onGet?: (key: IDBValidKey) => unknown;
+}): {
+  factory: IDBFactory;
+  putSpy: ReturnType<typeof vi.fn<(value: unknown, key: IDBValidKey) => IDBRequest>>;
+  deleteSpy: ReturnType<typeof vi.fn<(key: IDBValidKey) => IDBRequest>>;
+} {
+  const putSpy = vi.fn<(value: unknown, key: IDBValidKey) => IDBRequest>((value, key) => {
+    hooks?.onPut?.(value, key);
+    return {} as IDBRequest;
+  });
+  const deleteSpy = vi.fn<(key: IDBValidKey) => IDBRequest>((key) => {
+    hooks?.onDelete?.(key);
+    return {} as IDBRequest;
+  });
+  const fakeDb = {
+    transaction: (): IDBTransaction => {
+      const transaction = {
+        objectStore: () => ({
+          put: (value: unknown, key: IDBValidKey): IDBRequest => {
+            const request = putSpy(value, key);
+            queueMicrotask(() => transaction.oncomplete?.(new Event('complete')));
+            return request;
+          },
+          delete: (key: IDBValidKey): IDBRequest => {
+            const request = deleteSpy(key);
+            queueMicrotask(() => transaction.oncomplete?.(new Event('complete')));
+            return request;
+          },
+          get: (key: IDBValidKey): IDBRequest => {
+            const request = { result: hooks?.onGet?.(key) } as IDBRequest;
+            queueMicrotask(() => {
+              request.onsuccess?.(new Event('success'));
+              transaction.oncomplete?.(new Event('complete'));
+            });
+            return request;
+          },
+        }),
+      } as unknown as IDBTransaction;
+      return transaction;
+    },
+  } as unknown as IDBDatabase;
+  const factory = {
+    open: (): IDBOpenDBRequest => {
+      const request = { result: fakeDb } as unknown as IDBOpenDBRequest;
+      queueMicrotask(() => request.onsuccess?.(new Event('success')));
+      return request;
+    },
+  } as unknown as IDBFactory;
+
+  return { factory, putSpy, deleteSpy };
 }
 
 describe('createIndexedDbPersister', () => {
@@ -65,6 +120,142 @@ describe('createIndexedDbPersister', () => {
     await Promise.all([persistPromise, removePromise]);
 
     expect(await persister.restoreClient()).toBeUndefined();
+  });
+
+  it('coalesces rapid persistClient calls into a single write with the latest snapshot', async () => {
+    const { factory, putSpy } = createFakeIndexedDbFactory();
+    const persister = createIndexedDbPersister({ dbName, indexedDB: factory });
+    const first = makePersistedClient({ timestamp: 1 });
+    const second = makePersistedClient({ timestamp: 2 });
+    const third = makePersistedClient({ timestamp: 3 });
+
+    await Promise.all([
+      persister.persistClient(first),
+      persister.persistClient(second),
+      persister.persistClient(third),
+    ]);
+
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(putSpy).toHaveBeenCalledWith(third, QUERY_CACHE_KEY);
+  });
+
+  it('defers persistClient writes until deferPersist settles and cancels them on removeClient', async () => {
+    let releaseDeferral!: () => void;
+    let deferred = true;
+    const deferral = new Promise<void>((resolve) => {
+      releaseDeferral = (): void => {
+        deferred = false;
+        resolve();
+      };
+    });
+
+    const { factory, putSpy, deleteSpy } = createFakeIndexedDbFactory();
+    const persister = createIndexedDbPersister({
+      dbName,
+      indexedDB: factory,
+      deferPersist: () => (deferred ? deferral : undefined),
+    });
+
+    const first = makePersistedClient({ timestamp: 10 });
+    const second = makePersistedClient({ timestamp: 20 });
+    const writePromise = Promise.all([
+      persister.persistClient(first),
+      persister.persistClient(second),
+    ]);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(putSpy).not.toHaveBeenCalled();
+
+    releaseDeferral();
+    await writePromise;
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(putSpy).toHaveBeenCalledWith(second, QUERY_CACHE_KEY);
+
+    deferred = true;
+    const secondDeferral = new Promise<void>(() => undefined);
+    const persisterWithCancel = createIndexedDbPersister({
+      dbName,
+      indexedDB: factory,
+      deferPersist: () => (deferred ? secondDeferral : undefined),
+    });
+
+    const pendingWrite = persisterWithCancel.persistClient(first);
+    await Promise.resolve();
+    await persisterWithCancel.removeClient();
+    await pendingWrite;
+
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(deleteSpy).toHaveBeenCalledWith(QUERY_CACHE_KEY);
+  });
+
+  it('preserves a post-remove persistClient write when queued behind a cancelled write and removeClient', async () => {
+    const operations: string[] = [];
+    const { factory } = createFakeIndexedDbFactory({
+      onPut: (value) => operations.push(`put:${(value as PersistedClient).timestamp}`),
+      onDelete: () => operations.push('delete'),
+    });
+    let deferred = true;
+    const persister = createIndexedDbPersister({
+      dbName,
+      indexedDB: factory,
+      deferPersist: () => (deferred ? new Promise<void>(() => undefined) : undefined),
+    });
+
+    const first = makePersistedClient({ timestamp: 100 });
+    const second = makePersistedClient({ timestamp: 200 });
+
+    const firstWrite = persister.persistClient(first);
+    const removal = persister.removeClient();
+    deferred = false;
+    const secondWrite = persister.persistClient(second);
+
+    await Promise.all([firstWrite, removal, secondWrite]);
+
+    expect(operations).toEqual(['delete', 'put:200']);
+  });
+
+  it('flushes a synchronously deferred persistClient immediately when restoreClient is called', async () => {
+    let stored: PersistedClient | undefined;
+    const { factory, putSpy } = createFakeIndexedDbFactory({
+      onPut: (value) => {
+        stored = value as PersistedClient;
+      },
+      onGet: () => stored,
+    });
+    const persister = createIndexedDbPersister({
+      dbName,
+      indexedDB: factory,
+      deferPersist: () => new Promise<void>(() => undefined),
+    });
+    const snapshot = makePersistedClient({ timestamp: 300 });
+
+    const writePromise = persister.persistClient(snapshot);
+    const restored = await persister.restoreClient();
+    await writePromise;
+
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(restored).toEqual(snapshot);
+  });
+
+  it('flushes a deferred persistClient immediately on pagehide', async () => {
+    const { factory, putSpy } = createFakeIndexedDbFactory();
+    const persister = createIndexedDbPersister({
+      dbName,
+      indexedDB: factory,
+      deferPersist: () => new Promise<void>(() => undefined),
+    });
+    const snapshot = makePersistedClient({ timestamp: 400 });
+
+    const writePromise = persister.persistClient(snapshot);
+    await Promise.resolve();
+    expect(putSpy).not.toHaveBeenCalled();
+
+    globalThis.dispatchEvent(new Event('pagehide'));
+    await writePromise;
+
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(putSpy).toHaveBeenCalledWith(snapshot, QUERY_CACHE_KEY);
   });
 
   it('degrades gracefully when IndexedDB is unavailable', async () => {

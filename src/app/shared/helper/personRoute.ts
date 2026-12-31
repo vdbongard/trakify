@@ -3,7 +3,6 @@ import type { ShowInfo } from '@type/Show';
 
 const PERSON_TMDB_URL_PATTERN = /^\/people\/tmdb\/(\d+)(?:[/?#]|$)/;
 const PERSON_SLUG_URL_PATTERN = /^\/people\/([^/?#]+)(?:[/?#]|$)/;
-const SHOW_SLUG_URL_PATTERN = /^\/shows\/s\/([^/?#]+)(?:[/?#]|$)/;
 
 export interface PersonNavigationState {
   back: string;
@@ -56,10 +55,4 @@ export function parsePersonUrl(url: string | undefined): ParsedPersonUrl | undef
     return { slug: decodeURIComponent(slugMatch[1]) };
   }
   return undefined;
-}
-
-export function parseShowSlugFromUrl(url: string | undefined): string | undefined {
-  if (!url) return undefined;
-  const match = SHOW_SLUG_URL_PATTERN.exec(url);
-  return match ? decodeURIComponent(match[1]) : undefined;
 }

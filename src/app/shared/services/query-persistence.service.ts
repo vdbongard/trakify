@@ -14,12 +14,14 @@ import {
   createIndexedDbPersister,
   isExpiredTier2Query,
   isTier2Query,
+  persistedClientSignature,
   QUERY_PERSISTER,
   type QueryRestorationStatus,
   shouldDehydrateQuery,
   trimPersistedClient,
 } from '../query-persistence';
 import { queryKeyPrefixes, queryKeys } from '../query-keys';
+import { ViewTransitionService } from './view-transition.service';
 
 @Injectable({
   providedIn: 'root',
@@ -27,6 +29,7 @@ import { queryKeyPrefixes, queryKeys } from '../query-keys';
 export class QueryPersistenceService {
   private readonly queryClient = inject(QueryClient, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
+  private readonly viewTransition = inject(ViewTransitionService, { optional: true });
 
   readonly isRestoring = injectIsRestoring();
 
@@ -41,12 +44,17 @@ export class QueryPersistenceService {
   readonly isRestored = computed<boolean>(() => !this.isRestoring());
 
   private readonly persister =
-    inject(QUERY_PERSISTER, { optional: true }) ?? createIndexedDbPersister();
+    inject(QUERY_PERSISTER, { optional: true }) ??
+    createIndexedDbPersister({
+      deferPersist: () =>
+        this.viewTransition?.isTransitioning ? this.viewTransition.whenFinished() : undefined,
+    });
 
   private resolveRestored!: () => void;
   private readonly restoredPromise: Promise<void>;
   private destroyed = false;
   private cancelScheduledRevalidation?: () => void;
+  private lastPersistedSignature?: string;
 
   constructor() {
     this.restoredPromise = new Promise<void>((resolve) => {
@@ -65,16 +73,27 @@ export class QueryPersistenceService {
   }
 
   createPersistOptions(): PersistQueryClientUserOptions {
-    const trimmingPersister: Persister = {
-      persistClient: (client: PersistedClient): ReturnType<Persister['persistClient']> =>
-        this.persister.persistClient(trimPersistedClient(client)),
-      restoreClient: (): ReturnType<Persister['restoreClient']> => this.persister.restoreClient(),
-      removeClient: (): ReturnType<Persister['removeClient']> => this.persister.removeClient(),
+    const queryPersister: Persister = {
+      persistClient: (client: PersistedClient): ReturnType<Persister['persistClient']> => {
+        const signature = persistedClientSignature(client);
+        if (signature === this.lastPersistedSignature) return;
+        this.lastPersistedSignature = signature;
+        return this.persister.persistClient(trimPersistedClient(client));
+      },
+      restoreClient: async (): Promise<PersistedClient | undefined> => {
+        const restored = await this.persister.restoreClient();
+        this.lastPersistedSignature = restored ? persistedClientSignature(restored) : undefined;
+        return restored;
+      },
+      removeClient: (): ReturnType<Persister['removeClient']> => {
+        this.lastPersistedSignature = undefined;
+        return this.persister.removeClient();
+      },
     };
 
     return {
       persistOptions: {
-        persister: trimmingPersister,
+        persister: queryPersister,
         maxAge: Infinity,
         buster: QUERY_CACHE_BUSTER,
         hydrateOptions: {
@@ -107,6 +126,7 @@ export class QueryPersistenceService {
       this.queryClient.clear();
     }
 
+    this.lastPersistedSignature = undefined;
     await this.persister.removeClient();
   }
 

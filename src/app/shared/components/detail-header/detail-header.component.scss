@@ -25,6 +25,7 @@
   aspect-ratio: 2 / 3;
   border-radius: var(--border-radius);
   contain: paint;
+  view-transition-class: detail-artwork;
 }
 
 .right {

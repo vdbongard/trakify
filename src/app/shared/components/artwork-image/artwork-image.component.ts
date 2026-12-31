@@ -95,19 +95,36 @@ export class ArtworkImageComponent {
     return sizes;
   });
 
-  fetchPriority = computed(() => (this.loading()?.priority ? 'high' : null));
+  fetchPriority = computed(
+    () => this.loading()?.fetchPriority ?? (this.loading()?.priority ? 'high' : null),
+  );
 
-  isImageLoaded = computed(() => {
-    const url = this.activeSrc();
-    if (!url) return false;
-    const key = this.cacheKey();
-    if (key && this.responsive()?.srcsetWidths?.length) {
-      return this.posterCache.getPaintedUrl(key) !== undefined;
-    }
-    return this.posterCache.isUrlPainted(url);
+  private readonly imageLoaded = linkedSignal<
+    { url: string | undefined; key: string | undefined; hasWidths: boolean },
+    boolean
+  >({
+    source: () => ({
+      url: this.activeSrc(),
+      key: this.cacheKey(),
+      hasWidths: Boolean(this.responsive()?.srcsetWidths?.length),
+    }),
+    computation: ({ url, key, hasWidths }) => {
+      if (!url) return false;
+      if (key && hasWidths) {
+        return this.posterCache.getPaintedUrl(key) !== undefined;
+      }
+      return this.posterCache.isUrlPainted(url);
+    },
   });
 
-  isFallbackLoaded = computed(() => this.posterCache.isUrlPainted(this.fallbackSrc()));
+  private readonly fallbackLoaded = linkedSignal<string, boolean>({
+    source: this.fallbackSrc,
+    computation: (url) => this.posterCache.isUrlPainted(url),
+  });
+
+  isImageLoaded = computed(() => this.imageLoaded());
+
+  isFallbackLoaded = computed(() => this.fallbackLoaded());
 
   standInSrc = computed(() => this.loading()?.standIn?.src);
 
@@ -148,6 +165,7 @@ export class ArtworkImageComponent {
     } else if (url) {
       this.posterCache.recordUrl(url);
     }
+    this.imageLoaded.set(true);
     this.imageLoad.emit(event);
   }
 
@@ -158,5 +176,6 @@ export class ArtworkImageComponent {
 
   onFallbackLoad(): void {
     this.posterCache.recordUrl(this.fallbackSrc());
+    this.fallbackLoaded.set(true);
   }
 }

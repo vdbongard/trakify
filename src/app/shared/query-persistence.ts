@@ -12,6 +12,13 @@ import {
   TRIMMED_INFINITE_KEY_PREFIXES,
 } from '@constants';
 import { openIndexedDb, readIndexedDbValue, writeIndexedDbRequest } from '@shared/indexed-db';
+import {
+  consumePrefetchedQueryCache,
+  createCoalescedPersistQueue,
+  isMultiPageInfiniteData,
+  resolveIndexedDb,
+  resolveLocalStorage,
+} from './query-persistence.helpers';
 
 export type QueryRestorationStatus = 'restoring' | 'restored' | 'error';
 
@@ -35,6 +42,17 @@ export function shouldDehydrateQuery(query: Query): boolean {
     query.meta?.['persist'] === true &&
     !isExpiredTier2Query(query)
   );
+}
+
+export function persistedClientSignature(client: PersistedClient): string {
+  const parts: string[] = [client.buster];
+  for (const query of client.clientState.queries) {
+    const tier = query.meta?.['tier'] ?? '';
+    parts.push(
+      `${query.queryHash}:${query.state.dataUpdatedAt}:${query.state.dataUpdateCount}:${query.state.status}:${query.state.isInvalidated ? 1 : 0}:${String(tier)}`,
+    );
+  }
+  return parts.join('|');
 }
 
 export function trimPersistedClient(client: PersistedClient): PersistedClient {
@@ -87,13 +105,6 @@ export function cleanupLegacyServerCacheStorage(storageOverride?: Storage | null
   return removedAny;
 }
 
-export interface QueryCachePrefetch {
-  dbName: string;
-  storeName: string;
-  key: string;
-  promise: Promise<QueryCachePrefetchResult>;
-}
-
 export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}): Persister {
   const dbName = options.dbName ?? QUERY_CACHE_DB_NAME;
   const storeName = QUERY_CACHE_STORE_NAME;
@@ -101,7 +112,6 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
   const indexedDbFactory = resolveIndexedDb(options.indexedDB);
 
   let dbPromise: Promise<IDBDatabase | null> | undefined;
-  let queue: Promise<void> = Promise.resolve();
 
   const openDb = (): Promise<IDBDatabase | null> => {
     if (!indexedDbFactory) return Promise.resolve(null);
@@ -110,15 +120,6 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
       dbPromise = undefined;
     });
     return dbPromise;
-  };
-
-  const enqueue = <T>(operation: () => Promise<T>, fallback: T): Promise<T> => {
-    const result = queue.then(operation, operation).catch(() => fallback);
-    queue = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
   };
 
   const canUsePrefetch = options.dbName === undefined && options.indexedDB === undefined;
@@ -149,77 +150,22 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
     await writeIndexedDbRequest(db, storeName, action);
   };
 
-  return {
-    persistClient: (client: PersistedClient): Promise<void> =>
-      enqueue(() => runWrite((store) => store.put(client, key)), undefined),
-    restoreClient: (): Promise<PersistedClient | undefined> =>
-      enqueue(runInitialOrLiveRead, undefined),
-    removeClient: (): Promise<void> =>
-      enqueue(() => runWrite((store) => store.delete(key)), undefined),
-  };
-}
-
-function isMultiPageInfiniteData(
-  data: unknown,
-): data is { pages: unknown[]; pageParams: unknown[] } {
-  if (typeof data !== 'object' || data === null) return false;
-  const candidate = data as { pages?: unknown; pageParams?: unknown };
-  return (
-    Array.isArray(candidate.pages) &&
-    Array.isArray(candidate.pageParams) &&
-    candidate.pages.length > 1
+  const scheduler = createCoalescedPersistQueue(
+    (client) => runWrite((store) => store.put(client, key)),
+    options.deferPersist,
   );
-}
 
-function resolveLocalStorage(override?: Storage | null): Storage | null {
-  if (override !== undefined) return override;
-
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
+  return {
+    persistClient: (client: PersistedClient): Promise<void> => scheduler.persist(client),
+    restoreClient: (): Promise<PersistedClient | undefined> =>
+      scheduler.read(runInitialOrLiveRead, undefined),
+    removeClient: (): Promise<void> =>
+      scheduler.remove(() => runWrite((store) => store.delete(key))),
+  };
 }
 
 interface IndexedDbPersisterOptions {
   dbName?: string;
   indexedDB?: IDBFactory | null;
-}
-
-interface QueryCachePrefetchResult {
-  hit: boolean;
-  value?: PersistedClient;
-}
-
-interface QueryCachePrefetchGlobal {
-  trakifyQueryCachePrefetch?: QueryCachePrefetch | null;
-}
-
-function consumePrefetchedQueryCache(
-  dbName: string,
-  storeName: string,
-  key: string,
-): Promise<QueryCachePrefetchResult> | undefined {
-  const holder = globalThis as QueryCachePrefetchGlobal;
-  const prefetch = holder.trakifyQueryCachePrefetch;
-  // Write a null tombstone so an async prefetch script arriving after Angular bootstrap
-  // sees `'trakifyQueryCachePrefetch' in window` and skips a duplicate IndexedDB read.
-  holder.trakifyQueryCachePrefetch = null;
-  if (!prefetch) return undefined;
-  if (prefetch.dbName !== dbName || prefetch.storeName !== storeName || prefetch.key !== key) {
-    return undefined;
-  }
-  return prefetch.promise;
-}
-
-function resolveIndexedDb(override?: IDBFactory | null): IDBFactory | null {
-  if (override !== undefined) {
-    return override;
-  }
-
-  try {
-    return globalThis.indexedDB ?? null;
-  } catch {
-    return null;
-  }
+  deferPersist?: () => Promise<void> | undefined;
 }

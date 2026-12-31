@@ -165,10 +165,16 @@ export function readOverlayTransitionProbe(page: Page): Promise<OverlayTransitio
 export function recordedNames(page: Page): Promise<RecordedNames> {
   return page.evaluate(() => {
     const recorded = (window as unknown as { recorded: RecordedNames }).recorded;
-    return {
-      old: recorded.old.filter((names) => names.length > 0),
-      new: recorded.new.filter((names) => names.length > 0),
-    };
+    const old: string[][] = [];
+    const next: string[][] = [];
+    for (let index = 0; index < recorded.old.length; index += 1) {
+      const oldNames = recorded.old[index];
+      const newNames = recorded.new[index] ?? [];
+      if (oldNames.length === 0 && (index === 0 || newNames.length === 0)) continue;
+      old.push(oldNames);
+      next.push(newNames);
+    }
+    return { old, new: next };
   });
 }
 
@@ -209,5 +215,87 @@ export function readAnimatedTransitionGroups(page: Page): Promise<string[][]> {
     () =>
       (window as unknown as { animatedTransitionGroups?: string[][] }).animatedTransitionGroups ??
       [],
+  );
+}
+
+export interface TransitionPerformanceProbe {
+  indexedDbPutsDuringTransition: number;
+  groupZIndices: string[];
+}
+
+export async function probeShowPosterTransition(
+  page: Page,
+  targetPseudoElement: string,
+): Promise<void> {
+  await page.addInitScript((pseudoElement: string) => {
+    interface InternalProbe extends TransitionPerformanceProbe {
+      active: boolean;
+    }
+    const probeWindow = window as unknown as { transitionPerformanceProbe?: InternalProbe };
+    const state: InternalProbe = {
+      active: false,
+      indexedDbPutsDuringTransition: 0,
+      groupZIndices: [],
+    };
+    probeWindow.transitionPerformanceProbe = state;
+
+    const originalPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['put']>
+    ): IDBRequest {
+      if (state.active) {
+        state.indexedDbPutsDuringTransition += 1;
+      }
+      return originalPut.apply(this, args);
+    };
+
+    const originalStart = document.startViewTransition?.bind(document);
+    if (!originalStart) return;
+    document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
+      state.active = true;
+      const transition = originalStart(update);
+      void transition.ready
+        .then(async () => {
+          await Promise.resolve();
+          const hasTargetGroup = document.getAnimations().some((animation) => {
+            const effect = animation.effect;
+            return effect instanceof KeyframeEffect && effect.pseudoElement === pseudoElement;
+          });
+          if (hasTargetGroup) {
+            state.groupZIndices.push(
+              getComputedStyle(document.documentElement, pseudoElement).zIndex,
+            );
+          }
+        })
+        .catch(() => undefined);
+      void transition.finished
+        .catch(() => undefined)
+        .finally(() => {
+          state.active = false;
+        });
+      return transition;
+    }) as typeof document.startViewTransition;
+  }, targetPseudoElement);
+}
+
+export function resetShowPosterTransitionProbe(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const probe = (window as unknown as { transitionPerformanceProbe?: TransitionPerformanceProbe })
+      .transitionPerformanceProbe;
+    if (!probe) return;
+    probe.indexedDbPutsDuringTransition = 0;
+    probe.groupZIndices = [];
+  });
+}
+
+export function readShowPosterTransitionProbe(page: Page): Promise<TransitionPerformanceProbe> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { transitionPerformanceProbe?: TransitionPerformanceProbe })
+        .transitionPerformanceProbe ?? {
+        indexedDbPutsDuringTransition: 0,
+        groupZIndices: [],
+      },
   );
 }

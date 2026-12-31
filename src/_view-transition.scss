@@ -11,6 +11,10 @@
   }
 }
 
+::view-transition-group(.detail-artwork) {
+  z-index: 50;
+}
+
 ::view-transition-group(tab-bar-top),
 ::view-transition-group(sidenav) {
   z-index: 100;

@@ -878,4 +878,35 @@ describe('QueryPersistenceService', () => {
       Infinity,
     );
   });
+
+  it('skips persistClient writes when only non-persisted queries change', async () => {
+    const persistSpy = vi.fn().mockResolvedValue(undefined);
+    const spyPersister: Persister = {
+      persistClient: persistSpy,
+      restoreClient: vi.fn().mockResolvedValue(undefined),
+      removeClient: vi.fn().mockResolvedValue(undefined),
+    };
+    const { queryClient, persistence } = setupPersistence(spyPersister);
+    await persistence.whenRestored();
+
+    await queryClient.query({
+      queryKey: ['persistedShow'],
+      queryFn: () => Promise.resolve({ id: 1 }),
+      meta: { persist: true },
+    });
+    const writesAfterPersisted = persistSpy.mock.calls.length;
+    expect(writesAfterPersisted).toBeGreaterThan(0);
+
+    await queryClient.query({
+      queryKey: ['ephemeralShowPeople', 1],
+      queryFn: () => Promise.resolve({ cast: [] }),
+    });
+    await queryClient.query({
+      queryKey: ['ephemeralEpisodes', 1],
+      queryFn: () => Promise.resolve({ '1': [] }),
+      meta: { persist: false },
+    });
+
+    expect(persistSpy).toHaveBeenCalledTimes(writesAfterPersisted);
+  });
 });

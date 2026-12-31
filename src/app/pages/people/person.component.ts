@@ -13,11 +13,8 @@ import { Router } from '@angular/router';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { getShowSlug } from '@helper/getShowSlug';
 import { getPersonId } from '@helper/IdGetters';
-import {
-  getPersonTransitionKey,
-  parseShowSlugFromUrl,
-  type PersonNavigationState,
-} from '@helper/personRoute';
+import { getPersonTransitionKey, type PersonNavigationState } from '@helper/personRoute';
+import { parseShowSlugFromUrl } from '@helper/showRoute';
 import { noticeRefreshErrors } from '@helper/queryErrorNotice';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';

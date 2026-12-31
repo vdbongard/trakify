@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   blockExternalTraffic,
   expectLoadedResponsivePoster,
@@ -14,6 +14,8 @@ import {
 } from './helpers/api';
 import { seedApp } from './helpers/seed';
 import {
+  expectVisualRectCloseTo,
+  measureVisualRect,
   probeArtworkTransition,
   readAnimatedTransitionGroups,
   readArtworkTransitionProbe,
@@ -21,8 +23,8 @@ import {
   recordTransitionNames,
   recordedNames,
   resetArtworkTransitionProbe,
+  startBlinkAnimationTrace,
   waitForViewTransition,
-  type VisualRect,
 } from './helpers/transitions';
 import {
   breakingBad,
@@ -494,50 +496,25 @@ test.describe('Shows progress', () => {
     await recordTransitionNames(page);
     await probeArtworkTransition(page, `::view-transition-group(show-${targetShow.ids.slug})`);
 
-    const measureElementRect = (locator: Locator): Promise<VisualRect> =>
-      locator.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-      });
-    const expectRectCloseTo = (actual: VisualRect, expected: VisualRect): void => {
-      expect(actual.left).toBeCloseTo(expected.left, 0);
-      expect(actual.top).toBeCloseTo(expected.top, 0);
-      expect(actual.width).toBeCloseTo(expected.width, 0);
-      expect(actual.height).toBeCloseTo(expected.height, 0);
-    };
-
     await page.goto('/shows/progress');
     await expect(page.getByRole('heading', { name: 'Perf Show 1', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Perf Show 2', exact: true })).toBeVisible();
     await waitForViewTransition(page);
 
-    const listPosterRect = await measureElementRect(
+    const listPosterRect = await measureVisualRect(
       page.getByRole('img', { name: 'Perf Show 1 Poster' }),
     );
     await resetArtworkTransitionProbe(page);
 
-    const cdp = await page.context().newCDPSession(page);
-    const traceEvents: { name?: string; args?: { data?: Record<string, unknown> } }[] = [];
-    cdp.on('Tracing.dataCollected', (event) => {
-      traceEvents.push(...(event.value as typeof traceEvents));
-    });
-    const traceComplete = new Promise<void>((resolve) =>
-      cdp.once('Tracing.tracingComplete', () => resolve()),
-    );
-    await cdp.send('Tracing.start', { categories: 'blink.animations' });
+    const animationTrace = await startBlinkAnimationTrace(page);
 
     await page.getByRole('link', { name: /Perf Show 1\b/ }).click();
     await expect(page).toHaveURL(`/shows/s/${targetShow.ids.slug}`);
     await expect(page.getByRole('heading', { name: 'Perf Show 1' })).toBeVisible();
     await waitForViewTransition(page);
 
-    await cdp.send('Tracing.end');
-    await traceComplete;
-    await cdp.detach();
-
-    const detailPosterRect = await measureElementRect(
-      page.locator('t-detail-header .poster-frame'),
-    );
+    const widthHeightFailures = await animationTrace.stopAndReadWidthFailures();
+    const detailPosterRect = await measureVisualRect(page.locator('t-detail-header .poster-frame'));
     const transitions = await recordedNames(page);
     expect(transitions.old.at(-1)).toEqual([`show-${targetShow.ids.slug}`]);
     expect(transitions.new.at(-1)).toEqual([`show-${targetShow.ids.slug}`]);
@@ -548,15 +525,8 @@ test.describe('Shows progress', () => {
     expect(outboundProbe.groupSnapshots).toHaveLength(1);
     expect(outboundProbe.groupSnapshots[0].zIndex).toBe('50');
     expect(outboundProbe.groupSnapshots[0].easing).toBe('ease');
-    expectRectCloseTo(outboundProbe.groupSnapshots[0].from, listPosterRect);
-    expectRectCloseTo(outboundProbe.groupSnapshots[0].to, detailPosterRect);
-
-    const widthHeightFailures = traceEvents.filter(
-      (event) =>
-        event.name === 'Animation' &&
-        Array.isArray(event.args?.data?.['unsupportedProperties']) &&
-        (event.args?.data?.['unsupportedProperties'] as string[]).includes('width'),
-    );
+    expectVisualRectCloseTo(outboundProbe.groupSnapshots[0].from, listPosterRect);
+    expectVisualRectCloseTo(outboundProbe.groupSnapshots[0].to, detailPosterRect);
     expect(widthHeightFailures).toEqual([]);
 
     // Verify return navigation (Show -> Progress) also promotes transform-only and preserves bounds
@@ -570,7 +540,7 @@ test.describe('Shows progress', () => {
     expect(returnProbe.groupSnapshots).toHaveLength(2);
     expect(returnProbe.groupSnapshots[1].zIndex).toBe('50');
     expect(returnProbe.groupSnapshots[1].easing).toBe('ease');
-    expectRectCloseTo(returnProbe.groupSnapshots[1].from, detailPosterRect);
-    expectRectCloseTo(returnProbe.groupSnapshots[1].to, listPosterRect);
+    expectVisualRectCloseTo(returnProbe.groupSnapshots[1].from, detailPosterRect);
+    expectVisualRectCloseTo(returnProbe.groupSnapshots[1].to, listPosterRect);
   });
 });

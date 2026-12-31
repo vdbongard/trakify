@@ -234,13 +234,58 @@ describe('accelerateArtworkViewTransition', () => {
     );
   });
 
-  it('skips non-artwork groups, zero-duration animations, and non-2D transforms', async () => {
-    const rootAnimation = createMockUaGroupAnimation({
-      pseudoElement: '::view-transition-group(root)',
-      animationName: '-ua-view-transition-group-anim-root',
-      from: { width: '390px', height: '844px', transform: 'none' },
-      to: { width: '390px', height: '844px', transform: 'none' },
+  it('promotes shrinking return morphs and compensates center transform-origin for scale > 1', async () => {
+    const { animation, cancelSpy } = createMockUaGroupAnimation({
+      pseudoElement: '::view-transition-group(show-breaking-bad)',
+      from: {
+        width: '208px',
+        height: '312px',
+        transform: 'matrix(1, 0, 0, 1, 48, 80)',
+        easing: 'ease',
+      },
+      to: {},
     });
+
+    vi.spyOn(document, 'getAnimations').mockReturnValue([animation]);
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      width: '128px',
+      height: '192px',
+      transform: 'matrix(1, 0, 0, 1, 48, 132)',
+      transformOrigin: '64px 96px',
+    } as CSSStyleDeclaration);
+    const animateSpy = vi
+      .spyOn(document.documentElement, 'animate')
+      .mockReturnValue({ startTime: null, cancel: vi.fn() } as unknown as Animation);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+
+    const { transition, resolveReady } = createDeferredTransition();
+    accelerateArtworkViewTransition(transition);
+    resolveReady();
+    await flushMicrotasks();
+
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(animateSpy).toHaveBeenCalledWith(
+      [
+        { transform: 'translate3d(88px, 140px, 0) scale(1.625, 1.625)' },
+        { transform: 'translate3d(48px, 132px, 0) scale(1, 1)' },
+      ],
+      expect.objectContaining({
+        pseudoElement: '::view-transition-group(show-breaking-bad)',
+        easing: 'ease',
+        fill: 'backwards',
+      }),
+    );
+  });
+
+  it('skips root, UI chrome groups, zero-duration animations, and non-2D transforms', async () => {
+    const chromeGroups = ['root', 'toolbar', 'sidenav', 'tab-bar-top', 'snackbar'].map((name) =>
+      createMockUaGroupAnimation({
+        pseudoElement: `::view-transition-group(${name})`,
+        animationName: `-ua-view-transition-group-anim-${name}`,
+        from: { width: '390px', height: '64px', transform: 'none' },
+        to: { width: '390px', height: '64px', transform: 'none' },
+      }),
+    );
     const zeroDurationShow = createMockUaGroupAnimation({
       pseudoElement: '::view-transition-group(show-instant)',
       from: { width: '80px', height: '120px', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
@@ -254,7 +299,7 @@ describe('accelerateArtworkViewTransition', () => {
     });
 
     vi.spyOn(document, 'getAnimations').mockReturnValue([
-      rootAnimation.animation,
+      ...chromeGroups.map((entry) => entry.animation),
       zeroDurationShow.animation,
       threeDimensionalShow.animation,
     ]);
@@ -268,10 +313,42 @@ describe('accelerateArtworkViewTransition', () => {
     resolveReady();
     await flushMicrotasks();
 
-    expect(rootAnimation.cancelSpy).not.toHaveBeenCalled();
+    for (const entry of chromeGroups) {
+      expect(entry.cancelSpy).not.toHaveBeenCalled();
+    }
     expect(zeroDurationShow.cancelSpy).not.toHaveBeenCalled();
     expect(threeDimensionalShow.cancelSpy).not.toHaveBeenCalled();
     expect(animateSpy).not.toHaveBeenCalled();
+  });
+
+  it('restores the UA animation and startTime if document.documentElement.animate throws', async () => {
+    const { animation, cancelSpy, playSpy } = createMockUaGroupAnimation({
+      pseudoElement: '::view-transition-group(show-error)',
+      from: { width: '80px', height: '120px', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+      to: {},
+      startTime: 789,
+    });
+
+    vi.spyOn(document, 'getAnimations').mockReturnValue([animation]);
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      width: '160px',
+      height: '240px',
+      transform: 'matrix(1, 0, 0, 1, 0, 0)',
+      transformOrigin: '50% 50%',
+    } as CSSStyleDeclaration);
+    vi.spyOn(document.documentElement, 'animate').mockImplementation(() => {
+      throw new Error('unsupported pseudoElement');
+    });
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+
+    const { transition, resolveReady } = createDeferredTransition();
+    accelerateArtworkViewTransition(transition);
+    resolveReady();
+    await flushMicrotasks();
+
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(animation.startTime).toBe(789);
   });
 
   it('restores the UA animation and its startTime if post-cancel aspect ratio is incompatible', async () => {

@@ -9,6 +9,7 @@ export function accelerateArtworkViewTransition(transition: ViewTransition): voi
   if (
     typeof document === 'undefined' ||
     typeof document.getAnimations !== 'function' ||
+    typeof document.documentElement?.animate !== 'function' ||
     typeof DOMMatrixReadOnly === 'undefined'
   ) {
     return;
@@ -45,10 +46,8 @@ interface Position2D {
 }
 
 interface GroupTransformGeometry {
-  fromTranslateX: number;
-  fromTranslateY: number;
-  toTranslateX: number;
-  toTranslateY: number;
+  from: Position2D;
+  to: Position2D;
   scaleX: number;
   scaleY: number;
 }
@@ -85,7 +84,7 @@ function promoteSingleAnimation(animation: Animation): Animation | null {
   const fromFrame = keyframes[0];
   const toFrame = keyframes[keyframes.length - 1];
   const timing = effect.getTiming();
-  const duration = typeof timing.duration === 'number' ? timing.duration : 250;
+  const duration = typeof timing.duration === 'number' ? timing.duration : 0;
   if (duration <= 0) return null;
 
   // CSS @keyframes animations expose `animation-timing-function` on the starting keyframe while
@@ -97,35 +96,44 @@ function promoteSingleAnimation(animation: Animation): Animation | null {
   const delay = typeof timing.delay === 'number' ? timing.delay : 0;
   const startTime = animation.startTime ?? null;
 
-  // Cancel the UA width/height animation before reading computed styles so `width`, `height`,
-  // `transform`, and `transformOrigin` reflect the static end state rather than t=0.
-  const geometry = extractGroupGeometry(animation, pseudoElement, fromFrame, toFrame, startTime);
+  const geometry = cancelAndMeasureGroupGeometry(
+    animation,
+    pseudoElement,
+    fromFrame,
+    toFrame,
+    startTime,
+  );
   if (!geometry) return null;
 
-  const replacement = document.documentElement.animate(
-    [
+  try {
+    const replacement = document.documentElement.animate(
+      [
+        {
+          transform: `translate3d(${geometry.from.x}px, ${geometry.from.y}px, 0) scale(${geometry.scaleX}, ${geometry.scaleY})`,
+        },
+        {
+          transform: `translate3d(${geometry.to.x}px, ${geometry.to.y}px, 0) scale(1, 1)`,
+        },
+      ],
       {
-        transform: `translate3d(${geometry.fromTranslateX}px, ${geometry.fromTranslateY}px, 0) scale(${geometry.scaleX}, ${geometry.scaleY})`,
+        pseudoElement,
+        duration,
+        easing,
+        delay,
+        fill: 'backwards',
       },
-      {
-        transform: `translate3d(${geometry.toTranslateX}px, ${geometry.toTranslateY}px, 0) scale(1, 1)`,
-      },
-    ],
-    {
-      pseudoElement,
-      duration,
-      easing,
-      delay,
-      fill: 'backwards',
-    },
-  );
-  if (startTime !== null) {
-    replacement.startTime = startTime;
+    );
+    if (startTime !== null) {
+      replacement.startTime = startTime;
+    }
+    return replacement;
+  } catch {
+    restoreAnimation(animation, startTime);
+    return null;
   }
-  return replacement;
 }
 
-function extractGroupGeometry(
+function cancelAndMeasureGroupGeometry(
   animation: Animation,
   pseudoElement: string,
   fromFrame: ComputedKeyframe,
@@ -137,6 +145,8 @@ function extractGroupGeometry(
   const fromPosition = parseTranslation(fromFrame['transform']);
   if (!oldWidth || !oldHeight || !fromPosition) return null;
 
+  // Cancel the UA width/height animation before reading computed styles so `width`, `height`,
+  // `transform`, and `transformOrigin` reflect the static end state rather than t=0.
   animation.cancel();
   const computed = getComputedStyle(document.documentElement, pseudoElement);
   const newWidth = parseDimension(toFrame['width']) ?? parseDimension(computed.width);
@@ -149,10 +159,7 @@ function extractGroupGeometry(
     !toPosition ||
     !hasCompatibleAspectRatio(oldWidth, oldHeight, newWidth, newHeight)
   ) {
-    animation.play();
-    if (startTime !== null) {
-      animation.startTime = startTime;
-    }
+    restoreAnimation(animation, startTime);
     return null;
   }
 
@@ -161,13 +168,21 @@ function extractGroupGeometry(
   const [originX, originY] = parseTransformOrigin(computed.transformOrigin, newWidth, newHeight);
 
   return {
-    fromTranslateX: fromPosition.x - originX * (1 - scaleX),
-    fromTranslateY: fromPosition.y - originY * (1 - scaleY),
-    toTranslateX: toPosition.x,
-    toTranslateY: toPosition.y,
+    from: {
+      x: fromPosition.x - originX * (1 - scaleX),
+      y: fromPosition.y - originY * (1 - scaleY),
+    },
+    to: toPosition,
     scaleX,
     scaleY,
   };
+}
+
+function restoreAnimation(animation: Animation, startTime: CSSNumberish | null): void {
+  animation.play();
+  if (startTime !== null) {
+    animation.startTime = startTime;
+  }
 }
 
 function isArtworkGroupPseudoElement(pseudoElement: string): boolean {
@@ -182,7 +197,7 @@ function hasCompatibleAspectRatio(
 ): boolean {
   const oldRatio = oldWidth / oldHeight;
   const newRatio = newWidth / newHeight;
-  return Math.abs(oldRatio - newRatio) <= newRatio * ASPECT_RATIO_TOLERANCE;
+  return Math.max(oldRatio / newRatio, newRatio / oldRatio) <= 1 + ASPECT_RATIO_TOLERANCE;
 }
 
 function parseDimension(value: unknown): number | null {
@@ -221,6 +236,8 @@ function parseTransformOrigin(
 }
 
 function parseOriginAxis(part: string | undefined, axisSize: number): number {
-  const parsed = Number.parseFloat(part ?? '');
-  return Number.isFinite(parsed) ? parsed : axisSize / 2;
+  if (!part) return axisSize / 2;
+  const parsed = Number.parseFloat(part);
+  if (!Number.isFinite(parsed)) return axisSize / 2;
+  return part.endsWith('%') ? (parsed / 100) * axisSize : parsed;
 }

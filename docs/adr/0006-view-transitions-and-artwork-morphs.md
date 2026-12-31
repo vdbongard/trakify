@@ -86,7 +86,10 @@ carries no season list. The season detail is kept as a fallback, and the show-le
   `view-transition-class: detail-artwork` (`z-index: 50`) so both outbound and return morphs stay
   layered without injecting a dynamic `<style>` element (keeping a dynamic stylesheet fallback only
   when `view-transition-class` is unsupported).
-- `QueryPersistenceService` defers coalesced IndexedDB writes until
+- When `transition.ready` resolves for a same-aspect-ratio `show-*` or `person-*` morph,
+  `accelerateArtworkViewTransition` replaces Chromium's main-thread `width`/`height` UA group
+  animation with a compositor-accelerated `transform`-only WAAPI animation (`translate3d` +
+  `scale`), and `QueryPersistenceService` defers coalesced IndexedDB writes until
   `ViewTransitionService.whenFinished()` so persistence never stalls frames mid-morph.
 - Paint `html` and `::view-transition` with `var(--mat-sys-surface)`, skip same-route `/shows/search`
   query updates, and skip router transitions on coarse-pointer devices while a virtual keyboard is

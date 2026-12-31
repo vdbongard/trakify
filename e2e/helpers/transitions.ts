@@ -218,9 +218,24 @@ export function readAnimatedTransitionGroups(page: Page): Promise<string[][]> {
   );
 }
 
+export interface VisualRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface TransitionGroupSnapshot {
+  from: VisualRect;
+  to: VisualRect;
+  zIndex: string;
+  easing: string;
+}
+
 export interface TransitionPerformanceProbe {
   indexedDbPutsDuringTransition: number;
-  groupZIndices: string[];
+  groupAnimationProperties: string[][];
+  groupSnapshots: TransitionGroupSnapshot[];
 }
 
 export async function probeShowPosterTransition(
@@ -235,9 +250,31 @@ export async function probeShowPosterTransition(
     const state: InternalProbe = {
       active: false,
       indexedDbPutsDuringTransition: 0,
-      groupZIndices: [],
+      groupAnimationProperties: [],
+      groupSnapshots: [],
     };
     probeWindow.transitionPerformanceProbe = state;
+
+    const projectBox = (
+      transformValue: string,
+      width: number,
+      height: number,
+      originX: number,
+      originY: number,
+    ): VisualRect => {
+      const matrix = new DOMMatrixReadOnly()
+        .translate(originX, originY)
+        .multiply(new DOMMatrixReadOnly(transformValue))
+        .translate(-originX, -originY);
+      const topLeft = new DOMPoint(0, 0).matrixTransform(matrix);
+      const bottomRight = new DOMPoint(width, height).matrixTransform(matrix);
+      return {
+        left: topLeft.x,
+        top: topLeft.y,
+        width: bottomRight.x - topLeft.x,
+        height: bottomRight.y - topLeft.y,
+      };
+    };
 
     const originalPut = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (
@@ -258,14 +295,45 @@ export async function probeShowPosterTransition(
       void transition.ready
         .then(async () => {
           await Promise.resolve();
-          const hasTargetGroup = document.getAnimations().some((animation) => {
+          for (const animation of document.getAnimations()) {
             const effect = animation.effect;
-            return effect instanceof KeyframeEffect && effect.pseudoElement === pseudoElement;
-          });
-          if (hasTargetGroup) {
-            state.groupZIndices.push(
-              getComputedStyle(document.documentElement, pseudoElement).zIndex,
-            );
+            if (effect instanceof KeyframeEffect && effect.pseudoElement === pseudoElement) {
+              const keyframes = effect.getKeyframes();
+              const properties = new Set<string>();
+              for (const keyframe of keyframes) {
+                for (const key of Object.keys(keyframe)) {
+                  if (
+                    key !== 'offset' &&
+                    key !== 'computedOffset' &&
+                    key !== 'easing' &&
+                    key !== 'composite'
+                  ) {
+                    properties.add(key);
+                  }
+                }
+              }
+              state.groupAnimationProperties.push([...properties]);
+              const computed = getComputedStyle(document.documentElement, pseudoElement);
+              const width = Number.parseFloat(computed.width);
+              const height = Number.parseFloat(computed.height);
+              const [originX, originY] = computed.transformOrigin
+                .trim()
+                .split(/\s+/)
+                .map((part) => Number.parseFloat(part));
+              const fromTransform = String(keyframes[0]?.['transform'] ?? 'none');
+              const toTransform = String(keyframes[keyframes.length - 1]?.['transform'] ?? 'none');
+              const timing = effect.getTiming();
+              const resolvedEasing =
+                typeof timing.easing === 'string' && timing.easing
+                  ? timing.easing
+                  : String(keyframes[0]?.easing ?? '');
+              state.groupSnapshots.push({
+                from: projectBox(fromTransform, width, height, originX, originY),
+                to: projectBox(toTransform, width, height, originX, originY),
+                zIndex: computed.zIndex,
+                easing: resolvedEasing,
+              });
+            }
           }
         })
         .catch(() => undefined);
@@ -285,7 +353,8 @@ export function resetShowPosterTransitionProbe(page: Page): Promise<void> {
       .transitionPerformanceProbe;
     if (!probe) return;
     probe.indexedDbPutsDuringTransition = 0;
-    probe.groupZIndices = [];
+    probe.groupAnimationProperties = [];
+    probe.groupSnapshots = [];
   });
 }
 
@@ -295,7 +364,8 @@ export function readShowPosterTransitionProbe(page: Page): Promise<TransitionPer
       (window as unknown as { transitionPerformanceProbe?: TransitionPerformanceProbe })
         .transitionPerformanceProbe ?? {
         indexedDbPutsDuringTransition: 0,
-        groupZIndices: [],
+        groupAnimationProperties: [],
+        groupSnapshots: [],
       },
   );
 }

@@ -12,6 +12,7 @@ describe('trackViewTransitions', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -42,32 +43,47 @@ describe('trackViewTransitions', () => {
     } as unknown as ViewTransitionInfo['from'];
   }
 
-  it('tracks the transition without skipping when viewTransitions is enabled', () => {
+  it('tracks and accelerates the transition without skipping when viewTransitions is enabled', async () => {
     const viewTransitionService = TestBed.inject(ViewTransitionService);
     const trackSpy = vi.spyOn(viewTransitionService, 'track');
+    const getAnimationsSpy = vi.spyOn(document, 'getAnimations').mockReturnValue([]);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+    let resolveReady!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
     const { transition, skipTransition } = createTransition();
+    Object.assign(transition, { ready, finished: new Promise<void>(() => undefined) });
 
     TestBed.runInInjectionContext(() => {
       trackViewTransitions({ transition } as ViewTransitionInfo);
     });
+    resolveReady();
+    await Promise.resolve();
+    await Promise.resolve();
 
     expect(skipTransition).not.toHaveBeenCalled();
+    expect(getAnimationsSpy).toHaveBeenCalledTimes(1);
     expect(trackSpy).toHaveBeenCalledWith(transition, undefined);
   });
 
-  it('skips and tracks the transition when viewTransitions is disabled', () => {
+  it('skips and does not accelerate the transition when viewTransitions is disabled', async () => {
     const configService = TestBed.inject(ConfigService);
     configService.setViewTransitions(false);
 
     const viewTransitionService = TestBed.inject(ViewTransitionService);
     const trackSpy = vi.spyOn(viewTransitionService, 'track');
+    const getAnimationsSpy = vi.spyOn(document, 'getAnimations').mockReturnValue([]);
     const { transition, skipTransition } = createTransition();
 
     TestBed.runInInjectionContext(() => {
       trackViewTransitions({ transition } as ViewTransitionInfo);
     });
+    await Promise.resolve();
+    await Promise.resolve();
 
     expect(skipTransition).toHaveBeenCalledTimes(1);
+    expect(getAnimationsSpy).not.toHaveBeenCalled();
     expect(trackSpy).toHaveBeenCalledWith(transition, undefined);
   });
 

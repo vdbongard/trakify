@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import type { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router';
+import { accelerateArtworkViewTransition } from '@helper/artworkViewTransitionAcceleration';
 import { ConfigService } from './config.service';
 import { ViewTransitionService } from './view-transition.service';
 import { VirtualKeyboardService } from './virtual-keyboard.service';
@@ -10,13 +11,15 @@ export function trackViewTransitions({ transition, from, to }: ViewTransitionInf
   const configService = inject(ConfigService);
   const viewTransitionService = inject(ViewTransitionService);
   const virtualKeyboardService = inject(VirtualKeyboardService);
-  if (
+  const shouldSkip =
     !configService.config.signal().viewTransitions ||
     isSameRouteFragmentChange(from, to) ||
     isWithinLocalSearchRoute(from, to) ||
-    virtualKeyboardService.isActiveOrSettling()
-  ) {
+    virtualKeyboardService.isActiveOrSettling();
+  if (shouldSkip) {
     transition.skipTransition();
+  } else {
+    accelerateArtworkViewTransition(transition);
   }
   viewTransitionService.track(transition, showRouteSlug(from));
 }

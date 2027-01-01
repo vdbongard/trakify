@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { resetRateLimit } from '@operator/rateLimit';
 
@@ -9,23 +9,26 @@ declare module 'vitest/browser' {
 }
 
 const EXTERNAL_REQUESTS_BLOCKED = Symbol.for('trakify/external-requests-blocked');
+const FAST_WAIT_FOR_PATCH = Symbol.for('trakify/fast-wait-for');
+const DEFAULT_WAIT_FOR_INTERVAL_MS = 5;
 
-beforeAll(async () => {
-  const globalStore = globalThis as Record<PropertyKey, unknown>;
-  if (globalStore[EXTERNAL_REQUESTS_BLOCKED]) return;
-  await commands.blockExternalRequests();
-  globalStore[EXTERNAL_REQUESTS_BLOCKED] = true;
-});
+const globalStore = globalThis as Record<PropertyKey, unknown>;
+
+if (!globalStore[EXTERNAL_REQUESTS_BLOCKED]) {
+  const registration = commands.blockExternalRequests().catch((error: unknown) => {
+    delete globalStore[EXTERNAL_REQUESTS_BLOCKED];
+    throw error;
+  });
+  globalStore[EXTERNAL_REQUESTS_BLOCKED] = registration;
+}
+await (globalStore[EXTERNAL_REQUESTS_BLOCKED] as Promise<void>);
 
 beforeEach(() => {
   resetRateLimit();
 });
 
-const FAST_WAIT_FOR_PATCH = Symbol.for('trakify/fast-wait-for');
-const DEFAULT_WAIT_FOR_INTERVAL_MS = 5;
-
-if (!(globalThis as Record<PropertyKey, unknown>)[FAST_WAIT_FOR_PATCH]) {
-  (globalThis as Record<PropertyKey, unknown>)[FAST_WAIT_FOR_PATCH] = true;
+if (!globalStore[FAST_WAIT_FOR_PATCH]) {
+  globalStore[FAST_WAIT_FOR_PATCH] = true;
 
   const originalWaitFor = vi.waitFor.bind(vi);
 

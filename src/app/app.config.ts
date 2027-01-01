@@ -1,7 +1,9 @@
 import {
   ApplicationConfig,
+  DestroyRef,
   inject,
   isDevMode,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import {
@@ -24,11 +26,24 @@ import { QueryPersistenceService } from '@services/query-persistence.service';
 import { MAT_RIPPLE_GLOBAL_OPTIONS, RippleGlobalOptions } from '@angular/material/core';
 import { provideAppIcons } from '@shared/app-icons';
 import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
+import { measureHorizontalScrollbarHeight } from '@helper/scrollbarHeight';
 import { ConfigService } from '@services/config.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideAppInitializer(() => {
+      measureHorizontalScrollbarHeight();
+      if (typeof window === 'undefined') return;
+      let lastDevicePixelRatio = window.devicePixelRatio;
+      const onResize = (): void => {
+        if (window.devicePixelRatio === lastDevicePixelRatio) return;
+        lastDevicePixelRatio = window.devicePixelRatio;
+        measureHorizontalScrollbarHeight();
+      };
+      window.addEventListener('resize', onResize, { passive: true });
+      inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', onResize));
+    }),
     provideAppIcons(),
     provideTmdbImageLoader(),
     provideRouter(

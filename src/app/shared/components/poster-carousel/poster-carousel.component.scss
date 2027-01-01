@@ -27,6 +27,7 @@
 
 .carousel-track {
   display: flex;
+  align-items: flex-start;
   gap: 1rem;
   overflow-x: auto;
   overflow-y: hidden;
@@ -38,10 +39,12 @@
     scroll-behavior: smooth;
   }
 
-  &:not(:has(.carousel-card)) {
+  &:not(:has(.carousel-card)),
+  &:has(.carousel-secondary) {
     min-height: calc(
       var(--carousel-card-width) * 1.5 + var(--carousel-card-gap) + 2 *
-        var(--mat-sys-body-medium-line-height, 1.25rem) + var(--carousel-track-padding-bottom)
+        var(--mat-sys-body-medium-line-height, 1.25rem) + var(--carousel-track-padding-bottom) +
+        var(--carousel-scrollbar-height, 0px)
     );
   }
 }

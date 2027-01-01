@@ -218,8 +218,11 @@ describe('PosterCarouselComponent', () => {
     fixture.componentRef.setInput('emptyText', 'No cast available.');
     fixture.detectChanges();
 
-    const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
-    const measureExpectedTrackHeight = (): number => {
+    const hostElement = fixture.nativeElement as HTMLElement;
+    const track = hostElement.querySelector('.carousel-track') as HTMLElement;
+    const reservedScrollbarHeight =
+      parseFloat(getComputedStyle(track).getPropertyValue('--carousel-scrollbar-height')) || 0;
+    const measureExpectedTrackHeight = (includeScrollbarReservation: boolean): number => {
       const card = track.querySelector('.carousel-card') as HTMLElement;
       const poster = card.querySelector('.poster-wrapper') as HTMLElement;
       const info = card.querySelector('.carousel-info') as HTMLElement;
@@ -229,29 +232,82 @@ describe('PosterCarouselComponent', () => {
         poster.getBoundingClientRect().height +
           cardGap +
           info.getBoundingClientRect().height +
-          paddingBottom,
+          paddingBottom +
+          (includeScrollbarReservation ? reservedScrollbarHeight : 0),
       );
     };
 
-    const loadingHeight = track.clientHeight;
+    const loadingHeight = Math.round(track.getBoundingClientRect().height);
     expect(loadingHeight).toBeGreaterThan(0);
 
     fixture.componentRef.setInput('items', []);
     fixture.detectChanges();
-    expect(track.clientHeight).toBe(loadingHeight);
+    expect(Math.round(track.getBoundingClientRect().height)).toBe(loadingHeight);
 
     fixture.componentRef.setInput('items', sampleItems);
     fixture.detectChanges();
-    const twoLineTrackHeight = track.clientHeight;
-    expect(twoLineTrackHeight).toBe(measureExpectedTrackHeight());
+    const twoLineTrackHeight = Math.round(track.getBoundingClientRect().height);
+    expect(twoLineTrackHeight).toBe(measureExpectedTrackHeight(true));
     expect(twoLineTrackHeight).toBe(loadingHeight);
 
     fixture.componentRef.setInput('items', [
       { ...sampleItems[0], id: 10, secondaryText: undefined },
     ]);
     fixture.detectChanges();
-    expect(track.clientHeight).toBe(measureExpectedTrackHeight());
-    expect(track.clientHeight).toBeLessThan(twoLineTrackHeight);
+    expect(Math.round(track.getBoundingClientRect().height)).toBe(
+      measureExpectedTrackHeight(false),
+    );
+    expect(Math.round(track.getBoundingClientRect().height)).toBeLessThan(twoLineTrackHeight);
+  });
+
+  it('keeps the same outer track height when loading transitions to overflowing, short, or empty items', () => {
+    fixture = TestBed.createComponent(PosterCarouselComponent);
+    const hostElement = fixture.nativeElement as HTMLElement;
+    hostElement.style.display = 'block';
+    hostElement.style.width = '800px';
+    fixture.componentRef.setInput('heading', 'Cast');
+    fixture.componentRef.setInput('emptyText', 'No cast available.');
+    fixture.detectChanges();
+
+    const track = hostElement.querySelector('.carousel-track') as HTMLElement;
+    const loadingOuterHeight = Math.round(track.getBoundingClientRect().height);
+    expect(loadingOuterHeight).toBeGreaterThan(0);
+
+    fixture.componentRef.setInput('items', makeCarouselItems(12));
+    fixture.detectChanges();
+    expect(track.scrollWidth).toBeGreaterThan(track.clientWidth);
+    expect(Math.round(track.getBoundingClientRect().height)).toBe(loadingOuterHeight);
+
+    fixture.componentRef.setInput('items', sampleItems);
+    fixture.detectChanges();
+    expect(track.scrollWidth).toBeLessThanOrEqual(track.clientWidth);
+    expect(Math.round(track.getBoundingClientRect().height)).toBe(loadingOuterHeight);
+
+    fixture.componentRef.setInput('items', []);
+    fixture.detectChanges();
+    expect(Math.round(track.getBoundingClientRect().height)).toBe(loadingOuterHeight);
+  });
+
+  it('reserves the horizontal scrollbar height via --carousel-scrollbar-height across loading and populated states', () => {
+    fixture = TestBed.createComponent(PosterCarouselComponent);
+    fixture.componentRef.setInput('heading', 'Cast');
+    fixture.componentRef.setInput('emptyText', 'No cast available.');
+    fixture.detectChanges();
+
+    const track = (fixture.nativeElement as HTMLElement).querySelector(
+      '.carousel-track',
+    ) as HTMLElement;
+    track.style.setProperty('--carousel-scrollbar-height', '15px');
+    const loadingHeight = Math.round(track.getBoundingClientRect().height);
+
+    fixture.componentRef.setInput('items', sampleItems);
+    fixture.detectChanges();
+    const card = track.querySelector('.carousel-card') as HTMLElement;
+    const cardAndPadding = Math.round(
+      card.getBoundingClientRect().height + parseFloat(getComputedStyle(track).paddingBottom),
+    );
+    expect(loadingHeight).toBe(cardAndPadding + 15);
+    expect(Math.round(track.getBoundingClientRect().height)).toBe(loadingHeight);
   });
 
   describe('horizontal infinite loading', () => {

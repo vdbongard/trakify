@@ -440,6 +440,174 @@ test.describe('Show page', () => {
     await expect(page.getByRole('button', { name: 'Add to watchlist' })).toBeVisible();
   });
 
+  test('does not shift Details or Next episode when cast loads for a new show opened from discovery', async ({
+    browser,
+    baseURL,
+  }) => {
+    const classicBrowser = await browser.browserType().launch({
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    });
+    const context = await classicBrowser.newContext({ baseURL });
+    const page = await context.newPage();
+
+    try {
+      await blockExternalTraffic(page);
+      const tmdbSummary = {
+        ...makeTmdbShow(breakingBad, {
+          posterPath: '/bb-poster.jpg',
+          seasons: [makeTmdbShowSeason(1)],
+        }),
+        number_of_episodes: 8,
+        first_air_date: '2027-01-06',
+        genres: [
+          { id: 80, name: 'Crime' },
+          { id: 18, name: 'Drama' },
+        ],
+        created_by: [
+          { id: 77, credit_id: 'creator-77', name: 'George Kay', gender: 2, profile_path: null },
+        ],
+      };
+      const cast = Array.from({ length: 12 }, (_, index) => {
+        const number = index + 1;
+        return {
+          adult: false,
+          gender: 2,
+          id: 6000 + number,
+          known_for_department: 'Acting',
+          name: `Actor ${number}`,
+          original_name: `Actor ${number}`,
+          popularity: 100 - number,
+          profile_path: `/actor-${number}.jpg`,
+          roles: [
+            { credit_id: `role-${number}`, character: `Character ${number}`, episode_count: 8 },
+          ],
+          total_episode_count: 8,
+          order: index,
+        };
+      });
+
+      await seedApp(page, {
+        showsWatched: [],
+        showsProgressOverview: {},
+        watchlist: [],
+      });
+      await mockTmdbPosterSizes(page);
+      await mockTrakt(page, pathEquals('/shows/watched/weekly'), [
+        { watcher_count: 100, play_count: 500, collected_count: 50, show: breakingBad },
+      ]);
+      await mockShowPageApi(page, breakingBad);
+
+      const detailGate = createResponseGate();
+      const progressGate = createResponseGate();
+      const episodeGate = createResponseGate();
+      const tmdbEpisodeGate = createResponseGate();
+
+      await page.route(`${tmdbBaseUrl}/tv/${breakingBad.ids.tmdb}**`, async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname !== `/3/tv/${breakingBad.ids.tmdb}`) {
+          await route.fallback();
+          return;
+        }
+        if (
+          url.searchParams.get('append_to_response') === 'videos,external_ids,aggregate_credits'
+        ) {
+          await detailGate.wait;
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ...tmdbSummary,
+              aggregate_credits: { cast },
+              videos: { results: [] },
+            }),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(tmdbSummary),
+        });
+      });
+      await mockTrakt(
+        page,
+        pathEquals(`/shows/${breakingBad.ids.trakt}/progress/watched`),
+        makeShowProgress(breakingBad, {
+          completed: 0,
+          aired: 0,
+          nextEpisode: null,
+        }),
+        { gate: progressGate.wait },
+      );
+      await mockTrakt(
+        page,
+        pathEquals(`/shows/${breakingBad.ids.trakt}/seasons/1/episodes/1`),
+        makeEpisodeFull(breakingBad, {
+          season: 1,
+          number: 1,
+          title: 'Episode 1',
+          firstAired: '2027-01-06T00:00:00.000Z',
+        }),
+        { gate: episodeGate.wait },
+      );
+      await mockTmdb(
+        page,
+        pathEquals(`/3/tv/${breakingBad.ids.tmdb}/season/1/episode/1`),
+        makeTmdbEpisode(breakingBad, 1, 1, 'Episode 1', '/ep1-still.jpg'),
+        { gate: tmdbEpisodeGate.wait },
+      );
+      await mockTmdbImageSize(page, 'w780', 780, 439);
+
+      await page.goto('/shows/add-show');
+      await expect(page.getByRole('heading', { name: 'Breaking Bad' })).toBeVisible();
+      await page.locator('t-show-list-item-wrapper a').first().click();
+      await expect(page).toHaveURL('/shows/s/breaking-bad');
+
+      const detailsHeading = page.getByRole('heading', { name: 'Details' });
+      const nextEpisodeHeading = page.getByRole('heading', { name: /Next episode/ });
+      await expect(detailsHeading).toBeVisible();
+      await expect(nextEpisodeHeading).toBeVisible();
+
+      const readPositions = (): Promise<{
+        detailsTop: number;
+        nextEpisodeTop: number;
+        castTrackHeight: number;
+        scrollbarHeight: number;
+      }> =>
+        page.evaluate(() => {
+          const details = document.querySelector('t-show-details h2') as HTMLElement;
+          const nextEpisode = document.querySelector('t-show-next-episode h2') as HTMLElement;
+          const track = document.querySelector('t-show-cast .carousel-track') as HTMLElement;
+          return {
+            detailsTop: Math.round(details.getBoundingClientRect().top),
+            nextEpisodeTop: Math.round(nextEpisode.getBoundingClientRect().top),
+            castTrackHeight: Math.round(track.getBoundingClientRect().height),
+            scrollbarHeight: track.offsetHeight - track.clientHeight,
+          };
+        });
+
+      const before = await readPositions();
+
+      detailGate.release();
+      await expect(page.getByText('Actor 1', { exact: true })).toBeVisible();
+      const afterCast = await readPositions();
+      expect(afterCast.scrollbarHeight).toBeGreaterThan(0);
+      expect(afterCast.castTrackHeight).toBe(before.castTrackHeight);
+      expect(afterCast.detailsTop).toBe(before.detailsTop);
+      expect(afterCast.nextEpisodeTop).toBe(before.nextEpisodeTop);
+
+      progressGate.release();
+      episodeGate.release();
+      tmdbEpisodeGate.release();
+      await expect(page.getByRole('link', { name: /S01E01\s+Episode 1/ })).toBeVisible();
+      const afterAll = await readPositions();
+      expect(afterAll.detailsTop).toBe(before.detailsTop);
+      expect(afterAll.nextEpisodeTop).toBe(before.nextEpisodeTop);
+    } finally {
+      await classicBrowser.close();
+    }
+  });
+
   test('shows the first episode when viewing a show page while logged out', async ({ page }) => {
     const progressRequests: string[] = [];
     page.on('request', (request) => {

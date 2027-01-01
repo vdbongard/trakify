@@ -14,6 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { IMAGE_PREFIX_W185 } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
+import { getHorizontalScrollbarHeight } from '@helper/scrollbarHeight';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import type {
@@ -84,6 +85,7 @@ export class PosterCarouselComponent {
     srcsetWidths: PosterCarouselComponent.carouselSrcsetWidths,
     sizes: '(min-width: 576px) 144px, 80px',
   };
+  protected readonly HORIZONTAL_SCROLLBAR_HEIGHT = getHorizontalScrollbarHeight();
 
   private readonly pagedItems = createPagedSlice(this.allItems, {
     resetOn: () => this.resetKey(),

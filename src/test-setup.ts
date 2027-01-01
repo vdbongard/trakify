@@ -1,5 +1,21 @@
-import { beforeEach, vi } from 'vitest';
+import { beforeAll, beforeEach, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 import { resetRateLimit } from '@operator/rateLimit';
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    blockExternalRequests: () => Promise<void>;
+  }
+}
+
+const EXTERNAL_REQUESTS_BLOCKED = Symbol.for('trakify/external-requests-blocked');
+
+beforeAll(async () => {
+  const globalStore = globalThis as Record<PropertyKey, unknown>;
+  if (globalStore[EXTERNAL_REQUESTS_BLOCKED]) return;
+  await commands.blockExternalRequests();
+  globalStore[EXTERNAL_REQUESTS_BLOCKED] = true;
+});
 
 beforeEach(() => {
   resetRateLimit();

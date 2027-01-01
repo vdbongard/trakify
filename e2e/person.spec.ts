@@ -193,17 +193,20 @@ test.describe('People page', () => {
       const info = card.querySelector('.carousel-info') as HTMLElement;
       const gap = parseFloat(getComputedStyle(card).rowGap);
       const paddingBottom = parseFloat(getComputedStyle(track).paddingBottom);
+      const reservedScrollbarHeight =
+        parseFloat(getComputedStyle(track).getPropertyValue('--carousel-scrollbar-height')) || 0;
       return {
-        trackClientHeight: track.clientHeight,
+        trackOuterHeight: Math.round(track.getBoundingClientRect().height),
         expectedHeight: Math.round(
           poster.getBoundingClientRect().height +
             gap +
             info.getBoundingClientRect().height +
-            paddingBottom,
+            paddingBottom +
+            reservedScrollbarHeight,
         ),
       };
     });
-    expect(trackMetrics.trackClientHeight).toBe(trackMetrics.expectedHeight);
+    expect(trackMetrics.trackOuterHeight).toBe(trackMetrics.expectedHeight);
     await showCastRegion.getByText('Bryan Cranston').click();
     await expect(page).toHaveURL('/shows/s/breaking-bad');
     const castLink = showCastRegion.getByRole('link').first();

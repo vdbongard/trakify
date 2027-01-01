@@ -1,4 +1,8 @@
-<section class="carousel-section" [attr.aria-labelledby]="headingId() || null">
+<section
+  class="carousel-section"
+  [attr.aria-labelledby]="headingId() || null"
+  [style.--carousel-scrollbar-height.px]="HORIZONTAL_SCROLLBAR_HEIGHT"
+>
   <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ heading() }}</h2>
 
   <div class="carousel-track" #trackElement>

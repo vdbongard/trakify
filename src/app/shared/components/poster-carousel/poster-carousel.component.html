@@ -1,7 +1,7 @@
 <section
   class="carousel-section"
   [attr.aria-labelledby]="headingId() || null"
-  [style.--carousel-scrollbar-height.px]="HORIZONTAL_SCROLLBAR_HEIGHT"
+  [style.--carousel-scrollbar-height.px]="horizontalScrollbarHeight()"
 >
   <h2 [attr.id]="headingId() || null" class="mat-title-medium">{{ heading() }}</h2>
 

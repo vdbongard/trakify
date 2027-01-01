@@ -1,8 +1,3 @@
-export function getHorizontalScrollbarHeight(): number {
-  if (cachedScrollbarHeight !== undefined) return cachedScrollbarHeight;
-  return measureHorizontalScrollbarHeight();
-}
-
 export function measureHorizontalScrollbarHeight(): number {
   if (typeof document === 'undefined' || !document.body) return 0;
 
@@ -21,8 +16,5 @@ export function measureHorizontalScrollbarHeight(): number {
   const height = Math.max(0, probe.offsetHeight - probe.clientHeight);
   probe.remove();
 
-  cachedScrollbarHeight = height;
   return height;
 }
-
-let cachedScrollbarHeight: number | undefined;

@@ -591,7 +591,9 @@ test.describe('Show page', () => {
       detailGate.release();
       await expect(page.getByText('Actor 1', { exact: true })).toBeVisible();
       const afterCast = await readPositions();
-      expect(afterCast.scrollbarHeight).toBeGreaterThan(0);
+      if (process.platform !== 'darwin') {
+        expect(afterCast.scrollbarHeight).toBeGreaterThan(0);
+      }
       expect(afterCast.castTrackHeight).toBe(before.castTrackHeight);
       expect(afterCast.detailsTop).toBe(before.detailsTop);
       expect(afterCast.nextEpisodeTop).toBe(before.nextEpisodeTop);

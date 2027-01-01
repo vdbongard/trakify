@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   output,
   signal,
@@ -14,7 +15,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { IMAGE_PREFIX_W185 } from '@constants';
 import { createPagedSlice } from '@helper/pagedSlice';
-import { getHorizontalScrollbarHeight } from '@helper/scrollbarHeight';
+import { ScrollbarHeightService } from '@services/scrollbar-height.service';
 import { ArtworkImageComponent } from '@shared/components/artwork-image/artwork-image.component';
 import { TickerComponent } from '@shared/components/ticker/ticker.component';
 import type {
@@ -42,6 +43,8 @@ export class PosterCarouselComponent {
   hasMore = input<boolean>(false);
 
   loadMore = output<void>();
+
+  private readonly scrollbarHeight = inject(ScrollbarHeightService);
 
   trackElement = viewChild<ElementRef<HTMLElement>>('trackElement');
   loadMoreSentinel = viewChild<ElementRef<HTMLElement>>('loadMoreSentinel');
@@ -79,13 +82,14 @@ export class PosterCarouselComponent {
     return items !== undefined && items.length === 0 && Boolean(this.emptyText());
   });
 
+  readonly horizontalScrollbarHeight = this.scrollbarHeight.horizontalScrollbarHeight;
+
   protected readonly CAROUSEL_SIZE: ArtworkSize = { width: 185, height: 278 };
   protected readonly CAROUSEL_LOADING: ArtworkLoadingOptions = { fetchPriority: 'low' };
   protected readonly CAROUSEL_RESPONSIVE: ArtworkResponsiveOptions = {
     srcsetWidths: PosterCarouselComponent.carouselSrcsetWidths,
     sizes: '(min-width: 576px) 144px, 80px',
   };
-  protected readonly HORIZONTAL_SCROLLBAR_HEIGHT = getHorizontalScrollbarHeight();
 
   private readonly pagedItems = createPagedSlice(this.allItems, {
     resetOn: () => this.resetKey(),

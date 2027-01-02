@@ -11,8 +11,8 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
 import { provideAppIcons } from '@core/media/app-icons';
 import { AppStatusService } from '@core/config/app-status.service';
-import { HistoryService } from '@core/data/episodes/history.service';
-import { ShowsDiscoveryService } from '@core/data/shows/shows-discovery.service';
+import { HistoryService } from './features/shows/pages/history/history.service';
+import { ShowsDiscoveryService } from './features/shows/pages/shows-with-search/shows-discovery.service';
 
 describe('App', () => {
   @Component({ template: '' })

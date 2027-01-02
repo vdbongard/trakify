@@ -14,7 +14,7 @@ import { NavComponent } from '@shared/layout/nav/nav.component';
 import { Link } from '@type/Router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { State } from '@type/State';
-import { ShowsDiscoveryService } from '@core/data/shows/shows-discovery.service';
+import { ShowsDiscoveryService } from './features/shows/pages/shows-with-search/shows-discovery.service';
 
 @Component({
   selector: 't-root',
@@ -46,7 +46,7 @@ export class App {
       url: '/shows/history',
       prefetch: (): void => {
         void import('./features/shows/pages/history/history.component').catch(() => undefined);
-        void import('@core/data/episodes/history.service')
+        void import('./features/shows/pages/history/history.service')
           .then((module) => this.environmentInjector.get(module.HistoryService).prefetchFirstPage())
           .catch(() => undefined);
       },

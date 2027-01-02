@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import HistoryComponent from './history.component';
-import { HistoryApiService } from '@core/data/episodes/history.api.service';
+import { HistoryApiService } from './history.api.service';
 import { ConfigService } from '@core/config/config.service';
 import { QueryPersistenceService } from '@core/query/query-persistence.service';
 import { resetRateLimit } from '@core/http/rate-limit';

@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { TmdbService } from '@core/data/tmdb/tmdb.service';
-import { InfoService } from '@core/data/shows/info.service';
+import { InfoService } from './info.service';
 import { ShowService } from '@core/data/shows/show.service';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';

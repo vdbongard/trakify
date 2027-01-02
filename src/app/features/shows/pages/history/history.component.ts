@@ -4,7 +4,7 @@ import { MatListModule } from '@angular/material/list';
 import { MatRippleModule } from '@angular/material/core';
 import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-scroll.directive';
 import { Router, RouterLink } from '@angular/router';
-import { HistoryApiService } from '@core/data/episodes/history.api.service';
+import { HistoryApiService } from './history.api.service';
 import { TmdbService } from '@core/data/tmdb/tmdb.service';
 import { TmdbApiService } from '@core/data/tmdb/tmdb.api.service';
 import { TranslationApiService } from '@core/data/translations/translation.api.service';
@@ -19,12 +19,8 @@ import { InfiniteScrollComponent } from '@shared/ui/infinite-scroll/infinite-scr
 import { ErrorText } from '@shared/ui/error-text/error-text.component';
 import { HistoryItemComponent } from './ui/history-item/history-item.component';
 import { getShowSlug } from '@core/data/shows/get-show-slug';
-import {
-  groupHistoryByDay,
-  playForEpisodeUrl,
-  playKey,
-  uniqueShowsWithTmdb,
-} from '@core/data/episodes/history.helpers';
+import { playKey } from '@core/data/episodes/history.helpers';
+import { groupHistoryByDay, playForEpisodeUrl, uniqueShowsWithTmdb } from './history.helpers';
 import { dedupeByKey } from '@core/utils/dedupe-by-key';
 import type { HistoryPlay } from '@type/trakt/show';
 import type { TmdbEpisode } from '@type/tmdb/episode';

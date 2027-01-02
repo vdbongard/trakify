@@ -1,10 +1,10 @@
 import { computed, inject, Injectable, Signal } from '@angular/core';
-import { ShowService } from './show.service';
+import { ShowService } from '@core/data/shows/show.service';
 import { ShowProgressCacheService } from '@core/data/show-progress/show-progress-cache.service';
 import { TmdbService } from '@core/data/tmdb/tmdb.service';
 import { ConfigService } from '@core/config/config.service';
 import { EpisodeService } from '@core/data/episodes/episode.service';
-import { isShowFiltered, sortShows } from './shows.helpers';
+import { isShowFiltered, sortShows } from './shows-progress.helpers';
 import type { ShowInfo } from '@type/Show';
 import { ShowProgressService } from '@core/data/show-progress/show-progress.service';
 

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
-import { TransitionGroupItemDirective } from '@shared/directives/transition-group-item.directive';
+import { TransitionGroupItemDirective } from './transition-group-item.directive';
 
 describe('TransitionGroupItemDirective', () => {
   let fixture: ComponentFixture<TestTransitionGroupItemComponent>;

@@ -1,4 +1,4 @@
-import * as z from '@shared/zod';
+import * as z from '@core/http/zod';
 import { idsSchema } from '@type/trakt/common';
 import { showSchema } from '@type/trakt/show';
 import { userSchema } from '@type/trakt/user';

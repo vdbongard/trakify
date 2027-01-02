@@ -1,6 +1,6 @@
-import * as z from '@shared/zod';
-import { castSchema, createdBySchema, crew2Schema } from '@type/tmdb/credits';
-import { tmdbEpisodeSchema } from '@type/tmdb/episode';
+import * as z from '@core/http/zod';
+import { castSchema, createdBySchema, crew2Schema } from './credits';
+import { tmdbEpisodeSchema } from './episode';
 
 const networkSchema = z.object({
   id: z.number(),

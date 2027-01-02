@@ -1,4 +1,4 @@
-import * as z from '@shared/zod';
+import * as z from '@core/http/zod';
 
 export const crewSchema = z.object({
   adult: z.boolean().optional(),

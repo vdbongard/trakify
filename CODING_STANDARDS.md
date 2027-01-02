@@ -15,10 +15,10 @@
 - Strict mode on (`strict`, `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `strictTemplates`, `strictInjectionParameters`), see `tsconfig.json`.
 - Target `ES2022`, module `preserve`.
 - Explicit function return types required (`@typescript-eslint/explicit-function-return-type` in `eslint.config.mjs`).
-- Prefer pure, framework-agnostic helpers in `src/app/shared/helper/` and RxJS operators in `src/app/shared/operator/`. Place Angular DI/lifecycle helpers that call `inject()` (such as `track-view-transitions.ts` or `register-artwork-lightbox.ts`) in `src/app/shared/services/`.
-- Validate external API responses with Zod via `parseResponse` operator.
+- Place pure, framework-agnostic utilities in `src/app/core/utils/` (when needed by `core/`) or `src/app/shared/utils/` (when shared across features), or colocate them right beside their sole caller. Place core Angular DI/lifecycle helpers that call `inject()` (such as `track-view-transitions.ts` or `register-artwork-lightbox.ts`) in the matching `src/app/core/<capability>/` folder.
+- Validate external API responses with Zod via `parseResponse` operator (`@core/http/parse-response`).
 - Path aliases only, no deep relative imports:
-  - `@constants`, `@helper/*`, `@operator/*`, `@services/*`, `@shared/*`, `@type/*`
+  - `@constants`, `@core/*`, `@shared/*`, `@type/*`
 
 ## 3. Angular core
 
@@ -34,7 +34,7 @@
   - Treat the limit as a composition guardrail, **not** an invitation to stuff unrelated fields into a single "junk drawer" `config` input object. Grouping fields into an object is only appropriate when they represent a cohesive domain or value concept whose fields change together (e.g. `ShowInfo`, `ArtworkFallbackOptions`).
   - Prefer **content projection** (`<ng-content>` with named slots and fallback content, or `<ng-template>` + `NgTemplateOutlet` for conditional/repeated slots) over boolean mode flags (`with*`, `show*`, `without*`).
   - Prefer **compound components + hierarchical DI** (`providers` / `viewProviders` with an `InjectionToken`) over prop-drilling the same inputs and outputs through multiple nested wrapper/item layers.
-  - Prefer **component-scoped feature state services** (`providers: [FeatureStateService]`, e.g. `PersonStateService`) for page-private `ui/` sections that are never reused across features, keeping `@shared/components/` primitives pure and stateless.
+  - Prefer **component-scoped feature state services** (`providers: [FeatureStateService]`, e.g. `PersonStateService`) for page-private `ui/` sections that are never reused across features, keeping `@shared/ui/` primitives pure and stateless.
   - Prefer **directives** (`hostDirectives` or attribute directives) for orthogonal cross-cutting behavior (view transitions, gestures, scroll/ripple behavior) rather than repeating inputs on every component.
   - Prefer **host styling and CSS custom properties** over `*Class` string inputs (`imageClass`, `placeholderClass`).
   - Prefer **focused variant components** over a single mega-configurable component controlled by combinatorial boolean flags.
@@ -53,28 +53,30 @@
 - **No abbreviations in names**: Use full words for variables, parameters, properties, functions, methods, classes, and types (e.g. `queryOptions` instead of `queryOpts`, `request` instead of `req`, `response` instead of `res`, `error` instead of `err`, `element` instead of `el`, `index` instead of `i`). Only inside small inline arrow functions (e.g. `array.map(...)`, `filter(...)`, `find(...)`) is it fine to shorten longer variable names. Standard acronyms, units, domain terms, and established web/programming/framework conventions (`id`, `url`, `http`, `api`, `ui`, `dom`, `css`, `html`, `tmdb`, `db`, `src`, `init`, `tmp`, `ms`, `px`, `min`, `max`, `config`, `auth`, `sync`, `stats`, `info`, `meta`, `queryFn`, `pageParam`, `queryParams`, `destroyRef`, `dialogRef`, `snackBarRef`, and comparator/loop variables like `a`/`b` or `for (let i = 0; ...)`) remain allowed.
 - Follow `angular-developer` naming conventions reference (intent over role) for files, components, services, directives, pipes.
 - Single quotes, 2-space indent.
-- Feature layout: `src/app/pages/<feature>/routes.ts + data/ (services) + pages/ + ui/ (if needed)`.
-- Shared: `src/app/shared/services|components|directives|guards|interceptors|helper|operator|mocks|styles/`.
-- Types: `src/types/` (e.g. `Show`, `Episode`, `Stats`, plus domain folders `src/types/trakt/` and `src/types/tmdb/`).
+- **Project structure & module boundaries** (enforced by `trakify/module-boundaries` in `eslint.config.mjs`):
+  - **Core** (`src/app/core/`): UI-free application infrastructure and cross-feature domain data — `auth/`, `config/`, `http/`, `query/`, `data/` (`shows/`, `show-progress/`, `episodes/`, `lists/`, `tmdb/`, `translations/`), `sync/`, `transitions/`, `overlays/`, `media/`, `routing/`, `utils/`. May only import from `core/` (plus `@shared/mocks/*` in `*.spec.ts`).
+  - **Shared** (`src/app/shared/`): Cross-feature reusable building blocks — `ui/`, `layout/`, `dialogs/`, `mutations/`, `directives/`, `paging/`, `utils/`, `styles/`, `mocks/`. May import from `core/` and `shared/`, never from `features/`.
+  - **Features** (`src/app/features/<feature>/`): Vertical domain slices (`routes.ts`, optional `data/`, `pages/`, `ui/`, `helpers/`). May import from `core/`, `shared/`, and themselves — **never from another feature**.
+  - **Types**: `src/types/` (e.g. `Show`, `Episode`, `Stats`, plus domain folders `src/types/trakt/` and `src/types/tmdb/`).
 - **File size, complexity, and split-before-growing**:
   - Enforced by `eslint.config.mjs` on non-spec `src/**/*.ts` files: max **250** code lines per TypeScript file (`max-lines`, excluding blank lines and comments), max **75** code lines per function/method (`max-lines-per-function`), max **10** cyclomatic complexity (`complexity`), and max **3** block nesting depth (`max-depth`).
   - Enforced on `**/*.html` templates: max **120** code lines per template (`max-lines`, excluding blank lines and comments), max **10** template cyclomatic complexity (`@angular-eslint/template/cyclomatic-complexity`), max **4** conditional complexity (`@angular-eslint/template/conditional-complexity`), no non-null assertions (`!`) or static inline `style`, and modern Angular template conventions (self-closing tags, template literals, contextual `@for` variables, `@else`/`@empty`, class/style bindings).
-  - **Split before growing**: Before adding new responsibilities or >40 lines to a file near its limit, extract a cohesive child `ui/` or `@shared/components/` component, a specialized domain/state service, or a pure sibling `*.helpers.ts` / `@helper/*` module instead of growing an existing file.
+  - **Split before growing**: Before adding new responsibilities or >40 lines to a file near its limit, extract a cohesive child `ui/` or `@shared/ui/` component, a specialized domain/state service, or a pure sibling `*.helpers.ts` / `@core/utils/*` module instead of growing an existing file.
   - **No re-export barrel files**: When splitting a file into smaller modules, update caller imports directly rather than introducing `index.ts` or re-export barrel files.
 
 ## 5. State and data
 
-- Server state & persistence: always TanStack Angular Query (`provideTanStackQuery` in `app.config.ts`) with native IndexedDB persistence (`QueryPersistenceService`, `src/app/shared/query-persistence.ts`, 3-tier policy in ADR 0015). Do not use `resource` / `httpResource`.
+- Server state & persistence: always TanStack Angular Query (`provideTanStackQuery` in `app.config.ts`) with native IndexedDB persistence (`QueryPersistenceService`, `src/app/core/query/query-persistence.ts`, 3-tier policy in ADR 0015). Do not use `resource` / `httpResource`.
 - Sync: `SyncService` orchestrates Trakt `lastActivity`-driven incremental Sync over `QueryClient`.
 - Mutations: TanStack Query `injectMutation` across `ExecuteService` and `DialogService` with `mutationKeys`, cache-based optimistic updates (`onMutate`/`onError`/`onSettled`), `context.client.isMutating(...) === 1` concurrency gating, and `injectIsMutating` for pending UI states (ADR 0011).
-- Client-only preferences: lightweight `localStorage` signals (`src/app/shared/helper/localStorageSignal.ts`) for `ConfigService` (`config`) and `ShowService.favorites` (`favorites`).
+- Client-only preferences: lightweight `localStorage` signals (`src/app/core/config/local-storage-signal.ts`) for `ConfigService` (`config`) and `ShowService.favorites` (`favorites`).
 - Sync flow details (hydration wait, gate, bookkeeping, cache buster, traps): `docs/agents/sync-flow.md`.
 - Domain terms: see `GLOSSARY.md` (Show, Season, Episode, Watchlist, History, Favorite, Trakt, TMDB).
 
 ## 6. HTTP, routing, forms
 
 - HTTP: `provideHttpClient` + TanStack Angular Query, `api-auth` interceptor adds Trakt OAuth header.
-- API endpoints: `src/app/shared/api.ts`. OAuth via `angular-oauth2-oidc`, see `docs/agents/trakt-oauth.md`.
+- API endpoints: `src/app/core/http/api.ts`. OAuth via `angular-oauth2-oidc`, see `docs/agents/trakt-oauth.md`.
 - Routing: lazy `loadComponent` (except the landing discovery route when eager loading avoids an LCP chunk waterfall), `defineRoutes` with static/dynamic segments, guards `loggedIn` / `loggedOut`, resolvers via `ResolveFn`, `<router-outlet>` nesting as needed.
 - Forms: always Signal Forms.
 

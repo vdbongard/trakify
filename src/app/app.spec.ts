@@ -8,11 +8,11 @@ import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
-import { mockSwUpdateProvider } from '@shared/mocks/mockSwUpdate';
-import { provideAppIcons } from '@shared/app-icons';
-import { AppStatusService } from '@services/app-status.service';
-import { HistoryService } from './pages/shows/data/history.service';
-import { ShowsDiscoveryService } from './pages/shows/data/shows-discovery.service';
+import { mockSwUpdateProvider } from './shared/mocks/mockSwUpdate';
+import { provideAppIcons } from './core/media/app-icons';
+import { AppStatusService } from './core/config/app-status.service';
+import { HistoryService } from './core/data/episodes/history.service';
+import { ShowsDiscoveryService } from './core/data/shows/shows-discovery.service';
 
 describe('App', () => {
   @Component({ template: '' })

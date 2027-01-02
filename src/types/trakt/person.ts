@@ -1,5 +1,5 @@
-import * as z from '@shared/zod';
-import { showSchema } from '@type/trakt/show';
+import * as z from '@core/http/zod';
+import { showSchema } from './show';
 
 export const personIdsSchema = z.object({
   trakt: z.number(),

@@ -1,6 +1,6 @@
-import * as z from '@shared/zod';
-import { episodeSchema, seasonProgressSchema } from '@type/trakt/episode';
-import { showSchema } from '@type/trakt/show';
+import * as z from '@core/http/zod';
+import { episodeSchema, seasonProgressSchema } from './episode';
+import { showSchema } from './show';
 
 export const showProgressSchema = z.object({
   aired: z.number(),

@@ -4,7 +4,7 @@ import type {
   ShowListContext,
   ShowListDisplayOptions,
   ShowListLinkTarget,
-} from '@shared/components/shows/show-list.context';
+} from '@shared/ui/shows/show-list.context';
 
 export interface MockShowListContext extends ShowListContext {
   readonly display: WritableSignal<ShowListDisplayOptions>;

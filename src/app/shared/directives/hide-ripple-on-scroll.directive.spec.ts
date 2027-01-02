@@ -1,8 +1,8 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HideRippleOnScrollDirective } from '@shared/directives/hide-ripple-on-scroll.directive';
+import { HideRippleOnScrollDirective } from './hide-ripple-on-scroll.directive';
 import { MatRipple } from '@angular/material/core';
-import { ConfigService } from '@services/config.service';
+import { ConfigService } from '@core/config/config.service';
 
 describe('HideRippleOnScrollDirective', () => {
   let fixture: ComponentFixture<TestRippleComponent>;

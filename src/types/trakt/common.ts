@@ -1,4 +1,4 @@
-import * as z from '@shared/zod';
+import * as z from '@core/http/zod';
 
 export const idsSchema = z.object({
   imdb: z.string().nullable().optional(),

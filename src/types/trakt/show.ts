@@ -1,6 +1,6 @@
-import * as z from '@shared/zod';
-import { idsSchema } from '@type/trakt/common';
-import { episodeSchema, seasonWatchedSchema } from '@type/trakt/episode';
+import * as z from '@core/http/zod';
+import { idsSchema } from './common';
+import { episodeSchema, seasonWatchedSchema } from './episode';
 
 export const showSchema = z.object({
   ids: idsSchema,

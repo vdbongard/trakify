@@ -1,5 +1,5 @@
 import { QueryParamsHandling } from '@angular/router';
-import type { AppIconName } from '@shared/app-icons';
+import type { AppIconName } from '@core/media/app-icons';
 
 export interface Link {
   name: string;

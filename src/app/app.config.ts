@@ -14,19 +14,19 @@ import {
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
-import { apiAuthInterceptor } from '@shared/interceptors/api-auth.interceptor';
+import { apiAuthInterceptor } from './core/auth/api-auth.interceptor';
 import { OAuthStorage, provideOAuthClient } from 'angular-oauth2-oidc';
-import { trackViewTransitions } from '@services/track-view-transitions';
+import { trackViewTransitions } from './core/transitions/track-view-transitions';
 import { firebaseProviders } from '../firebase.providers';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { withDevtools } from '@tanstack/angular-query-devtools';
 import { withPersistQueryClient } from '@tanstack/angular-query-persist-client';
-import { QueryPersistenceService } from '@services/query-persistence.service';
+import { QueryPersistenceService } from './core/query/query-persistence.service';
 import { MAT_RIPPLE_GLOBAL_OPTIONS, RippleGlobalOptions } from '@angular/material/core';
-import { provideAppIcons } from '@shared/app-icons';
-import { provideTmdbImageLoader } from '@shared/tmdb-image-loader';
-import { ScrollbarHeightService } from '@services/scrollbar-height.service';
-import { ConfigService } from '@services/config.service';
+import { provideAppIcons } from './core/media/app-icons';
+import { provideTmdbImageLoader } from './core/media/tmdb-image-loader';
+import { ScrollbarHeightService } from './core/media/scrollbar-height.service';
+import { ConfigService } from './core/config/config.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [

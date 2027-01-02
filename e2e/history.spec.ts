@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { queryKeys } from '../src/app/shared/query-keys';
+import { queryKeys } from '../src/app/core/query/query-keys';
 import {
   blockExternalTraffic,
   createResponseGate,

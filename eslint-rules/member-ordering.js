@@ -237,7 +237,7 @@ function classifyAngularFieldInitializer(valueNode, imports) {
   }
 
   if (
-    (source === '@helper/localStorageSignal' || source.endsWith('/localStorageSignal')) &&
+    (source === '@core/config/local-storage-signal' || source.endsWith('/local-storage-signal')) &&
     LOCAL_STORAGE_SIGNAL_HELPERS.has(imported)
   ) {
     return 'state';

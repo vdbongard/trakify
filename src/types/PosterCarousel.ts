@@ -1,4 +1,4 @@
-import type { AppIconName } from '@shared/app-icons';
+import type { AppIconName } from '@core/media/app-icons';
 
 export interface PosterCarouselBadge {
   icon: AppIconName;

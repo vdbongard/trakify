@@ -105,7 +105,7 @@ ruleTester.run('single-angular-declaration', rule, {
       errors: [{ messageId: 'extraDeclaration', data: { kind: 'type' } }],
     },
     {
-      filename: 'src/app/shared/interceptors/auth.ts',
+      filename: 'src/app/core/auth/auth.ts',
       code: `
         import type { HttpInterceptorFn } from '@angular/common/http';
         const HEADER = 'X-Test';

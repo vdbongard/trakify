@@ -1,13 +1,25 @@
 // @ts-check
 import path from 'node:path';
 
-const APP_PREFIX = 'src/app/';
 const CORE_PREFIX = 'src/app/core/';
 const SHARED_PREFIX = 'src/app/shared/';
 const SHARED_MOCKS_PREFIX = 'src/app/shared/mocks/';
 const FEATURES_PREFIX = 'src/app/features/';
 const TYPES_PREFIX = 'src/types/';
 const SPEC_FILE_PATTERN = /\.(spec|test)\.ts$/i;
+
+const ALIAS_PREFIXES = [
+  ['@core/', CORE_PREFIX],
+  ['@shared/', SHARED_PREFIX],
+  ['@type/', TYPES_PREFIX],
+];
+
+const ALLOWED_TARGET_LAYERS = {
+  types: new Set(['types', 'core']),
+  core: new Set(['core', 'types']),
+  shared: new Set(['core', 'shared', 'types']),
+  feature: new Set(['core', 'shared', 'types']),
+};
 
 /**
  * @param {string} filePath
@@ -24,15 +36,14 @@ function normalizePosix(filePath) {
  * @returns {string | null}
  */
 function toRepoSrcPath(filename, workingDirectory) {
-  const normalized = normalizePosix(filename);
   if (workingDirectory) {
     const relative = normalizePosix(path.relative(workingDirectory, filename));
     if (relative.startsWith('src/')) return relative;
   }
+  const normalized = normalizePosix(filename);
   const srcIndex = normalized.lastIndexOf('/src/');
   if (srcIndex !== -1) return normalized.slice(srcIndex + 1);
-  if (normalized.startsWith('src/')) return normalized;
-  return null;
+  return normalized.startsWith('src/') ? normalized : null;
 }
 
 /**
@@ -46,19 +57,18 @@ function resolveTargetSrcPath(importerSrcPath, specifier) {
   let rawPath = null;
   if (specifier === '@constants') {
     rawPath = 'src/app/core/config/constants';
-  } else if (specifier.startsWith('@core/')) {
-    rawPath = `${CORE_PREFIX}${specifier.slice('@core/'.length)}`;
-  } else if (specifier.startsWith('@shared/')) {
-    rawPath = `${SHARED_PREFIX}${specifier.slice('@shared/'.length)}`;
-  } else if (specifier.startsWith('@type/')) {
-    rawPath = `${TYPES_PREFIX}${specifier.slice('@type/'.length)}`;
   } else if (specifier.startsWith('.')) {
-    const importerDirectory = path.posix.dirname(importerSrcPath);
-    rawPath = path.posix.join(importerDirectory, specifier);
+    rawPath = path.posix.join(path.posix.dirname(importerSrcPath), specifier);
   } else {
-    return null;
+    for (const [aliasPrefix, targetPrefix] of ALIAS_PREFIXES) {
+      if (specifier.startsWith(aliasPrefix)) {
+        rawPath = `${targetPrefix}${specifier.slice(aliasPrefix.length)}`;
+        break;
+      }
+    }
   }
 
+  if (!rawPath) return null;
   const normalized = path.posix.normalize(rawPath);
   return normalized.startsWith('src/') ? normalized : null;
 }
@@ -74,10 +84,51 @@ function classifyLayer(srcPath) {
   if (srcPath.startsWith(FEATURES_PREFIX)) {
     const rest = srcPath.slice(FEATURES_PREFIX.length);
     const slashIndex = rest.indexOf('/');
-    const feature = slashIndex === -1 ? rest : rest.slice(0, slashIndex);
-    return { layer: 'feature', feature };
+    return {
+      layer: 'feature',
+      feature: slashIndex === -1 ? rest : rest.slice(0, slashIndex),
+    };
   }
   return { layer: 'other' };
+}
+
+/**
+ * @param {{ layer: 'core' | 'shared' | 'feature' | 'types' | 'other', feature?: string }} source
+ * @returns {string}
+ */
+function formatSourceLayer(source) {
+  return source.layer === 'feature' ? `features/${source.feature ?? ''}/` : `${source.layer}/`;
+}
+
+/**
+ * @param {{ layer: 'core' | 'shared' | 'feature' | 'types' | 'other', feature?: string }} source
+ * @param {{ layer: 'core' | 'shared' | 'feature' | 'types' | 'other', feature?: string }} target
+ * @param {string} targetSrcPath
+ * @returns {{ messageId: string, data: Record<string, string> }}
+ */
+function buildViolation(source, target, targetSrcPath) {
+  if (source.layer === 'types') {
+    return { messageId: 'typesInvalidImport', data: { targetPath: targetSrcPath } };
+  }
+  if (target.layer === 'other') {
+    return {
+      messageId: 'layerImportsAppRoot',
+      data: { sourceLayer: formatSourceLayer(source), targetPath: targetSrcPath },
+    };
+  }
+  if (source.layer === 'feature') {
+    return {
+      messageId: 'crossFeatureImport',
+      data: { sourceFeature: source.feature ?? '', targetFeature: target.feature ?? '' },
+    };
+  }
+  if (source.layer === 'shared') {
+    return { messageId: 'sharedImportsFeature', data: { targetFeature: target.feature ?? '' } };
+  }
+  if (target.layer === 'feature') {
+    return { messageId: 'coreImportsFeature', data: { targetFeature: target.feature ?? '' } };
+  }
+  return { messageId: 'coreImportsShared', data: {} };
 }
 
 /**
@@ -86,81 +137,29 @@ function classifyLayer(srcPath) {
  * @returns {{ messageId: string, data: Record<string, string> } | null}
  */
 function checkBoundary(importerSrcPath, targetSrcPath) {
-  const isSpecFile = SPEC_FILE_PATTERN.test(importerSrcPath);
   const source = classifyLayer(importerSrcPath);
-  const target = classifyLayer(targetSrcPath);
-
   if (source.layer === 'other') return null;
 
-  if (source.layer === 'types') {
-    if (target.layer === 'types' || target.layer === 'core') return null;
-    return {
-      messageId: 'typesInvalidImport',
-      data: { targetPath: targetSrcPath },
-    };
-  }
+  const target = classifyLayer(targetSrcPath);
+  if (ALLOWED_TARGET_LAYERS[source.layer].has(target.layer)) return null;
 
-  if (source.layer === 'core') {
-    if (target.layer === 'core' || target.layer === 'types') return null;
-    if (isSpecFile && targetSrcPath.startsWith(SHARED_MOCKS_PREFIX)) return null;
-    if (target.layer === 'feature') {
-      return {
-        messageId: 'coreImportsFeature',
-        data: { targetFeature: target.feature ?? '' },
-      };
-    }
-    if (target.layer === 'shared') {
-      return { messageId: 'coreImportsShared', data: {} };
-    }
-    if (targetSrcPath.startsWith(APP_PREFIX)) {
-      return {
-        messageId: 'layerImportsAppRoot',
-        data: { sourceLayer: 'core/', targetPath: targetSrcPath },
-      };
-    }
+  if (
+    source.layer === 'feature' &&
+    target.layer === 'feature' &&
+    source.feature === target.feature
+  ) {
     return null;
   }
 
-  if (source.layer === 'shared') {
-    if (target.layer === 'core' || target.layer === 'shared' || target.layer === 'types') {
-      return null;
-    }
-    if (target.layer === 'feature') {
-      return {
-        messageId: 'sharedImportsFeature',
-        data: { targetFeature: target.feature ?? '' },
-      };
-    }
-    if (targetSrcPath.startsWith(APP_PREFIX)) {
-      return {
-        messageId: 'layerImportsAppRoot',
-        data: { sourceLayer: 'shared/', targetPath: targetSrcPath },
-      };
-    }
+  if (
+    source.layer === 'core' &&
+    SPEC_FILE_PATTERN.test(importerSrcPath) &&
+    targetSrcPath.startsWith(SHARED_MOCKS_PREFIX)
+  ) {
     return null;
   }
 
-  // source.layer === 'feature'
-  if (target.layer === 'core' || target.layer === 'shared' || target.layer === 'types') {
-    return null;
-  }
-  if (target.layer === 'feature') {
-    if (source.feature === target.feature) return null;
-    return {
-      messageId: 'crossFeatureImport',
-      data: {
-        sourceFeature: source.feature ?? '',
-        targetFeature: target.feature ?? '',
-      },
-    };
-  }
-  if (targetSrcPath.startsWith(APP_PREFIX)) {
-    return {
-      messageId: 'layerImportsAppRoot',
-      data: { sourceLayer: `features/${source.feature ?? ''}/`, targetPath: targetSrcPath },
-    };
-  }
-  return null;
+  return buildViolation(source, target, targetSrcPath);
 }
 
 /**
@@ -170,17 +169,12 @@ function checkBoundary(importerSrcPath, targetSrcPath) {
  */
 function getStaticString(node) {
   if (!node) return null;
-  if (node.type === 'Literal' && typeof node.value === 'string') {
-    return node.value;
+  if (node.type === 'Literal') {
+    return typeof node.value === 'string' ? node.value : null;
   }
-  if (
-    node.type === 'TemplateLiteral' &&
-    node.expressions?.length === 0 &&
-    node.quasis?.length === 1
-  ) {
-    return node.quasis[0].value?.cooked ?? null;
-  }
-  return null;
+  if (node.type !== 'TemplateLiteral') return null;
+  const isStaticTemplate = node.expressions?.length === 0 && node.quasis?.length === 1;
+  return isStaticTemplate ? (node.quasis[0].value?.cooked ?? null) : null;
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -194,16 +188,16 @@ const moduleBoundaries = {
     schema: [],
     messages: {
       crossFeatureImport:
-        'Feature "{{sourceFeature}}" must not import from feature "{{targetFeature}}". Features may only import from core/, shared/, or themselves.',
+        'Feature "{{sourceFeature}}" must not import from feature "{{targetFeature}}". Features may only import from core/, shared/, @type/*, or themselves.',
       sharedImportsFeature:
         'Code in shared/ must not import from feature "{{targetFeature}}". Move shared code into core/ or shared/.',
       coreImportsFeature: 'Code in core/ must not import from feature "{{targetFeature}}".',
       coreImportsShared:
-        'Code in core/ must not import from shared/. Core may only depend on core/ and external packages.',
+        'Code in core/ must not import from shared/. Core may only depend on core/, @type/*, and external packages (plus @shared/mocks/* in *.spec.ts).',
       typesInvalidImport:
         'Code in src/types/ must not import "{{targetPath}}". Types may only depend on src/types/ and core/.',
       layerImportsAppRoot:
-        'Code in {{sourceLayer}} must not import app-root or dev module "{{targetPath}}".',
+        'Code in {{sourceLayer}} must not import root or dev module "{{targetPath}}".',
     },
   },
   create(context) {

@@ -139,14 +139,54 @@ ruleTester.run('module-boundaries', rule, {
       errors: [{ messageId: 'typesInvalidImport' }],
     },
     {
+      filename: '/repo/src/types/Show.ts',
+      code: `import type { ShowsRoutes } from '../app/features/shows/routes';`,
+      errors: [{ messageId: 'typesInvalidImport' }],
+    },
+    {
+      filename: '/repo/src/types/Show.ts',
+      code: `import '../main';`,
+      errors: [{ messageId: 'typesInvalidImport' }],
+    },
+    {
       filename: '/repo/src/app/features/shows/routes.ts',
       code: `import { uiStressRoutes } from '../../dev/ui-stress.routes';`,
+      errors: [{ messageId: 'layerImportsAppRoot' }],
+    },
+    {
+      filename: '/repo/src/app/features/shows/routes.ts',
+      code: `import { firebaseProviders } from '../../../firebase.providers';`,
       errors: [{ messageId: 'layerImportsAppRoot' }],
     },
     {
       filename: '/repo/src/app/shared/ui/spinner/spinner.component.ts',
       code: `import { App } from '../../../app';`,
       errors: [{ messageId: 'layerImportsAppRoot' }],
+    },
+    {
+      filename: '/repo/src/app/shared/ui/spinner/spinner.component.ts',
+      code: `import '../../../../main';`,
+      errors: [{ messageId: 'layerImportsAppRoot' }],
+    },
+    {
+      filename: '/repo/src/app/core/sync/sync.service.ts',
+      code: `import { firebaseProviders } from '../../../firebase.providers';`,
+      errors: [{ messageId: 'layerImportsAppRoot' }],
+    },
+    {
+      filename: '/repo/src/app/core/sync/sync.service.ts',
+      code: `import { App } from '../../app';`,
+      errors: [{ messageId: 'layerImportsAppRoot' }],
+    },
+    {
+      filename: '/repo/src/app/features/people/person.component.ts',
+      code: `import shows = require('../shows/routes');`,
+      errors: [{ messageId: 'crossFeatureImport' }],
+    },
+    {
+      filename: '/repo/src/app/features/people/person.component.ts',
+      code: `const shows = require('../shows/routes');`,
+      errors: [{ messageId: 'crossFeatureImport' }],
     },
   ],
 });

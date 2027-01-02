@@ -23,7 +23,7 @@
 <mat-menu #menu="matMenu">
   <ng-template matMenuContent let-show="show">
     @if (show) {
-      <button mat-menu-item type="button" (click)="executeService.removeFromWatchlist(show)">
+      <button mat-menu-item (click)="executeService.removeFromWatchlist(show)">
         Remove from watchlist
       </button>
     }

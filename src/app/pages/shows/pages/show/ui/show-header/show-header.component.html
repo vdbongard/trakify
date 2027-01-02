@@ -9,7 +9,6 @@
     @if (canFavorite()) {
       <button
         matIconButton
-        type="button"
         aria-label="Favorite"
         class="favorite-button"
         [class.remove]="!isFavorite()"
@@ -33,17 +32,12 @@
   @if (showActions()) {
     <div class="show-buttons tertiary-button">
       <span class="trailer-button" [matTooltip]="trailerTooltip()">
-        <button
-          matButton="filled"
-          type="button"
-          [disabled]="isTrailerDisabled()"
-          (click)="onTrailerClick()"
-        >
+        <button matButton="filled" [disabled]="isTrailerDisabled()" (click)="onTrailerClick()">
           Trailer
         </button>
       </span>
       @if (canToggleWatchlist()) {
-        <button matButton="filled" type="button" (click)="onWatchlistClick()">
+        <button matButton="filled" (click)="onWatchlistClick()">
           {{ watchlistButtonLabel() }}
         </button>
       }

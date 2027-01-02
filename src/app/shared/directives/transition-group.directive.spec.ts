@@ -338,7 +338,7 @@ describe('TransitionGroupDirective', () => {
 
 @Component({
   template: `
-    <button type="button" class="reorder" (click)="reorder()">Reorder</button>
+    <button class="reorder" (click)="reorder()">Reorder</button>
     <div
       tTransitionGroup
       [transitionDisabled]="transitionDisabled()"

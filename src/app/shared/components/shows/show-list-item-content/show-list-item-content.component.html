@@ -23,7 +23,6 @@
       @if (isLoggedIn() && showInfo().isFavorite !== undefined) {
         <button
           matIconButton
-          type="button"
           aria-label="Favorite"
           class="favorite-button"
           [class.add-favorite]="!showInfo().isFavorite"

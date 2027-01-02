@@ -1,4 +1,4 @@
-<button matIconButton type="button" aria-label="Open menu" [matMenuTriggerFor]="guestMenu">
+<button matIconButton aria-label="Open menu" [matMenuTriggerFor]="guestMenu">
   <mat-icon svgIcon="more_vert" />
 </button>
 
@@ -8,7 +8,7 @@
       <mat-icon svgIcon="login" />
       <span>Login</span>
     </a>
-    <button mat-menu-item type="button" (click)="share.emit()">
+    <button mat-menu-item (click)="share.emit()">
       <mat-icon svgIcon="share" />
       <span>Share</span>
     </button>

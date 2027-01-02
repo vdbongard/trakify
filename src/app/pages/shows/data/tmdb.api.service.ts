@@ -71,7 +71,12 @@ export class TmdbApiService {
   ): TaggedQueryOptions<TmdbShow, ReturnType<typeof queryKeys.tmdbShow>> {
     const tmdbId = show?.ids.tmdb ?? null;
     const queryKey = queryKeys.tmdbShow(tmdbId, language);
-    const shouldPersist = this.resolveShowPersistence(tmdbId, language, queryKey, options?.persist);
+    const shouldPersist = this.resolveAndPromoteShowPersistence(
+      tmdbId,
+      language,
+      queryKey,
+      options?.persist,
+    );
 
     return this.createQueryOptions(
       queryKey,
@@ -135,7 +140,7 @@ export class TmdbApiService {
     existing.setOptions({ ...existing.options, ...this.tier2Defaults });
   }
 
-  private resolveShowPersistence(
+  private resolveAndPromoteShowPersistence(
     tmdbId: number | null,
     language: string,
     queryKey: ReturnType<typeof queryKeys.tmdbShow>,

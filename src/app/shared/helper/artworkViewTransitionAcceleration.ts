@@ -77,15 +77,10 @@ function promoteSingleAnimation(animation: Animation): Animation | null {
   const promotable = extractPromotableAnimation(animation);
   if (!promotable) return null;
 
-  const { pseudoElement, fromFrame, toFrame, duration, easing, delay, startTime } = promotable;
-  const geometry = cancelAndMeasureGroupGeometry(
-    animation,
-    pseudoElement,
-    fromFrame,
-    toFrame,
-    startTime,
-  );
+  const geometry = cancelAndMeasureGroupGeometry(animation, promotable);
   if (!geometry) return null;
+
+  const { pseudoElement, duration, easing, delay, startTime } = promotable;
 
   try {
     const replacement = document.documentElement.animate(
@@ -122,14 +117,12 @@ function extractPromotableAnimation(animation: Animation): PromotableAnimation |
   if (!(effect instanceof KeyframeEffect)) return null;
 
   const pseudoElement = effect.pseudoElement;
-  const keyframes = effect.getKeyframes();
-  if (!pseudoElement || !isArtworkGroupPseudoElement(pseudoElement) || keyframes.length < 2) {
-    return null;
-  }
+  if (!pseudoElement || !isArtworkGroupPseudoElement(pseudoElement)) return null;
 
+  const keyframes = effect.getKeyframes();
   const timing = effect.getTiming();
   const duration = typeof timing.duration === 'number' ? timing.duration : 0;
-  if (duration <= 0) return null;
+  if (keyframes.length < 2 || duration <= 0) return null;
 
   const fromFrame = keyframes[0];
   return {
@@ -158,11 +151,9 @@ function resolveAnimationEasing(fromFrame: ComputedKeyframe, timing: ComputedEff
 
 function cancelAndMeasureGroupGeometry(
   animation: Animation,
-  pseudoElement: string,
-  fromFrame: ComputedKeyframe,
-  toFrame: ComputedKeyframe,
-  startTime: CSSNumberish | null,
+  promotable: PromotableAnimation,
 ): GroupTransformGeometry | null {
+  const { pseudoElement, fromFrame, toFrame, startTime } = promotable;
   const oldWidth = parseDimension(fromFrame['width']);
   const oldHeight = parseDimension(fromFrame['height']);
   const fromPosition = parseTranslation(fromFrame['transform']);

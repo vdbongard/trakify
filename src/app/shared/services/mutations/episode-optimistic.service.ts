@@ -28,7 +28,7 @@ export class EpisodeOptimisticService {
     show: Show,
     options: { batch?: boolean } = {},
   ): Promise<AddEpisodeOptimisticResult | undefined> {
-    const showWatched = this.promoteWatchedShow(show);
+    const showWatched = this.isWatchedAndPromoteToFront(show);
     const preMarkProgress = this.showProgressCache.getShowProgress(show);
     const showIsNew = !showWatched && preMarkProgress?.completed === 0;
     const advanceNeeded = this.showProgressCache.markEpisodeSeen(show, episode);
@@ -47,7 +47,10 @@ export class EpisodeOptimisticService {
       this.listService.removeFromWatchlistOptimistically(show);
     }
 
-    await this.runNextEpisodeLookahead(show, nextEpisodeNumbers, options.batch);
+    const lookahead = this.startNextEpisodeLookahead(show, nextEpisodeNumbers, options.batch);
+    if (lookahead) {
+      await lookahead;
+    }
 
     return showWatched ? undefined : { withSync: true, showNewShowSnackBar: showIsNew };
   }
@@ -56,7 +59,7 @@ export class EpisodeOptimisticService {
     this.showProgressCache.unmarkEpisodeSeen(show, episode);
   }
 
-  private promoteWatchedShow(show: Show): boolean {
+  private isWatchedAndPromoteToFront(show: Show): boolean {
     const showWatchedIndex = this.showService.getShowWatchedIndex(show);
     if (showWatchedIndex > 0) {
       this.showService.moveShowWatchedToFront(showWatchedIndex);
@@ -64,16 +67,14 @@ export class EpisodeOptimisticService {
     return showWatchedIndex !== -1;
   }
 
-  private async runNextEpisodeLookahead(
+  private startNextEpisodeLookahead(
     show: Show,
     nextEpisodeNumbers: EpisodeCoordinates | undefined,
     batch: boolean | undefined,
-  ): Promise<void> {
-    if (!nextEpisodeNumbers) return;
+  ): Promise<PromiseSettledResult<void>[]> | undefined {
+    if (!nextEpisodeNumbers) return undefined;
     const lookahead = this.prefetchNextEpisode(show, nextEpisodeNumbers);
-    if (!batch) {
-      await lookahead;
-    }
+    return batch ? undefined : lookahead;
   }
 
   private async resolveNextEpisodeNumbers(

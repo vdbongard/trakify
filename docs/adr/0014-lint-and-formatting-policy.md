@@ -51,18 +51,30 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   classes. Components exceeding 8 inputs almost always signal prop drilling, boolean-flag explosion,
   or mixed responsibilities; resolve violations with content projection, hierarchical DI,
   directives, or cohesive domain models rather than uncohesive "junk drawer" config objects.
-- `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`) and
-  `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`) are errors on
-  non-spec, non-`.d.ts` `src/**/*.ts` files. They enforce a hard ceiling against monolithic services,
-  components, and functions while leaving room for cohesive domain modules. When a file approaches
-  the ceiling, split along real domain or UI seams (child components, specialized services, or pure
+- `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`),
+  `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`), `complexity`
+  (`10`), and `max-depth` (`3`) are errors on non-spec, non-`.d.ts` `src/**/*.ts` files. They
+  enforce hard ceilings against monolithic services, components, and tangled branching while
+  leaving room for cohesive domain modules. When a file or function approaches a ceiling, split
+  along real domain or UI seams (child components, specialized services, guard clauses, or pure
   sibling helpers) and update imports directly without re-export barrel files.
 
 ## Template rules
 
-- `@angular-eslint/template/cyclomatic-complexity` (`{ maxComplexity: 10 }`) is an error on
-  `**/*.html` templates. It keeps templates readable and encourages extracting focused presentational
-  components or `computed()` signals when conditional branching grows.
+- `max-lines` (`{ max: 120, skipBlankLines: true, skipComments: true }`),
+  `@angular-eslint/template/cyclomatic-complexity` (`{ maxComplexity: 10 }`), and
+  `@angular-eslint/template/conditional-complexity` (`{ maxComplexity: 4 }`) are errors on
+  `**/*.html` templates (with `max-lines` and `no-inline-styles` relaxed for inline test templates
+  in `**/*.spec.ts/*.html`). They keep templates concise and push complex branching into focused
+  presentational `ui/` components or `computed()` signals.
+- Modern Angular HTML best-practice rules are also errors on `**/*.html`: `button-has-type`,
+  `no-any`, `no-duplicate-attributes`, `no-empty-control-flow`,
+  `no-inline-styles` (`{ allowBindToStyle: true }`, banning static `style="..."` while allowing
+  dynamic `[style.*]` bindings), `no-interpolation-in-attributes`, `no-multi-token-class-key`,
+  `no-nested-tags`, `no-non-null-assertion`, `prefer-at-else`, `prefer-at-empty`,
+  `prefer-class-binding`, `prefer-contextual-for-variables`, `prefer-self-closing-tags`,
+  `prefer-static-string-properties`, `prefer-style-binding`, `prefer-template-literal`, and
+  `require-switch-default`.
 
 ## Naming
 

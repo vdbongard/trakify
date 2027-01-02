@@ -23,11 +23,10 @@ export function shouldPrefetchWeeklyShows(pathname: string, search: string): boo
 
 export function prefetchWeeklyShows(
   fetchFunction: typeof fetch | undefined = globalThis.fetch,
-  pathname = globalThis.location?.pathname ?? '',
-  search = globalThis.location?.search ?? '',
+  pathname = readDefaultPathname(),
+  search = readDefaultSearch(),
 ): void {
-  if (hasWindowSlot()) return;
-  if (typeof fetchFunction !== 'function') return;
+  if (hasWindowSlot() || typeof fetchFunction !== 'function') return;
   if (!shouldPrefetchWeeklyShows(pathname, search)) return;
 
   const url = toUrl(API.showsWatched, ['weekly', 1, SHOWS_PAGE_SIZE]);
@@ -66,6 +65,14 @@ interface PrefetchedRequest {
   url: string;
   promise: Promise<unknown>;
   startedAt?: number;
+}
+
+function readDefaultPathname(): string {
+  return globalThis.location?.pathname ?? '';
+}
+
+function readDefaultSearch(): string {
+  return globalThis.location?.search ?? '';
 }
 
 function hasWindowSlot(): boolean {

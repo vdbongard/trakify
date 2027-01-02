@@ -24,14 +24,31 @@ export function diffLastActivity(remote: LastActivity, local: LastActivity): Syn
 
 export function computeActiveSyncTargets(flags: SyncTargetFlags): Set<SyncTarget> {
   const { syncAll, hasLastActivity, diff } = flags;
-  const willSyncWatched =
-    syncAll || (hasLastActivity && (diff.showsWatched || !flags.hasShowsWatchedCache));
-  const willSyncHidden =
-    syncAll || (hasLastActivity && (diff.showsHidden || !flags.hasShowsHiddenCache));
+  const willSyncWatched = shouldSyncDomain(
+    syncAll,
+    hasLastActivity,
+    diff.showsWatched,
+    flags.hasShowsWatchedCache,
+  );
+  const willSyncHidden = shouldSyncDomain(
+    syncAll,
+    hasLastActivity,
+    diff.showsHidden,
+    flags.hasShowsHiddenCache,
+  );
   const willSyncProgress = willSyncWatched || willSyncHidden || flags.hasShowsWatchedEntries;
-  const willSyncWatchlist =
-    syncAll || (hasLastActivity && (diff.watchlist || !flags.hasCachedWatchlist));
-  const willSyncLists = syncAll || (hasLastActivity && (diff.lists || !flags.hasCachedLists));
+  const willSyncWatchlist = shouldSyncDomain(
+    syncAll,
+    hasLastActivity,
+    diff.watchlist,
+    flags.hasCachedWatchlist,
+  );
+  const willSyncLists = shouldSyncDomain(
+    syncAll,
+    hasLastActivity,
+    diff.lists,
+    flags.hasCachedLists,
+  );
   const willSyncListItems = syncAll || diff.lists;
 
   const targets = new Set<SyncTarget>();
@@ -152,6 +169,15 @@ interface SyncTargetFlags {
 interface StageCollector {
   stage: StageCommit;
   flush: () => void;
+}
+
+function shouldSyncDomain(
+  syncAll: boolean,
+  hasLastActivity: boolean,
+  changed: boolean,
+  hasCache: boolean,
+): boolean {
+  return syncAll || (hasLastActivity && (changed || !hasCache));
 }
 
 async function runSyncBatch(promises: Promise<void | number>[]): Promise<SyncFailures> {

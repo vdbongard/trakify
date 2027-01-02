@@ -130,16 +130,16 @@ export function createIndexedDbPersister(options: IndexedDbPersisterOptions = {}
   };
 
   const runInitialOrLiveRead = async (): Promise<PersistedClient | undefined> => {
-    if (canUsePrefetch) {
-      const prefetched = consumePrefetchedQueryCache(dbName, storeName, key);
-      if (prefetched) {
-        try {
-          const result = await prefetched;
-          if (result.hit) return result.value;
-        } catch {
-          // Fall back to opening IndexedDB directly.
-        }
-      }
+    const prefetched = canUsePrefetch
+      ? consumePrefetchedQueryCache(dbName, storeName, key)
+      : undefined;
+    if (!prefetched) return runRead();
+
+    try {
+      const result = await prefetched;
+      if (result.hit) return result.value;
+    } catch {
+      // Fall back to opening IndexedDB directly.
     }
     return runRead();
   };

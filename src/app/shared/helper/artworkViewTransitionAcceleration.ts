@@ -52,6 +52,16 @@ interface GroupTransformGeometry {
   scaleY: number;
 }
 
+interface PromotableAnimation {
+  pseudoElement: string;
+  fromFrame: ComputedKeyframe;
+  toFrame: ComputedKeyframe;
+  duration: number;
+  easing: string;
+  delay: number;
+  startTime: CSSNumberish | null;
+}
+
 function promoteArtworkGroupAnimations(): Animation[] {
   const promoted: Animation[] = [];
   for (const animation of document.getAnimations()) {
@@ -64,38 +74,10 @@ function promoteArtworkGroupAnimations(): Animation[] {
 }
 
 function promoteSingleAnimation(animation: Animation): Animation | null {
-  const cssAnimation = animation as CSSAnimation;
-  if (
-    typeof cssAnimation.animationName !== 'string' ||
-    !cssAnimation.animationName.startsWith(UA_GROUP_ANIMATION_PREFIX)
-  ) {
-    return null;
-  }
+  const promotable = extractPromotableAnimation(animation);
+  if (!promotable) return null;
 
-  const effect = animation.effect;
-  if (!(effect instanceof KeyframeEffect)) return null;
-
-  const pseudoElement = effect.pseudoElement;
-  if (!pseudoElement || !isArtworkGroupPseudoElement(pseudoElement)) return null;
-
-  const keyframes = effect.getKeyframes();
-  if (keyframes.length < 2) return null;
-
-  const fromFrame = keyframes[0];
-  const toFrame = keyframes[keyframes.length - 1];
-  const timing = effect.getTiming();
-  const duration = typeof timing.duration === 'number' ? timing.duration : 0;
-  if (duration <= 0) return null;
-
-  // CSS @keyframes animations expose `animation-timing-function` on the starting keyframe while
-  // `effect.getTiming().easing` remains `'linear'`.
-  const easing =
-    (typeof fromFrame.easing === 'string' && fromFrame.easing) ||
-    (typeof timing.easing === 'string' && timing.easing) ||
-    'ease';
-  const delay = typeof timing.delay === 'number' ? timing.delay : 0;
-  const startTime = animation.startTime ?? null;
-
+  const { pseudoElement, fromFrame, toFrame, duration, easing, delay, startTime } = promotable;
   const geometry = cancelAndMeasureGroupGeometry(
     animation,
     pseudoElement,
@@ -133,6 +115,47 @@ function promoteSingleAnimation(animation: Animation): Animation | null {
   }
 }
 
+function extractPromotableAnimation(animation: Animation): PromotableAnimation | null {
+  if (!isUaGroupAnimation(animation)) return null;
+
+  const effect = animation.effect;
+  if (!(effect instanceof KeyframeEffect)) return null;
+
+  const pseudoElement = effect.pseudoElement;
+  const keyframes = effect.getKeyframes();
+  if (!pseudoElement || !isArtworkGroupPseudoElement(pseudoElement) || keyframes.length < 2) {
+    return null;
+  }
+
+  const timing = effect.getTiming();
+  const duration = typeof timing.duration === 'number' ? timing.duration : 0;
+  if (duration <= 0) return null;
+
+  const fromFrame = keyframes[0];
+  return {
+    pseudoElement,
+    fromFrame,
+    toFrame: keyframes[keyframes.length - 1],
+    duration,
+    easing: resolveAnimationEasing(fromFrame, timing),
+    delay: typeof timing.delay === 'number' ? timing.delay : 0,
+    startTime: animation.startTime ?? null,
+  };
+}
+
+function isUaGroupAnimation(animation: Animation): boolean {
+  const name = (animation as CSSAnimation).animationName;
+  return typeof name === 'string' && name.startsWith(UA_GROUP_ANIMATION_PREFIX);
+}
+
+function resolveAnimationEasing(fromFrame: ComputedKeyframe, timing: ComputedEffectTiming): string {
+  // CSS @keyframes animations expose `animation-timing-function` on the starting keyframe while
+  // `effect.getTiming().easing` remains `'linear'`.
+  if (typeof fromFrame.easing === 'string' && fromFrame.easing) return fromFrame.easing;
+  if (typeof timing.easing === 'string' && timing.easing) return timing.easing;
+  return 'ease';
+}
+
 function cancelAndMeasureGroupGeometry(
   animation: Animation,
   pseudoElement: string,
@@ -148,34 +171,44 @@ function cancelAndMeasureGroupGeometry(
   // Cancel the UA width/height animation before reading computed styles so `width`, `height`,
   // `transform`, and `transformOrigin` reflect the static end state rather than t=0.
   animation.cancel();
-  const computed = getComputedStyle(document.documentElement, pseudoElement);
-  const newWidth = parseDimension(toFrame['width']) ?? parseDimension(computed.width);
-  const newHeight = parseDimension(toFrame['height']) ?? parseDimension(computed.height);
-  const toPosition = parseTranslation(toFrame['transform']) ?? parseTranslation(computed.transform);
-
+  const endState = measureEndGroupState(pseudoElement, toFrame);
   if (
-    !newWidth ||
-    !newHeight ||
-    !toPosition ||
-    !hasCompatibleAspectRatio(oldWidth, oldHeight, newWidth, newHeight)
+    !endState ||
+    !hasCompatibleAspectRatio(oldWidth, oldHeight, endState.width, endState.height)
   ) {
     restoreAnimation(animation, startTime);
     return null;
   }
 
-  const scaleX = oldWidth / newWidth;
-  const scaleY = oldHeight / newHeight;
-  const [originX, originY] = parseTransformOrigin(computed.transformOrigin, newWidth, newHeight);
+  const scaleX = oldWidth / endState.width;
+  const scaleY = oldHeight / endState.height;
+  const [originX, originY] = parseTransformOrigin(
+    endState.transformOrigin,
+    endState.width,
+    endState.height,
+  );
 
   return {
     from: {
       x: fromPosition.x - originX * (1 - scaleX),
       y: fromPosition.y - originY * (1 - scaleY),
     },
-    to: toPosition,
+    to: endState.position,
     scaleX,
     scaleY,
   };
+}
+
+function measureEndGroupState(
+  pseudoElement: string,
+  toFrame: ComputedKeyframe,
+): { width: number; height: number; position: Position2D; transformOrigin: string } | null {
+  const computed = getComputedStyle(document.documentElement, pseudoElement);
+  const width = parseDimension(toFrame['width']) ?? parseDimension(computed.width);
+  const height = parseDimension(toFrame['height']) ?? parseDimension(computed.height);
+  const position = parseTranslation(toFrame['transform']) ?? parseTranslation(computed.transform);
+  if (!width || !height || !position) return null;
+  return { width, height, position, transformOrigin: computed.transformOrigin };
 }
 
 function restoreAnimation(animation: Animation, startTime: CSSNumberish | null): void {

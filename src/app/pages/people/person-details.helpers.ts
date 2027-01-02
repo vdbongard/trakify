@@ -44,27 +44,9 @@ export function buildPersonLinks(
   traktPerson: PersonFull | undefined,
   tmdbPerson: TmdbPerson | undefined,
 ): PersonLink[] {
-  const socialIds = traktPerson?.social_ids;
-  const externalIds = tmdbPerson?.external_ids;
-
-  const traktSlug = traktPerson?.ids.slug;
-  const tmdbId = tmdbPerson?.id ?? traktPerson?.ids.tmdb ?? undefined;
-  const imdbId = traktPerson?.ids.imdb || externalIds?.imdb_id || undefined;
-  const homepage = sanitizeHttpUrl(traktPerson?.homepage) ?? sanitizeHttpUrl(tmdbPerson?.homepage);
-  const wikipedia = formatWikipediaUrl(socialIds?.wikipedia);
-  const instagram = socialIds?.instagram || externalIds?.instagram_id || undefined;
-  const twitter = socialIds?.twitter || externalIds?.twitter_id || undefined;
-  const facebook = socialIds?.facebook || externalIds?.facebook_id || undefined;
-
   const candidates: [string, string | undefined][] = [
-    ['Trakt', traktSlug ? `https://app.trakt.tv/people/${traktSlug}` : undefined],
-    ['TMDB', tmdbId != null ? `https://www.themoviedb.org/person/${tmdbId}` : undefined],
-    ['IMDb', imdbId ? `https://www.imdb.com/name/${imdbId}` : undefined],
-    ['Homepage', homepage],
-    ['Wikipedia', wikipedia],
-    ['Instagram', instagram ? `https://www.instagram.com/${instagram}` : undefined],
-    ['Twitter', twitter ? `https://www.twitter.com/${twitter}` : undefined],
-    ['Facebook', facebook ? `https://www.facebook.com/${facebook}` : undefined],
+    ...buildPrimaryPersonLinks(traktPerson, tmdbPerson),
+    ...buildSocialPersonLinks(traktPerson, tmdbPerson),
   ];
 
   return candidates
@@ -87,6 +69,74 @@ interface DateParts {
   year: number;
   month: number;
   day: number;
+}
+
+function prefixedUrl(
+  prefix: string,
+  value: string | number | null | undefined,
+): string | undefined {
+  return value != null && value !== '' ? `${prefix}${value}` : undefined;
+}
+
+function buildPrimaryPersonLinks(
+  traktPerson: PersonFull | undefined,
+  tmdbPerson: TmdbPerson | undefined,
+): [string, string | undefined][] {
+  const traktIds = traktPerson?.ids;
+  const tmdbId = tmdbPerson ? tmdbPerson.id : traktIds?.tmdb;
+  const imdbId = firstTruthy(traktIds?.imdb, tmdbPerson?.external_ids?.imdb_id);
+  return [
+    ['Trakt', prefixedUrl('https://app.trakt.tv/people/', traktIds?.slug)],
+    ['TMDB', prefixedUrl('https://www.themoviedb.org/person/', tmdbId)],
+    ['IMDb', prefixedUrl('https://www.imdb.com/name/', imdbId)],
+    ['Homepage', resolvePersonHomepage(traktPerson, tmdbPerson)],
+  ];
+}
+
+function resolvePersonHomepage(
+  traktPerson: PersonFull | undefined,
+  tmdbPerson: TmdbPerson | undefined,
+): string | undefined {
+  return sanitizeHttpUrl(traktPerson?.homepage) ?? sanitizeHttpUrl(tmdbPerson?.homepage);
+}
+
+function buildSocialPersonLinks(
+  traktPerson: PersonFull | undefined,
+  tmdbPerson: TmdbPerson | undefined,
+): [string, string | undefined][] {
+  const socialIds = traktPerson?.social_ids;
+  const externalIds = tmdbPerson?.external_ids;
+  return [
+    ['Wikipedia', formatWikipediaUrl(socialIds?.wikipedia)],
+    [
+      'Instagram',
+      prefixedUrl(
+        'https://www.instagram.com/',
+        firstTruthy(socialIds?.instagram, externalIds?.instagram_id),
+      ),
+    ],
+    [
+      'Twitter',
+      prefixedUrl(
+        'https://www.twitter.com/',
+        firstTruthy(socialIds?.twitter, externalIds?.twitter_id),
+      ),
+    ],
+    [
+      'Facebook',
+      prefixedUrl(
+        'https://www.facebook.com/',
+        firstTruthy(socialIds?.facebook, externalIds?.facebook_id),
+      ),
+    ],
+  ];
+}
+
+function firstTruthy(
+  primary: string | null | undefined,
+  fallback: string | null | undefined,
+): string | undefined {
+  return primary || fallback || undefined;
 }
 
 function parseIsoDate(value: string | null | undefined): DateParts | undefined {

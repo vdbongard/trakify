@@ -21,7 +21,7 @@
       @for (chip of chips; track chip.slug) {
         <mat-chip
           (click)="changeShowsSelection(chip)"
-          [highlighted]="slug() ? chip.slug === slug() : $index === 0"
+          [highlighted]="slug() ? chip.slug === slug() : $first"
         >
           {{ chip.name }}
         </mat-chip>

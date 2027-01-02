@@ -25,16 +25,8 @@ export function makeStressShow(index: number, mode: DataMode): ShowInfo {
     title,
     year: index === 2 ? null : 2024,
   });
-  const nextEpisode: EpisodeFull = episodeFullSchema.parse({
-    ids: { trakt: id + 10000 },
-    season: index === 1 ? 26 : 1,
-    number: index === 1 ? 1284 : 1,
-    title: index === 2 ? null : unusual ? title : 'Pilot',
-    first_aired:
-      index === 3 ? null : index === 4 ? '2030-01-01T00:00:00Z' : '2025-12-31T23:30:00-08:00',
-    overview: index === 2 ? null : unusual ? descriptions.repeat(16) : descriptions,
-  });
-  const episodes = mode === 'one' ? 1 : index === 1 ? 1284 : 12;
+  const nextEpisode = makeStressNextEpisode(id, index, title, unusual);
+  const episodes = resolveStressEpisodeCount(index, mode);
   const tmdbShow = makeStressTmdbShow(id, index, mode, title, episodes, unusual);
   const completed = mode === 'one' ? 1 : 6;
   return {
@@ -113,6 +105,33 @@ const titles = [
 
 const descriptions =
   'The crew follows the river through Austria, Germany and the Netherlands, meeting the people who keep its communities connected. ';
+
+function makeStressNextEpisode(
+  id: number,
+  index: number,
+  title: string,
+  unusual: boolean,
+): EpisodeFull {
+  const firstAiredByIndex: Record<number, string | null> = {
+    3: null,
+    4: '2030-01-01T00:00:00Z',
+  };
+  const firstAired =
+    index in firstAiredByIndex ? firstAiredByIndex[index] : '2025-12-31T23:30:00-08:00';
+  return episodeFullSchema.parse({
+    ids: { trakt: id + 10000 },
+    season: index === 1 ? 26 : 1,
+    number: index === 1 ? 1284 : 1,
+    title: index === 2 ? null : unusual ? title : 'Pilot',
+    first_aired: firstAired,
+    overview: index === 2 ? null : unusual ? descriptions.repeat(16) : descriptions,
+  });
+}
+
+function resolveStressEpisodeCount(index: number, mode: DataMode): number {
+  if (mode === 'one') return 1;
+  return index === 1 ? 1284 : 12;
+}
 
 function makeStressTmdbShow(
   id: number,

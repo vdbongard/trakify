@@ -1,6 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query';
-import { isShowEnded } from '@helper/isShowEnded';
 import type { NextEpisode } from '@type/Episode';
 import type { TmdbSeason } from '@type/tmdb/episode';
 import type { EpisodeFull } from '@type/trakt/episode';
@@ -11,6 +10,7 @@ import { TmdbService } from '../../data/tmdb.service';
 import {
   findEpisodeProgress,
   findMatchingFallbackEpisode,
+  hasAiredOrUpcomingEpisodes,
   keepPreviousForShow,
   resolveNextEpisodeCoordinates,
   type ShowNextEpisodeSources,
@@ -71,21 +71,9 @@ export class ShowNextEpisodeService {
 
   private readonly isKnownUnstartedShow = computed(() => {
     const sources = this.sources();
-    if (!sources) return false;
-    const tmdbShow = sources.tmdbShow();
-    const infoNextEpisode = sources.info()?.nextEpisode;
-    const hasAiredOrUpcomingEpisodes =
-      (tmdbShow != null &&
-        tmdbShow.number_of_episodes > 0 &&
-        (!isShowEnded(tmdbShow) || Boolean(tmdbShow.first_air_date))) ||
-      (infoNextEpisode != null && infoNextEpisode.season > 0);
-    return (
-      sources.isLoggedIn() &&
-      sources.hasSyncedLibraryCache() &&
-      !sources.showProgress() &&
-      !sources.showWatched() &&
-      hasAiredOrUpcomingEpisodes
-    );
+    if (!sources || !sources.isLoggedIn() || !sources.hasSyncedLibraryCache()) return false;
+    if (sources.showProgress() || sources.showWatched()) return false;
+    return hasAiredOrUpcomingEpisodes(sources.tmdbShow(), sources.info()?.nextEpisode);
   });
 
   private readonly isProgressUnresolved = computed(() => {

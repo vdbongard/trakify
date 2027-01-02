@@ -3,8 +3,8 @@
   {{ data.message }}
 </div>
 <div mat-dialog-actions>
-  <button matButton [mat-dialog-close]="false">Cancel</button>
-  <button matButton [mat-dialog-close]="true" cdkFocusInitial>
+  <button matButton type="button" [mat-dialog-close]="false">Cancel</button>
+  <button matButton type="button" [mat-dialog-close]="true" cdkFocusInitial>
     {{ data.confirmButton }}
   </button>
 </div>

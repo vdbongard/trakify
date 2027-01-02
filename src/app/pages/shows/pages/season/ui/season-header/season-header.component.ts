@@ -60,6 +60,21 @@ export class SeasonHeaderComponent {
     return this.progressView()?.seasons.get(seasonNumber)?.aired ?? 0;
   });
 
+  isPreviousDisabled = computed(() => {
+    const firstSeason = this.seasons()?.[0];
+    return firstSeason !== undefined && this.seasonNumber() === `${firstSeason.number}`;
+  });
+
+  isNextDisabled = computed(() => {
+    const lastSeason = this.seasons()?.at(-1);
+    return lastSeason !== undefined && this.seasonNumber() === `${lastSeason.number}`;
+  });
+
+  progressPercentage = computed(() => {
+    const progress = this.seasonProgress();
+    return progress ? (progress.completed / this.episodesAired()) * 100 : 0;
+  });
+
   constructor() {
     onKeyArrow({
       arrowLeft: () => void this.previous(),

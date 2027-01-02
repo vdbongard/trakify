@@ -16,11 +16,14 @@
     <div class="title-wrapper">
       <h2 class="mat-title-medium title" tTicker>
         {{ tmdbShow()?.name || show.title || 'Unknown show' }}
-        {{ display().year && show.year !== null ? ' (' + show.year + ')' : '' }}
+        @if (display().year && show.year !== null) {
+          ({{ show.year }})
+        }
       </h2>
       @if (isLoggedIn() && showInfo().isFavorite !== undefined) {
         <button
           matIconButton
+          type="button"
           aria-label="Favorite"
           class="favorite-button"
           [class.add-favorite]="!showInfo().isFavorite"

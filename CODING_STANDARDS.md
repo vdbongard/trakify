@@ -57,7 +57,8 @@
 - Shared: `src/app/shared/services|components|directives|guards|interceptors|helper|operator|mocks|styles/`.
 - Types: `src/types/` (e.g. `Show`, `Episode`, `Stats`, plus domain folders `src/types/trakt/` and `src/types/tmdb/`).
 - **File size, complexity, and split-before-growing**:
-  - Enforced by `eslint.config.mjs` on non-spec `src/**/*.ts` and `**/*.html` files: max **250** code lines per TypeScript file (`max-lines`, excluding blank lines and comments), max **75** code lines per function/method (`max-lines-per-function`), and max **10** template cyclomatic complexity (`@angular-eslint/template/cyclomatic-complexity`).
+  - Enforced by `eslint.config.mjs` on non-spec `src/**/*.ts` files: max **250** code lines per TypeScript file (`max-lines`, excluding blank lines and comments), max **75** code lines per function/method (`max-lines-per-function`), max **10** cyclomatic complexity (`complexity`), and max **3** block nesting depth (`max-depth`).
+  - Enforced on `**/*.html` templates: max **120** code lines per template (`max-lines`, excluding blank lines and comments), max **10** template cyclomatic complexity (`@angular-eslint/template/cyclomatic-complexity`), max **4** conditional complexity (`@angular-eslint/template/conditional-complexity`), explicit `type` on `<button>`, no non-null assertions (`!`) or static inline `style`, and modern Angular template conventions (self-closing tags, template literals, contextual `@for` variables, `@else`/`@empty`, class/style bindings).
   - **Split before growing**: Before adding new responsibilities or >40 lines to a file near its limit, extract a cohesive child `ui/` or `@shared/components/` component, a specialized domain/state service, or a pure sibling `*.helpers.ts` / `@helper/*` module instead of growing an existing file.
   - **No re-export barrel files**: When splitting a file into smaller modules, update caller imports directly rather than introducing `index.ts` or re-export barrel files.
 

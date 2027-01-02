@@ -9,7 +9,7 @@
       aria-label="Previous season"
       [routerLink]="previousSeasonLink()"
       [state]="{ back }"
-      [disabled]="seasons() ? seasonNumber() === seasons()![0].number + '' : false"
+      [disabled]="isPreviousDisabled()"
       #previousButton
     >
       <mat-icon svgIcon="navigate_before" />
@@ -19,9 +19,7 @@
       aria-label="Next season"
       [routerLink]="nextSeasonLink()"
       [state]="{ back }"
-      [disabled]="
-        seasons() ? seasonNumber() === seasons()![seasons()!.length - 1].number + '' : false
-      "
+      [disabled]="isNextDisabled()"
       #nextButton
     >
       <mat-icon svgIcon="navigate_next" />
@@ -31,6 +29,6 @@
 
 <mat-progress-bar
   mode="determinate"
-  [value]="seasonProgress() ? (seasonProgress()!.completed / episodesAired()) * 100 : 0"
+  [value]="progressPercentage()"
   aria-label="Season episodes watched percentage"
 />

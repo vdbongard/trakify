@@ -1,13 +1,14 @@
 <div class="show-button">
   @if (withAddButtons()) {
     @if (isAdded()) {
-      <button matIconButton aria-label="Show added" disabled>
+      <button matIconButton type="button" aria-label="Show added" disabled>
         <mat-icon svgIcon="check" />
       </button>
     }
     @if (showInfo().isWatchlist !== undefined && !isAdded()) {
       <button
         matIconButton
+        type="button"
         [attr.aria-label]="showInfo().isWatchlist ? 'Remove show' : 'Add show'"
         (click)="onToggleShow($event)"
       >
@@ -18,6 +19,7 @@
   @if (!withAddButtons() && menu()) {
     <button
       matIconButton
+      type="button"
       aria-label="Menu"
       (click)="preventEvent($event)"
       [matMenuTriggerFor]="menu() ?? null"

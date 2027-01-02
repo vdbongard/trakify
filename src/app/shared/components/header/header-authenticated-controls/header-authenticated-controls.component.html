@@ -9,13 +9,18 @@
   }
 }
 @if (isList()) {
-  <button matIconButton aria-label="Create list" (click)="dialogService.addList()">
+  <button matIconButton type="button" aria-label="Create list" (click)="dialogService.addList()">
     <mat-icon svgIcon="playlist_add" />
   </button>
 
   @if (hasLists()) {
     @if (activeListSlug(); as slug) {
-      <button matIconButton aria-label="Remove list" (click)="executeService.removeList(slug)">
+      <button
+        matIconButton
+        type="button"
+        aria-label="Remove list"
+        (click)="executeService.removeList(slug)"
+      >
         <mat-icon svgIcon="playlist_remove" />
       </button>
     }
@@ -26,7 +31,7 @@
   <mat-icon svgIcon="search" />
 </a>
 
-<button matIconButton aria-label="Open menu" [matMenuTriggerFor]="defaultMenu">
+<button matIconButton type="button" aria-label="Open menu" [matMenuTriggerFor]="defaultMenu">
   <mat-icon svgIcon="more_vert" />
 </button>
 
@@ -34,18 +39,23 @@
   <ng-template matMenuContent>
     @if (isShow()) {
       @if (showService.activeShow(); as show) {
-        @if (lists() && lists()!.length > 0) {
-          <button mat-menu-item (click)="dialogService.manageLists(show.ids.trakt)">
+        @if (lists()?.length) {
+          <button mat-menu-item type="button" (click)="dialogService.manageLists(show.ids.trakt)">
             Manage lists
           </button>
         }
 
-        <button mat-menu-item (click)="executeService.addShow(show, { showConfirm: true })">
+        <button
+          mat-menu-item
+          type="button"
+          (click)="executeService.addShow(show, { showConfirm: true })"
+        >
           Mark as seen
         </button>
 
         <button
           mat-menu-item
+          type="button"
           (click)="
             showService.isFavorite(show)
               ? showService.removeFavorite(show)
@@ -57,6 +67,7 @@
 
         <button
           mat-menu-item
+          type="button"
           (click)="
             showService.isHidden(show)
               ? executeService.removeShowHidden(show)
@@ -69,20 +80,23 @@
         @if (isSeason() && seasonService.activeSeason(); as season) {
           <button
             mat-menu-item
+            type="button"
             (click)="executeService.addSeason(season, show, { showConfirm: true })"
           >
             Mark season as seen
           </button>
 
-          <button mat-menu-item (click)="executeService.removeSeason(season, show)">
+          <button mat-menu-item type="button" (click)="executeService.removeSeason(season, show)">
             Mark season as unseen
           </button>
         }
 
-        <button mat-menu-item (click)="executeService.refreshShow(show)">Refresh show</button>
+        <button mat-menu-item type="button" (click)="executeService.refreshShow(show)">
+          Refresh show
+        </button>
       }
     }
-    <button mat-menu-item (click)="share.emit()">
+    <button mat-menu-item type="button" (click)="share.emit()">
       <mat-icon svgIcon="share" />
       <span>Share</span>
     </button>
@@ -98,7 +112,7 @@
     </a>
 
     @if (!isShow()) {
-      <button mat-menu-item (click)="authService.logout()">
+      <button mat-menu-item type="button" (click)="authService.logout()">
         <mat-icon svgIcon="logout" />
         <span>Logout</span>
       </button>

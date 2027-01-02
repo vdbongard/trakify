@@ -33,7 +33,7 @@
       aria-label="Next episode"
       [routerLink]="nextEpisodeLink()"
       [state]="{ back }"
-      [disabled]="episodeNumber() === episodes()?.length + ''"
+      [disabled]="episodeNumber() === `${episodes()?.length}`"
       #nextButton
     >
       <mat-icon svgIcon="navigate_next" />

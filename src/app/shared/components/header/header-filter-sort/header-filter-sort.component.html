@@ -1,10 +1,10 @@
 @if (hasFilter()) {
-  <button matIconButton aria-label="Filter icon" [matMenuTriggerFor]="menuFilter">
+  <button matIconButton type="button" aria-label="Filter icon" [matMenuTriggerFor]="menuFilter">
     <mat-icon svgIcon="filter_alt" />
   </button>
 }
 @if (hasSort()) {
-  <button matIconButton aria-label="Sort icon" [matMenuTriggerFor]="menuSort">
+  <button matIconButton type="button" aria-label="Sort icon" [matMenuTriggerFor]="menuSort">
     <mat-icon svgIcon="sort" />
   </button>
 }
@@ -53,22 +53,21 @@
   >
     <h4 class="list-title">Sort</h4>
 
-    @if (config()) {
+    @if (config(); as currentConfig) {
       <mat-radio-group
         class="radio-group"
-        [(ngModel)]="config()!.sort.by"
+        [(ngModel)]="currentConfig.sort.by"
         (ngModelChange)="configService.config.sync()"
       >
-        @for (sortBy of config()!.sort.values; track sortBy) {
+        @for (sortBy of currentConfig.sort.values; track sortBy) {
           <mat-radio-button [value]="sortBy" class="radio-button">
             {{ sortBy }}
           </mat-radio-button>
         }
       </mat-radio-group>
-    }
-    @if (config()) {
+
       <ul class="simple-list">
-        @for (sortOption of config()!.sortOptions; track sortOption.name) {
+        @for (sortOption of currentConfig.sortOptions; track sortOption.name) {
           <li [value]="sortOption.value">
             <mat-checkbox
               [(ngModel)]="sortOption.value"

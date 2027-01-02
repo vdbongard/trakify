@@ -48,12 +48,13 @@
     }
   </mat-tab-nav-panel>
 
-  @if (activeListIndex() !== undefined) {
+  @if (activeList(); as list) {
     <button
       mat-fab
+      type="button"
       class="main-fab tertiary-fab"
       aria-label="Add list items"
-      (click)="dialogService.manageListItems(lists()[activeListIndex()!])"
+      (click)="dialogService.manageListItems(list)"
     >
       <mat-icon svgIcon="add" />
     </button>

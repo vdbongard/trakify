@@ -44,68 +44,32 @@ export class SyncStepsService {
     localLastActivity: LastActivity | undefined,
     stageBulk: StageCommit,
   ): { tasks: Promise<void | number>[]; diff: SyncActivityDiff } {
-    const tasks: Promise<void | number>[] = [];
-    let diff: SyncActivityDiff = {
-      showsWatched: false,
-      showsHidden: false,
-      watchlist: false,
-      lists: syncAll,
-    };
-
+    const entries = this.bulkSyncEntries({ stage: stageBulk });
     if (syncAll) {
-      tasks.push(
-        this.showService.syncShowsWatched({ stage: stageBulk }).then(() => undefined),
-        this.showService.syncShowsHidden({ stage: stageBulk }).then(() => undefined),
-        this.listService.syncWatchlist({ stage: stageBulk }),
-        this.listService.syncLists({ stage: stageBulk }),
-      );
-      return { tasks, diff };
+      return {
+        tasks: entries.map((entry) => entry.run()),
+        diff: { showsWatched: false, showsHidden: false, watchlist: false, lists: true },
+      };
     }
 
-    if (lastActivity && localLastActivity) {
-      diff = diffLastActivity(lastActivity, localLastActivity);
-      if (diff.showsWatched) {
-        tasks.push(this.showService.syncShowsWatched({ stage: stageBulk }).then(() => undefined));
-      }
-      if (diff.showsHidden) {
-        tasks.push(this.showService.syncShowsHidden({ stage: stageBulk }).then(() => undefined));
-      }
-      if (diff.watchlist) {
-        tasks.push(this.listService.syncWatchlist({ stage: stageBulk }));
-      }
-      if (diff.lists) {
-        tasks.push(this.listService.syncLists({ stage: stageBulk }));
-      }
-      tasks.push(...this.syncEmpty(diff, stageBulk));
-    }
-
+    const diff: SyncActivityDiff =
+      lastActivity && localLastActivity
+        ? diffLastActivity(lastActivity, localLastActivity)
+        : { showsWatched: false, showsHidden: false, watchlist: false, lists: false };
+    const tasks =
+      lastActivity && localLastActivity
+        ? entries
+            .filter((entry) => diff[entry.key] || !entry.hasCache())
+            .map((entry) => entry.run())
+        : [];
     return { tasks, diff };
   }
 
-  syncEmpty(
-    exclude: {
-      showsWatched?: boolean;
-      showsHidden?: boolean;
-      watchlist?: boolean;
-      lists?: boolean;
-    } = {},
-    stage?: StageCommit,
-  ): Promise<void>[] {
-    const tasks: Promise<void>[] = [];
-    const stageOptions = stage ? { stage } : undefined;
-    if (!exclude.showsWatched && !this.showService.hasShowsWatchedCache()) {
-      tasks.push(this.showService.syncShowsWatched(stageOptions).then(() => undefined));
-    }
-    if (!exclude.showsHidden && !this.showService.hasShowsHiddenCache()) {
-      tasks.push(this.showService.syncShowsHidden(stageOptions).then(() => undefined));
-    }
-    if (!exclude.watchlist && !this.listService.hasCachedWatchlist()) {
-      tasks.push(this.listService.syncWatchlist(stageOptions));
-    }
-    if (!exclude.lists && !this.listService.hasCachedLists()) {
-      tasks.push(this.listService.syncLists(stageOptions));
-    }
-    return tasks;
+  syncEmpty(exclude: Partial<SyncActivityDiff> = {}, stage?: StageCommit): Promise<void>[] {
+    const entries = this.bulkSyncEntries(stage ? { stage } : undefined);
+    return entries
+      .filter((entry) => !exclude[entry.key] && !entry.hasCache())
+      .map((entry) => entry.run());
   }
 
   resetSubjects(): void {
@@ -266,5 +230,36 @@ export class SyncStepsService {
       );
     }
     return tasks;
+  }
+
+  private bulkSyncEntries(stageOptions?: StageSyncOptions): {
+    key: keyof SyncActivityDiff;
+    hasCache: () => boolean;
+    run: () => Promise<void>;
+  }[] {
+    return [
+      {
+        key: 'showsWatched',
+        hasCache: (): boolean => this.showService.hasShowsWatchedCache(),
+        run: (): Promise<void> =>
+          this.showService.syncShowsWatched(stageOptions).then(() => undefined),
+      },
+      {
+        key: 'showsHidden',
+        hasCache: (): boolean => this.showService.hasShowsHiddenCache(),
+        run: (): Promise<void> =>
+          this.showService.syncShowsHidden(stageOptions).then(() => undefined),
+      },
+      {
+        key: 'watchlist',
+        hasCache: (): boolean => this.listService.hasCachedWatchlist(),
+        run: (): Promise<void> => this.listService.syncWatchlist(stageOptions),
+      },
+      {
+        key: 'lists',
+        hasCache: (): boolean => this.listService.hasCachedLists(),
+        run: (): Promise<void> => this.listService.syncLists(stageOptions),
+      },
+    ];
   }
 }

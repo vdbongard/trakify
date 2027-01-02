@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { QueryClient, queryOptions } from '@tanstack/angular-query';
+import { Query, QueryClient, queryOptions } from '@tanstack/angular-query';
 import { ConfigService } from '@services/config.service';
 import { TranslationService } from './translation.service';
 import {
@@ -53,32 +53,13 @@ export class TmdbApiService {
     options?: { emitCacheUpdate?: boolean; forceCacheUpdate?: boolean },
   ): void {
     const queryKey = queryKeys.tmdbShow(tmdbId, language);
-    const queryCache = this.queryClient.getQueryCache();
-    const existing = queryCache.find({ queryKey, exact: true });
-    const forceCacheUpdate = options?.forceCacheUpdate ?? false;
-    if (!existing || (!forceCacheUpdate && existing.meta?.['persist'] === true)) return;
+    const existing = this.queryClient.getQueryCache().find({ queryKey, exact: true });
+    if (!existing) return;
+    if (!options?.forceCacheUpdate && existing.meta?.['persist'] === true) return;
 
-    const emitCacheUpdate = options?.emitCacheUpdate ?? true;
-    const data = existing.state.data;
-    const dataUpdatedAt = existing.state.dataUpdatedAt;
-
-    // Rebuild observerless queries so TanStack clears any armed DISCOVERY_GC_TIME timer.
-    if (existing.getObserversCount() === 0 && data !== undefined) {
-      queryCache.remove(existing);
-      queryCache.build(
-        this.queryClient,
-        { ...existing.options, queryKey: existing.queryKey, ...this.tier2Defaults },
-        { ...existing.state },
-      );
-      if (emitCacheUpdate) {
-        this.queryClient.setQueryData(queryKey, data, { updatedAt: dataUpdatedAt });
-      }
-      return;
-    }
-
-    existing.gcTime = TIER_2_GC_TIME;
-    existing.setOptions({ ...existing.options, ...this.tier2Defaults });
-    if (emitCacheUpdate && data !== undefined) {
+    this.applyTier2Persistence(existing);
+    const { data, dataUpdatedAt } = existing.state;
+    if (options?.emitCacheUpdate !== false && data !== undefined) {
       this.queryClient.setQueryData(queryKey, data, { updatedAt: dataUpdatedAt });
     }
   }
@@ -90,15 +71,7 @@ export class TmdbApiService {
   ): TaggedQueryOptions<TmdbShow, ReturnType<typeof queryKeys.tmdbShow>> {
     const tmdbId = show?.ids.tmdb ?? null;
     const queryKey = queryKeys.tmdbShow(tmdbId, language);
-    const existing =
-      tmdbId != null ? this.queryClient.getQueryCache().find({ queryKey, exact: true }) : undefined;
-    const shouldPersist = options?.persist !== false || existing?.meta?.['persist'] === true;
-
-    if (shouldPersist && tmdbId != null && existing && existing.meta?.['persist'] !== true) {
-      queueMicrotask(() =>
-        this.promoteTmdbShowPersistence(tmdbId, language, { forceCacheUpdate: true }),
-      );
-    }
+    const shouldPersist = this.resolveShowPersistence(tmdbId, language, queryKey, options?.persist);
 
     return this.createQueryOptions(
       queryKey,
@@ -142,6 +115,43 @@ export class TmdbApiService {
       (): Promise<TmdbEpisode> => this.requestTmdbEpisode(tmdbId!, seasonNumber!, episodeNumber!),
       tmdbId != null && seasonNumber != null && episodeNumber != null,
     );
+  }
+
+  private applyTier2Persistence(
+    existing: Query<unknown, Error, unknown, readonly unknown[]>,
+  ): void {
+    if (existing.getObserversCount() === 0 && existing.state.data !== undefined) {
+      // Rebuild observerless queries so TanStack clears any armed DISCOVERY_GC_TIME timer.
+      const queryCache = this.queryClient.getQueryCache();
+      queryCache.remove(existing);
+      queryCache.build(
+        this.queryClient,
+        { ...existing.options, queryKey: existing.queryKey, ...this.tier2Defaults },
+        { ...existing.state },
+      );
+      return;
+    }
+    existing.gcTime = TIER_2_GC_TIME;
+    existing.setOptions({ ...existing.options, ...this.tier2Defaults });
+  }
+
+  private resolveShowPersistence(
+    tmdbId: number | null,
+    language: string,
+    queryKey: ReturnType<typeof queryKeys.tmdbShow>,
+    requestedPersist: boolean | undefined,
+  ): boolean {
+    if (tmdbId == null) return requestedPersist !== false;
+    const existing = this.queryClient.getQueryCache().find({ queryKey, exact: true });
+    const existingPersisted = existing?.meta?.['persist'] === true;
+    const shouldPersist = requestedPersist !== false || existingPersisted;
+
+    if (shouldPersist && existing && !existingPersisted) {
+      queueMicrotask(() =>
+        this.promoteTmdbShowPersistence(tmdbId, language, { forceCacheUpdate: true }),
+      );
+    }
+    return shouldPersist;
   }
 
   private currentLanguage(): string {

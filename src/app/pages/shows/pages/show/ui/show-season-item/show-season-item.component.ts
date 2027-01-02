@@ -31,4 +31,9 @@ export class ShowSeasonItemComponent {
     if (seasonNumber === undefined) return 0;
     return this.progressView()?.seasons.get(seasonNumber)?.aired ?? 0;
   });
+
+  progressPercentage = computed(() => {
+    const progress = this.seasonProgress();
+    return progress ? (progress.completed / this.episodesAired()) * 100 : 0;
+  });
 }

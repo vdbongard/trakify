@@ -7,8 +7,8 @@ import {
 import { dedupeByKey } from '@core/utils/dedupe-by-key';
 import { queryKeys } from '@core/query/query-keys';
 import type { Chip, ShowWithMeta } from '@type/Chip';
-import { ShowDiscoveryApiService } from '@core/data/shows/show-discovery.api.service';
-import { ShowsDiscoveryService } from '@core/data/shows/shows-discovery.service';
+import { ShowDiscoveryApiService } from './show-discovery.api.service';
+import { ShowsDiscoveryService } from './shows-discovery.service';
 import type { ShowsDiscoveryInputs } from './shows-with-search.helpers';
 
 @Injectable()

@@ -14,14 +14,13 @@ import { TranslationService } from '@core/data/translations/translation.service'
 import { EpisodeService } from '@core/data/episodes/episode.service';
 import { TmdbService } from '@core/data/tmdb/tmdb.service';
 import { SeasonService } from '@core/data/episodes/season.service';
-import { InfoService } from '@core/data/shows/info.service';
 import { mockShow } from '@shared/mocks/mockShow';
 import { queryKeys } from '@core/query/query-keys';
 import { resetRateLimit } from '@core/http/rate-limit';
 
 describe('SyncService force sync', () => {
   let syncService: SyncService;
-  let infoService: InfoService;
+  let episodeService: EpisodeService;
   let showProgressCache: ShowProgressCacheService;
   let queryClient: QueryClient;
 
@@ -81,12 +80,11 @@ describe('SyncService force sync', () => {
         EpisodeService,
         TmdbService,
         SeasonService,
-        InfoService,
         SyncService,
       ],
     });
     syncService = TestBed.inject(SyncService);
-    infoService = TestBed.inject(InfoService);
+    episodeService = TestBed.inject(EpisodeService);
     showProgressCache = TestBed.inject(ShowProgressCacheService);
   });
 
@@ -97,12 +95,12 @@ describe('SyncService force sync', () => {
     expect(progress?.next_episode).toMatchObject({ season: 2, number: 4 });
   });
 
-  it('renders the next episode on the progress list after a force sync', async () => {
+  it('resolves the next episode from synced progress after a force sync', async () => {
     await syncService.sync({} as never, { force: true });
 
-    const infos = infoService.getShowsFilteredAndSorted()();
-    expect(infos).toHaveLength(1);
-    expect(infos[0].nextEpisode).toBeDefined();
+    const progress = showProgressCache.getShowProgressOverview(mockShow.ids.trakt);
+    const nextEpisode = episodeService.toNextEpisode(progress, episodeService.episodes(), mockShow);
+    expect(nextEpisode).toBeDefined();
   });
 
   it('still evicts progress for shows that are no longer synced', async () => {

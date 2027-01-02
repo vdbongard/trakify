@@ -8,7 +8,7 @@ import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { ShowService } from '@core/data/shows/show.service';
 import { ShowProgressCacheService } from '@core/data/show-progress/show-progress-cache.service';
-import { ShowDiscoveryApiService } from '@core/data/shows/show-discovery.api.service';
+import { ShowDiscoveryApiService } from './show-discovery.api.service';
 import { TmdbService } from '@core/data/tmdb/tmdb.service';
 import { ListService } from '@core/data/lists/list.service';
 import { ExecuteService } from '@shared/mutations/execute.service';

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { ConfigService } from '@core/config/config.service';
-import { HistoryService } from '@core/data/episodes/history.service';
+import { HistoryService } from './history.service';
 import { historyReturn } from './history-return';
 
 function url(value: string): { toString: () => string } {

@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { InfoService } from './info.service';
-import { ShowService } from './show.service';
+import { ShowService } from '@core/data/shows/show.service';
 import type { ShowsProgressOverviewMap } from '@type/ShowProgress';
 import { ConfigService } from '@core/config/config.service';
 import { queryKeys } from '@core/query/query-keys';

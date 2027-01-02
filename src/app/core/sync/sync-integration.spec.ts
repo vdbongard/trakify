@@ -1,4 +1,4 @@
-import { inject, signal, WritableSignal } from '@angular/core';
+import { computed, inject, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -21,7 +21,6 @@ import { TranslationService } from '@core/data/translations/translation.service'
 import { EpisodeService } from '@core/data/episodes/episode.service';
 import { TmdbService } from '@core/data/tmdb/tmdb.service';
 import { SeasonService } from '@core/data/episodes/season.service';
-import { InfoService } from '@core/data/shows/info.service';
 import { mockShow } from '@shared/mocks/mockShow';
 import { deleteIndexedDb } from '@shared/mocks/indexed-db';
 import { queryKeys } from '@core/query/query-keys';
@@ -149,7 +148,6 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
   let authIsLoggedIn: WritableSignal<boolean>;
   let syncService: SyncService;
   let showService: ShowService;
-  let infoService: InfoService;
   let configService: ConfigService;
   let persistence: QueryPersistenceService;
 
@@ -194,7 +192,6 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
         EpisodeService,
         TmdbService,
         SeasonService,
-        InfoService,
         SyncService,
       ],
     });
@@ -203,7 +200,6 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     persistence = TestBed.inject(QueryPersistenceService);
     configService = TestBed.inject(ConfigService);
     showService = TestBed.inject(ShowService);
-    infoService = TestBed.inject(InfoService);
     syncService = TestBed.inject(SyncService);
   }
 
@@ -449,7 +445,9 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     );
     configure({ loggedIn: true, withPersistence: false });
     queryClient.setQueryData(queryKeys.showsWatched(), []);
-    const filteredShows = infoService.getShowsFilteredAndSorted();
+    const visibleShows = computed(() =>
+      showService.showsWatchedTranslated().filter((watched) => !showService.isHidden(watched.show)),
+    );
 
     const syncPromise = syncService.sync(makeLastActivity('2026-05-01T10:00:00.000Z'), {
       force: true,
@@ -471,7 +469,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
     watchedRequest2.flush([]);
     await Promise.resolve();
 
-    expect(filteredShows().map((info) => info.show.ids.trakt)).toEqual([]);
+    expect(visibleShows().map((watched) => watched.show.ids.trakt)).toEqual([]);
 
     hiddenRequest1.flush([
       { hidden_at: '2026-05-01T00:00:00.000Z', show: hiddenShow, type: 'show' },
@@ -493,7 +491,7 @@ describe('SyncService integration (QueryClient + IndexedDB)', () => {
 
     await syncPromise;
 
-    expect(filteredShows().map((info) => info.show.ids.trakt)).toEqual([1]);
+    expect(visibleShows().map((watched) => watched.show.ids.trakt)).toEqual([1]);
   });
 
   it('syncAll clears QueryClient and IndexedDB snapshot before running a full Sync while preserving config and favorites', async () => {

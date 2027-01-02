@@ -15,7 +15,7 @@ import { BaseEpisodeComponent } from '../../../../ui/base-episode/base-episode.c
 import { EpisodeCountComponent } from '@shared/ui/episode-count/episode-count.component';
 import { EpisodeStillComponent } from '../../../../ui/episode-still/episode-still.component';
 import { getShowSlug } from '@core/data/shows/get-show-slug';
-import { isEpisodeUrl } from '@core/routing/episode-url';
+import { isEpisodeUrl } from '../../../../helpers/episode-url';
 import { isShowEnded } from '@core/data/shows/is-show-ended';
 import { EPISODE_STILL_TRANSITION_NAME } from '@constants';
 import type {

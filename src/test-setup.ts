@@ -1,6 +1,6 @@
 import { beforeEach, vi } from 'vitest';
 import { commands } from 'vitest/browser';
-import { resetRateLimit } from './app/core/http/rate-limit';
+import { resetRateLimit } from '@core/http/rate-limit';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {

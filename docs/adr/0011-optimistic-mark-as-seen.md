@@ -34,7 +34,7 @@ season/number when matching.
 Every server mutation across `ExecuteService` (marking/unmarking an Episode, Season, or Show,
 toggling Watchlist, hiding/unhiding a Show, removing a List) and `DialogService` (creating a List,
 managing List memberships, and editing List items) runs through a TanStack Angular Query
-`injectMutation` with scoped `mutationKeys` (`src/app/shared/query-keys.ts`).
+`injectMutation` with scoped `mutationKeys` (`src/app/core/query/query-keys.ts`).
 
 - `onMutate` cancels affected queries via `context.client.cancelQueries`, snapshots only the
   affected `QueryClient` entry/item slice, and applies the immutable optimistic update.

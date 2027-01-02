@@ -34,14 +34,14 @@ ruleTester.run('single-angular-declaration', rule, {
       `,
     },
     {
-      filename: 'src/app/shared/interceptors/api-auth.interceptor.ts',
+      filename: 'src/app/core/auth/api-auth.interceptor.ts',
       code: `
         import type { HttpInterceptorFn } from '@angular/common/http';
         export const apiAuthInterceptor: HttpInterceptorFn = (req, next) => next(req);
       `,
     },
     {
-      filename: 'src/app/shared/guards/logged-in.guard.ts',
+      filename: 'src/app/core/auth/logged-in.guard.ts',
       code: `
         export function loggedIn(): boolean {
           return true;
@@ -49,7 +49,7 @@ ruleTester.run('single-angular-declaration', rule, {
       `,
     },
     {
-      filename: 'src/app/shared/helper/example.helpers.ts',
+      filename: 'src/app/core/utils/example.helpers.ts',
       code: `
         export const FOO = 1;
         export interface Bar { a: number }

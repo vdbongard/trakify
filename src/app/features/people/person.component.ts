@@ -12,7 +12,7 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { getShowSlug } from '@core/data/shows/get-show-slug';
-import { getPersonId } from '@core/utils/id-getters';
+import { getPersonId } from '@shared/utils/id-getters';
 import { getPersonTransitionKey, type PersonNavigationState } from '@core/routing/person-route';
 import { parseShowSlugFromUrl } from '@core/routing/show-route';
 import { noticeRefreshErrors } from '@core/query/query-error-notice';

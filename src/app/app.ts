@@ -4,17 +4,17 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { filter } from 'rxjs';
-import { authCodeFlowConfig } from './core/auth/auth-config';
-import { ConfigService } from './core/config/config.service';
-import { AuthService } from './core/auth/auth.service';
-import { AppStatusService } from './core/config/app-status.service';
+import { authCodeFlowConfig } from '@core/auth/auth-config';
+import { ConfigService } from '@core/config/config.service';
+import { AuthService } from '@core/auth/auth.service';
+import { AppStatusService } from '@core/config/app-status.service';
 import { LG } from '@constants';
-import { HeaderComponent } from './shared/layout/header/header.component';
-import { NavComponent } from './shared/layout/nav/nav.component';
+import { HeaderComponent } from '@shared/layout/header/header.component';
+import { NavComponent } from '@shared/layout/nav/nav.component';
 import { Link } from '@type/Router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { State } from '@type/State';
-import { ShowsDiscoveryService } from './core/data/shows/shows-discovery.service';
+import { ShowsDiscoveryService } from '@core/data/shows/shows-discovery.service';
 
 @Component({
   selector: 't-root',
@@ -46,7 +46,7 @@ export class App {
       url: '/shows/history',
       prefetch: (): void => {
         void import('./features/shows/pages/history/history.component').catch(() => undefined);
-        void import('./core/data/episodes/history.service')
+        void import('@core/data/episodes/history.service')
           .then((module) => this.environmentInjector.get(module.HistoryService).prefetchFirstPage())
           .catch(() => undefined);
       },

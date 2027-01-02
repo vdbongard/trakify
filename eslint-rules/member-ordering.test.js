@@ -169,7 +169,7 @@ ruleTester.run('member-ordering', rule, {
       `,
     },
     {
-      filename: 'src/app/shared/helper/example.ts',
+      filename: 'src/app/core/utils/example.ts',
       code: `
         const DEFAULT_ID = 1;
 
@@ -378,7 +378,7 @@ ruleTester.run('member-ordering', rule, {
       ],
     },
     {
-      filename: 'src/app/shared/helper/example.ts',
+      filename: 'src/app/core/utils/example.ts',
       code: `
         function helper(): number {
           return 1;

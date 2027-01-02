@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationError, NavigationStart, Router } from '@angular/router';
-import { getPersonId } from '@core/utils/id-getters';
+import { getPersonId } from '@shared/utils/id-getters';
 import {
   buildPersonNavigationState,
   getPersonRoute,

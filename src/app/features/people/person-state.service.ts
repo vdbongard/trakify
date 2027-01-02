@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query';
-import { capitalize } from '@core/utils/capitalize';
+import { capitalize } from '@shared/utils/capitalize';
 import { AuthService } from '@core/auth/auth.service';
 import type { PersonCreditSection, PersonCreditShow, PersonStateSources } from '@type/Person';
 import type { Show } from '@type/trakt/show';

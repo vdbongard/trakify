@@ -38,7 +38,7 @@ a name. For the same reason only the followed row is named, never both.
 
 The router restores the history entry that was left; it does not hand the returning page the
 Episode it came from. The returning view therefore reads the URL that was left to work out which
-Episode to name — `@helper/episodeUrl` for the Show page, `@helper/history` for the History page.
+Episode to name — `@core/routing/episode-url` for the Show page, `@core/data/episodes/history.helpers` for the History page.
 The Show page reads that URL before the router clears the navigation, and hands it to the Next
 Episode component rather than letting the child read it, because a child first renders after the
 router has cleared the navigation it belongs to.

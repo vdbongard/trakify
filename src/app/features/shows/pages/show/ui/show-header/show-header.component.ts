@@ -11,7 +11,7 @@ import { Video } from '@type/tmdb/show';
 import { Show } from '@type/trakt/show';
 import type { DetailHeaderArtwork } from '@type/Artwork';
 import type { ShowInfo } from '@type/Show';
-import { getShowId } from '@core/utils/id-getters';
+import { getShowId } from '@shared/utils/id-getters';
 import { getTrailer } from '../../../../helpers/get-trailer';
 import { DetailHeaderComponent } from '@shared/ui/detail-header/detail-header.component';
 

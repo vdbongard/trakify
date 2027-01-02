@@ -53,12 +53,13 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   classes. Components exceeding 8 inputs almost always signal prop drilling, boolean-flag explosion,
   or mixed responsibilities; resolve violations with content projection, hierarchical DI,
   directives, or cohesive domain models rather than uncohesive "junk drawer" config objects.
-- `trakify/module-boundaries` (`eslint-rules/module-boundaries.js`) is an error on all `src/**/*.ts`
-  files (including `*.spec.ts`). It enforces unidirectional architectural layers across `core/`,
-  `shared/`, and `features/`: `features/<name>/` may import from `core/`, `shared/`, and itself,
-  never from another feature; `shared/` may import from `core/` and `shared/`, never from
-  `features/`; and `core/` may only import from `core/` (with `@shared/mocks/*` permitted in
-  `*.spec.ts`).
+- `trakify/module-boundaries` (`eslint-rules/module-boundaries.js`) is an error on all non-`.d.ts`
+  `src/**/*.ts` files (including `*.spec.ts`). It enforces unidirectional architectural layers
+  across `core/`, `shared/`, `features/`, and `src/types/`: `features/<name>/` may import from
+  `core/`, `shared/`, `@type/*`, and itself, never from another feature or app-root/dev; `shared/`
+  may import from `core/`, `shared/`, and `@type/*`, never from `features/` or app-root/dev;
+  `core/` may only import from `core/` and `@type/*` (with `@shared/mocks/*` permitted in
+  `*.spec.ts`); and `src/types/` may only import from `src/types/` and `core/`.
 - `max-lines` (`{ max: 250, skipBlankLines: true, skipComments: true }`),
   `max-lines-per-function` (`{ max: 75, skipBlankLines: true, skipComments: true }`), `complexity`
   (`10`), and `max-depth` (`3`) are errors on non-spec, non-`.d.ts` `src/**/*.ts` files. They

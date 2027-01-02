@@ -19,7 +19,7 @@ import type { ShowInfo } from '@type/Show';
 import { Show } from '@type/trakt/show';
 import { RETURNING_SHOW_EAGER_ROW_RADIUS } from '@constants';
 import { getShowSlug } from '@core/data/shows/get-show-slug';
-import { getShowId, getShowWithEpisodeId } from '@core/utils/id-getters';
+import { getShowId, getShowWithEpisodeId } from '@shared/utils/id-getters';
 import { parseShowSlugFromUrl } from '@core/routing/show-route';
 import { ViewTransitionService } from '@core/transitions/view-transition.service';
 import { TransitionGroupDirective } from '@shared/directives/transition-group.directive';

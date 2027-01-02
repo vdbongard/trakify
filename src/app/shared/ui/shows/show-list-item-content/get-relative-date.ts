@@ -1,6 +1,6 @@
 import { addWeeks, formatDistanceToNowStrict, isWithinInterval } from 'date-fns';
 import { formatDate } from '@angular/common';
-import { capitalize } from '@core/utils/capitalize';
+import { capitalize } from '@shared/utils/capitalize';
 
 export function getRelativeDate(dateString: string | null, format: string): string {
   if (!dateString) return '';

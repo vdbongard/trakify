@@ -17,8 +17,7 @@
 - Explicit function return types required (`@typescript-eslint/explicit-function-return-type` in `eslint.config.mjs`).
 - Place pure, framework-agnostic utilities in `src/app/core/utils/` (when needed by `core/`) or `src/app/shared/utils/` (when shared across features), or colocate them right beside their sole caller. Place core Angular DI/lifecycle helpers that call `inject()` (such as `track-view-transitions.ts` or `register-artwork-lightbox.ts`) in the matching `src/app/core/<capability>/` folder.
 - Validate external API responses with Zod via `parseResponse` operator (`@core/http/parse-response`).
-- Path aliases only, no deep relative imports:
-  - `@constants`, `@core/*`, `@shared/*`, `@type/*`
+- Use path aliases for cross-layer and cross-subfolder imports (`@constants`, `@core/*`, `@shared/*`, `@type/*`), and relative imports for sibling modules or intra-feature imports inside `src/app/features/<feature>/` (features intentionally have no path alias).
 
 ## 3. Angular core
 
@@ -54,10 +53,10 @@
 - Follow `angular-developer` naming conventions reference (intent over role) for files, components, services, directives, pipes.
 - Single quotes, 2-space indent.
 - **Project structure & module boundaries** (enforced by `trakify/module-boundaries` in `eslint.config.mjs`):
-  - **Core** (`src/app/core/`): UI-free application infrastructure and cross-feature domain data — `auth/`, `config/`, `http/`, `query/`, `data/` (`shows/`, `show-progress/`, `episodes/`, `lists/`, `tmdb/`, `translations/`), `sync/`, `transitions/`, `overlays/`, `media/`, `routing/`, `utils/`. May only import from `core/` (plus `@shared/mocks/*` in `*.spec.ts`).
-  - **Shared** (`src/app/shared/`): Cross-feature reusable building blocks — `ui/`, `layout/`, `dialogs/`, `mutations/`, `directives/`, `paging/`, `utils/`, `styles/`, `mocks/`. May import from `core/` and `shared/`, never from `features/`.
-  - **Features** (`src/app/features/<feature>/`): Vertical domain slices (`routes.ts`, optional `data/`, `pages/`, `ui/`, `helpers/`). May import from `core/`, `shared/`, and themselves — **never from another feature**.
-  - **Types**: `src/types/` (e.g. `Show`, `Episode`, `Stats`, plus domain folders `src/types/trakt/` and `src/types/tmdb/`).
+  - **Core** (`src/app/core/`): Component-free application infrastructure and cross-feature domain data — `auth/`, `config/`, `http/`, `query/`, `data/` (`shows/`, `show-progress/`, `episodes/`, `lists/`, `tmdb/`, `translations/`), `sync/`, `transitions/`, `overlays/`, `media/`, `routing/`, `utils/`. May only import from `core/` and `@type/*` (plus `@shared/mocks/*` in `*.spec.ts`).
+  - **Shared** (`src/app/shared/`): Cross-feature reusable building blocks — `ui/`, `layout/`, `dialogs/`, `mutations/`, `directives/`, `paging/`, `utils/`, `styles/`, `mocks/`. May import from `core/`, `shared/`, and `@type/*`, never from `features/`.
+  - **Features** (`src/app/features/<feature>/`): Vertical domain slices (`routes.ts`, optional `data/`, `pages/`, `ui/`, `helpers/`). May import from `core/`, `shared/`, `@type/*`, and themselves — **never from another feature**.
+  - **Types** (`src/types/`): Shared type & schema definitions (e.g. `Show`, `Episode`, `Stats`, plus domain folders `src/types/trakt/` and `src/types/tmdb/`). May only import from `src/types/` and `core/`.
 - **File size, complexity, and split-before-growing**:
   - Enforced by `eslint.config.mjs` on non-spec `src/**/*.ts` files: max **250** code lines per TypeScript file (`max-lines`, excluding blank lines and comments), max **75** code lines per function/method (`max-lines-per-function`), max **10** cyclomatic complexity (`complexity`), and max **3** block nesting depth (`max-depth`).
   - Enforced on `**/*.html` templates: max **120** code lines per template (`max-lines`, excluding blank lines and comments), max **10** template cyclomatic complexity (`@angular-eslint/template/cyclomatic-complexity`), max **4** conditional complexity (`@angular-eslint/template/conditional-complexity`), no non-null assertions (`!`) or static inline `style`, and modern Angular template conventions (self-closing tags, template literals, contextual `@for` variables, `@else`/`@empty`, class/style bindings).

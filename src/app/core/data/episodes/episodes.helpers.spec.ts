@@ -1,6 +1,7 @@
 import { SYNTHETIC_EPISODE_TRAKT_ID } from '@constants';
 import {
   advanceNextEpisode,
+  formatForTraktApi,
   getAiredEpisodes,
   getAiredEpisodesInSeason,
   getRemainingEpisodes,
@@ -13,6 +14,13 @@ import { ShowProgress, ShowProgressCompact } from '@type/trakt/progress';
 import { TmdbSeason } from '@type/tmdb/episode';
 
 describe('episodes helper', () => {
+  describe('formatForTraktApi', () => {
+    it('should format date as yyyy-MM-dd for Trakt calendar API', () => {
+      const date = new Date(2026, 5, 15);
+      expect(formatForTraktApi(date)).toBe('2026-06-15');
+    });
+  });
+
   describe('isDetailedProgress', () => {
     it('should return true for seasonal detail progress', () => {
       const progress = { seasons: [] } as unknown as ShowProgress;

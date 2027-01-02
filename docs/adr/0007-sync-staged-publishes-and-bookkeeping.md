@@ -8,7 +8,7 @@ partial failure.
 
 All Synced Trakt data and on-demand TMDB/translation lookups live in TanStack Query (`QueryClient`)
 and persist to IndexedDB (`trakify-query-cache`) via `QueryPersistenceService` and
-`src/app/shared/query-persistence.ts` (ADR 0015). Only tiny client-only state (OAuth tokens,
+`src/app/core/query/query-persistence.ts` (ADR 0015). Only tiny client-only state (OAuth tokens,
 `config`, and `favorites`) remains in `localStorage`.
 
 Services expose reactive `computed()` views backed by `QueryClient` cache subscriptions, while
@@ -57,7 +57,7 @@ The bookkeeping follows from that split:
   is satisfied by a partial sync; gating it on perfection turned one unavailable resource into a
   forced full re-sync on every page load.
 
-Cache format versioning is handled by `QUERY_CACHE_BUSTER` in `src/app/shared/query-persistence.ts`.
+Cache format versioning is handled by `QUERY_CACHE_BUSTER` in `src/app/core/config/constants.ts`.
 Bump it when the persisted query shape changes so `@tanstack/angular-query-persist-client` discards
 incompatible IndexedDB snapshots and triggers a fresh Sync. On startup,
 `cleanupLegacyServerCacheStorage()` performs a one-time removal of pre-migration `localStorage`

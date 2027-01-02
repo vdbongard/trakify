@@ -10,7 +10,7 @@ import {
 import { filter, map } from 'rxjs';
 import { SHOWS_PAGE_SIZE } from '@constants';
 import { getShowSlug } from '@core/data/shows/get-show-slug';
-import { getShowId } from '@core/utils/id-getters';
+import { getShowId } from '@shared/utils/id-getters';
 import type { ShowCreditNavigationState } from '@core/routing/person-route';
 import { parseShowSlugFromUrl } from '@core/routing/show-route';
 import { PersonTransitionService } from '@core/transitions/person-transition.service';

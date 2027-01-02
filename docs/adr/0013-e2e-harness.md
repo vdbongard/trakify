@@ -25,8 +25,8 @@ lightbox when it appears late.
 ## Seeded state mirrors the app's own bookkeeping
 
 `seed.ts` seeds server query data directly into IndexedDB (`trakify-query-cache`, via
-`seedQueryCache`) using the app's `queryKeys` and `QUERY_CACHE_BUSTER` from
-`src/app/shared/query-persistence.ts`, while writing only client-only state (OAuth tokens, `config`,
+`seedQueryCache`) using the app's `queryKeys` (`src/app/core/query/query-keys.ts`) and `QUERY_CACHE_BUSTER` from
+`src/app/core/config/constants.ts`, while writing only client-only state (OAuth tokens, `config`,
 and `favorites`) into `localStorage` before any app code runs. Because `seed.ts` imports
 `QUERY_CACHE_BUSTER` directly, seeded IndexedDB snapshots stay aligned with the app's cache buster
 automatically (and tests can override `queryCacheBuster` when testing mismatch invalidation).

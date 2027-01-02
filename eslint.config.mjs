@@ -9,6 +9,16 @@ import propertyModifiers from './eslint-rules/property-modifiers.js';
 import maxInputs from './eslint-rules/max-inputs.js';
 import moduleBoundaries from './eslint-rules/module-boundaries.js';
 
+const trakifyPlugin = {
+  rules: {
+    'single-angular-declaration': singleAngularDeclaration,
+    'member-ordering': memberOrdering,
+    'property-modifiers': propertyModifiers,
+    'max-inputs': maxInputs,
+    'module-boundaries': moduleBoundaries,
+  },
+};
+
 export default defineConfig([
   {
     files: ['**/*.ts'],
@@ -127,21 +137,12 @@ export default defineConfig([
     files: ['src/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/*.d.ts'],
     plugins: {
-      trakify: {
-        rules: {
-          'single-angular-declaration': singleAngularDeclaration,
-          'member-ordering': memberOrdering,
-          'property-modifiers': propertyModifiers,
-          'max-inputs': maxInputs,
-          'module-boundaries': moduleBoundaries,
-        },
-      },
+      trakify: trakifyPlugin,
     },
     rules: {
       'trakify/single-angular-declaration': 'error',
       'trakify/member-ordering': 'error',
       'trakify/max-inputs': ['error', { max: 8 }],
-      'trakify/module-boundaries': 'error',
       'trakify/property-modifiers': [
         'error',
         {
@@ -179,13 +180,10 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/**/*.spec.ts'],
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.d.ts'],
     plugins: {
-      trakify: {
-        rules: {
-          'module-boundaries': moduleBoundaries,
-        },
-      },
+      trakify: trakifyPlugin,
     },
     rules: {
       'trakify/module-boundaries': 'error',
@@ -217,6 +215,18 @@ export default defineConfig([
             },
             {
               name: '@core/overlays/lazy-artwork-lightbox',
+              message:
+                "Use registerArtworkLightbox from '@core/overlays/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
+            },
+          ],
+          patterns: [
+            {
+              group: [
+                './artwork-lightbox',
+                './lazy-artwork-lightbox',
+                '**/artwork-lightbox',
+                '**/lazy-artwork-lightbox',
+              ],
               message:
                 "Use registerArtworkLightbox from '@core/overlays/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
             },

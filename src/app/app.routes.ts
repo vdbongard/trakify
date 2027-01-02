@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import peopleRoutes from './features/people/routes';
 import showRoutes from './features/shows/routes';
-import { loggedIn } from './core/auth/logged-in';
+import { loggedIn } from '@core/auth/logged-in';
 import { devRoutes } from './dev/ui-stress.routes';
 
 export const routes: Routes = [

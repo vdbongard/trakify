@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 import { HistoryService } from './history.service';
 import { HistoryApiService } from './history.api.service';
-import { invalidateHistoryQuery } from '@core/data/episodes/history.helpers';
+import { invalidateHistoryQuery } from '@core/data/episodes/history-cache.helpers';
 import { ConfigService } from '@core/config/config.service';
 import { QueryPersistenceService } from '@core/query/query-persistence.service';
 import { LanguageShort } from '@type/Config';

@@ -19,6 +19,13 @@ export function invalidateHistoryQuery(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.history() });
 }
 
+export function cachedHistoryFirstPage(queryClient: QueryClient): HistoryPlay[] {
+  const firstPage = queryClient.getQueryData<InfiniteData<HistoryPlay[], number>>(
+    queryKeys.history(),
+  )?.pages[0];
+  return Array.isArray(firstPage) ? firstPage : [];
+}
+
 export function cachedHistoryEpisodeIds(queryClient: QueryClient): Set<string> {
   return new Set(
     cachedHistoryPlays(queryClient)

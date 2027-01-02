@@ -3,7 +3,10 @@ import { QueryClient, type UnusedSkipTokenOptions } from '@tanstack/angular-quer
 import { ConfigService } from '@core/config/config.service';
 import { QueryPersistenceService } from '@core/query/query-persistence.service';
 import { dedupeByKey } from '@core/utils/dedupe-by-key';
-import { cachedHistoryEpisodeIds, cachedHistoryShowIds } from '@core/data/episodes/history.helpers';
+import {
+  cachedHistoryEpisodeIds,
+  cachedHistoryShowIds,
+} from '@core/data/episodes/history-cache.helpers';
 import { subscribeQueryPrefixVersions } from '@core/query/query-cache';
 import { isHttpNotFound } from '@core/query/query-retry';
 import { toEpisodeId } from '@core/data/shows/to-show-id';

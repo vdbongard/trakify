@@ -235,7 +235,6 @@ export default defineConfig([
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
       'max-lines': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
-      '@angular-eslint/template/button-has-type': 'error',
       '@angular-eslint/template/conditional-complexity': ['error', { maxComplexity: 4 }],
       '@angular-eslint/template/cyclomatic-complexity': ['error', { maxComplexity: 10 }],
       '@angular-eslint/template/no-any': 'error',

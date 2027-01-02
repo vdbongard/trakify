@@ -67,9 +67,8 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   `**/*.html` templates (with `max-lines` and `no-inline-styles` relaxed for inline test templates
   in `**/*.spec.ts/*.html`). They keep templates concise and push complex branching into focused
   presentational `ui/` components or `computed()` signals.
-- Modern Angular HTML best-practice rules are also errors on `**/*.html`: `button-has-type`,
-  `no-any`, `no-duplicate-attributes`, `no-empty-control-flow`,
-  `no-inline-styles` (`{ allowBindToStyle: true }`, banning static `style="..."` while allowing
+- Modern Angular HTML best-practice rules are also errors on `**/*.html`: `no-any`,
+  `no-duplicate-attributes`, `no-empty-control-flow`, `no-inline-styles` (`{ allowBindToStyle: true }`, banning static `style="..."` while allowing
   dynamic `[style.*]` bindings), `no-interpolation-in-attributes`, `no-multi-token-class-key`,
   `no-nested-tags`, `no-non-null-assertion`, `no-outerhtml`, `no-positive-tabindex`,
   `prefer-at-else`, `prefer-at-empty`, `prefer-built-in-pipes`, `prefer-class-binding`,

@@ -1,7 +1,7 @@
 <mat-toolbar class="toolbar">
   <div class="toolbar-start">
     @if (state()?.back) {
-      <button matIconButton type="button" class="back-link" aria-label="Back" (click)="goBack()">
+      <button matIconButton class="back-link" aria-label="Back" (click)="goBack()">
         <mat-icon svgIcon="arrow_back" />
       </button>
     }
@@ -42,7 +42,7 @@
         (share)="onShare()"
       />
     } @placeholder {
-      <button matIconButton type="button" aria-label="Open menu" (click)="openGuestMenu()">
+      <button matIconButton aria-label="Open menu" (click)="openGuestMenu()">
         <mat-icon svgIcon="more_vert" />
       </button>
     }

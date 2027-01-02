@@ -1,219 +1,113 @@
 <h1 class="mat-display-small page-title">Settings</h1>
 
 <div class="settings-sections">
-  <section class="settings-section" aria-labelledby="settings-preferences-heading">
-    <h2 id="settings-preferences-heading" class="section-heading mat-title-medium">Preferences</h2>
+  <t-settings-section heading="Preferences" headingId="settings-preferences-heading">
+    <t-setting-row label="Theme" description="Choose light, dark, or match your device appearance.">
+      <mat-button-toggle-group
+        aria-label="Theme"
+        hideSingleSelectionIndicator
+        [value]="theme()"
+        (change)="onThemeChange($event.value)"
+      >
+        <mat-button-toggle [value]="Theme.LIGHT">Light</mat-button-toggle>
+        <mat-button-toggle [value]="Theme.DARK">Dark</mat-button-toggle>
+        <mat-button-toggle [value]="Theme.SYSTEM">System</mat-button-toggle>
+      </mat-button-toggle-group>
+    </t-setting-row>
 
-    <div class="settings-group">
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label mat-body-large">Theme</div>
-          <p class="setting-description mat-body-medium">
-            Choose light, dark, or match your device appearance.
-          </p>
-        </div>
-
-        <mat-button-toggle-group
-          aria-label="Theme"
-          hideSingleSelectionIndicator
-          [value]="theme()"
-          (change)="onThemeChange($event.value)"
+    <t-setting-row
+      label="Language"
+      description="Language for show and episode titles and overviews. App interface remains in English."
+    >
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="language-field">
+        <mat-select
+          aria-label="Language"
+          [value]="language()"
+          (selectionChange)="onLanguageChange($event.value)"
         >
-          <mat-button-toggle [value]="Theme.LIGHT">Light</mat-button-toggle>
-          <mat-button-toggle [value]="Theme.DARK">Dark</mat-button-toggle>
-          <mat-button-toggle [value]="Theme.SYSTEM">System</mat-button-toggle>
-        </mat-button-toggle-group>
-      </div>
+          @for (lang of Languages; track lang.short) {
+            <mat-option [value]="lang.short">{{ lang.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </t-setting-row>
 
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label mat-body-large">Language</div>
-          <p class="setting-description mat-body-medium">
-            Language for show and episode titles and overviews. App interface remains in English.
-          </p>
-        </div>
+    <t-setting-toggle-row
+      idPrefix="view-transitions"
+      label="View transitions"
+      description="Animate page and artwork transitions when navigating."
+      [checked]="viewTransitions()"
+      (checkedChange)="onViewTransitionsChange($event)"
+    />
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="language-field">
-          <mat-select
-            aria-label="Language"
-            [value]="language()"
-            (selectionChange)="onLanguageChange($event.value)"
-          >
-            @for (lang of Languages; track lang.short) {
-              <mat-option [value]="lang.short">{{ lang.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      </div>
+    <t-setting-toggle-row
+      idPrefix="ripple-effect"
+      label="Ripple effect"
+      description="Show ink ripple feedback when tapping buttons and list items."
+      [checked]="rippleEffect()"
+      (checkedChange)="onRippleEffectChange($event)"
+    />
 
-      <label
-        class="setting-row setting-row--inline setting-row--toggle"
-        [for]="viewTransitionsToggle.buttonId"
-      >
-        <span class="setting-info">
-          <span id="view-transitions-label" class="setting-label mat-body-large">
-            View transitions
-          </span>
-          <span id="view-transitions-description" class="setting-description mat-body-medium">
-            Animate page and artwork transitions when navigating.
-          </span>
-        </span>
-
-        <mat-slide-toggle
-          #viewTransitionsToggle
-          aria-labelledby="view-transitions-label"
-          aria-describedby="view-transitions-description"
-          [checked]="viewTransitions()"
-          (change)="onViewTransitionsChange($event.checked)"
-        />
-      </label>
-
-      <label
-        class="setting-row setting-row--inline setting-row--toggle"
-        [for]="rippleEffectToggle.buttonId"
-      >
-        <span class="setting-info">
-          <span id="ripple-effect-label" class="setting-label mat-body-large">Ripple effect</span>
-          <span id="ripple-effect-description" class="setting-description mat-body-medium">
-            Show ink ripple feedback when tapping buttons and list items.
-          </span>
-        </span>
-
-        <mat-slide-toggle
-          #rippleEffectToggle
-          aria-labelledby="ripple-effect-label"
-          aria-describedby="ripple-effect-description"
-          [checked]="rippleEffect()"
-          (change)="onRippleEffectChange($event.checked)"
-        />
-      </label>
-
-      <label
-        class="setting-row setting-row--inline setting-row--toggle"
-        [for]="preventOverscrollToggle.buttonId"
-      >
-        <span class="setting-info">
-          <span id="prevent-overscroll-label" class="setting-label mat-body-large">
-            Prevent overscroll
-          </span>
-          <span id="prevent-overscroll-description" class="setting-description mat-body-medium">
-            Disable pull-to-refresh and overscroll bounce when scrolling past the edge.
-          </span>
-        </span>
-
-        <mat-slide-toggle
-          #preventOverscrollToggle
-          aria-labelledby="prevent-overscroll-label"
-          aria-describedby="prevent-overscroll-description"
-          [checked]="preventOverscroll()"
-          (change)="onPreventOverscrollChange($event.checked)"
-        />
-      </label>
-    </div>
-  </section>
+    <t-setting-toggle-row
+      idPrefix="prevent-overscroll"
+      label="Prevent overscroll"
+      description="Disable pull-to-refresh and overscroll bounce when scrolling past the edge."
+      [checked]="preventOverscroll()"
+      (checkedChange)="onPreventOverscrollChange($event)"
+    />
+  </t-settings-section>
 
   @if (isLoggedIn()) {
-    <section class="settings-section" aria-labelledby="settings-sync-heading">
-      <h2 id="settings-sync-heading" class="section-heading mat-title-medium">Sync</h2>
+    <t-settings-section heading="Sync" headingId="settings-sync-heading">
+      <t-setting-row
+        label="Sync new"
+        description="Fetch recent Trakt activity since the last sync."
+      >
+        <button
+          matButton="outlined"
+          type="button"
+          class="action-button"
+          [disabled]="isSyncing()"
+          (click)="onSyncNew()"
+        >
+          <mat-icon svgIcon="sync" />
+          Sync new
+        </button>
+      </t-setting-row>
 
-      <div class="settings-group">
-        <div class="setting-row">
-          <div class="setting-info">
-            <div class="setting-label mat-body-large">Sync new</div>
-            <p class="setting-description mat-body-medium">
-              Fetch recent Trakt activity since the last sync.
-            </p>
-          </div>
-
-          <button
-            matButton="outlined"
-            type="button"
-            class="action-button"
-            [disabled]="isSyncing()"
-            (click)="onSyncNew()"
-          >
-            <mat-icon svgIcon="sync" />
-            Sync new
-          </button>
-        </div>
-
-        <div class="setting-row">
-          <div class="setting-info">
-            <div class="setting-label mat-body-large">Sync all</div>
-            <p class="setting-description mat-body-medium">
-              Clear cached show data and perform a full sync from Trakt.
-            </p>
-          </div>
-
-          <button
-            matButton="outlined"
-            type="button"
-            class="action-button"
-            [disabled]="isSyncing()"
-            (click)="onSyncAll()"
-          >
-            <mat-icon svgIcon="sync" />
-            Sync all
-          </button>
-        </div>
-      </div>
-    </section>
+      <t-setting-row
+        label="Sync all"
+        description="Clear cached show data and perform a full sync from Trakt."
+      >
+        <button
+          matButton="outlined"
+          type="button"
+          class="action-button"
+          [disabled]="isSyncing()"
+          (click)="onSyncAll()"
+        >
+          <mat-icon svgIcon="sync" />
+          Sync all
+        </button>
+      </t-setting-row>
+    </t-settings-section>
   }
 
-  <section class="settings-section" aria-labelledby="settings-app-heading">
-    <h2 id="settings-app-heading" class="section-heading mat-title-medium">App</h2>
+  <t-settings-section heading="App" headingId="settings-app-heading">
+    <t-setting-row label="Check for updates" [description]="updateDescription">
+      <t-settings-update-button
+        [status]="updateStatus()"
+        [enabled]="isUpdateCheckEnabled"
+        (checkForUpdate)="onCheckForUpdate()"
+        (installUpdate)="onInstallUpdate()"
+      />
+    </t-setting-row>
 
-    <div class="settings-group">
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label mat-body-large">Check for updates</div>
-          <p class="setting-description mat-body-medium">
-            {{ updateDescription }}
-          </p>
-        </div>
-
-        @if (updateStatus() === 'ready') {
-          <button
-            matButton="filled"
-            type="button"
-            class="action-button"
-            (click)="onInstallUpdate()"
-          >
-            <mat-icon svgIcon="update" />
-            Install update
-          </button>
-        } @else {
-          <button
-            matButton="outlined"
-            type="button"
-            class="action-button"
-            [disabled]="!isUpdateCheckEnabled || isUpdateBusy()"
-            [attr.aria-busy]="isUpdateBusy() ? 'true' : null"
-            (click)="onCheckForUpdate()"
-          >
-            @if (isUpdateBusy()) {
-              <mat-spinner matButtonIcon [diameter]="16" aria-hidden="true" />
-            } @else {
-              <mat-icon svgIcon="update" />
-            }
-            {{ updateButtonLabel() }}
-          </button>
-        }
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label mat-body-large">Refresh</div>
-          <p class="setting-description mat-body-medium">
-            Reload the app to recover from a stale view.
-          </p>
-        </div>
-
-        <button matButton="outlined" type="button" class="action-button" (click)="onRefresh()">
-          <mat-icon svgIcon="refresh" />
-          Refresh
-        </button>
-      </div>
-    </div>
-  </section>
+    <t-setting-row label="Refresh" description="Reload the app to recover from a stale view.">
+      <button matButton="outlined" type="button" class="action-button" (click)="onRefresh()">
+        <mat-icon svgIcon="refresh" />
+        Refresh
+      </button>
+    </t-setting-row>
+  </t-settings-section>
 </div>

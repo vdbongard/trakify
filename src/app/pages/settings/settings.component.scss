@@ -19,77 +19,6 @@
   gap: 2rem;
 }
 
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.section-heading {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.settings-group {
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
-  background: var(--mat-sys-surface-container-low);
-  overflow: hidden;
-}
-
-.setting-row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-
-  & + & {
-    border-top: 1px solid var(--mat-sys-outline-variant);
-  }
-
-  &--inline {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  &--toggle {
-    cursor: pointer;
-    user-select: none;
-
-    @media (hover: hover) {
-      &:hover {
-        background: var(--mat-sys-surface-container);
-      }
-    }
-  }
-
-  @media (min-width: vars.$breakpoint-sm) {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-  }
-}
-
-.setting-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-  flex: 1;
-}
-
-.setting-label {
-  font-weight: 500;
-}
-
-.setting-description {
-  margin: 0;
-  color: var(--text-color-dim);
-}
-
 .language-field {
   width: 100%;
 
@@ -102,18 +31,4 @@
 .action-button {
   flex-shrink: 0;
   white-space: nowrap;
-
-  // Angular Material only applies outlined button icon spacing/offset to `.mat-icon`,
-  // not to custom `[matButtonIcon]` elements such as `mat-spinner`.
-  &:has(> mat-spinner) {
-    gap: var(--mat-button-outlined-icon-spacing, 8px);
-    padding-inline-start: calc(
-      var(--mat-button-outlined-horizontal-padding, 24px) +
-        var(--mat-button-outlined-icon-offset, -8px)
-    );
-
-    > mat-spinner {
-      flex-shrink: 0;
-    }
-  }
 }

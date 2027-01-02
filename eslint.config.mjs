@@ -43,7 +43,6 @@ export default defineConfig([
         ],
       ],
       '@typescript-eslint/explicit-function-return-type': 'error',
-      '@typescript-eslint/no-empty-function': 'off',
       '@typescript-eslint/no-useless-constructor': 'error',
       '@typescript-eslint/naming-convention': [
         'error',
@@ -228,6 +227,12 @@ export default defineConfig([
           ],
         },
       ],
+    },
+  },
+  {
+    files: ['**/*.spec.ts', 'src/app/shared/mocks/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-empty-function': 'off',
     },
   },
   {

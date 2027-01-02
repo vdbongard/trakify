@@ -8,7 +8,9 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   public surface readable and stop inference from leaking implementation types.
 - `@typescript-eslint/ban-ts-comment` is an error (via `tseslint.configs.recommended`). Type
   suppressions are disallowed; narrow or fix types instead.
-- `@typescript-eslint/no-empty-function` is off. Tests override functionality with empty functions.
+- `@typescript-eslint/no-empty-function` is enforced on production code (via
+  `tseslint.configs.stylistic`) and disabled only on `**/*.spec.ts` and
+  `src/app/shared/mocks/**/*.ts`, where tests and mocks override callbacks with noop stubs.
 - `@typescript-eslint/no-useless-constructor` is an error. A useless constructor can be removed
   without changing behaviour.
 - `@angular-eslint/component-max-inline-declarations` is an error with `{ template: 0, styles: 0 }`

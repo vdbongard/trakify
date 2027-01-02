@@ -12,7 +12,7 @@ import type { KeyedMutationOptions } from '@type/Query';
 import type { List, ListItem } from '@type/TraktList';
 import { ListApiService } from '@core/data/lists/list.api.service';
 import { ListService } from '@core/data/lists/list.service';
-import type { AddListContext } from '@shared/dialogs/dialog.types';
+import type { AddListContext } from '@shared/mutations/list-mutation.types';
 import type { RemoveListContext } from '@shared/mutations/execute.types';
 import {
   markListsStaleIfConcurrent,

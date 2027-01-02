@@ -20,7 +20,7 @@ import type {
   ManageListItemsVariables,
   ManageListsContext,
   ManageListsVariables,
-} from '@shared/dialogs/dialog.types';
+} from '@shared/mutations/list-mutation.types';
 import {
   applyOptimisticListItemsChange,
   assertNoNotFoundShows,

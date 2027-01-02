@@ -399,7 +399,7 @@ ruleTester.run('member-ordering', rule, {
       ],
     },
     {
-      filename: 'src/app/shared/helper/types.ts',
+      filename: 'src/app/core/utils/types.ts',
       code: `
         interface InternalType {
           id: number;
@@ -422,7 +422,7 @@ ruleTester.run('member-ordering', rule, {
       ],
     },
     {
-      filename: 'src/app/shared/helper/constants-order.ts',
+      filename: 'src/app/core/utils/constants-order.ts',
       code: `
         export function getTimeout(): number {
           return DEFAULT_TIMEOUT_MS;

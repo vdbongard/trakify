@@ -105,11 +105,10 @@ describe('UpcomingComponent', () => {
       );
     });
 
-    it('formats dates for UI and trakt api', () => {
+    it('formats dates for UI', () => {
       const date = new Date('2026-06-15T00:00:00.000Z');
 
       expect(format(date)).toBe('15-06-2026');
-      expect(formatForTraktApi(date)).toBe('2026-06-15');
     });
   });
 

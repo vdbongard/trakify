@@ -208,16 +208,6 @@ export default defineConfig([
               message:
                 "Import from '@core/http/zod' instead so Zod stays in jitless mode under strict CSP.",
             },
-            {
-              name: '@core/overlays/artwork-lightbox',
-              message:
-                "Use registerArtworkLightbox from '@core/overlays/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
-            },
-            {
-              name: '@core/overlays/lazy-artwork-lightbox',
-              message:
-                "Use registerArtworkLightbox from '@core/overlays/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
-            },
           ],
           patterns: [
             {

@@ -184,15 +184,9 @@ export class ShowProgressService {
   ): number {
     const cachedEpisodes =
       cachedSeasonEpisodes[this.seasonEpisodesKey(show.ids.trakt, seasonNumber)];
-    const episodesByNumber = new Map<number, EpisodeFull>();
-    for (const episode of [...(storedEpisodes ?? []), ...(cachedEpisodes ?? [])]) {
-      const existing = episodesByNumber.get(episode.number);
-      if (!existing?.first_aired || episode.first_aired) {
-        episodesByNumber.set(episode.number, episode);
-      }
-    }
-    const episodeDatesAired = this.countAiredEpisodes([...episodesByNumber.values()]);
-
+    const episodeDatesAired = this.countAiredEpisodes(
+      this.mergeSeasonEpisodes(storedEpisodes, cachedEpisodes),
+    );
     const tmdbEpisodes = this.tmdbService.getCachedTmdbSeason(
       show.ids.tmdb,
       seasonNumber,
@@ -201,6 +195,20 @@ export class ShowProgressService {
       tmdbEpisodes?.filter((episode) => episode.air_date && isPast(episode.air_date)).length ?? 0;
 
     return Math.max(seasonProgress?.aired ?? 0, episodeDatesAired, tmdbDatesAired);
+  }
+
+  private mergeSeasonEpisodes(
+    storedEpisodes: EpisodeFull[] | undefined,
+    cachedEpisodes: EpisodeFull[] | undefined,
+  ): EpisodeFull[] {
+    const episodesByNumber = new Map<number, EpisodeFull>();
+    for (const episode of [...(storedEpisodes ?? []), ...(cachedEpisodes ?? [])]) {
+      const existing = episodesByNumber.get(episode.number);
+      if (!existing?.first_aired || episode.first_aired) {
+        episodesByNumber.set(episode.number, episode);
+      }
+    }
+    return [...episodesByNumber.values()];
   }
 
   private countAiredEpisodes(episodes: EpisodeFull[]): number {

@@ -40,19 +40,15 @@ export class EpisodeApiService {
     episodeNumber: number | undefined,
     options?: { tier?: PersistenceTier; warmTranslation?: boolean },
   ): TaggedQueryOptions<EpisodeFull, ReturnType<typeof queryKeys.episode>> {
-    const validSeason = seasonNumber != null && !Number.isNaN(seasonNumber);
-    const validEpisode = episodeNumber != null && !Number.isNaN(episodeNumber);
-    const enabled = showIdTrakt != null && validSeason && validEpisode;
-    const queryKey = queryKeys.episode(
-      showIdTrakt,
-      validSeason ? seasonNumber : undefined,
-      validEpisode ? episodeNumber : undefined,
-    );
+    const validSeason = this.toValidNumber(seasonNumber);
+    const validEpisode = this.toValidNumber(episodeNumber);
+    const enabled = showIdTrakt != null && validSeason !== undefined && validEpisode !== undefined;
+    const queryKey = queryKeys.episode(showIdTrakt, validSeason, validEpisode);
     const isTier1 = this.isTier1Episode(
       queryKey,
       showIdTrakt,
-      validSeason ? seasonNumber : undefined,
-      validEpisode ? episodeNumber : undefined,
+      validSeason,
+      validEpisode,
       options?.tier,
     );
 
@@ -145,6 +141,10 @@ export class EpisodeApiService {
     return this.http.post<RemoveFromHistoryResponse>(API.syncHistoryRemove, {
       episodes: episodes.map((episode) => ({ ids: episode.ids })),
     });
+  }
+
+  private toValidNumber(value: number | undefined): number | undefined {
+    return value != null && !Number.isNaN(value) ? value : undefined;
   }
 
   private isOnWatchlist(showIdTrakt: number): boolean {

@@ -92,6 +92,16 @@ export class BaseEpisodeComponent {
     () => this.isDetailsLoading() && this.episode()?.first_aired === undefined,
   );
 
+  isSeenButtonDisabled = computed(
+    () =>
+      this.isSeenLoading() ||
+      this.isSeenFeedback() ||
+      this.seenClickBurst() ||
+      !this.episode() ||
+      this.isInFuture() ||
+      this.isFirstAiredPending(),
+  );
+
   get back(): string {
     return this.router.url;
   }

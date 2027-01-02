@@ -26,18 +26,12 @@
       <div class="seen-button-wrapper">
         <button
           matButton="filled"
+          type="button"
           class="tertiary-button"
           [class.updating-seen-status]="isSeenLoading()"
           [class.seen-success]="isSeenFeedback()"
           [attr.aria-busy]="isSeenLoading() ? 'true' : null"
-          [disabled]="
-            isSeenLoading() ||
-            isSeenFeedback() ||
-            seenClickBurst() ||
-            !episode() ||
-            isInFuture() ||
-            isFirstAiredPending()
-          "
+          [disabled]="isSeenButtonDisabled()"
           [attr.aria-label]="isSeenFeedback() ? 'Marked as seen' : null"
           (click)="onSeenButtonClick()"
         >
@@ -64,7 +58,7 @@
       <p class="mat-body-medium description description-loading" aria-hidden="true"></p>
     } @else {
       <p class="mat-body-medium description">
-        {{ episode()!.overview || 'No episode description.' }}
+        {{ episode()?.overview || 'No episode description.' }}
       </p>
     }
     <p class="mat-body-medium source">Source: TMDB</p>

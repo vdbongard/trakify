@@ -28,42 +28,52 @@ export class EpisodeOptimisticService {
     show: Show,
     options: { batch?: boolean } = {},
   ): Promise<AddEpisodeOptimisticResult | undefined> {
-    const showWatchedIndex = this.showService.getShowWatchedIndex(show);
-    const showWatched = showWatchedIndex !== -1;
-    if (showWatchedIndex > 0) {
-      this.showService.moveShowWatchedToFront(showWatchedIndex);
-    }
-
+    const showWatched = this.promoteWatchedShow(show);
     const preMarkProgress = this.showProgressCache.getShowProgress(show);
-    const showIsNew = !showWatched && !!preMarkProgress && preMarkProgress.completed === 0;
+    const showIsNew = !showWatched && preMarkProgress?.completed === 0;
     const advanceNeeded = this.showProgressCache.markEpisodeSeen(show, episode);
     const showProgress = this.showProgressCache.getShowProgress(show);
-
-    const nextEpisodeNumbers =
-      showProgress && advanceNeeded && show.ids.tmdb != null
-        ? await this.resolveNextEpisodeNumbers(episode, show)
-        : undefined;
 
     if (!showProgress) {
       return { withSync: true, showNewShowSnackBar: !showWatched };
     }
 
+    const nextEpisodeNumbers =
+      advanceNeeded && show.ids.tmdb != null
+        ? await this.resolveNextEpisodeNumbers(episode, show)
+        : undefined;
+
     if (showWatched) {
       this.listService.removeFromWatchlistOptimistically(show);
     }
 
-    if (nextEpisodeNumbers) {
-      const lookahead = this.prefetchNextEpisode(show, nextEpisodeNumbers);
-      if (!options.batch) {
-        await lookahead;
-      }
-    }
+    await this.runNextEpisodeLookahead(show, nextEpisodeNumbers, options.batch);
 
     return showWatched ? undefined : { withSync: true, showNewShowSnackBar: showIsNew };
   }
 
   removeEpisodeOptimistically(episode: Episode, show: Show): void {
     this.showProgressCache.unmarkEpisodeSeen(show, episode);
+  }
+
+  private promoteWatchedShow(show: Show): boolean {
+    const showWatchedIndex = this.showService.getShowWatchedIndex(show);
+    if (showWatchedIndex > 0) {
+      this.showService.moveShowWatchedToFront(showWatchedIndex);
+    }
+    return showWatchedIndex !== -1;
+  }
+
+  private async runNextEpisodeLookahead(
+    show: Show,
+    nextEpisodeNumbers: EpisodeCoordinates | undefined,
+    batch: boolean | undefined,
+  ): Promise<void> {
+    if (!nextEpisodeNumbers) return;
+    const lookahead = this.prefetchNextEpisode(show, nextEpisodeNumbers);
+    if (!batch) {
+      await lookahead;
+    }
   }
 
   private async resolveNextEpisodeNumbers(

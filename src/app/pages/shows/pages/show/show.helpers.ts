@@ -110,31 +110,30 @@ export function orderTmdbShowSeasons(
   return { ...tmdbShow, seasons };
 }
 
+export function hasAiredOrUpcomingEpisodes(
+  tmdbShow: TmdbShow | undefined,
+  infoNextEpisode: Episode | EpisodeFull | null | undefined,
+): boolean {
+  if (infoNextEpisode != null && infoNextEpisode.season > 0) return true;
+  if (!tmdbShow || tmdbShow.number_of_episodes <= 0) return false;
+  return !isShowEnded(tmdbShow) || Boolean(tmdbShow.first_air_date);
+}
+
 export function resolveNextEpisodeCoordinates(
   showProgress: ShowProgress | undefined,
   tmdbShow: TmdbShow | undefined,
   showWatched: ShowWatched | undefined,
 ): NextEpisodeCoordinates | null {
-  if (showProgress && showProgress.next_episode != null) {
-    if (showProgress.next_episode.season === 0) return null;
-    return {
-      season: showProgress.next_episode.season,
-      episode: showProgress.next_episode.number,
-    };
+  if (showProgress?.next_episode != null) {
+    return showProgress.next_episode.season === 0
+      ? null
+      : { season: showProgress.next_episode.season, episode: showProgress.next_episode.number };
   }
 
   if (showProgress?.next_episode === null) {
-    if (
-      showProgress.aired === 0 &&
-      showProgress.completed === 0 &&
-      !showWatched &&
-      tmdbShow &&
-      !isShowEnded(tmdbShow) &&
-      tmdbShow.number_of_episodes > 0
-    ) {
-      return { season: 1, episode: 1 };
-    }
-    return null;
+    return isUnstartedReturningShow(showProgress, tmdbShow, showWatched)
+      ? { season: 1, episode: 1 }
+      : null;
   }
 
   if (tmdbShow && isShowEnded(tmdbShow) && showWatched) {
@@ -189,4 +188,13 @@ export function findEpisodeProgress(
 interface NextEpisodeCoordinates {
   season: number;
   episode: number;
+}
+
+function isUnstartedReturningShow(
+  showProgress: ShowProgress,
+  tmdbShow: TmdbShow | undefined,
+  showWatched: ShowWatched | undefined,
+): boolean {
+  if (showProgress.aired !== 0 || showProgress.completed !== 0 || showWatched) return false;
+  return Boolean(tmdbShow && !isShowEnded(tmdbShow) && tmdbShow.number_of_episodes > 0);
 }

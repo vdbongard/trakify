@@ -19,52 +19,77 @@ export function createRoutePagedSlice<T>(
   const router = inject(Router, { optional: true });
   const history = inject(PagedSliceHistoryService);
   const destroyRef = inject(DestroyRef);
-
-  const initialNavigation = router?.currentNavigation?.();
-  let activeNavigationId = initialNavigation?.id ?? router?.lastSuccessfulNavigation?.()?.id;
-  let pendingRestoredCount: number | undefined;
-  let destroyed = false;
-
-  const initialCount =
-    initialNavigation?.trigger === 'popstate' ? history.getRestoredCount() : undefined;
+  const { activeNavigationId, initialCount } = readInitialRouteSliceMeta(router, history);
+  const state: RouteSliceState = {
+    activeNavigationId,
+    pendingRestoredCount: undefined,
+    destroyed: false,
+  };
 
   const pagedSlice = createPagedSlice(allItems, {
     ...options,
     initialCount,
     resetCount: (): number | undefined => {
-      const restoredCount = pendingRestoredCount;
-      pendingRestoredCount = undefined;
+      const restoredCount = state.pendingRestoredCount;
+      state.pendingRestoredCount = undefined;
       return restoredCount;
     },
   });
 
   if (router?.events) {
-    router.events.pipe(takeUntilDestroyed(destroyRef)).subscribe((event) => {
-      if (event instanceof NavigationStart) {
-        history.set(activeNavigationId, untracked(pagedSlice.visibleCount));
-        pendingRestoredCount =
-          event.navigationTrigger === 'popstate'
-            ? history.get(event.restoredState?.navigationId)
-            : undefined;
-      } else if (event instanceof NavigationEnd) {
-        const completedNavigationId = event.id;
-        activeNavigationId = completedNavigationId;
-        // RoutedComponentInputBinder applies reused-route inputs in a microtask before this runs.
-        queueMicrotask(() => {
-          if (destroyed || activeNavigationId !== completedNavigationId) return;
-          untracked(pagedSlice.visibleCount);
-          pendingRestoredCount = undefined;
-        });
-      } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
-        pendingRestoredCount = undefined;
-      }
-    });
-
-    destroyRef.onDestroy(() => {
-      destroyed = true;
-      history.set(activeNavigationId, untracked(pagedSlice.visibleCount));
-    });
+    bindRouteSliceNavigation(router, history, destroyRef, pagedSlice, state);
   }
 
   return pagedSlice;
+}
+
+interface RouteSliceState {
+  activeNavigationId: number | undefined;
+  pendingRestoredCount: number | undefined;
+  destroyed: boolean;
+}
+
+function readInitialRouteSliceMeta(
+  router: Router | null,
+  history: PagedSliceHistoryService,
+): { activeNavigationId: number | undefined; initialCount: number | undefined } {
+  const initialNavigation = router?.currentNavigation?.();
+  const activeNavigationId = initialNavigation?.id ?? router?.lastSuccessfulNavigation?.()?.id;
+  const initialCount =
+    initialNavigation?.trigger === 'popstate' ? history.getRestoredCount() : undefined;
+  return { activeNavigationId, initialCount };
+}
+
+function bindRouteSliceNavigation<T>(
+  router: Router,
+  history: PagedSliceHistoryService,
+  destroyRef: DestroyRef,
+  pagedSlice: PagedSlice<T>,
+  state: RouteSliceState,
+): void {
+  router.events.pipe(takeUntilDestroyed(destroyRef)).subscribe((event) => {
+    if (event instanceof NavigationStart) {
+      history.set(state.activeNavigationId, untracked(pagedSlice.visibleCount));
+      state.pendingRestoredCount =
+        event.navigationTrigger === 'popstate'
+          ? history.get(event.restoredState?.navigationId)
+          : undefined;
+    } else if (event instanceof NavigationEnd) {
+      const completedNavigationId = event.id;
+      state.activeNavigationId = completedNavigationId;
+      // RoutedComponentInputBinder applies reused-route inputs in a microtask before this runs.
+      queueMicrotask(() => {
+        if (state.destroyed || state.activeNavigationId !== completedNavigationId) return;
+        untracked(pagedSlice.visibleCount);
+        state.pendingRestoredCount = undefined;
+      });
+    } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
+      state.pendingRestoredCount = undefined;
+    }
+  });
+
+  destroyRef.onDestroy(() => {
+    state.destroyed = true;
+    history.set(state.activeNavigationId, untracked(pagedSlice.visibleCount));
+  });
 }

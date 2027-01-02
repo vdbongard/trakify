@@ -15,7 +15,7 @@
   class="main-fab tertiary-fab"
   aria-label="Add show to watchlist"
   routerLink="/shows/add-show"
-  [info]="'focusSearch'"
+  info="focusSearch"
 >
   <mat-icon svgIcon="add" />
 </a>
@@ -23,7 +23,7 @@
 <mat-menu #menu="matMenu">
   <ng-template matMenuContent let-show="show">
     @if (show) {
-      <button mat-menu-item (click)="executeService.removeFromWatchlist(show)">
+      <button mat-menu-item type="button" (click)="executeService.removeFromWatchlist(show)">
         Remove from watchlist
       </button>
     }

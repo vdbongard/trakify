@@ -4,7 +4,7 @@
       <a
         matRipple
         tHideRippleOnScroll
-        [routerLink]="'/shows/s/' + showSlug() + '/season/' + season.season_number"
+        [routerLink]="`/shows/s/${showSlug()}/season/${season.season_number}`"
         [state]="{ back }"
         class="season-link"
       >

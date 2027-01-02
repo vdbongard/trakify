@@ -4,21 +4,19 @@
       <a
         matRipple
         tHideRippleOnScroll
-        [routerLink]="
-          '/shows/s/' + showSlug() + '/season/' + seasonNumber() + '/episode/' + ($index + 1)
-        "
+        [routerLink]="`/shows/s/${showSlug()}/season/${seasonNumber()}/episode/${$index + 1}`"
         [state]="{ back }"
         class="episode-link"
       >
         <mat-list-item>
-          @if (show()) {
+          @if (show(); as currentShow) {
             <t-season-episode-item
               [index]="$index"
               [isLoggedIn]="isLoggedIn()"
               [seasonProgress]="seasonProgress() ?? undefined"
               [episode]="episode"
-              (add)="addEpisode.emit({ episode: $event, show: show()! })"
-              (remove)="removeEpisode.emit({ episode: $event, show: show()! })"
+              (add)="addEpisode.emit({ episode: $event, show: currentShow })"
+              (remove)="removeEpisode.emit({ episode: $event, show: currentShow })"
             />
           }
         </mat-list-item>
@@ -26,31 +24,31 @@
     }
   </mat-list>
 } @else {
-  @if (seasonProgress()?.episodes && seasonNumber()) {
-    <mat-list class="default-list">
-      @for (episodeProgress of seasonProgress()!.episodes; track episodeProgress.number) {
-        <a
-          matRipple
-          tHideRippleOnScroll
-          [routerLink]="
-            '/shows/s/' + showSlug() + '/season/' + seasonNumber() + '/episode/' + ($index + 1)
-          "
-          [state]="{ back }"
-          class="episode-link"
-        >
-          <mat-list-item>
-            @if (show()) {
-              <t-season-episode-item
-                [index]="$index"
-                [isLoggedIn]="isLoggedIn()"
-                [seasonProgress]="seasonProgress() ?? undefined"
-                (add)="addEpisode.emit({ episode: $event, show: show()! })"
-                (remove)="removeEpisode.emit({ episode: $event, show: show()! })"
-              />
-            }
-          </mat-list-item>
-        </a>
-      }
-    </mat-list>
+  @if (seasonProgress()?.episodes; as progressEpisodes) {
+    @if (seasonNumber()) {
+      <mat-list class="default-list">
+        @for (episodeProgress of progressEpisodes; track episodeProgress.number) {
+          <a
+            matRipple
+            tHideRippleOnScroll
+            [routerLink]="`/shows/s/${showSlug()}/season/${seasonNumber()}/episode/${$index + 1}`"
+            [state]="{ back }"
+            class="episode-link"
+          >
+            <mat-list-item>
+              @if (show(); as currentShow) {
+                <t-season-episode-item
+                  [index]="$index"
+                  [isLoggedIn]="isLoggedIn()"
+                  [seasonProgress]="seasonProgress() ?? undefined"
+                  (add)="addEpisode.emit({ episode: $event, show: currentShow })"
+                  (remove)="removeEpisode.emit({ episode: $event, show: currentShow })"
+                />
+              }
+            </mat-list-item>
+          </a>
+        }
+      </mat-list>
+    }
   }
 }

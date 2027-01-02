@@ -117,18 +117,17 @@ export async function settleShowProgress(
   snackBar: MatSnackBar,
 ): Promise<void> {
   if (!isLastShowProgressMutation(client, showId)) return;
-  const overviewInvalidated =
-    client.getQueryState(queryKeys.showsProgressOverview())?.isInvalidated ?? false;
-  const detailInvalidated =
-    client.getQueryState(queryKeys.showProgress(showId))?.isInvalidated ?? false;
 
-  if (overviewInvalidated) {
-    void client.invalidateQueries({ queryKey: queryKeys.showsProgressOverview() });
+  const invalidatedKeys = [
+    queryKeys.showsProgressOverview(),
+    queryKeys.showProgress(showId),
+  ].filter((queryKey) => client.getQueryState(queryKey)?.isInvalidated === true);
+
+  for (const queryKey of invalidatedKeys) {
+    void client.invalidateQueries({ queryKey });
   }
-  if (detailInvalidated) {
-    void client.invalidateQueries({ queryKey: queryKeys.showProgress(showId) });
-  }
-  if (syncRequested || overviewInvalidated || detailInvalidated) {
+
+  if (syncRequested || invalidatedKeys.length > 0) {
     try {
       await syncNew();
     } catch (error) {

@@ -3,17 +3,16 @@
 }
 
 @if (filteredEpisodePages(); as filteredPages) {
-  @for (upcomingEpisodesPage of filteredPages; track $index; let pageIndex = $index) {
+  @for (upcomingEpisodesPage of filteredPages; track $index) {
     @if (
-      upcomingEpisodesPage.length ||
-      (pageIndex === 0 && !hasVisibleEpisodes() && !isWaitingForEpisodes())
+      upcomingEpisodesPage.length || ($first && !hasVisibleEpisodes() && !isWaitingForEpisodes())
     ) {
       <t-shows
         [showsInfos]="upcomingEpisodesPage"
         [display]="SHOW_LIST_DISPLAY"
         linkTarget="episode"
-        [offset]="pageOffsets()[pageIndex]"
-        [eagerImages]="pageIndex === 0"
+        [offset]="pageOffsets()[$index]"
+        [eagerImages]="$first"
         transitions="no-poster"
       />
     }
@@ -25,6 +24,7 @@
 
   <button
     matButton
+    type="button"
     (click)="upcomingEpisodesQuery.fetchNextPage()"
     [disabled]="nextButtonDisabled()"
   >

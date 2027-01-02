@@ -1,5 +1,5 @@
-import * as z from '@shared/zod';
-import { idsSchema } from '@type/trakt/common';
+import * as z from '@core/http/zod';
+import { idsSchema } from './common';
 
 export const lastActivitySchema = z.object({
   all: z.string(),

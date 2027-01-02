@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { HISTORY_PAGE_SIZE, LEGACY_SERVER_CACHE_STORAGE_KEYS } from '../src/app/shared/constants';
-import { queryKeys } from '../src/app/shared/query-keys';
+import {
+  HISTORY_PAGE_SIZE,
+  LEGACY_SERVER_CACHE_STORAGE_KEYS,
+} from '../src/app/core/config/constants';
+import { queryKeys } from '../src/app/core/query/query-keys';
 import { LocalStorage } from '../src/types/Enum';
 import {
   blockExternalTraffic,

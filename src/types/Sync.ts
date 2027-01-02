@@ -1,4 +1,4 @@
-import type { PersistenceTier } from '@shared/query-persistence';
+import type { PersistenceTier } from '@core/query/query-persistence';
 
 export type SyncTarget = 'progress' | 'watchlist' | 'lists' | 'listItems';
 

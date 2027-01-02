@@ -1,6 +1,6 @@
 import { List } from '@type/TraktList';
-import { mockIds } from '@shared/mocks/mockShow';
-import { mockUser } from '@shared/mocks/mockUser';
+import { mockIds } from './mockShow';
+import { mockUser } from './mockUser';
 
 export const mockList: List = {
   allow_comments: true,

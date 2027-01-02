@@ -37,7 +37,7 @@ ruleTester.run('member-ordering', rule, {
         import { toObservable, toSignal } from '@angular/core/rxjs-interop';
         import { form } from '@angular/forms/signals';
         import { injectIsMutating, injectQuery } from '@tanstack/angular-query';
-        import { createLocalStorageArraySignal } from '@helper/localStorageSignal';
+        import { createLocalStorageArraySignal } from '@core/config/local-storage-signal';
 
         @Component({ selector: 't-example', template: '' })
         export class ExampleComponent {

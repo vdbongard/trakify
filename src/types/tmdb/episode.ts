@@ -1,5 +1,5 @@
-import * as z from '@shared/zod';
-import { crewSchema, guestStarSchema } from '@type/tmdb/credits';
+import * as z from '@core/http/zod';
+import { crewSchema, guestStarSchema } from './credits';
 
 export const tmdbEpisodeSchema = z.object({
   air_date: z.string().nullable(),

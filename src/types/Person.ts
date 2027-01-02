@@ -1,5 +1,5 @@
 import type { Signal } from '@angular/core';
-import type { PosterCarouselBadge } from '@type/PosterCarousel';
+import type { PosterCarouselBadge } from './PosterCarousel';
 import type { TmdbShow } from '@type/tmdb/show';
 import type { Show, ShowWatched } from '@type/trakt/show';
 import type { ShowProgress } from '@type/trakt/progress';

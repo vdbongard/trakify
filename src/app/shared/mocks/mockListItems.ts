@@ -1,5 +1,5 @@
 import { ListItem } from '@type/TraktList';
-import { mockShow } from '@shared/mocks/mockShow';
+import { mockShow } from './mockShow';
 
 export const mockListItems: ListItem[] = [
   {

@@ -1,5 +1,5 @@
-import * as z from '@shared/zod';
-import { idsSchema } from '@type/trakt/common';
+import * as z from '@core/http/zod';
+import { idsSchema } from './common';
 
 const episodeWatchedSchema = z.object({
   last_watched_at: z.iso.datetime().nullable(),

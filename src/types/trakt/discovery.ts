@@ -1,5 +1,5 @@
-import * as z from '@shared/zod';
-import { showFullSchema, showSchema } from '@type/trakt/show';
+import * as z from '@core/http/zod';
+import { showFullSchema, showSchema } from './show';
 
 export const showSearchSchema = z.object({
   score: z.number(),

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { queryKeys } from '../src/app/shared/query-keys';
+import { queryKeys } from '../src/app/core/query/query-keys';
 import {
   blockExternalTraffic,
   mockShowPageApi,

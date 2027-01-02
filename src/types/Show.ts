@@ -3,7 +3,7 @@ import { ShowProgress } from '@type/trakt/progress';
 import { Show, ShowWatched } from '@type/trakt/show';
 import { TmdbEpisode, TmdbSeason } from '@type/tmdb/episode';
 import { TmdbShow } from '@type/tmdb/show';
-import { ShowMeta } from '@type/Chip';
+import { ShowMeta } from './Chip';
 import type { ShowProgressSummary } from './ShowProgress';
 
 export interface ShowInfo {

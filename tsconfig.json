@@ -16,10 +16,8 @@
     "module": "preserve",
     "types": ["node"],
     "paths": {
-      "@constants": ["./src/app/shared/constants.ts"],
-      "@helper/*": ["./src/app/shared/helper/*"],
-      "@operator/*": ["./src/app/shared/operator/*"],
-      "@services/*": ["./src/app/shared/services/*"],
+      "@constants": ["./src/app/core/config/constants.ts"],
+      "@core/*": ["./src/app/core/*"],
       "@shared/*": ["./src/app/shared/*"],
       "@type/*": ["./src/types/*"]
     }

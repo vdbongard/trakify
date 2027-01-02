@@ -7,6 +7,7 @@ import singleAngularDeclaration from './eslint-rules/single-angular-declaration.
 import memberOrdering from './eslint-rules/member-ordering.js';
 import propertyModifiers from './eslint-rules/property-modifiers.js';
 import maxInputs from './eslint-rules/max-inputs.js';
+import moduleBoundaries from './eslint-rules/module-boundaries.js';
 
 export default defineConfig([
   {
@@ -132,6 +133,7 @@ export default defineConfig([
           'member-ordering': memberOrdering,
           'property-modifiers': propertyModifiers,
           'max-inputs': maxInputs,
+          'module-boundaries': moduleBoundaries,
         },
       },
     },
@@ -139,6 +141,7 @@ export default defineConfig([
       'trakify/single-angular-declaration': 'error',
       'trakify/member-ordering': 'error',
       'trakify/max-inputs': ['error', { max: 8 }],
+      'trakify/module-boundaries': 'error',
       'trakify/property-modifiers': [
         'error',
         {
@@ -176,11 +179,25 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.spec.ts'],
+    plugins: {
+      trakify: {
+        rules: {
+          'module-boundaries': moduleBoundaries,
+        },
+      },
+    },
+    rules: {
+      'trakify/module-boundaries': 'error',
+    },
+  },
+  {
     files: ['src/**/*.ts'],
     ignores: [
-      'src/app/shared/zod.ts',
-      'src/app/shared/helper/**/*.ts',
-      'src/app/shared/services/register-artwork-lightbox.ts',
+      'src/app/core/http/zod.ts',
+      'src/app/core/overlays/register-artwork-lightbox.ts',
+      'src/app/core/overlays/artwork-lightbox.ts',
+      'src/app/core/overlays/lazy-artwork-lightbox.ts',
       '**/*.spec.ts',
     ],
     rules: {
@@ -191,17 +208,17 @@ export default defineConfig([
             {
               name: 'zod',
               message:
-                "Import from '@shared/zod' instead so Zod stays in jitless mode under strict CSP.",
+                "Import from '@core/http/zod' instead so Zod stays in jitless mode under strict CSP.",
             },
             {
-              name: '@helper/artworkLightbox',
+              name: '@core/overlays/artwork-lightbox',
               message:
-                "Use registerArtworkLightbox from '@services/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
+                "Use registerArtworkLightbox from '@core/overlays/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
             },
             {
-              name: '@helper/lazyArtworkLightbox',
+              name: '@core/overlays/lazy-artwork-lightbox',
               message:
-                "Use registerArtworkLightbox from '@services/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
+                "Use registerArtworkLightbox from '@core/overlays/register-artwork-lightbox' so lightbox opens wait for active view transitions and clean up automatically.",
             },
           ],
         },
@@ -210,8 +227,9 @@ export default defineConfig([
   },
   {
     files: [
-      'src/app/shared/helper/**/*.ts',
-      'src/app/shared/services/register-artwork-lightbox.ts',
+      'src/app/core/overlays/register-artwork-lightbox.ts',
+      'src/app/core/overlays/artwork-lightbox.ts',
+      'src/app/core/overlays/lazy-artwork-lightbox.ts',
       'src/**/*.spec.ts',
     ],
     rules: {
@@ -222,7 +240,7 @@ export default defineConfig([
             {
               name: 'zod',
               message:
-                "Import from '@shared/zod' instead so Zod stays in jitless mode under strict CSP.",
+                "Import from '@core/http/zod' instead so Zod stays in jitless mode under strict CSP.",
             },
           ],
         },

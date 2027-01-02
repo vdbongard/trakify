@@ -1,7 +1,7 @@
 import { Directive, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { MatRipple } from '@angular/material/core';
 import { debounceTime, fromEvent, Subject, take, takeUntil } from 'rxjs';
-import { ConfigService } from '@services/config.service';
+import { ConfigService } from '@core/config/config.service';
 import type { Position } from '@type/Number';
 
 @Directive({

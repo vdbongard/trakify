@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
-import peopleRoutes from './pages/people/routes';
-import showRoutes from './pages/shows/routes';
-import { loggedIn } from '@shared/guards/logged-in';
+import peopleRoutes from './features/people/routes';
+import showRoutes from './features/shows/routes';
+import { loggedIn } from './core/auth/logged-in';
 import { devRoutes } from './dev/ui-stress.routes';
 
 export const routes: Routes = [
@@ -9,39 +9,39 @@ export const routes: Routes = [
   { path: '', redirectTo: 'shows', pathMatch: 'full' },
   {
     path: 'login',
-    loadComponent: () => import('./pages/login/login.component'),
+    loadComponent: () => import('./features/login/login.component'),
     title: 'Login - Trakify',
   },
   {
     path: 'redirect',
-    loadComponent: () => import('./pages/redirect/redirect.component'),
+    loadComponent: () => import('./features/redirect/redirect.component'),
   },
   ...showRoutes,
   ...peopleRoutes,
   {
     path: 'lists',
-    loadComponent: () => import('./pages/lists/lists.component'),
+    loadComponent: () => import('./features/lists/lists.component'),
     canActivate: [loggedIn],
   },
   {
     path: 'statistics',
-    loadComponent: () => import('./pages/statistics/statistics.component'),
+    loadComponent: () => import('./features/statistics/statistics.component'),
     title: 'Statistics - Trakify',
     canActivate: [loggedIn],
   },
   {
     path: 'settings',
-    loadComponent: () => import('./pages/settings/settings.component'),
+    loadComponent: () => import('./features/settings/settings.component'),
     title: 'Settings - Trakify',
   },
   {
     path: 'about',
-    loadComponent: () => import('./pages/about/about.component'),
+    loadComponent: () => import('./features/about/about.component'),
     title: 'About - Trakify',
   },
   {
     path: '**',
-    loadComponent: () => import('./pages/error/error.component'),
+    loadComponent: () => import('./features/error/error.component'),
     title: 'Oops - Trakify',
   },
 ];

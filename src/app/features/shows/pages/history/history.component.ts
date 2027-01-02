@@ -19,7 +19,7 @@ import { InfiniteScrollComponent } from '@shared/ui/infinite-scroll/infinite-scr
 import { ErrorText } from '@shared/ui/error-text/error-text.component';
 import { HistoryItemComponent } from './ui/history-item/history-item.component';
 import { getShowSlug } from '@core/data/shows/get-show-slug';
-import { playKey } from '@core/data/episodes/history.helpers';
+import { playKey } from '@core/data/episodes/history-cache.helpers';
 import { groupHistoryByDay, playForEpisodeUrl, uniqueShowsWithTmdb } from './history.helpers';
 import { dedupeByKey } from '@core/utils/dedupe-by-key';
 import type { HistoryPlay } from '@type/trakt/show';

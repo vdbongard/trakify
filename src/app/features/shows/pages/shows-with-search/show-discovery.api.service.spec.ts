@@ -49,18 +49,6 @@ describe('ShowDiscoveryApiService', () => {
     expect(shows).toEqual([]);
   });
 
-  it('warms the translations of a searched page before it resolves', async () => {
-    const promise = discoveryApi.fetchSearchForShows('test', 1, 10);
-    await Promise.resolve();
-    httpMock
-      .expectOne((request) => request.url.includes('/search/show?query=test&page=1&limit=10'))
-      .flush([{ score: 1, type: 'show', show: mockShow }]);
-
-    await promise;
-
-    expect(translationServiceMock.ensureShowsTranslations).toHaveBeenCalledWith([mockShow]);
-  });
-
   it('requests search page and limit and warms translations', async () => {
     const promise = discoveryApi.fetchSearchForShows('from', 2, 20);
     await Promise.resolve();

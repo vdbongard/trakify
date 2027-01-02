@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { QueryClient } from '@tanstack/angular-query';
 import { HISTORY_WARM_TIMEOUT_MS } from '@constants';
-import { cachedHistoryFirstPage } from './history.helpers';
+import { cachedHistoryFirstPage } from '@core/data/episodes/history-cache.helpers';
 import { wait } from './wait';
 import { QueryPersistenceService } from '@core/query/query-persistence.service';
 import { queryKeys } from '@core/query/query-keys';

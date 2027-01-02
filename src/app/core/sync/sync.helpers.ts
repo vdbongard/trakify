@@ -1,6 +1,6 @@
 import type { MatSnackBar } from '@angular/material/snack-bar';
 import { notifyManager, type QueryClient } from '@tanstack/angular-query';
-import { invalidateHistoryQuery } from '@core/data/episodes/history.helpers';
+import { invalidateHistoryQuery } from '@core/data/episodes/history-cache.helpers';
 import { sum } from '@core/utils/sum';
 import { queryKeys } from '@core/query/query-keys';
 import type { StageCommit, SyncFailures, SyncOptions, SyncTarget } from '@type/Sync';

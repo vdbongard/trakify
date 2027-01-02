@@ -1,7 +1,7 @@
 import type { MatSnackBar } from '@angular/material/snack-bar';
 import type { QueryClient } from '@tanstack/angular-query';
 import { onError } from '@core/http/error';
-import { invalidateHistoryQuery } from '@core/data/episodes/history.helpers';
+import { invalidateHistoryQuery } from '@core/data/episodes/history-cache.helpers';
 import { isLastShowProgressMutation } from './mutation-scope';
 import {
   type ArrayItemSnapshot,

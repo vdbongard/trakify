@@ -36,7 +36,7 @@
       </p>
     }
     @if (tmdbShow.episode_run_time.length) {
-      <p class="mat-body-medium">Runtime: {{ `${tmdbShow.episode_run_time[0]}min` }}</p>
+      <p class="mat-body-medium">Runtime: {{ tmdbShow.episode_run_time[0] }}min</p>
     }
     @if (tmdbShow.type !== 'Scripted') {
       <p class="mat-body-medium">Type: {{ tmdbShow.type }}</p>

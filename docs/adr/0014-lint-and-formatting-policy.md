@@ -71,8 +71,9 @@ The ESLint configuration encodes a few choices that are not obvious from the rul
   `no-any`, `no-duplicate-attributes`, `no-empty-control-flow`,
   `no-inline-styles` (`{ allowBindToStyle: true }`, banning static `style="..."` while allowing
   dynamic `[style.*]` bindings), `no-interpolation-in-attributes`, `no-multi-token-class-key`,
-  `no-nested-tags`, `no-non-null-assertion`, `prefer-at-else`, `prefer-at-empty`,
-  `prefer-class-binding`, `prefer-contextual-for-variables`, `prefer-self-closing-tags`,
+  `no-nested-tags`, `no-non-null-assertion`, `no-outerhtml`, `no-positive-tabindex`,
+  `prefer-at-else`, `prefer-at-empty`, `prefer-built-in-pipes`, `prefer-class-binding`,
+  `prefer-contextual-for-variables`, `prefer-let-for-async-pipe`, `prefer-self-closing-tags`,
   `prefer-static-string-properties`, `prefer-style-binding`, `prefer-template-literal`, and
   `require-switch-default`.
 

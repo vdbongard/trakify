@@ -1,0 +1,16 @@
+<label class="setting-row setting-row--inline setting-row--toggle" [for]="toggle.buttonId">
+  <span class="setting-info">
+    <span [id]="`${idPrefix()}-label`" class="setting-label mat-body-large">{{ label() }}</span>
+    <span [id]="`${idPrefix()}-description`" class="setting-description mat-body-medium">
+      {{ description() }}
+    </span>
+  </span>
+
+  <mat-slide-toggle
+    #toggle
+    [aria-labelledby]="`${idPrefix()}-label`"
+    [aria-describedby]="`${idPrefix()}-description`"
+    [checked]="checked()"
+    (change)="checkedChange.emit($event.checked)"
+  />
+</label>

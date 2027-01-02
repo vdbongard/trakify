@@ -1,0 +1,21 @@
+@use '../setting-row' as row;
+
+@include row.setting-row-host;
+@include row.setting-row-base;
+
+.setting-row--inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setting-row--toggle {
+  cursor: pointer;
+  user-select: none;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--mat-sys-surface-container);
+    }
+  }
+}

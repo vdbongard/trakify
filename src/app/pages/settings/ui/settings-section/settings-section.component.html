@@ -1,0 +1,7 @@
+<section class="settings-section" [attr.aria-labelledby]="headingId()">
+  <h2 [id]="headingId()" class="section-heading mat-title-medium">{{ heading() }}</h2>
+
+  <div class="settings-group">
+    <ng-content />
+  </div>
+</section>

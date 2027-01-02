@@ -3,17 +3,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { AppStatusService } from '@services/app-status.service';
 import { AuthService } from '@services/auth.service';
 import { ConfigService } from '@services/config.service';
 import { SyncService } from '@services/sync.service';
 import { RELOAD_APP } from '@shared/reload-app.token';
-import { AppUpdateStatus } from '@type/AppUpdateStatus';
 import { Language, LanguageName, LanguageShort } from '@type/Config';
 import { Theme } from '@type/Enum';
+import { SettingRowComponent } from './ui/setting-row/setting-row.component';
+import { SettingToggleRowComponent } from './ui/setting-toggle-row/setting-toggle-row.component';
+import { SettingsSectionComponent } from './ui/settings-section/settings-section.component';
+import { SettingsUpdateButtonComponent } from './ui/settings-update-button/settings-update-button.component';
 
 @Component({
   selector: 't-settings',
@@ -22,36 +23,16 @@ import { Theme } from '@type/Enum';
     MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
-    MatProgressSpinner,
     MatSelectModule,
-    MatSlideToggleModule,
+    SettingsSectionComponent,
+    SettingRowComponent,
+    SettingToggleRowComponent,
+    SettingsUpdateButtonComponent,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
 export default class SettingsComponent {
-  private static readonly updateStatusUi: Record<
-    AppUpdateStatus,
-    { busy: boolean; buttonLabel: string }
-  > = {
-    idle: {
-      busy: false,
-      buttonLabel: 'Check for updates',
-    },
-    checking: {
-      busy: true,
-      buttonLabel: 'Checking...',
-    },
-    downloading: {
-      busy: true,
-      buttonLabel: 'Downloading...',
-    },
-    ready: {
-      busy: false,
-      buttonLabel: 'Install update',
-    },
-  };
-
   private readonly configService = inject(ConfigService);
   private readonly syncService = inject(SyncService);
   private readonly authService = inject(AuthService);
@@ -63,12 +44,6 @@ export default class SettingsComponent {
   readonly viewTransitions = computed(() => this.configService.config.signal().viewTransitions);
   readonly rippleEffect = computed(() => this.configService.config.signal().rippleEffect);
   readonly preventOverscroll = computed(() => this.configService.config.signal().preventOverscroll);
-  readonly isUpdateBusy = computed(
-    () => SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].busy,
-  );
-  readonly updateButtonLabel = computed(
-    () => SettingsComponent.updateStatusUi[this.appStatus.updateStatus()].buttonLabel,
-  );
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly isSyncing = this.syncService.isSyncing;
   readonly isUpdateCheckEnabled = this.appStatus.isUpdateCheckEnabled;

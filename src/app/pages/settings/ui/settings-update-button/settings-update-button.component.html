@@ -1,0 +1,22 @@
+@if (status() === 'ready') {
+  <button matButton="filled" type="button" class="action-button" (click)="installUpdate.emit()">
+    <mat-icon svgIcon="update" />
+    Install update
+  </button>
+} @else {
+  <button
+    matButton="outlined"
+    type="button"
+    class="action-button"
+    [disabled]="!enabled() || isBusy()"
+    [attr.aria-busy]="isBusy() ? 'true' : null"
+    (click)="checkForUpdate.emit()"
+  >
+    @if (isBusy()) {
+      <mat-spinner matButtonIcon [diameter]="16" aria-hidden="true" />
+    } @else {
+      <mat-icon svgIcon="update" />
+    }
+    {{ buttonLabel() }}
+  </button>
+}
